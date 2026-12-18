@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { createMemoryDB } from '../js/memdb.js';
 import * as G from '../js/game.js';
 import * as E from '../js/engine.js';
-import { CONFIG } from '../js/config.js';
+import { CONFIG, STAT_KEYS } from '../js/config.js';
+import { getManifest, portraitHTML, createRemoteProvider, PORTRAIT_PROVIDER_HOOK } from '../js/portraits.js';
 import fs from 'node:fs';
 const geo = JSON.parse(fs.readFileSync(new URL('../data/geo.json', import.meta.url)));
 let pass = 0, fail = 0; const results = [];
@@ -38,12 +39,71 @@ await t('rarity: tier grows with unclaimed weeks; no reroll on refresh', () => {
   assert.equal(E.anomalyState('x', { ...a, readySince: now - 40 * E.WEEK }, now).tier.id, 'mythic');
   assert.deepEqual(E.genMember('anomaly:x:2', { rarity: 'rare' }), E.genMember('anomaly:x:2', { rarity: 'rare' }));
 });
-await t('members: stat budget by rarity, stats within 1..10, lifespan bounded', () => {
-  for (const r of Object.keys(CONFIG.statBudget)) for (let i = 0; i < 50; i++) {
-    const m = E.genMember(r + i, { rarity: r }); const s = Object.values(m.stats);
-    assert.equal(s.reduce((a, b) => a + b), CONFIG.statBudget[r]); assert.ok(s.every(v => v >= 1 && v <= 10));
+await t('members: tier budgets and caps, spiky at Rare+, lifespan bounded', () => {
+  for (const rarity of Object.keys(CONFIG.statBudget)) for (let i = 0; i < 40; i++) {
+    const m = E.genMember(rarity + ':' + i, { rarity });
+    const s = STAT_KEYS.map(k => m.stats[k]);
+    const sum = s.reduce((a, b) => a + b, 0);
+    const [lo, hi] = CONFIG.statBudget[rarity];
+    assert.ok(sum >= lo && sum <= hi, rarity + ' budget ' + sum);
+    assert.ok(s.every(v => v >= 0 && v <= CONFIG.statCap[rarity]), rarity + ' cap ' + s.join(','));
+    assert.equal(Object.keys(m.stats).length, 4);
     assert.ok(m.lifespan >= CONFIG.lifespan.min && m.lifespan <= CONFIG.lifespan.max);
+    assert.ok(m.perks?.length >= 1 && m.perks.every(p => p.id && p.name && p.text && p.fx));
+    if (['rare', 'epic', 'legendary', 'mythic'].includes(rarity)) {
+      const max = Math.max(...s), min = Math.min(...s);
+      assert.equal(max, CONFIG.statCap[rarity], rarity + ' should hit its cap ' + s.join(','));
+      assert.ok(max - min >= 4, rarity + ' too flat ' + s.join(','));
+    }
   }
+});
+await t('members: old loyalty/charisma/strength/cunning still score', () => {
+  const old = { stats: { loyalty: 4, charisma: 3, strength: 2, cunning: 1 } };
+  assert.deepEqual(E.memberStats(old), { devotion: 4, charm: 3, menace: 2, occult: 1 });
+  assert.equal(E.power(old), 10);
+  const mixed = { stats: { loyalty: 9, devotion: 2, charisma: 3, strength: 4, cunning: 5 } };
+  assert.equal(E.memberStats(mixed).devotion, 2);
+  assert.equal(E.power(mixed), 2 + 3 + 4 + 5);
+  const hand = Array.from({ length: 5 }, (_, i) => ({ id: 'o' + i, name: 'Old', role: 'Acolyte', stats: { loyalty: 3, charisma: 3, strength: 3, cunning: 3 } }));
+  const scored = E.DemoResolver.score(hand, E.rng('old-stats'));
+  assert.equal(scored.rows[0].base, 12);
+});
+await t('members: tiered names, perks and liabilities', () => {
+  assert.ok(E.namePool('common').includes('"Damp" Trevor Clough'));
+  assert.ok(E.namePool('uncommon').length > 20);
+  assert.ok(E.namePool('rare').includes('Vicar-Adjacent Roy'));
+  assert.ok(E.namePool('epic').includes('Deacon of the Dry Stone') || E.namePool('rare').includes('Deacon Damp-Course'));
+  assert.ok(E.namePool('legendary').includes('The Nine-Fingered Bellman'));
+  assert.ok(E.namePool('mythic').includes('Our Lady of the Locked Sluice'));
+  for (const rarity of Object.keys(CONFIG.statBudget)) {
+    for (let i = 0; i < 15; i++) {
+      const m = E.genMember('nm:' + rarity + ':' + i, { rarity });
+      assert.ok(E.namePool(rarity).includes(m.name), m.name + ' not in ' + rarity);
+      assert.ok(m.quirk && m.quote && m.backstory.includes(m.name.split(' ')[0].replace(/"/g, '') || m.name));
+    }
+  }
+  let liabilities = 0;
+  for (let i = 0; i < 200; i++) if (E.genMember('lb' + i, { rarity: 'common' }).perks.some(p => p.kind === 'liability')) liabilities++;
+  assert.ok(liabilities > 50 && liabilities < 120, 'liability rate ' + liabilities + '/200');
+  assert.equal(E.genMember('u', { rarity: 'uncommon' }).perks.length, 1);
+  assert.equal(E.genMember('r', { rarity: 'rare' }).perks.length, 1);
+  const epic = E.genMember('e', { rarity: 'epic' });
+  assert.equal(epic.perks.length, 1);
+  assert.ok(epic.perks[0].fx.synergy >= 2);
+  const leg = E.genMember('l', { rarity: 'legendary' });
+  assert.equal(leg.perks.length, 2);
+  assert.ok(leg.perks.some(p => p.fx.aura || p.fx.resources || p.fx.mystery || p.fx.faith));
+  const myth = E.genMember('my', { rarity: 'mythic' });
+  assert.equal(myth.perks.length, 2);
+  assert.ok(myth.perks.some(p => p.fx.aura));
+  const perkHand = Array.from({ length: 5 }, (_, i) => ({ id: 'p' + i, name: 'P', role: 'Enforcer', stats: { devotion: 3, charm: 3, menace: 3, occult: 3 }, perks: i === 0 ? [{ fx: { power: 40, chaos: 2 } }] : [] }));
+  const plain = Array.from({ length: 5 }, (_, i) => ({ id: 'q' + i, name: 'Q', role: 'Enforcer', stats: { devotion: 3, charm: 3, menace: 3, occult: 3 } }));
+  const bout = E.DemoResolver.resolve(perkHand, plain, 'perk-bout');
+  assert.equal(bout.winner, 'A');
+  assert.equal(bout.A.chaos, 2);
+  const tight = Array.from({ length: 3 }, (_, i) => ({ id: 't' + i, name: 'T', role: 'Scribe', stats: { devotion: 2, charm: 2, menace: 2, occult: 2 }, perks: [{ kind: 'liability', fx: { variance: -2 } }] }));
+  const tightScore = E.DemoResolver.score(tight, E.rng('tight'));
+  assert.ok(tightScore.rows.every(row => row.v === 0));
 });
 await t('onboarding: dice recomputed from seed, reroll capped, cohort persisted', async () => {
   const db = createMemoryDB({ clock });
@@ -147,5 +207,77 @@ await t('npc rival auto-accepts and resolves', async () => {
   const day = E.worldDay(now); const hand = (await G.membersOf(db, 'u1')).filter(m => G.eligibleForHand(m, 'u1', day)).slice(0, 5).map(m => m.id);
   const c = await G.createChallenge(db, 'u1', npc, { ranked: true, stake: 2, hand }, now); assert.ok(c.ok, c.msg);
   assert.equal((await db.doc('challenges/' + c.id).get()).data().status, 'resolved');
+});
+await t('portraits: 240 plates match the manifest, no duplicate on a roll while spares remain', () => {
+  const man = getManifest();
+  assert.equal(man.length, 240);
+  const counts = {};
+  for (const p of man) {
+    counts[p.tier] = (counts[p.tier] || 0) + 1;
+    assert.equal(p.path, `assets/portraits/${p.tier}/${p.id}.webp`);
+    assert.ok(p.vibe && p.setting && p.props, p.id);
+    assert.ok(fs.existsSync(new URL('../' + p.path, import.meta.url)), p.path);
+  }
+  assert.deepEqual(counts, { common: 60, uncommon: 50, rare: 45, epic: 35, legendary: 30, mythic: 20 });
+  const used = [];
+  for (let i = 0; i < 20; i++) {
+    const m = E.genMember('plate' + i, { rarity: 'mythic', usedPortraits: used });
+    assert.ok(m.portrait && m.portraitPath.endsWith('.webp'));
+    assert.equal(m.portraitProvider, 'local-manifest');
+    assert.ok(!used.includes(m.portrait), 'duplicate ' + m.portrait);
+    used.push(m.portrait);
+  }
+  assert.equal(new Set(used).size, 20);
+  const overflow = E.genMember('overflow', { rarity: 'mythic', usedPortraits: man.filter(p => p.tier === 'mythic').map(p => p.id) });
+  assert.ok(man.some(p => p.id === overflow.portrait));
+  const html = portraitHTML({ name: '"Damp" Trevor Clough', rarity: 'common', portrait: 'common-001', portraitPath: 'assets/portraits/common/common-001.webp' });
+  assert.match(html, /<img [^>]*src="assets\/portraits\/common\/common-001\.webp"/);
+  assert.match(html, /loading="lazy"/);
+  assert.match(html, /onerror=/);
+  assert.match(html, /plate-lost/);
+  const lost = portraitHTML({ name: 'No Plate', rarity: 'rare', portrait: 'remote-missing', portraitPath: 'assets/portraits/rare/missing.webp', portraitProvider: 'remote-generate' });
+  assert.match(lost, /src="assets\/portraits\/rare\/missing\.webp"/);
+  assert.match(lost, /plate-lost/);
+  assert.match(lost, /onerror=/);
+  const legacy = portraitHTML({ name: 'Agnes', rarity: 'common', portrait: 12345 });
+  assert.match(legacy, /assets\/portraits\/common\/common-\d+\.webp/);
+  assert.ok(PORTRAIT_PROVIDER_HOOK.modes.includes('remote'));
+  assert.equal(typeof createRemoteProvider, 'function');
+});
+await t('portraits: remote provider falls back to the local drawer', async () => {
+  const provider = createRemoteProvider({ libraryUrl: 'http://127.0.0.1:9/library', generateUrl: 'http://127.0.0.1:9/generate' });
+  const ref = await provider.assign({ tier: 'rare', seed: 'drawer', usedIds: [] });
+  assert.equal(ref.provider, 'local-manifest');
+  assert.match(ref.path, /^assets\/portraits\/rare\/rare-\d+\.webp$/);
+});
+await t('happenings: deterministic window, rarity floor, and a claim that bites', async () => {
+  const ids = geo.anchors.slice(0, 40).map(a => a.id);
+  const t0 = Date.UTC(2026, 11, 18, 12);
+  const a = E.activeHappenings(ids, t0);
+  assert.deepEqual(a, E.activeHappenings(ids, t0));
+  assert.ok(a.length >= 1 && a.length <= CONFIG.happening.max);
+  assert.ok(a.every(h => ids.includes(h.anchorId) && h.text.includes('{place}')));
+  assert.notDeepEqual(E.activeHappenings(ids, t0 + CONFIG.happening.windowMs * 5), a);
+  assert.equal(E.applyHappeningRarity('common', { effect: { kind: 'rarityFloor', floor: 'epic' } }), 'epic');
+  assert.equal(E.applyHappeningRarity('legendary', { effect: { kind: 'rarityFloor', floor: 'epic' } }), 'legendary');
+  assert.equal(E.applyHappeningRarity('rare', { effect: { kind: 'bonus', resources: 3 } }), 'rare');
+  assert.match(E.happeningText(a[0], 'Commercial Street'), /Commercial Street/);
+  assert.ok(!E.happeningText(a[0], 'Commercial Street').includes('{place}'));
+  const target = geo.anchors[10];
+  let found = null;
+  for (let w = 0; w < 800 && !found; w++) {
+    const at = t0 + w * CONFIG.happening.windowMs;
+    const hit = E.activeHappenings(ids, at).find(h => h.anchorId === target.id && h.effect.kind === 'rarityFloor');
+    if (hit) found = { at, hit };
+  }
+  assert.ok(found, 'expected a rarity-floor happening on the sample anchor');
+  const db = createMemoryDB({ clock: () => found.at });
+  await G.createCult(db, 'u1', { name: 'Order of the Odd Pavement', leaderName: 'Mavis' }, found.at);
+  const pos = { E: target.E, N: target.N, accuracy: 8, at: found.at };
+  const claim = await G.claimAnomaly(db, 'u1', target, pos, found.at, ids);
+  assert.ok(claim.ok, claim.msg);
+  const order = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
+  assert.ok(order.indexOf(claim.member.rarity) >= order.indexOf(found.hit.effect.floor), claim.member.rarity + ' vs ' + found.hit.effect.floor);
+  assert.equal(claim.happening.effect.kind, 'rarityFloor');
 });
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

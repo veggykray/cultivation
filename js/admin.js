@@ -41,7 +41,7 @@ export function renderAdmin() {
   const uncovered = cov.filter(c => !c.ap).length;
   const sel = S.adminState.sett; const list = sel ? anchors.filter(a => a.settlement === sel) : [];
   $('adminBody').innerHTML = `<h1>Admin</h1>
-  <p class="small mute">Only the game's owner sees this. Changes apply for every player at once.</p>
+  <p class="small mute">Only the keeper of the map sees this. What you tick here, every hall sees.</p>
   <div class="row" style="gap:8px">${[['Settlements', S.geo.settlements.length], ['Candidate sites', anchors.length], ['Approved', ap], ['Disabled', dis], ['Settlements with no approved site', uncovered], ['Unplaced audit names', S.geo.auditGaps.length], ...cats.map(([k, v]) => ['Imported ' + k, v])].map(([k, v]) => `<div class="box" style="flex:1 1 140px"><div class="tiny mute">${k}</div><div style="font-size:28px;font-family:'IM Fell English',serif">${v}</div></div>`).join('')}</div>
 
   <h2 style="margin-top:20px">1 · Review safe anomaly sites</h2>
@@ -61,7 +61,7 @@ export function renderAdmin() {
   <p class="tiny mute">In the open data reachable from this build, these are filed under a bigger post town (for example Mixenden under Halifax), and no tight cluster of roads carries their name. They need the full OS Open Names populated-place layer, or a manual anchor. Nearby anchors in the parent town still cover them for play.</p>
 
   <h2 style="margin-top:20px">3 · Landmark catalogue (churches, Masonic venues, listed buildings)</h2>
-  <p class="small">The catalogue is a record of real historic places. Places in it are <b>not</b> anomalies. A site goes live only through a neutral outdoor road point you approve, and the story never attaches to the institution.</p>
+  <p class="small">The catalogue is a list of old buildings, kept for the keeper's eyes. Nothing in it is a place to stand until you clear a pavement point beside it. The hall does not send anyone indoors.</p>
   <h3>Verified smoke-test records (Historic England NHLE)</h3>
   <table><thead><tr><th>NHLE</th><th>Name</th><th>Grade</th><th>District</th><th>Neutral anchor</th><th></th></tr></thead><tbody>${S.geo.heritage.map(h => `<tr><td><a href="${h.url}">${h.nhle}</a></td><td>${esc(h.name)}</td><td>${h.grade}</td><td>${h.district}</td><td>${esc(h.nearestRoad)} (${h.nearestRoadDist} m)</td><td>${S.review.extra?.['h-' + h.nhle] ? '<span class="pill">added</span>' : `<button data-hanchor="${h.id}">Add anchor</button>`}</td></tr>`).join('')}</tbody></table>
   <h3 style="margin-top:12px">Import a full dataset</h3>
@@ -73,12 +73,12 @@ export function renderAdmin() {
   ${S.heritage.length ? `<details><summary>${S.heritage.length} catalogued sites</summary><div class="scroll"><table><tbody>${S.heritage.slice(0, 600).map(h => `<tr><td>${esc(h.category)}</td><td>${esc(h.name)}</td><td>${esc(h.sources.map(s => s.type + ':' + s.id).join(' '))}</td><td>${esc(S.geo.settlements.find(s => s.id === h.settlement)?.name || '')}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
 
   <h2 style="margin-top:20px">4 · Test rivals</h2>
-  <p class="small">For solo testing: a computer-run cult that accepts challenges automatically. It is clearly labelled <i>(test rival)</i> for everyone.</p>
+  <p class="small">For testing on your own: a hall that answers its own door. It is marked <i>(test rival)</i> so nobody takes it for a neighbour.</p>
   <button id="npc">Summon a test rival</button> <span class="tiny mute">${Object.values(S.cults).filter(c => c.npc).length} active</span>
 
   <h2 style="margin-top:20px">5 · Reports</h2><div id="reports" class="small mute">Loading…</div>
 
-  <h2 style="margin-top:20px">6 · Balance config</h2><p class="small">All rules read from one versioned file (<code>js/config.js</code>). Ask Claude to change a value. The provisional battle resolver is a separate module you can swap out.</p>
+  <h2 style="margin-top:20px">6 · The numbers</h2><p class="small">Every figure the rite uses sits in <code>js/config.js</code>. Change a number there and both the hall and this book follow. The contest scorer is the temporary one; it can be swapped when the proper cards are copied up.</p>
   <button id="cpCfg">Copy current config</button>`;
   S.db.collection('reports').get().then(q => { const el = $('reports'); if (el) el.innerHTML = q.docs.map(d => d.data()).map(r => `<div>${new Date(r.at).toLocaleString('en-GB')} · about ${esc(S.cults[r.about]?.name || r.about)}: ${esc(r.text)}</div>`).join('') || 'No reports.'; });
 }

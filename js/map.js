@@ -95,11 +95,12 @@ export class MapView {
     const list = st.anchors; const cell = 62;
     if (s < 0.035) {
       const buckets = new Map();
-      for (const a of list) { const [x, y] = this.toScreen(a.E, a.N); if (x < -20 || y < -20 || x > this.w + 20 || y > this.h2 + 20) continue; const k = Math.floor(x / cell) + ',' + Math.floor(y / cell); const b = buckets.get(k) || { n: 0, x: 0, y: 0, best: null, a }; b.n++; b.x += x; b.y += y; if (a.st.ready && (!b.best || a.st.tierIndex > b.best.st.tierIndex)) b.best = a; buckets.set(k, b); }
+      for (const a of list) { const [x, y] = this.toScreen(a.E, a.N); if (x < -20 || y < -20 || x > this.w + 20 || y > this.h2 + 20) continue; const k = Math.floor(x / cell) + ',' + Math.floor(y / cell); const b = buckets.get(k) || { n: 0, x: 0, y: 0, best: null, a, odd: false }; b.n++; b.x += x; b.y += y; if (a.happening) b.odd = true; if (a.st.ready && (!b.best || a.st.tierIndex > b.best.st.tierIndex)) b.best = a; buckets.set(k, b); }
       for (const b of buckets.values()) {
         const x = b.x / b.n, y = b.y / b.n; const t = b.best?.st.tier;
         if (b.n === 1) { this.marker(b.a, x, y); continue; }
-        g.beginPath(); g.arc(x, y, 11 + Math.min(8, Math.sqrt(b.n) * 1.4), 0, 7); g.fillStyle = '#120f0cbb'; g.fill(); g.lineWidth = 2; g.strokeStyle = t ? t.color : '#6b5f4b'; g.stroke();
+        g.beginPath(); g.arc(x, y, 11 + Math.min(8, Math.sqrt(b.n) * 1.4), 0, 7); g.fillStyle = '#120f0cbb'; g.fill(); g.lineWidth = 2; g.strokeStyle = b.odd ? '#f2bb5c' : (t ? t.color : '#6b5f4b'); g.stroke();
+        if (b.odd) { this.anim = true; g.fillStyle = '#f2bb5c'; g.font = '700 10px "Work Sans",sans-serif'; g.fillText('!', x + 12, y + 12); }
         g.fillStyle = '#efe6d4'; g.font = '600 12px "Work Sans",sans-serif'; g.fillText(String(b.n), x, y + 1); if (t) { g.fillStyle = t.color; g.fill(tierPath(t.shape, x + 12, y - 12, 5)); }
         this.markers.push({ x, y, cluster: true });
       }
@@ -133,6 +134,14 @@ export class MapView {
       g.fillStyle = t.color; g.fill(tierPath(t.shape, x, y, size)); g.restore();
       g.lineWidth = 1.5; g.strokeStyle = '#120f0c'; g.stroke(tierPath(t.shape, x, y, size));
       if (t.shape === 'eye') { g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fillStyle = '#120f0c'; g.fill(); }
+    }
+    if (a.happening) {
+      this.anim = true;
+      const pulse = this.reduced ? 0.4 : (Math.sin((this.t || 0) / 420) + 1) / 2;
+      g.beginPath(); g.arc(x, y, 14 + pulse * 7, 0, 7);
+      g.strokeStyle = '#f2bb5c'; g.lineWidth = 2; g.setLineDash([3, 3]); g.stroke(); g.setLineDash([]);
+      g.fillStyle = '#f2bb5c'; g.font = '700 11px "Work Sans",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('!', x, y - (a.st.ready ? 16 : 14));
     }
     if (a.unreviewed) { g.beginPath(); g.arc(x + 8, y - 8, 3, 0, 7); g.fillStyle = '#ff8a5c'; g.fill(); }
     this.markers.push({ x, y, a });
