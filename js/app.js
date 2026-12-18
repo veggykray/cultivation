@@ -443,7 +443,7 @@ function onboarding() {
        <p class="small mute">You stand on the pavement. You do not go into buildings, yards, or the road. If you'd rather not go out, pin a card in the newsagent's window and let them come to you.</p>
        ${S.mode === 'demo' ? '<p class="banner">This view keeps its own book. Nothing here is shared with another player.</p>' : ''}`,
       `<h2>Who's keeping the hall</h2><div class="list">${ARCHETYPES.map(a => `<label class="row"><input type="radio" name="arch" value="${a.id}" ${st.archetype === a.id ? 'checked' : ''} style="width:auto;min-height:0"><span><b>${a.name}</b><br><span class="small mute">${a.text}</span></span></label>`).join('')}</div>
-       <label for="lName" style="display:block;margin-top:10px">The name on the rent book</label><input id="lName" maxlength="40" value="${esc(st.leaderName)}" placeholder="e.g. Damp Trevor, if he'll have it">`,
+       <label for="lName" style="display:block;margin-top:10px">The name on the rent book</label><input id="lName" maxlength="40" value="${esc(st.leaderName)}" placeholder="e.g. Trevor &quot;Wet-Pocket&quot; Clough">`,
       `<h2>Shake the tin</h2><p class="small mute">Rolled from a seed on your account, so refreshing the page changes nothing. You get one shake of the whole tin.</p>
        ${Object.entries(rolls).map(([k, v]) => `<div class="row"><span style="width:7.5em">${k[0].toUpperCase() + k.slice(1)} <span class="tiny mute">${v.expr}</span></span>${v.dice.map((d, i) => `<span class="die" style="animation-delay:${i * 0.12}s">${d}</span>`).join('')}<b>= ${v.total}</b></div>`).join('')}
        <p class="tiny mute">The count includes the valley's +${CONFIG.yorkshireBonus}${arch.bonus ? ', and whatever your sort of keeper brings' : ''}.</p>

@@ -344,7 +344,7 @@ export async function resolveChallenge(db, uid, cid, now) {
 // ---------- test rivals (owner tool) ----------
 export async function createNpcCult(db, now, n = 0) {
   const names = ['The Lantern Wardens', 'Order of the Drowned Bell', 'The Sowerby Stilemen', 'Brethren of the Ninth Loom'];
-  const leaders = ['"Damp" Trevor\'s Cousin', 'Old Mother Tallow\'s Niece', 'No-Change Neville the Younger', 'Sister Paraffin\'s Relief'];
+  const leaders = ['Father Len Scabbs', 'Mavis Grime', 'Cecil Naylor', 'Aunty Ruthie Marrow'];
   const hqs = ['hebden-bridge-calderdale', 'todmorden-calderdale', 'elland-calderdale', 'huddersfield-kirklees'];
   const uid = 'npc-' + (n % 4) + '-' + now.toString(36);
   const day = E.worldDay(now);

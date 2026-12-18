@@ -1,7 +1,7 @@
 // Pure game rules. No DOM, no database: everything here is deterministic from its inputs,
 // so it can be unit-tested in Node and every player's device computes the same answer.
 import { CONFIG, ROLES, ROLE_LEAN, SYNERGIES, STAT_KEYS, LEADER_TIER } from './config.js';
-import { NAMES, QUIRKS, PASTS, QUOTES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS } from './flavour.js';
+import { NAMES, QUIRKS, PASTS, QUOTES, SIGNATURES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS } from './flavour.js';
 import { pickLocal } from './portraits.js';
 
 // ---------- seeded randomness ----------
@@ -104,12 +104,12 @@ export function pointInRings(E, N, rings) {
 
 // ---------- characters ----------
 const PERSONALITY = {
-  common: ['shifty', 'damp', 'polite', 'suspicious', 'cheerful', 'thrifty', 'late', 'obliging', 'nosy', 'sheepish'],
-  uncommon: ['watchful', 'damp', 'sidelong', 'patient', 'overfamiliar', 'tidy', 'restless', 'soft-spoken'],
-  rare: ['unblinking', 'ceremonial', 'dry', 'particular', 'mild', 'invasive', 'hushed'],
-  epic: ['inescapable', 'formal', 'lamp-lit', 'exact', 'tender', 'wrong-footed'],
-  legendary: ['peat-breathed', 'plural', 'already-there', 'bell-minded', 'weather-led'],
-  mythic: ['counted-twice', 'sluice-kin', 'unprinted', 'photograph-late', 'moor-kept'],
+  common: ['gravy-chinned', 'damp', 'vest-clad', 'suspicious', 'pie-pocketed', 'thrifty', 'late', 'overfamiliar', 'nosy', 'chlorine-scented'],
+  uncommon: ['watchful', 'vinegar-sharp', 'sidelong', 'patient', 'curtain-bothering', 'unblinking', 'restless', 'drip-tray'],
+  rare: ['defrocked', 'unblinking', 'cellar-kept', 'particular', 'jar-minded', 'invasive', 'hushed'],
+  epic: ['hook-handed', 'sack-damp', 'lamp-lit', 'exact', 'canal-breathed', 'wrong-footed'],
+  legendary: ['peat-breathed', 'TCP-sweet', 'already-dead', 'boarded-up', 'earth-smelling'],
+  mythic: ['counted-twice', 'sluice-kin', 'jar-kept', 'photograph-late', 'moor-kept'],
 };
 const OLD_STAT = { loyalty: 'devotion', charisma: 'charm', strength: 'menace', cunning: 'occult' };
 const RARITY_ORDER = CONFIG.tiers.map(t => t.id);
@@ -199,9 +199,16 @@ export function genMember(seed, opts = {}) {
   const rolled = rollStats(r, rarity, role);
   const name = r.pick(NAMES[rarity] || NAMES.common);
   const pers = sampleWithoutReplacement(PERSONALITY[rarity] || PERSONALITY.common, 2, r);
-  const quirk = r.pick(QUIRKS[rarity] || QUIRKS.common);
-  const quote = r.pick(QUOTES[rarity] || QUOTES.common);
-  const backstory = r.pick(PASTS[rarity] || PASTS.common).replaceAll('{name}', name);
+  let quirk = r.pick(QUIRKS[rarity] || QUIRKS.common);
+  let quote = r.pick(QUOTES[rarity] || QUOTES.common);
+  let backstory = r.pick(PASTS[rarity] || PASTS.common).replaceAll('{name}', name);
+  const sig = SIGNATURES[name];
+  if (sig) {
+    quirk = sig.quirk;
+    if (sig.quote) quote = sig.quote;
+    if (sig.past) backstory = sig.past.replaceAll('{name}', name);
+  }
+  quirk = quirk ? quirk.charAt(0).toUpperCase() + quirk.slice(1) : quirk;
   const perks = rollPerks(r, rarity, role);
   const L = CONFIG.lifespan;
   const lifespan = clamp(Math.round(Math.exp(Math.log(L.median) + r.normal() * L.spread)), L.min, L.max);

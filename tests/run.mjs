@@ -69,12 +69,32 @@ await t('members: old loyalty/charisma/strength/cunning still score', () => {
   assert.equal(scored.rows[0].base, 12);
 });
 await t('members: tiered names, perks and liabilities', () => {
-  assert.ok(E.namePool('common').includes('"Damp" Trevor Clough'));
-  assert.ok(E.namePool('uncommon').length > 20);
-  assert.ok(E.namePool('rare').includes('Vicar-Adjacent Roy'));
-  assert.ok(E.namePool('epic').includes('Deacon of the Dry Stone') || E.namePool('rare').includes('Deacon Damp-Course'));
-  assert.ok(E.namePool('legendary').includes('The Nine-Fingered Bellman'));
-  assert.ok(E.namePool('mythic').includes('Our Lady of the Locked Sluice'));
+  const person = /^(?:(?:Old|Father|Doctor|Aunty|Auntie|Sister|Brother|Deacon|Canon|Mother|Uncle|Reverend)\s+)?[A-Z][a-z']+(?:\s+"[^"]+")?\s+[A-Z][a-z']+$/;
+  const allNames = [];
+  for (const rarity of Object.keys(CONFIG.statBudget)) {
+    const pool = E.namePool(rarity);
+    assert.ok(pool.length >= 18, rarity + ' pool ' + pool.length);
+    for (const name of pool) {
+      assert.match(name, person, name + ' is not a real name');
+      allNames.push(name);
+    }
+  }
+  assert.equal(new Set(allNames).size, allNames.length, 'duplicate display names');
+  for (const name of ['Trevor "Wet-Pocket" Clough', 'Wilf Boggis', 'Gerry "Boil" Sutcliffe', 'Mavis Grime', 'Doreen "Pickles" Ramsden', 'Cecil Naylor', 'Vernon "Sump" Kershaw', 'Enid Tallow', 'Father Len Scabbs', 'Moira "Nine-Teeth" Hirst', 'Archie "The Dredger" Lumb', 'Old Silas Greaves', 'Aunty Ruthie Marrow', 'Doctor Bernard Pox', 'Enoch "Meat-Hook" Bottomley', 'Sonia Vile']) {
+    assert.ok(allNames.includes(name), 'missing ' + name);
+  }
+  const trevor = E.genMember('sig-trevor', { rarity: 'common' });
+  // signature lines stay with their person whichever seed lands on them
+  for (const rarity of ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']) {
+    for (let i = 0; i < 40; i++) {
+      const m = E.genMember('sig:' + rarity + ':' + i, { rarity });
+      if (m.name === 'Trevor "Wet-Pocket" Clough') assert.match(m.quirk, /gravy off a bus-stop bench/);
+      if (m.name === 'Old Silas Greaves') assert.match(m.quirk, /wet earth and TCP/);
+      if (m.name === 'Mavis Grime') assert.match(m.quirk, /unmarked tins of meat/);
+      assert.match(m.name, person, m.name);
+    }
+  }
+  assert.ok(trevor.name);
   for (const rarity of Object.keys(CONFIG.statBudget)) {
     for (let i = 0; i < 15; i++) {
       const m = E.genMember('nm:' + rarity + ':' + i, { rarity });
