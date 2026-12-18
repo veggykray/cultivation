@@ -1,0 +1,48 @@
+import asyncio
+from playwright.async_api import async_playwright
+async def main():
+  async with async_playwright() as p:
+    b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+    pg = await b.new_page(viewport={'width':430,'height':932}, device_scale_factor=2)
+    errs=[]
+    pg.on('console', lambda m: errs.append(m.type+': '+m.text) if m.type in ('error',) else None)
+    pg.on('pageerror', lambda e: errs.append('PAGEERR '+str(e)))
+    await pg.goto('http://localhost:8123/index.html'); await pg.wait_for_timeout(2000)
+    await pg.click('#obNext'); await pg.fill('#lName','Mother Hester Lumb'); await pg.click('#obNext'); await pg.click('#obNext')
+    await pg.fill('#cName','The Order of the Ninth Bobbin'); await pg.click('#obNext'); await pg.click('#obNext'); await pg.wait_for_timeout(1500)
+    await pg.goto('http://localhost:8123/index.html#admin'); await pg.wait_for_timeout(2500)
+    await pg.click('#apAll'); await pg.click('#apAllGo'); await pg.wait_for_timeout(1500)
+    await pg.click('#npc'); await pg.wait_for_timeout(2500)
+    await pg.screenshot(path='/home/claude/shots/a-admin.png')
+    await pg.click('[data-tab=map]'); await pg.wait_for_timeout(800)
+    await pg.screenshot(path='/home/claude/shots/a-map.png')
+    await pg.evaluate("""()=>{const c=window.__cv; const a=c.playableAnchors().sort((x,y)=>y.st.tierIndex-x.st.tierIndex)[0]; c.S.pos={E:a.E+30,N:a.N,accuracy:5,at:Date.now(),dev:true}; c.map.centerOn(a.E,a.N,0.25); c.anchorSheet(a);}""")
+    await pg.wait_for_timeout(800)
+    await pg.screenshot(path='/home/claude/shots/b-sheet.png')
+    await pg.click('#discBtn'); await pg.wait_for_timeout(1800)
+    await pg.screenshot(path='/home/claude/shots/c-reveal.png')
+    await pg.click('#okBtn')
+    # second claim on another anchor to get more cards
+    for i in range(1,6):
+      await pg.evaluate(f"""()=>{{const c=window.__cv; const a=c.playableAnchors().filter(x=>x.st.ready).sort((x,y)=>y.st.tierIndex-x.st.tierIndex)[{i}]; c.S.pos={{E:a.E,N:a.N,accuracy:5,at:Date.now(),dev:true}}; c.anchorSheet(a);}}""")
+      await pg.wait_for_timeout(400); await pg.click('#discBtn'); await pg.wait_for_timeout(1500); await pg.click('#okBtn')
+    await pg.click('[data-tab=rivals]'); await pg.wait_for_timeout(700)
+    await pg.screenshot(path='/home/claude/shots/d-rivals.png')
+    await pg.click('[data-challenge]'); await pg.wait_for_timeout(500)
+    await pg.screenshot(path='/home/claude/shots/e-challenge.png')
+    await pg.click('#toHand'); await pg.wait_for_timeout(500)
+    for i in range(5): await pg.locator('#modalBody .card:not(.sel)').first.click(); await pg.wait_for_timeout(150)
+    await pg.screenshot(path='/home/claude/shots/f-hand.png')
+    await pg.click('#commit'); await pg.wait_for_timeout(4000)
+    await pg.screenshot(path='/home/claude/shots/g-battle.png', full_page=False)
+    await pg.click('#modalX'); await pg.click('[data-tab=cult]'); await pg.wait_for_timeout(500)
+    await pg.click('[data-act=gather]'); await pg.wait_for_timeout(1500)
+    await pg.screenshot(path='/home/claude/shots/h-cult.png')
+    await pg.click('[data-tab=chronicle]'); await pg.wait_for_timeout(600)
+    await pg.screenshot(path='/home/claude/shots/i-chron.png')
+    # desktop
+    await pg.set_viewport_size({'width':1280,'height':800}); await pg.click('[data-tab=map]'); await pg.wait_for_timeout(800)
+    await pg.screenshot(path='/home/claude/shots/j-desktop.png')
+    print('\n'.join(errs[:30]) or 'no errors')
+    await b.close()
+asyncio.run(main())

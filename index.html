@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cultivation</title>
+<meta name="claude:search" content="Cultivation is a dark folk-horror location game set in a shadow 1970s Calderdale and Huddersfield. Players found a fictional secret order, discover anomalies on a hand-drawn map of real streets, collect illustrated follower cards, run one daily cult action, and challenge rival players' cults for members. Mobile-first, like a gothic location-based collecting game crossed with a cult management sim.">
+<meta name="theme-color" content="#15120f">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#15120f;--bg2:#211c17;--card:#2a231c;--line:#4a3f31;--ink:#efe6d4;--mute:#b4a68c;--stone:#c9b48a;--moss:#7d9a5e;--wine:#8e2a3a;--brass:#d3a254;--amber:#f2bb5c;--bad:#e0705f;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Work Sans",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:"IM Fell English",Georgia,serif;font-weight:400;line-height:1.08;margin:0 0 .4em}
+h1{font-size:clamp(32px,7vw,46px)}h2{font-size:28px}h3{font-size:21px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:8px 14px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+button.primary{background:var(--brass);color:#1d140a;border-color:var(--brass);font-weight:600}
+button.wine{background:var(--wine);border-color:#b2445a}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{background:#120f0c;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%;font-size:16px}
+a{color:var(--amber)}
+.mute{color:var(--mute)}.small{font-size:14px}.tiny{font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.grow{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;background:#0006}
+.dev{background:#5a1f12;border-color:#c25a3a;color:#ffd7c4}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto}
+header{display:flex;align-items:center;gap:10px;padding:calc(8px + var(--safe-t)) 14px 8px;background:linear-gradient(#1d1814,#15120f);border-bottom:1px solid var(--line);z-index:5}
+header .name{font-family:"IM Fell English SC",serif;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#main{position:relative;overflow:hidden}
+.view{position:absolute;inset:0;overflow-y:auto;padding:16px 16px 28px;display:none}
+.view.on{display:block}
+#v-map{padding:0;overflow:hidden}
+nav{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:#120f0c;padding-bottom:var(--safe-b)}
+nav button{border:0;border-radius:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mute);min-height:56px;padding:6px 2px}
+nav button[aria-current=page]{color:var(--amber)}
+nav svg{width:22px;height:22px}
+.wrap{max-width:1000px;margin:0 auto}
+</style>
+<div id="app">
+<header>
+  <span id="hSigil" aria-hidden="true"></span>
+  <div class="grow"><div class="name" id="hName">Cultivation</div><div class="tiny mute" id="hSub">Loading the Veil…</div></div>
+  <span id="hBadges" class="row" style="gap:6px;justify-content:flex-end"></span>
+</header>
+<div id="main">
+<style>
+#mapc{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;background:#1a1612}
+.mapbar{position:absolute;left:10px;right:10px;top:10px;display:flex;gap:8px;z-index:2}
+.mapbar input{background:#120f0ce8;backdrop-filter:blur(4px)}
+.fab{position:absolute;right:10px;display:flex;flex-direction:column;gap:8px;z-index:2;bottom:16px}
+.fab button{background:#1d1814ee;width:48px;height:48px;padding:0;display:grid;place-items:center}
+.fab button.on{border-color:var(--amber);color:var(--amber)}
+.chips{position:absolute;left:10px;top:64px;right:10px;display:flex;gap:6px;overflow-x:auto;z-index:2;scrollbar-width:none;padding-bottom:4px}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:34px;padding:2px 10px;border-radius:999px;background:#120f0cdd;font-size:13px;display:inline-flex;align-items:center;gap:5px}
+.chip[aria-pressed=false]{opacity:.45}
+.legend{position:absolute;left:10px;bottom:16px;z-index:2;background:#120f0cdd;border:1px solid var(--line);border-radius:10px;padding:4px 10px;font-size:13px;max-width:calc(100% - 80px)}.legend summary{min-height:36px;display:flex;align-items:center;cursor:pointer}
+.toastbox{position:absolute;left:50%;transform:translateX(-50%);top:12px;z-index:40;display:grid;gap:6px;width:min(92%,460px)}
+.toast{background:#2b231b;border:1px solid var(--brass);border-radius:10px;padding:10px 14px;box-shadow:0 6px 30px #000a}
+</style>
+<section class="view on" id="v-map" aria-label="Map">
+  <canvas id="mapc" aria-label="Map of Calderdale and Huddersfield with anomaly markers. Use the Nearby list for a text version."></canvas>
+  <div class="mapbar"><input id="search" list="settlementList" placeholder="Search a town or village" aria-label="Search a town or village" autocomplete="off"><datalist id="settlementList"></datalist><button id="nearbyBtn" aria-label="Nearby anomalies list">Nearby</button></div>
+  <div class="chips" id="chips"></div>
+  <div class="fab">
+    <button id="locBtn" aria-label="Locate me" title="Locate me"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+    <button id="devPosBtn" aria-label="Set development position by tapping the map" title="Development position"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s7-7 7-12a7 7 0 1 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg></button>
+    <button id="fitBtn" aria-label="Show whole region" title="Whole region"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+  <div class="legend" id="legend"></div>
+</section>
+<section class="view" id="v-cult" aria-label="Cult"><div class="wrap" id="cultBody"></div></section>
+<section class="view" id="v-cards" aria-label="Cards"><div class="wrap" id="cardsBody"></div></section>
+<section class="view" id="v-rivals" aria-label="Rivals"><div class="wrap" id="rivalsBody"></div></section>
+<section class="view" id="v-chronicle" aria-label="Chronicle"><div class="wrap" id="chronBody"></div></section>
+<section class="view" id="v-admin" aria-label="Admin"><div class="wrap" id="adminBody"></div></section>
+<div class="toastbox" id="toasts" aria-live="polite"></div>
+</div>
+<nav id="tabs" aria-label="Main">
+  <button data-tab="map" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Map</button>
+  <button data-tab="cult"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2c3 4 5 6 5 10a5 5 0 0 1-10 0c0-4 2-6 5-10z"/><path d="M8 22h8"/></svg>Cult</button>
+  <button data-tab="cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="11" height="15" rx="2"/><path d="M17 4l4 1-3 15-4-1"/></svg>Cards</button>
+  <button data-tab="rivals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20 14 10M14 10l3-6 3 3-6 3M20 20 10 10M10 10 7 4 4 7l6 3"/></svg>Rivals</button>
+  <button data-tab="chronicle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3h11l3 3v15H5z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>Chronicle</button>
+</nav>
+</div>
+<style>
+.sheet-back{position:fixed;inset:0;background:#0009;z-index:30;display:none}
+.sheet-back.on{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--bg2);border-top:1px solid var(--brass);border-radius:18px 18px 0 0;max-height:88vh;overflow-y:auto;padding:14px 16px calc(18px + var(--safe-b));transform:translateY(105%);transition:transform .22s ease;max-width:720px;margin:0 auto}
+.sheet.on{transform:none}
+.sheet .grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.sheet .x{position:absolute;right:10px;top:8px;width:44px;padding:0;border:0;background:none;font-size:24px}
+.modal{position:fixed;inset:0;z-index:50;background:#0c0a08;display:none;overflow-y:auto;padding:calc(16px + var(--safe-t)) 16px calc(20px + var(--safe-b))}
+.modal.on{display:block}
+.modal .inner{max-width:760px;margin:0 auto;position:relative}
+.modal .x{position:absolute;right:-6px;top:-6px;width:44px;padding:0;border:0;background:none;font-size:26px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:700px){.grid2{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.card{position:relative;background:linear-gradient(#2c241c,#1f1a15);border:1px solid var(--line);border-radius:12px;overflow:hidden;text-align:left;padding:0;min-height:0;display:block;width:100%}
+.card .art{aspect-ratio:4/5;display:block;border-bottom:1px solid var(--line)}
+.card .art svg{width:100%;height:100%;display:block}
+.card .meta{padding:7px 9px 9px}
+.card .nm{font-family:"IM Fell English",serif;font-size:17px;line-height:1.1}
+.card .rk{position:absolute;top:6px;left:6px;display:flex;gap:4px}
+.card.sel{outline:3px solid var(--amber);outline-offset:-3px}
+.card .lockb{position:absolute;top:6px;right:6px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;font-size:12px;margin-top:4px;color:var(--mute)}
+.stats b{color:var(--ink);font-weight:600}
+.bar{height:8px;background:#0007;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--brass)}
+.attr{display:grid;grid-template-columns:7.5em 1fr 2.6em;gap:8px;align-items:center;margin:6px 0}
+.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:700px){.actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.act{text-align:left;padding:12px;display:grid;gap:3px;min-height:86px}
+.act b{font-family:"IM Fell English",serif;font-weight:400;font-size:19px}
+.list>*{border-bottom:1px solid var(--line);padding:10px 0}
+.tabs2{display:flex;gap:6px;margin:6px 0 12px;flex-wrap:wrap}
+.tabs2 button[aria-pressed=true]{border-color:var(--amber);color:var(--amber)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
+.reveal{animation:rev .9s ease both}
+@keyframes rev{0%{transform:rotateY(90deg) scale(.8);filter:brightness(3)}100%{transform:none;filter:none}}
+.die{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:8px;background:#efe6d4;color:#1d140a;font-weight:600;margin:2px;animation:tumble .6s ease both}
+@keyframes tumble{0%{transform:rotate(-200deg) scale(.4);opacity:0}100%{transform:none;opacity:1}}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:start}
+.mini{display:flex;gap:8px;align-items:center;padding:5px;border-radius:8px;background:#0004;margin-bottom:5px;animation:rev .5s ease both}
+.mini svg{width:34px;height:42px;border-radius:4px;flex:none}
+.banner{border:1px dashed #c25a3a;background:#3a160e;color:#ffd7c4;border-radius:10px;padding:8px 12px;font-size:14px}
+</style>
+<div class="sheet-back" id="sheetBack"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="grab"></div><button class="x" id="sheetX" aria-label="Close">×</button><div id="sheetBody"></div></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="inner"><button class="x" id="modalX" aria-label="Close">×</button><div id="modalBody"></div></div></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

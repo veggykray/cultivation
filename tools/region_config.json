@@ -1,0 +1,11 @@
+{"version":"pilot-2026-12-18.1",
+ "huddersfield_footprint":{"radius_m":5500,"corridor_half_width_m":1500,"note":"Kirklees is NOT activated as a whole. Footprint = Kirklees ∩ (circle around OS Open Names 'Huddersfield' road median ∪ corridor towards Elland). Edit and rebuild."},
+ "anchor_grid_m":650,"default_radius_m":100,"max_accuracy_m":60,
+ "audit_names":["Halifax","Elland","Huddersfield","Hebden Bridge","Todmorden","Brighouse","Sowerby Bridge","Mytholmroyd","Ripponden","Rastrick","Greetland","West Vale","Stainland","Holywell Green","Barkisland","Rishworth","Soyland","Southowram","Northowram","Shelf","Hipperholme","Lightcliffe","Warley","Mixenden","Illingworth","Ovenden","Pellon","Luddenden","Luddendenfoot","Wainstalls","Midgley","Sowerby","Norland","Heptonstall","Old Town","Colden","Blackshaw Head","Pecket Well","Cragg Vale","Walsden","Cornholme","Portsmouth","Lindley","Fartown","Birkby","Marsh","Edgerton","Paddock","Longwood","Milnsbridge","Lockwood","Newsome","Almondbury","Moldgreen","Dalton","Deighton","Bradley"],
+ "nhle_smoke":[
+  {"id":"nhle-1273056","nhle":1273056,"name":"Piece Hall, Westgate, Halifax","grade":"I","ngr":"SE0955925077","E":409559,"N":425077,"category":"civic/market hall","url":"https://historicengland.org.uk/listing/the-list/list-entry/1273056"},
+  {"id":"nhle-1133928","nhle":1133928,"name":"Church of St John the Baptist (Halifax Minster)","grade":"I","ngr":"SE0974525209","E":409745,"N":425209,"category":"church","url":"https://historicengland.org.uk/listing/the-list/list-entry/1133928"},
+  {"id":"nhle-1277385","nhle":1277385,"name":"Huddersfield Railway Station","grade":"I","ngr":"SE1431316909","E":414313,"N":416909,"category":"civic (outdoor anchor only, never rail infrastructure)","url":"https://historicengland.org.uk/listing/the-list/list-entry/1277385"},
+  {"id":"nhle-1420396","nhle":1420396,"name":"Prospect Mill, Church Street, Greetland","grade":"II","ngr":"SE0986421353","E":409864,"N":421353,"category":"mill","url":"https://historicengland.org.uk/listing/the-list/list-entry/1420396"}],
+ "future_tests":[{"nhle":1283478,"name":"East Riddlesden Hall","status":"future-inactive"},{"nhle":1256668,"name":"Kirkstall Abbey","status":"future-inactive"},{"nhle":1010127,"name":"Pontefract Castle","status":"future-inactive"}]
+}
