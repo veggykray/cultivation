@@ -61,7 +61,7 @@ export function renderAdmin() {
   <p class="tiny mute">In the open data reachable from this build, these are filed under a bigger post town (for example Mixenden under Halifax), and no tight cluster of roads carries their name. They need the full OS Open Names populated-place layer, or a manual anchor. Nearby anchors in the parent town still cover them for play.</p>
 
   <h2 style="margin-top:20px">3 · Landmark catalogue (churches, Masonic venues, listed buildings)</h2>
-  <p class="small">The catalogue is a record of real historic places. Places in it are <b>not</b> anomalies. A site goes live only through a neutral outdoor road point you approve, and the story never attaches to the institution.</p>
+  <p class="small">The catalogue lists real historic places so you can see what is nearby. A place in it is not itself a spot on the map. A spot goes live only as a pavement point you approve.</p>
   <h3>Verified smoke-test records (Historic England NHLE)</h3>
   <table><thead><tr><th>NHLE</th><th>Name</th><th>Grade</th><th>District</th><th>Neutral anchor</th><th></th></tr></thead><tbody>${S.geo.heritage.map(h => `<tr><td><a href="${h.url}">${h.nhle}</a></td><td>${esc(h.name)}</td><td>${h.grade}</td><td>${h.district}</td><td>${esc(h.nearestRoad)} (${h.nearestRoadDist} m)</td><td>${S.review.extra?.['h-' + h.nhle] ? '<span class="pill">added</span>' : `<button data-hanchor="${h.id}">Add anchor</button>`}</td></tr>`).join('')}</tbody></table>
   <h3 style="margin-top:12px">Import a full dataset</h3>
@@ -73,7 +73,7 @@ export function renderAdmin() {
   ${S.heritage.length ? `<details><summary>${S.heritage.length} catalogued sites</summary><div class="scroll"><table><tbody>${S.heritage.slice(0, 600).map(h => `<tr><td>${esc(h.category)}</td><td>${esc(h.name)}</td><td>${esc(h.sources.map(s => s.type + ':' + s.id).join(' '))}</td><td>${esc(S.geo.settlements.find(s => s.id === h.settlement)?.name || '')}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
 
   <h2 style="margin-top:20px">4 · Test rivals</h2>
-  <p class="small">For solo testing: a computer-run cult that accepts challenges automatically. It is clearly labelled <i>(test rival)</i> for everyone.</p>
+  <p class="small">For playing alone: a hall that answers by itself. Everyone can see it is marked <i>(test rival)</i>.</p>
   <button id="npc">Summon a test rival</button> <span class="tiny mute">${Object.values(S.cults).filter(c => c.npc).length} active</span>
 
   <h2 style="margin-top:20px">5 · Reports</h2><div id="reports" class="small mute">Loading…</div>
@@ -109,7 +109,7 @@ export async function adminClick(e) {
   }
   else if (b.id === 'cpQ') copyText(OVERPASS);
   else if (b.id === 'covCsv') copyText(['settlement,district,confidence,roads,candidates,approved,nearest_live_km,churches,masonic,heritage', ...coverage().map(c => [c.s.name, c.s.district, c.s.confidence, c.s.streets, c.cand, c.ap, isFinite(c.near) ? (c.near / 1000).toFixed(2) : '', c.churches, c.masonic, c.heritage].join(','))].join('\n'));
-  else if (b.id === 'npc') { b.disabled = true; await G.createNpcCult(S.db, now(), Object.values(S.cults).filter(c => c.npc).length); toast('A test rival has founded its hall.'); }
+  else if (b.id === 'npc') { b.disabled = true; await G.createNpcCult(S.db, now(), Object.values(S.cults).filter(c => c.npc).length); toast('A test hall has put the kettle on.'); }
   else if (b.id === 'cpCfg') copyText(JSON.stringify(CONFIG, (k, v) => typeof v === 'function' ? String(v) : v, 1));
 }
 export async function adminChange(e) {

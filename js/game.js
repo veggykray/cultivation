@@ -2,7 +2,18 @@
 // Works with the platform db or the in-memory stand-in (same surface).
 import { CONFIG, ARCHETYPES } from './config.js';
 import * as E from './engine.js';
+import { acquirePortrait } from './portraits.js';
 
+async function stampPortrait(m, taken = []) {
+  const plate = await acquirePortrait({ tier: m.rarity || 'common', seed: m.seed, takenIds: taken });
+  if (plate?.path && plate.id && !taken.includes(plate.id)) taken.push(plate.id);
+  return {
+    portraitId: plate?.id || null,
+    portraitPath: plate?.path || '',
+    portraitMeta: plate ? { vibe: plate.vibe || '', setting: plate.setting || '', props: plate.props || '' } : null,
+    portraitFallback: !plate?.path,
+  };
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const err = (code, msg, extra = {}) => ({ ok: false, code, msg, ...extra });
 
@@ -22,7 +33,7 @@ export async function withLease(ref, who, fn, ttlMs = 10000) {
       if (l.acquired) return await fn();
       await sleep(500 + Math.random() * 700);
     }
-    return err('busy', 'Another cult is acting on this right now. Try again in a moment.');
+    return err('busy', 'Another hall has its hands on this. Give it a moment.');
   } finally { done(); if (chains.get(ref.path) === link) chains.delete(ref.path); }
 }
 
@@ -42,15 +53,15 @@ export async function membersOf(db, uid) { const q = await db.collection('member
 
 // ---------- onboarding ----------
 export async function createCult(db, uid, draft, now) {
-  if (await getCult(db, uid)) return err('exists', 'You already lead a cult.');
+  if (await getCult(db, uid)) return err('exists', 'You already keep a hall.');
   const name = String(draft.name || '').trim().slice(0, 40), leaderName = String(draft.leaderName || '').trim().slice(0, 40);
-  if (name.length < 3 || leaderName.length < 2) return err('invalid', 'Give your cult and leader a name.');
+  if (name.length < 3 || leaderName.length < 2) return err('invalid', 'The hall and the one who keeps it both need names.');
   const attempt = Math.min(Math.max(0, draft.attempt | 0), CONFIG.starterRerolls);
   const arch = ARCHETYPES.find(a => a.id === draft.archetype) || ARCHETYPES[0];
   const rolls = E.rollLeader(uid, attempt, arch); // server-style recompute: client-sent numbers are ignored
   const day = E.worldDay(now);
   const cult = {
-    uid, name, leader: { name: leaderName, archetype: arch.id, portrait: E.hash('leader:' + uid) % 2 ** 30 },
+    uid, name, leader: { name: leaderName, archetype: arch.id, portrait: E.hash('leader:' + uid) % 2 ** 30, ...(await stampPortrait({ seed: 'leader:' + uid, rarity: 'legendary' }, [])) },
     sigil: (draft.sigil | 0) % 8, color: /^#[0-9a-f]{6}$/i.test(draft.color) ? draft.color : '#d8b46a',
     bio: String(draft.bio || '').slice(0, 200), lore: String(draft.lore || '').slice(0, 200),
     hq: String(draft.hq || ''), doctrines: [draft.doctrine || 'knowledge'],
@@ -62,11 +73,13 @@ export async function createCult(db, uid, draft, now) {
   };
   await db.doc(`cults/${uid}`).set(cult);
   const n = rolls.followers.total;
+  const taken = cult.leader.portraitId ? [cult.leader.portraitId] : [];
   for (let i = 0; i < n; i++) {
-    const m = E.genMember(`starter:${uid}:${i}`, { rarity: i === 0 ? 'uncommon' : 'common', day, origin: { kind: 'founding', at: now } });
+    let m = E.genMember(`starter:${uid}:${i}`, { rarity: i === 0 ? 'uncommon' : 'common', day, origin: { kind: 'founding', at: now } });
+    m = { ...m, ...(await stampPortrait(m, taken)) };
     await db.doc(`members/${m.id}`).set({ ...m, owner: uid, originalOwner: uid, acquiredAt: now, status: 'active', slot: i < CONFIG.rosterBase ? 'active' : 'reserve', protected: i < CONFIG.protectedStarters, allegiance: 7, xp: 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: 'founding' }] });
   }
-  await chronicle(db, uid, now, `${leaderName} founded ${name} with ${n} faithful.`, 'founding');
+  await chronicle(db, uid, now, `${leaderName} opened ${name} with ${n} who had nowhere better to be.`, 'founding');
   return { ok: true, cult, followers: n };
 }
 
@@ -81,7 +94,7 @@ export function slotFor(cult, living) {
 export async function claimAnomaly(db, uid, anchor, pos, now) {
   const pc = E.checkClaimPosition(pos, anchor, now);
   if (!pc.ok) return err(pc.code, pc.msg);
-  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Found your cult first.');
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Open a hall first.');
   const aref = db.doc(`anomalies/${anchor.id}`);
   return withLease(aref, uid, async () => {
     const s = await aref.get();
@@ -89,20 +102,21 @@ export async function claimAnomaly(db, uid, anchor, pos, now) {
     const prev = s.exists ? s.data() : null;
     if (!st.ready) {
       if (prev?.lastClaimBy === uid && prev.lastMember) { const m = await db.doc(`members/${prev.lastMember}`).get(); if (m.exists && m.data().owner === uid) return { ok: true, repeat: true, member: m.data() }; }
-      return err('cooldown', prev?.lastClaimBy && prev.lastClaimBy !== uid ? 'Another cult reached this anomaly first. It will stir again later.' : 'This anomaly is resting.', { readyAt: st.readySince });
+      return err('cooldown', prev?.lastClaimBy && prev.lastClaimBy !== uid ? 'Another hall got here first. It will stir again later.' : 'This spot is resting. Leave it be.', { readyAt: st.readySince });
     }
     const mid = `m-${anchor.id}-c${st.cycle}`;
     const ex = await db.doc(`members/${mid}`).get();
-    if (ex.exists) return ex.data().owner === uid ? { ok: true, repeat: true, member: ex.data() } : err('taken', 'Another cult reached this anomaly first.');
+    if (ex.exists) return ex.data().owner === uid ? { ok: true, repeat: true, member: ex.data() } : err('taken', 'Another hall got here first.');
     const day = E.worldDay(now);
     const living = (await membersOf(db, uid)).filter(m => m.status !== 'deceased');
-    const m = E.genMember(`anomaly:${anchor.id}:${st.cycle}`, { id: mid, rarity: st.tier.id, day, origin: { kind: 'anomaly', anchor: anchor.id, portal: anchor.name, settlement: anchor.settlement, cycle: st.cycle, at: now } });
+    let m = E.genMember(`anomaly:${anchor.id}:${st.cycle}`, { id: mid, rarity: st.tier.id, day, origin: { kind: 'anomaly', anchor: anchor.id, portal: anchor.name, settlement: anchor.settlement, cycle: st.cycle, at: now } });
+    m = { ...m, ...(await stampPortrait(m, living.map(x => x.portraitId).filter(Boolean))) };
     const member = { ...m, owner: uid, originalOwner: uid, acquiredAt: now, status: 'active', slot: slotFor(cult, living), protected: false, allegiance: 6, xp: 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: 'discovered' }] };
     await db.doc(`members/${mid}`).set(member);
     await aref.set({ cycle: st.cycle + 1, readySince: now + CONFIG.cooldownDays * E.DAY, lastClaimBy: uid, lastClaimAt: now, lastMember: mid, lastTier: st.tier.id });
     const xp = 6 + (cult.doctrines.includes('veil') ? 5 : 0) + st.tierIndex * 2;
     await db.doc(`cults/${uid}`).update({ discoveries: (cult.discoveries || 0) + 1, xp: (cult.xp || 0) + xp });
-    await chronicle(db, uid, now, `At ${anchor.name} (near ${anchor.near}) the Veil parted: ${member.name}, ${st.tier.name} ${member.role}, joined.${member.slot === 'pending' ? ' Held in the pending reserve: the hall is full.' : ''}`, 'discovery');
+    await chronicle(db, uid, now, `At ${anchor.name} (near ${anchor.near}) someone was waiting: ${member.name}, ${st.tier.name} ${member.role}, came in.${member.slot === 'pending' ? ' The hall is full, so they are on the spare chairs.' : ''}`, 'discovery');
     return { ok: true, member, tier: st.tier };
   });
 }
@@ -113,10 +127,10 @@ export async function dailyAction(db, uid, kind, opts, now) {
   return withLease(cref, uid, async () => {
     const cult = await getCult(db, uid);
     const day = E.worldDay(now);
-    if (!cult) return err('no_cult', 'No cult.');
-    if (cult.lastActionDay === day) return err('used', 'Your one major action for today is spent. It returns at midnight UTC.');
+    if (!cult) return err('no_cult', 'No hall.');
+    if (cult.lastActionDay === day) return err('used', 'Today\'s one proper job is done. Another comes at midnight UTC.');
     let member = null;
-    if (opts?.memberId) { const s = await db.doc(`members/${opts.memberId}`).get(); member = s.exists ? s.data() : null; if (!member || member.owner !== uid) return err('invalid', 'Not your member.'); }
+    if (opts?.memberId) { const s = await db.doc(`members/${opts.memberId}`).get(); member = s.exists ? s.data() : null; if (!member || member.owner !== uid) return err('invalid', 'Not one of yours.'); }
     const res = E.dailyAction(kind, cult, day, { ...opts, member });
     if (res.error) return err('invalid', res.error);
     const patch = { attrs: res.attrs, xp: (cult.xp || 0) + res.xp, lastActionDay: day };
@@ -124,16 +138,16 @@ export async function dailyAction(db, uid, kind, opts, now) {
     let recruited = null;
     if (res.recruit) {
       const living = (await membersOf(db, uid)).filter(m => m.status !== 'deceased');
-      const m = E.genMember(res.recruit.seed, { rarity: res.recruit.rarity, day, origin: { kind: kind === 'event' ? 'event' : 'remote recruitment', at: now } });
+      let m = E.genMember(res.recruit.seed, { rarity: res.recruit.rarity, day, origin: { kind: kind === 'event' ? 'event' : 'remote recruitment', at: now } });
+      m = { ...m, ...(await stampPortrait(m, living.map(x => x.portraitId).filter(Boolean))) };
       recruited = { ...m, owner: uid, originalOwner: uid, acquiredAt: now, status: 'active', slot: slotFor(cult, living), protected: false, allegiance: 6, xp: 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: 'recruited' }] };
       const ex = await db.doc(`members/${m.id}`).get();
       if (!ex.exists) await db.doc(`members/${m.id}`).set(recruited);
     }
     if (res.train) {
-      const st = { ...member.stats, [res.train.stat]: Math.min(CONFIG.statMax, member.stats[res.train.stat] + 1) };
-      await db.doc(`members/${member.id}`).update({ stats: st, xp: (member.xp || 0) + res.train.xpGain, rank: Math.floor(((member.xp || 0) + res.train.xpGain) / 30) });
+      await db.doc(`members/${member.id}`).update({ stats: res.train.stats, xp: (member.xp || 0) + res.train.xpGain, rank: Math.floor(((member.xp || 0) + res.train.xpGain) / 30) });
     }
-    if (res.loyaltyBoost) {
+    if (res.allegianceBoost) {
       const mine = (await membersOf(db, uid)).filter(m => m.status !== 'deceased' && (m.allegiance ?? 7) < 10);
       for (const m of E.sampleWithoutReplacement(mine, 3, E.rng(`rit:${uid}:${day}`))) await db.doc(`members/${m.id}`).update({ allegiance: Math.min(10, (m.allegiance ?? 7) + 1) });
     }
@@ -151,7 +165,7 @@ export async function lifeTick(db, uid, now) {
     if (m.status === 'deceased') continue;
     if (E.lifeState(m, day).dead && !m.lock) {
       await db.doc(`members/${m.id}`).update({ status: 'deceased', diedDay: m.bornDay + m.lifespan });
-      out.died.push(m); await chronicle(db, uid, now, `${m.name} passed beyond the Veil after ${m.lifespan} days among the order.`, 'death');
+      out.died.push(m); await chronicle(db, uid, now, `${m.name} has gone where the last bus doesn't run, after ${m.lifespan} days in the hall.`, 'death');
     }
   }
   if (cult.lastSeenDay != null && cult.lastSeenDay < day) {
@@ -165,7 +179,7 @@ export async function lifeTick(db, uid, now) {
 
 // ---------- multiplayer ----------
 export const eligibleForHand = (m, uid, day) => m.owner === uid && m.status !== 'deceased' && !E.lifeState(m, day).dead && !m.lock && m.slot !== 'pending';
-const snapCard = m => ({ id: m.id, name: m.name, role: m.role, rarity: m.rarity, stats: { ...m.stats }, owner: m.owner, portrait: m.portrait, ability: m.ability });
+const snapCard = m => ({ id: m.id, name: m.name, role: m.role, rarity: m.rarity, stats: E.memberStats(m), owner: m.owner, portrait: m.portrait, portraitId: m.portraitId || null, portraitPath: m.portraitPath || '', portraitMeta: m.portraitMeta || null, ability: m.ability, perks: m.perks || [], liabilities: m.liabilities || [] });
 
 async function lockHand(db, ids, uid, cid, day) {
   const cards = [];
@@ -179,24 +193,24 @@ async function unlock(db, ids, cid) {
 }
 
 export async function createChallenge(db, uid, toUid, { ranked = true, stake = 1, hand = [] }, now) {
-  if (uid === toUid) return err('invalid', 'You cannot challenge yourself.');
+  if (uid === toUid) return err('invalid', 'You cannot challenge your own hall.');
   const me = await getCult(db, uid), them = await getCult(db, toUid);
-  if (!me || !them) return err('invalid', 'Cult not found.');
-  if (them.challengesOff) return err('off', `${them.name} is not accepting challenges.`);
-  if ((me.blocked || []).includes(toUid) || (them.blocked || []).includes(uid)) return err('blocked', 'Challenges between these cults are blocked.');
+  if (!me || !them) return err('invalid', 'Hall not found.');
+  if (them.challengesOff) return err('off', `${them.name} is not taking challenges.`);
+  if ((me.blocked || []).includes(toUid) || (them.blocked || []).includes(uid)) return err('blocked', 'These two halls are not speaking.');
   const day = E.worldDay(now);
   if (ranked) {
-    if (!them.npc && now - them.foundedAt < 2 * E.DAY) return err('grace', `${them.name} is newly founded and protected from ranked stakes for 48 hours.`);
+    if (!them.npc && now - them.foundedAt < 2 * E.DAY) return err('grace', `${them.name} has only just put the kettle on. Ranked stakes wait 48 hours.`);
     const mine = (await db.collection('challenges').where('from', '==', uid).get()).docs.map(d => d.data());
-    if (mine.filter(c => c.ranked && E.worldDay(c.createdAt) === day && !['declined', 'cancelled'].includes(c.status)).length >= CONFIG.rankedPerDay) return err('limit', `Only ${CONFIG.rankedPerDay} ranked challenge per day for now.`);
+    if (mine.filter(c => c.ranked && E.worldDay(c.createdAt) === day && !['declined', 'cancelled'].includes(c.status)).length >= CONFIG.rankedPerDay) return err('limit', `Only ${CONFIG.rankedPerDay} ranked challenge a day, for now.`);
     const pair = [...mine, ...(await db.collection('challenges').where('from', '==', toUid).get()).docs.map(d => d.data())].filter(c => c.ranked && [c.from, c.to].includes(toUid) && [c.from, c.to].includes(uid) && c.status === 'resolved' && now - c.resolvedAt < CONFIG.pairCooldownHours * 3600e3);
-    if (pair.length) return err('cooldown', 'You fought this cult less than 24 hours ago.');
+    if (pair.length) return err('cooldown', 'You were at this hall less than 24 hours ago. Let the tea go cold.');
   }
   stake = ranked ? Math.max(1, Math.min(CONFIG.maxStake, stake | 0)) : 0;
   const cid = 'c' + now.toString(36) + E.hash(uid + toUid + now + Math.random()).toString(36).slice(0, 6);
   const lk = await lockHand(db, hand, uid, cid, day); if (!lk.ok) return lk;
   await db.doc(`challenges/${cid}`).set({ id: cid, from: uid, to: toUid, ranked, stake, status: 'pending', createdAt: now, expiresAt: now + CONFIG.challengeExpiryHours * 3600e3, handFrom: hand, snapFrom: lk.cards.map(snapCard), handTo: [], snapTo: [], rules: CONFIG.rulesVersion, resolver: E.DemoResolver.id, seen: { [uid]: true } });
-  await chronicle(db, uid, now, `${me.name} challenged ${them.name}${ranked ? ` (ranked, up to ${stake} members at stake)` : ' (practice, no stakes)'}.`, 'challenge');
+  await chronicle(db, uid, now, `${me.name} called on ${them.name}${ranked ? ` (ranked, up to ${stake} could change halls)` : ' (a practice knock, nothing owed)'}.`, 'challenge');
   if (them.npc) await npcRespond(db, cid, now);
   return { ok: true, id: cid };
 }
@@ -266,6 +280,13 @@ export async function resolveChallenge(db, uid, cid, now) {
         const cap = E.capacity(wc); const free = Math.max(0, cap.active + cap.reserve - wl.filter(m => m.slot !== 'pending').length);
         tr = E.chooseTransfers({ tier: out.tier, stake: c.stake, loserMembers: await membersOf(db, loser), loserId: loser, winnerFree: free, day, seed: cid });
       }
+      const bumpChaos = async (id, n) => {
+        if (!n) return;
+        const cult = await getCult(db, id); if (!cult) return;
+        await db.doc(`cults/${id}`).update({ attrs: { ...cult.attrs, chaos: Math.max(0, Math.min(100, (cult.attrs.chaos || 0) + n)) } });
+      };
+      await bumpChaos(c.from, out.A.chaos || 0);
+      await bumpChaos(c.to, out.B.chaos || 0);
       await ref.update({ status: 'resolving', result: { ...out, winner, loser, transfers: tr.picked, pending: tr.pending, transferWanted: tr.want, limits: tr.reasons, at: now } });
       c = (await ref.get()).data();
     }
@@ -273,7 +294,7 @@ export async function resolveChallenge(db, uid, cid, now) {
     for (const id of R.transfers) {
       const s = await db.doc(`members/${id}`).get(); if (!s.exists) continue; const m = s.data();
       if (m.owner === R.loser && m.status !== 'deceased') {
-        await db.doc(`members/${id}`).update({ owner: R.winner, lock: null, allegiance: CONFIG.transferLoyalty, slot: R.pending.includes(id) ? 'pending' : 'reserve', acquiredAt: now, history: [...(m.history || []), { owner: R.winner, from: R.loser, at: now, how: 'changed allegiance', match: cid }] });
+        await db.doc(`members/${id}`).update({ owner: R.winner, lock: null, allegiance: CONFIG.transferAllegiance, slot: R.pending.includes(id) ? 'pending' : 'reserve', acquiredAt: now, history: [...(m.history || []), { owner: R.winner, from: R.loser, at: now, how: 'changed allegiance', match: cid }] });
         await db.doc(`ledger/${cid}-${id}`).set({ match: cid, member: id, name: m.name, from: R.loser, to: R.winner, at: now, tier: R.tier, margin: R.margin });
       }
     }
@@ -296,14 +317,17 @@ export async function resolveChallenge(db, uid, cid, now) {
 
 // ---------- test rivals (owner tool) ----------
 export async function createNpcCult(db, now, n = 0) {
-  const names = ['The Lantern Wardens', 'Order of the Drowned Bell', 'The Sowerby Stilemen', 'Brethren of the Ninth Loom'];
+  const names = ['The Lantern Wardens', 'The Drowned Bell', 'Sowerby Stilemen', 'The Ninth Loom'];
   const hqs = ['hebden-bridge-calderdale', 'todmorden-calderdale', 'elland-calderdale', 'huddersfield-kirklees'];
   const uid = 'npc-' + (n % 4) + '-' + now.toString(36);
   const day = E.worldDay(now);
-  await db.doc(`cults/${uid}`).set({ uid, npc: true, name: names[n % 4] + ' (test rival)', leader: { name: 'House leader', archetype: 'mystic', portrait: n }, sigil: (n + 3) % 8, color: ['#8fb0a0', '#c96b5a', '#b3a2d8', '#d6c27a'][n % 4], bio: 'A computer-run rival for solo testing. Accepts challenges automatically.', hq: hqs[n % 4], doctrines: ['unity'], attrs: { faith: 10, resources: 8, mystery: 10, recruitment: 7, chaos: 0, doubt: 0 }, xp: 40, reputation: 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0, rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: day, lastSeenDay: day, challengesOff: false, blocked: [], presets: {} });
+  const leaderPlate = await stampPortrait({ seed: 'npc-leader:' + uid, rarity: 'epic' }, []);
+  await db.doc(`cults/${uid}`).set({ uid, npc: true, name: names[n % 4] + ' (test rival)', leader: { name: 'The Duty Officer', archetype: 'mystic', portrait: n, ...leaderPlate }, sigil: (n + 3) % 8, color: ['#8fb0a0', '#c96b5a', '#b3a2d8', '#d6c27a'][n % 4], bio: 'A hall that runs itself and answers a challenge before the kettle boils. Marked as a test rival.', hq: hqs[n % 4], doctrines: ['unity'], attrs: { faith: 10, resources: 8, mystery: 10, recruitment: 7, chaos: 0, doubt: 0 }, xp: 40, reputation: 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0, rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: day, lastSeenDay: day, challengesOff: false, blocked: [], presets: {} });
+  const taken = leaderPlate.portraitId ? [leaderPlate.portraitId] : [];
   for (let i = 0; i < 10; i++) {
     const rar = ['common', 'common', 'common', 'uncommon', 'uncommon', 'rare', 'common', 'uncommon', 'common', 'rare'][i];
-    const m = E.genMember(`npc:${uid}:${i}`, { rarity: rar, day, origin: { kind: 'test rival', at: now } });
+    let m = E.genMember(`npc:${uid}:${i}`, { rarity: rar, day, origin: { kind: 'test rival', at: now } });
+    m = { ...m, ...(await stampPortrait(m, taken)) };
     await db.doc(`members/${m.id}`).set({ ...m, owner: uid, originalOwner: uid, acquiredAt: now, status: 'active', slot: 'active', protected: false, allegiance: 7, xp: 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: 'founding' }] });
   }
   return uid;

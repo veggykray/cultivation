@@ -1,4 +1,5 @@
-// Original procedural art: 1970s editorial-style portraits, cult sigils and tier marks. All SVG, no external images.
+// Sigils and tier marks, plus a procedural plate used only when a Polaroid
+// fails to load or a member has no photograph yet.
 import { rng } from './engine.js';
 import { CONFIG } from './config.js';
 

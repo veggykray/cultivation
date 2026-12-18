@@ -1,0 +1,1922 @@
+[
+  {
+    "id": "common-001",
+    "tier": "common",
+    "path": "assets/portraits/common/common-001.webp",
+    "vibe": "shifty damp-coated local with nervous side-eye",
+    "setting": "peeling floral wallpaper hallway with harsh indoor camera flash",
+    "props": "soggy brown envelope of wet coins"
+  },
+  {
+    "id": "common-002",
+    "tier": "common",
+    "path": "assets/portraits/common/common-002.webp",
+    "vibe": "nervous grin, sweating allotment-holder",
+    "setting": "damp council hallway, peeling green paint, harsh flash",
+    "props": "giant marrow held to chest"
+  },
+  {
+    "id": "common-003",
+    "tier": "common",
+    "path": "assets/portraits/common/common-003.webp",
+    "vibe": "deadpan scowl, suspicious matriarch",
+    "setting": "Formica kitchen, orange cabinets, floral wallpaper",
+    "props": "biscuit tin and a bundle of dented keys"
+  },
+  {
+    "id": "common-004",
+    "tier": "common",
+    "path": "assets/portraits/common/common-004.webp",
+    "vibe": "shifty side-eye, sly",
+    "setting": "smoky pub corner, nicotine-stained wood panelling",
+    "props": "half-pint glass and a crumpled racing paper"
+  },
+  {
+    "id": "common-005",
+    "tier": "common",
+    "path": "assets/portraits/common/common-005.webp",
+    "vibe": "suspicious squint",
+    "setting": "chippy doorway at night, strip light",
+    "props": "newspaper-wrapped chips and a rusty key on string"
+  },
+  {
+    "id": "common-006",
+    "tier": "common",
+    "path": "assets/portraits/common/common-006.webp",
+    "vibe": "wide-eyed nervous grin",
+    "setting": "village hall with trestle tables and bunting",
+    "props": "live pigeon cradled in both hands"
+  },
+  {
+    "id": "common-007",
+    "tier": "common",
+    "path": "assets/portraits/common/common-007.webp",
+    "vibe": "tight-lipped disapproval",
+    "setting": "laundrette with row of washing machines",
+    "props": "plastic bag of copper coins"
+  },
+  {
+    "id": "common-008",
+    "tier": "common",
+    "path": "assets/portraits/common/common-008.webp",
+    "vibe": "blank thousand-yard stare",
+    "setting": "bus shelter, rain-streaked glass",
+    "props": "dented thermos flask"
+  },
+  {
+    "id": "common-009",
+    "tier": "common",
+    "path": "assets/portraits/common/common-009.webp",
+    "vibe": "uneasy half-smile",
+    "setting": "corner shop counter with stacked tins",
+    "props": "tin of corned beef"
+  },
+  {
+    "id": "common-010",
+    "tier": "common",
+    "path": "assets/portraits/common/common-010.webp",
+    "vibe": "shifty glance over shoulder",
+    "setting": "damp stairwell of 1970s flats",
+    "props": "wet brown envelope"
+  },
+  {
+    "id": "common-011",
+    "tier": "common",
+    "path": "assets/portraits/common/common-011.webp",
+    "vibe": "forced toothy grin",
+    "setting": "bingo hall, rows of tables, dim bulbs",
+    "props": "bingo dabber and card"
+  },
+  {
+    "id": "common-012",
+    "tier": "common",
+    "path": "assets/portraits/common/common-012.webp",
+    "vibe": "glowering scowl",
+    "setting": "peeling floral wallpaper living room",
+    "props": "broken umbrella"
+  },
+  {
+    "id": "common-013",
+    "tier": "common",
+    "path": "assets/portraits/common/common-013.webp",
+    "vibe": "sly smirk",
+    "setting": "working men's club corridor",
+    "props": "trophy-sized jar of pickled eggs"
+  },
+  {
+    "id": "common-014",
+    "tier": "common",
+    "path": "assets/portraits/common/common-014.webp",
+    "vibe": "anxious, clutching",
+    "setting": "village post office doorway",
+    "props": "stack of damp letters"
+  },
+  {
+    "id": "common-015",
+    "tier": "common",
+    "path": "assets/portraits/common/common-015.webp",
+    "vibe": "mild surprise, wide eyes",
+    "setting": "Formica kitchen, yellow wallpaper",
+    "props": "mismatched rubber gloves, one pink one yellow"
+  },
+  {
+    "id": "common-016",
+    "tier": "common",
+    "path": "assets/portraits/common/common-016.webp",
+    "vibe": "cold deadpan stare",
+    "setting": "chippy doorway, tiled wall",
+    "props": "live grey pigeon on shoulder"
+  },
+  {
+    "id": "common-017",
+    "tier": "common",
+    "path": "assets/portraits/common/common-017.webp",
+    "vibe": "suspicious squint, cigarette",
+    "setting": "smoky pub corner",
+    "props": "pint of mild and a bundle of rusty keys"
+  },
+  {
+    "id": "common-018",
+    "tier": "common",
+    "path": "assets/portraits/common/common-018.webp",
+    "vibe": "nervous grin, teeth clenched",
+    "setting": "bus shelter at night",
+    "props": "plastic carrier bag of tinned meat"
+  },
+  {
+    "id": "common-019",
+    "tier": "common",
+    "path": "assets/portraits/common/common-019.webp",
+    "vibe": "unsettling fixed smile",
+    "setting": "village hall stage curtains",
+    "props": "tambourine"
+  },
+  {
+    "id": "common-020",
+    "tier": "common",
+    "path": "assets/portraits/common/common-020.webp",
+    "vibe": "shifty side-eye",
+    "setting": "damp council hallway, tiled dado",
+    "props": "clipboard and pencil behind ear"
+  },
+  {
+    "id": "common-021",
+    "tier": "common",
+    "path": "assets/portraits/common/common-021.webp",
+    "vibe": "suspicious glare",
+    "setting": "corner shop doorway with crates",
+    "props": "bag of onions and a key ring"
+  },
+  {
+    "id": "common-022",
+    "tier": "common",
+    "path": "assets/portraits/common/common-022.webp",
+    "vibe": "goofy nervous smile",
+    "setting": "laundrette, plastic chairs",
+    "props": "laundry basket with a live pigeon sitting in it"
+  },
+  {
+    "id": "common-023",
+    "tier": "common",
+    "path": "assets/portraits/common/common-023.webp",
+    "vibe": "sour pout",
+    "setting": "bingo hall, fluorescent lights",
+    "props": "handbag and a thermos"
+  },
+  {
+    "id": "common-024",
+    "tier": "common",
+    "path": "assets/portraits/common/common-024.webp",
+    "vibe": "defiant stare",
+    "setting": "peeling floral wallpaper bedroom",
+    "props": "stuffed ferret toy"
+  },
+  {
+    "id": "common-025",
+    "tier": "common",
+    "path": "assets/portraits/common/common-025.webp",
+    "vibe": "shifty grin",
+    "setting": "smoky pub corner, dartboard",
+    "props": "trophy cup full of coins"
+  },
+  {
+    "id": "common-026",
+    "tier": "common",
+    "path": "assets/portraits/common/common-026.webp",
+    "vibe": "weary scowl",
+    "setting": "Formica kitchen",
+    "props": "huge stockpot lid held like a shield"
+  },
+  {
+    "id": "common-027",
+    "tier": "common",
+    "path": "assets/portraits/common/common-027.webp",
+    "vibe": "timid half-smile",
+    "setting": "village hall, stacked chairs",
+    "props": "covered cake tin"
+  },
+  {
+    "id": "common-028",
+    "tier": "common",
+    "path": "assets/portraits/common/common-028.webp",
+    "vibe": "suspicious sideways glance",
+    "setting": "damp council hallway",
+    "props": "bunch of wet keys and a torch"
+  },
+  {
+    "id": "common-029",
+    "tier": "common",
+    "path": "assets/portraits/common/common-029.webp",
+    "vibe": "stern frown",
+    "setting": "corner shop, shelves of jars",
+    "props": "jar of pickled onions"
+  },
+  {
+    "id": "common-030",
+    "tier": "common",
+    "path": "assets/portraits/common/common-030.webp",
+    "vibe": "nervous laugh",
+    "setting": "bus shelter",
+    "props": "wet newspaper held over head"
+  },
+  {
+    "id": "common-031",
+    "tier": "common",
+    "path": "assets/portraits/common/common-031.webp",
+    "vibe": "blank stare",
+    "setting": "chippy doorway",
+    "props": "bag of fish heads"
+  },
+  {
+    "id": "common-032",
+    "tier": "common",
+    "path": "assets/portraits/common/common-032.webp",
+    "vibe": "sly smirk",
+    "setting": "smoky pub corner",
+    "props": "racing pigeon in a wicker basket"
+  },
+  {
+    "id": "common-033",
+    "tier": "common",
+    "path": "assets/portraits/common/common-033.webp",
+    "vibe": "startled, flash in eyes",
+    "setting": "Formica kitchen",
+    "props": "rolling pin"
+  },
+  {
+    "id": "common-034",
+    "tier": "common",
+    "path": "assets/portraits/common/common-034.webp",
+    "vibe": "shifty side-eye",
+    "setting": "laundrette",
+    "props": "bulging envelope"
+  },
+  {
+    "id": "common-035",
+    "tier": "common",
+    "path": "assets/portraits/common/common-035.webp",
+    "vibe": "grim stare",
+    "setting": "village hall, noticeboard",
+    "props": "folded trestle table leg"
+  },
+  {
+    "id": "common-036",
+    "tier": "common",
+    "path": "assets/portraits/common/common-036.webp",
+    "vibe": "toothy grin",
+    "setting": "peeling floral wallpaper hallway",
+    "props": "caged budgie"
+  },
+  {
+    "id": "common-037",
+    "tier": "common",
+    "path": "assets/portraits/common/common-037.webp",
+    "vibe": "suspicious squint",
+    "setting": "damp council hallway",
+    "props": "metal milk churn"
+  },
+  {
+    "id": "common-038",
+    "tier": "common",
+    "path": "assets/portraits/common/common-038.webp",
+    "vibe": "uneasy smile",
+    "setting": "corner shop",
+    "props": "sack of potatoes"
+  },
+  {
+    "id": "common-039",
+    "tier": "common",
+    "path": "assets/portraits/common/common-039.webp",
+    "vibe": "deadpan",
+    "setting": "bus shelter",
+    "props": "bus timetable and wet gloves"
+  },
+  {
+    "id": "common-040",
+    "tier": "common",
+    "path": "assets/portraits/common/common-040.webp",
+    "vibe": "shifty grin",
+    "setting": "bingo hall",
+    "props": "plastic bag of bingo markers"
+  },
+  {
+    "id": "common-041",
+    "tier": "common",
+    "path": "assets/portraits/common/common-041.webp",
+    "vibe": "scowling",
+    "setting": "smoky pub corner",
+    "props": "dominoes box"
+  },
+  {
+    "id": "common-042",
+    "tier": "common",
+    "path": "assets/portraits/common/common-042.webp",
+    "vibe": "nervous grin",
+    "setting": "Formica kitchen",
+    "props": "pressure cooker"
+  },
+  {
+    "id": "common-043",
+    "tier": "common",
+    "path": "assets/portraits/common/common-043.webp",
+    "vibe": "suspicious glare",
+    "setting": "chippy doorway",
+    "props": "battered saveloy on a fork"
+  },
+  {
+    "id": "common-044",
+    "tier": "common",
+    "path": "assets/portraits/common/common-044.webp",
+    "vibe": "startled side-eye",
+    "setting": "village hall",
+    "props": "giant urn of tea"
+  },
+  {
+    "id": "common-045",
+    "tier": "common",
+    "path": "assets/portraits/common/common-045.webp",
+    "vibe": "sly smile",
+    "setting": "peeling floral wallpaper living room",
+    "props": "china doll"
+  },
+  {
+    "id": "common-046",
+    "tier": "common",
+    "path": "assets/portraits/common/common-046.webp",
+    "vibe": "blank stare",
+    "setting": "damp council hallway",
+    "props": "mop and bucket"
+  },
+  {
+    "id": "common-047",
+    "tier": "common",
+    "path": "assets/portraits/common/common-047.webp",
+    "vibe": "shifty side-eye",
+    "setting": "corner shop",
+    "props": "stack of tins of ham"
+  },
+  {
+    "id": "common-048",
+    "tier": "common",
+    "path": "assets/portraits/common/common-048.webp",
+    "vibe": "nervous grin",
+    "setting": "laundrette",
+    "props": "tumble-dryer lint ball"
+  },
+  {
+    "id": "common-049",
+    "tier": "common",
+    "path": "assets/portraits/common/common-049.webp",
+    "vibe": "suspicious squint",
+    "setting": "smoky pub corner",
+    "props": "jar of pickled eggs"
+  },
+  {
+    "id": "common-050",
+    "tier": "common",
+    "path": "assets/portraits/common/common-050.webp",
+    "vibe": "deadpan scowl",
+    "setting": "bus shelter",
+    "props": "folded deckchair"
+  },
+  {
+    "id": "common-051",
+    "tier": "common",
+    "path": "assets/portraits/common/common-051.webp",
+    "vibe": "uneasy smile",
+    "setting": "Formica kitchen",
+    "props": "thermos and two mismatched cups"
+  },
+  {
+    "id": "common-052",
+    "tier": "common",
+    "path": "assets/portraits/common/common-052.webp",
+    "vibe": "shifty glance",
+    "setting": "village hall",
+    "props": "raffle tickets in a biscuit tin"
+  },
+  {
+    "id": "common-053",
+    "tier": "common",
+    "path": "assets/portraits/common/common-053.webp",
+    "vibe": "startled",
+    "setting": "peeling floral wallpaper hallway",
+    "props": "live chicken"
+  },
+  {
+    "id": "common-054",
+    "tier": "common",
+    "path": "assets/portraits/common/common-054.webp",
+    "vibe": "sly smirk",
+    "setting": "chippy doorway",
+    "props": "bag of scraps for pigeons"
+  },
+  {
+    "id": "common-055",
+    "tier": "common",
+    "path": "assets/portraits/common/common-055.webp",
+    "vibe": "grim stare",
+    "setting": "damp council hallway",
+    "props": "rusty padlock and chain"
+  },
+  {
+    "id": "common-056",
+    "tier": "common",
+    "path": "assets/portraits/common/common-056.webp",
+    "vibe": "nervous grin",
+    "setting": "corner shop",
+    "props": "jar of sweets"
+  },
+  {
+    "id": "common-057",
+    "tier": "common",
+    "path": "assets/portraits/common/common-057.webp",
+    "vibe": "suspicious side-eye",
+    "setting": "smoky pub corner",
+    "props": "ashtray and a crumpled note"
+  },
+  {
+    "id": "common-058",
+    "tier": "common",
+    "path": "assets/portraits/common/common-058.webp",
+    "vibe": "deadpan",
+    "setting": "laundrette",
+    "props": "plastic bag of wet washing"
+  },
+  {
+    "id": "common-059",
+    "tier": "common",
+    "path": "assets/portraits/common/common-059.webp",
+    "vibe": "unsettling smile",
+    "setting": "village hall",
+    "props": "hand-knitted tea cosy"
+  },
+  {
+    "id": "common-060",
+    "tier": "common",
+    "path": "assets/portraits/common/common-060.webp",
+    "vibe": "shifty grin",
+    "setting": "Formica kitchen",
+    "props": "tin of spam and a can opener"
+  },
+  {
+    "id": "uncommon-001",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-001.webp",
+    "vibe": "nervous allotment keeper with sideways glance",
+    "setting": "damp allotment shed at dusk",
+    "props": "battered notebook tied with string"
+  },
+  {
+    "id": "uncommon-002",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-002.webp",
+    "vibe": "elderly Punjabi widow in odd hand-knit layers, secretive smirk",
+    "setting": "dim second-hand bookshop aisle",
+    "props": "glass jar of pinned moths"
+  },
+  {
+    "id": "uncommon-003",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-003.webp",
+    "vibe": "lanky Caribbean man in moth-eaten trench coat, unsettling side-eye",
+    "setting": "back alley behind a mill, wet cobbles",
+    "props": "vintage binoculars on a leather strap"
+  },
+  {
+    "id": "uncommon-004",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-004.webp",
+    "vibe": "plump Irish woman in stained floral apron, tight smile",
+    "setting": "working men's club backroom with stacked chairs",
+    "props": "tarnished teaspoons bundled in a tea towel"
+  },
+  {
+    "id": "uncommon-005",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-005.webp",
+    "vibe": "young Polish migrant with heavy spectacles, watchful",
+    "setting": "dusty attic staircase",
+    "props": "odd keys on a wire ring"
+  },
+  {
+    "id": "uncommon-006",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-006.webp",
+    "vibe": "middle-aged man in rolled-up woollen balaclava, wary",
+    "setting": "boiler room with pipes",
+    "props": "brass lantern"
+  },
+  {
+    "id": "uncommon-007",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-007.webp",
+    "vibe": "sharp-faced woman with beehive hair and strange enamel badges",
+    "setting": "damp corridor of a terraced lodging house",
+    "props": "cassette tape recorder"
+  },
+  {
+    "id": "uncommon-008",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-008.webp",
+    "vibe": "stooped old man with sideburns and cardigan, sly grin",
+    "setting": "church vestry with hymn boards",
+    "props": "magnifying glass"
+  },
+  {
+    "id": "uncommon-009",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-009.webp",
+    "vibe": "teenage punk-ish girl with cropped hair, defiant",
+    "setting": "canal towpath at dusk",
+    "props": "bundle of tangled twine"
+  },
+  {
+    "id": "uncommon-010",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-010.webp",
+    "vibe": "broad-shouldered Pakistani mill worker, suspicious",
+    "setting": "foggy back alley by a canal bridge",
+    "props": "glass jar of pickled oddities"
+  },
+  {
+    "id": "uncommon-011",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-011.webp",
+    "vibe": "gaunt librarian woman with cat-eye glasses, knowing look",
+    "setting": "second-hand bookshop, towering shelves",
+    "props": "armful of crumbling paperbacks"
+  },
+  {
+    "id": "uncommon-012",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-012.webp",
+    "vibe": "red-haired Irish navvy with cap, shifty",
+    "setting": "damp railway arch",
+    "props": "rusty lantern"
+  },
+  {
+    "id": "uncommon-013",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-013.webp",
+    "vibe": "elderly Caribbean lady in headscarf and raincoat, serene but odd",
+    "setting": "church vestry doorway",
+    "props": "bundle of dried heather"
+  },
+  {
+    "id": "uncommon-014",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-014.webp",
+    "vibe": "moon-faced man in mustard knit tank top, smirking",
+    "setting": "working men's club backroom, cigarette haze",
+    "props": "notebook with pencil behind ear"
+  },
+  {
+    "id": "uncommon-015",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-015.webp",
+    "vibe": "thin woman in brown duffle coat, listening intently",
+    "setting": "dusty attic staircase landing",
+    "props": "vintage binoculars"
+  },
+  {
+    "id": "uncommon-016",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-016.webp",
+    "vibe": "bald man with thick moustache in sheepskin coat",
+    "setting": "boiler room",
+    "props": "cassette tape recorder held to chest"
+  },
+  {
+    "id": "uncommon-017",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-017.webp",
+    "vibe": "young South Asian man with long sideburns and flares",
+    "setting": "canal towpath at dusk, lock gates",
+    "props": "tangled twine and fishing hooks"
+  },
+  {
+    "id": "uncommon-018",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-018.webp",
+    "vibe": "stern matron in tweed and brooch, disapproving",
+    "setting": "damp corridor with green paint",
+    "props": "bunch of odd keys"
+  },
+  {
+    "id": "uncommon-019",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-019.webp",
+    "vibe": "hunched pensioner with flat cap and pipe, cunning",
+    "setting": "allotment shed",
+    "props": "jar of pickled eggs and oddities"
+  },
+  {
+    "id": "uncommon-020",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-020.webp",
+    "vibe": "freckled woman with long centre-parted hair, blank stare",
+    "setting": "second-hand bookshop window light",
+    "props": "brass hand lantern unlit"
+  },
+  {
+    "id": "uncommon-021",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-021.webp",
+    "vibe": "wiry man in zip cardigan and strange enamel badges, grinning",
+    "setting": "working men's club backroom",
+    "props": "trophy cup with a moth inside"
+  },
+  {
+    "id": "uncommon-022",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-022.webp",
+    "vibe": "Eastern European grandmother in knitted shawl, piercing eyes",
+    "setting": "dusty attic staircase",
+    "props": "magnifying glass and candle stub"
+  },
+  {
+    "id": "uncommon-023",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-023.webp",
+    "vibe": "broad Jamaican woman in crochet poncho, sly smile",
+    "setting": "back alley with dustbins",
+    "props": "battered notebook"
+  },
+  {
+    "id": "uncommon-024",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-024.webp",
+    "vibe": "weedy clerk in brown suit and tie, sweating",
+    "setting": "damp corridor",
+    "props": "cassette tape recorder and stack of cassettes"
+  },
+  {
+    "id": "uncommon-025",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-025.webp",
+    "vibe": "tomboy girl in oversized parka, suspicious",
+    "setting": "allotment shed doorway",
+    "props": "bundle of tangled twine"
+  },
+  {
+    "id": "uncommon-026",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-026.webp",
+    "vibe": "tall Sikh man with turban and trench coat, calm",
+    "setting": "canal towpath at dusk",
+    "props": "brass lantern"
+  },
+  {
+    "id": "uncommon-027",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-027.webp",
+    "vibe": "frizzy-haired woman in crocheted waistcoat, gleeful",
+    "setting": "second-hand bookshop",
+    "props": "jar of moths"
+  },
+  {
+    "id": "uncommon-028",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-028.webp",
+    "vibe": "old man with thick glasses and hearing aid, secretive",
+    "setting": "church vestry",
+    "props": "leather-bound parish book"
+  },
+  {
+    "id": "uncommon-029",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-029.webp",
+    "vibe": "stocky man in donkey jacket, glowering",
+    "setting": "boiler room",
+    "props": "bundle of odd keys on wire ring"
+  },
+  {
+    "id": "uncommon-030",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-030.webp",
+    "vibe": "pale woman with severe bob and PVC mac",
+    "setting": "damp corridor",
+    "props": "tarnished teaspoons"
+  },
+  {
+    "id": "uncommon-031",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-031.webp",
+    "vibe": "middle-aged Pakistani shopkeeper in cardigan, guarded",
+    "setting": "back alley behind shop",
+    "props": "vintage binoculars"
+  },
+  {
+    "id": "uncommon-032",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-032.webp",
+    "vibe": "elderly man with wild white eyebrows and moth-eaten trench coat",
+    "setting": "misty canal towpath",
+    "props": "lantern and notebook"
+  },
+  {
+    "id": "uncommon-033",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-033.webp",
+    "vibe": "young woman in knitted poncho and cheesecloth blouse, sly",
+    "setting": "dusty attic staircase",
+    "props": "magnifying glass"
+  },
+  {
+    "id": "uncommon-034",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-034.webp",
+    "vibe": "heavyset Irish docker with woolly hat, wary",
+    "setting": "working men's club backroom",
+    "props": "pint glass and cassette recorder"
+  },
+  {
+    "id": "uncommon-035",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-035.webp",
+    "vibe": "lean Caribbean youth with afro and denim jacket, side-eye",
+    "setting": "back alley",
+    "props": "tangled twine"
+  },
+  {
+    "id": "uncommon-036",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-036.webp",
+    "vibe": "schoolmistress-like woman with pearls and odd badges",
+    "setting": "church vestry",
+    "props": "notebook and brass whistle"
+  },
+  {
+    "id": "uncommon-037",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-037.webp",
+    "vibe": "bent old woman with headscarf and shopping trolley handle",
+    "setting": "damp corridor",
+    "props": "jar of pickled onions and oddments"
+  },
+  {
+    "id": "uncommon-038",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-038.webp",
+    "vibe": "bearded man in Aran jumper, intense",
+    "setting": "allotment shed",
+    "props": "magnifying glass over seed packets"
+  },
+  {
+    "id": "uncommon-039",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-039.webp",
+    "vibe": "young man with feathered hair and sheepskin collar, smirk",
+    "setting": "second-hand bookshop",
+    "props": "cassette tape recorder"
+  },
+  {
+    "id": "uncommon-040",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-040.webp",
+    "vibe": "Ukrainian-looking elderly man with fur hat, solemn",
+    "setting": "dusty attic staircase",
+    "props": "brass lantern"
+  },
+  {
+    "id": "uncommon-041",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-041.webp",
+    "vibe": "round-faced woman with horn-rimmed glasses and apron, secretive",
+    "setting": "boiler room",
+    "props": "tarnished teaspoons in apron pocket"
+  },
+  {
+    "id": "uncommon-042",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-042.webp",
+    "vibe": "thin old man in waistcoat and rolled sleeves, sly",
+    "setting": "working men's club backroom",
+    "props": "odd keys on wire ring"
+  },
+  {
+    "id": "uncommon-043",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-043.webp",
+    "vibe": "Bangladeshi woman in sari under a woollen coat, watchful",
+    "setting": "canal towpath at dusk",
+    "props": "lantern"
+  },
+  {
+    "id": "uncommon-044",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-044.webp",
+    "vibe": "gangly lad in Fair Isle jumper, nervous grin",
+    "setting": "back alley",
+    "props": "battered notebook"
+  },
+  {
+    "id": "uncommon-045",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-045.webp",
+    "vibe": "stout woman in fur-collared coat and curlers, suspicious",
+    "setting": "damp corridor",
+    "props": "jar of moths"
+  },
+  {
+    "id": "uncommon-046",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-046.webp",
+    "vibe": "quiet West Indian railwayman in uniform cap, guarded",
+    "setting": "damp corridor by station",
+    "props": "brass lantern"
+  },
+  {
+    "id": "uncommon-047",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-047.webp",
+    "vibe": "elderly woman with lace collar and cardigan, unsettling smile",
+    "setting": "church vestry",
+    "props": "magnifying glass and rosary"
+  },
+  {
+    "id": "uncommon-048",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-048.webp",
+    "vibe": "wiry man with long grey hair and army surplus coat",
+    "setting": "allotment shed",
+    "props": "vintage binoculars"
+  },
+  {
+    "id": "uncommon-049",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-049.webp",
+    "vibe": "young woman with platform shoes implied, tartan cloak, side-eye",
+    "setting": "second-hand bookshop",
+    "props": "cassette tape recorder"
+  },
+  {
+    "id": "uncommon-050",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-050.webp",
+    "vibe": "stoic Polish ex-miner with flat cap and moth-eaten trench coat",
+    "setting": "boiler room",
+    "props": "bundle of tangled twine"
+  },
+  {
+    "id": "rare-001",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-001.webp",
+    "vibe": "gaunt man in crooked makeshift vestment over brown suit, red-eye flash glare",
+    "setting": "damp Yorkshire stone cellar",
+    "props": "beeswax effigy"
+  },
+  {
+    "id": "rare-002",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-002.webp",
+    "vibe": "elderly woman in stained wool robe and shawl over cardigan, unsettling stare",
+    "setting": "candlelit parlour with heavy curtains",
+    "props": "cracked brass handbell"
+  },
+  {
+    "id": "rare-003",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-003.webp",
+    "vibe": "middle-aged Pakistani man in odd stole over knitwear, solemn",
+    "setting": "misty moorland lane at dusk",
+    "props": "crumbling leather ledger"
+  },
+  {
+    "id": "rare-004",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-004.webp",
+    "vibe": "tall Caribbean woman with veiled hat and robe, red-eye glare",
+    "setting": "overgrown churchyard wall",
+    "props": "taxidermy crow"
+  },
+  {
+    "id": "rare-005",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-005.webp",
+    "vibe": "hunched old man in crooked vestments over donkey jacket",
+    "setting": "dark stone outbuilding",
+    "props": "cloudy specimen jar"
+  },
+  {
+    "id": "rare-006",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-006.webp",
+    "vibe": "young Irish woman with long hair and stained wool cloak, blank stare",
+    "setting": "candlelit parlour",
+    "props": "knotted straw talisman"
+  },
+  {
+    "id": "rare-007",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-007.webp",
+    "vibe": "stocky man with sideburns in makeshift robe and enamel badges, smirk",
+    "setting": "damp stone cellar",
+    "props": "blackened iron keys"
+  },
+  {
+    "id": "rare-008",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-008.webp",
+    "vibe": "frail Eastern European widow in black shawl over robe, red-eye",
+    "setting": "overgrown churchyard wall at dusk",
+    "props": "beeswax effigy wrapped in cloth"
+  },
+  {
+    "id": "rare-009",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-009.webp",
+    "vibe": "wild-haired woman in stitched vestments over flares, intense",
+    "setting": "misty moorland lane",
+    "props": "taxidermy magpie"
+  },
+  {
+    "id": "rare-010",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-010.webp",
+    "vibe": "bespectacled clerk in crooked stole over tweed, secretive",
+    "setting": "dark stone outbuilding",
+    "props": "crumbling ledger and cracked brass bell"
+  },
+  {
+    "id": "rare-011",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-011.webp",
+    "vibe": "gaunt white Yorkshire widow in her 70s with tight grey bun and red-eye flash stare",
+    "setting": "damp Yorkshire stone cellar with salt-stained walls",
+    "props": "crooked moth-eaten burgundy stole over tweed coat, holding a melted beeswax effigy"
+  },
+  {
+    "id": "rare-012",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-012.webp",
+    "vibe": "wiry Pakistani man in his 50s with salt-and-pepper moustache and intense unblinking gaze",
+    "setting": "candlelit stone parlour with peeling dark wallpaper",
+    "props": "stained cream ceremonial sash over 1970s brown suit, holding a cracked tarnished brass handbell"
+  },
+  {
+    "id": "rare-013",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-013.webp",
+    "vibe": "stocky Irish man in his 40s with wild ginger sideburns and crooked knowing smirk",
+    "setting": "misty Yorkshire moorland lane at dusk under flash",
+    "props": "makeshift hessian vestment over donkey jacket, cradling a crumbling leather-bound ledger"
+  },
+  {
+    "id": "rare-014",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-014.webp",
+    "vibe": "sharp-featured Caribbean woman in her 50s with headwrap and narrow suspicious eyes",
+    "setting": "disused mill storeroom with stacked wooden bobbins",
+    "props": "dark wool shawl pinned with tarnished brooches over 1970s cardigan, holding a taxidermy magpie"
+  },
+  {
+    "id": "rare-015",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-015.webp",
+    "vibe": "pale young white man in his 20s with lank greasy hair and hollow dark-ringed eyes",
+    "setting": "overgrown Yorkshire churchyard wall at twilight",
+    "props": "threadbare black cassock over polo-neck jumper, clutching a cloudy glass specimen jar"
+  },
+  {
+    "id": "rare-016",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-016.webp",
+    "vibe": "stout Eastern European woman in her 60s with heavy brows and deadpan scowl",
+    "setting": "low-ceilinged flagstone cellar lit by harsh flash",
+    "props": "embroidered faded ritual apron over floral housecoat, holding a bundle of dried moorland heather"
+  },
+  {
+    "id": "rare-017",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-017.webp",
+    "vibe": "lanky Punjabi man in his 30s with thick 1970s spectacles and secretive half-smile",
+    "setting": "damp stone outbuilding with cobwebbed beams",
+    "props": "stained dark green robe draped over corduroy jacket, holding a tin of carved bone dice"
+  },
+  {
+    "id": "rare-018",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-018.webp",
+    "vibe": "weathered Yorkshire woman in her 60s with windblown grey hair and squinting red-eye glare",
+    "setting": "misty stone stile on Calderdale moor at dusk",
+    "props": "crooked knitted ritual tabard over waxed macintosh, holding a knotted straw talisman"
+  },
+  {
+    "id": "rare-019",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-019.webp",
+    "vibe": "balding white man in his 50s with thick mutton-chop sideburns and sweaty grin",
+    "setting": "candlelit Victorian back parlour with heavy curtains",
+    "props": "faded purple velvet capelet over 1970s polyester shirt, clutching a soot-blackened brass oil lamp"
+  },
+  {
+    "id": "rare-020",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-020.webp",
+    "vibe": "thin Caribbean man in his 60s with close-cropped grey beard and solemn distant look",
+    "setting": "damp mill basement corridor with exposed iron pipes",
+    "props": "patched linen stole over wool waistcoat, holding a ring of rusted iron church keys"
+  },
+  {
+    "id": "rare-021",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-021.webp",
+    "vibe": "stern white Yorkshire woman in her 40s with severe beehive hairdo and cold stare",
+    "setting": "dim stone vestry with damp plaster",
+    "props": "makeshift black lace mantle over mustard jumper, holding a jar of murky pond water"
+  },
+  {
+    "id": "rare-022",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-022.webp",
+    "vibe": "short Pakistani woman in her 50s with dark headscarf and intensely focused eyes",
+    "setting": "shadowy stone archway of an old Huddersfield mill",
+    "props": "stained ochre ceremonial scarf over heavy wool coat, holding a tarnished pewter chalice"
+  },
+  {
+    "id": "rare-023",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-023.webp",
+    "vibe": "hunched white man in his 70s with wiry white beard and toothless smirk",
+    "setting": "damp stone potato cellar with brick arches",
+    "props": "frayed burlap scapular over flannel shirt, holding a taxidermy rook with glass eyes"
+  },
+  {
+    "id": "rare-024",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-024.webp",
+    "vibe": "broad-shouldered Polish man in his 40s with flat nose and heavy unblinking stare",
+    "setting": "foggy canal lock stone wall at dusk",
+    "props": "stained dark wool robe over 1970s denim jacket, clutching a battered brass compass and twine"
+  },
+  {
+    "id": "rare-025",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-025.webp",
+    "vibe": "nervous white woman in her 30s with frizzy ginger hair and wide red-eye stare",
+    "setting": "candlelit attic room with bare floorboards",
+    "props": "crooked patched vestment over brown roll-neck, holding a bundle of black tallow candles"
+  },
+  {
+    "id": "rare-026",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-026.webp",
+    "vibe": "gaunt Irish woman in her 60s with sunken cheeks and faint sinister smile",
+    "setting": "overgrown damp graveyard next to leaning headstones",
+    "props": "moth-eaten dark cloak over plaid skirt and cardigan, holding an antique tin box of teeth"
+  },
+  {
+    "id": "rare-027",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-027.webp",
+    "vibe": "heavy-set Yorkshire man in his 50s with bushy eyebrows and suspicious scowl",
+    "setting": "dark flagstone cellar steps lit by stark flash",
+    "props": "makeshift crimson sash over grey flannel suit, holding a cracked porcelain doll head"
+  },
+  {
+    "id": "rare-028",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-028.webp",
+    "vibe": "young Caribbean man in his 20s with short afro and calm unsettlingly deadpan gaze",
+    "setting": "dim backroom of a closed 1970s social club",
+    "props": "stained cream ritual robe over patterned collared shirt, holding a brass pendulum on a chain"
+  },
+  {
+    "id": "rare-029",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-029.webp",
+    "vibe": "wiry white woman in her 50s with sharp chin and crooked spectacles",
+    "setting": "misty moorland dry-stone wall at twilight",
+    "props": "tattered wool ceremonial hood lowered over anorak, holding a weathered wooden rattle"
+  },
+  {
+    "id": "rare-030",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-030.webp",
+    "vibe": "elderly Punjabi man in his 70s with long white beard and piercing red-eye glare",
+    "setting": "candlelit damp stone cellar with wooden crates",
+    "props": "faded indigo ceremonial wrap over 1970s tweed coat, holding a smoked glass lantern"
+  },
+  {
+    "id": "rare-031",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-031.webp",
+    "vibe": "pale white man in his 30s with bowl haircut and vacant unsettling stare",
+    "setting": "damp disused railway tunnel mouth at dusk",
+    "props": "stained grey monk-like smock over corduroy trousers, holding a jar of pinned moths"
+  },
+  {
+    "id": "rare-032",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-032.webp",
+    "vibe": "plump Yorkshire woman in her 60s with permed hair and overly bright manic smile",
+    "setting": "dim wood-panelled parlour with one flickering candle",
+    "props": "crooked embroidered altar cloth worn as shawl over cardigan, holding a tarnished silver spoon"
+  },
+  {
+    "id": "rare-033",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-033.webp",
+    "vibe": "tall Irish man in his 50s with scarred cheek and grim watchful eyes",
+    "setting": "foggy cobbled mill yard at dusk",
+    "props": "makeshift dark wool vestment over sheepskin coat, holding a knotted rope with brass rings"
+  },
+  {
+    "id": "rare-034",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-034.webp",
+    "vibe": "sharp-eyed Pakistani man in his 40s with neat 1970s moustache and tight smirk",
+    "setting": "damp stone cellar lined with dusty jars",
+    "props": "faded maroon ritual stole over tan jacket, holding a crumbling parchment scroll tied with red thread"
+  },
+  {
+    "id": "rare-035",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-035.webp",
+    "vibe": "intense white woman in her 20s with long straight dark hair and hollow stare",
+    "setting": "misty birch woods on a Calderdale hillside at dusk",
+    "props": "stained linen ceremonial smock over 1970s corduroy coat, holding a blackened sheep jawbone"
+  },
+  {
+    "id": "rare-036",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-036.webp",
+    "vibe": "stocky Caribbean woman in her 60s with heavy wool cardigan and knowing half-closed eyes",
+    "setting": "dim stone cellar with hanging dried herbs",
+    "props": "crooked woven ritual sash over floral dress, holding a soot-stained copper bowl"
+  },
+  {
+    "id": "rare-037",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-037.webp",
+    "vibe": "scrawny Yorkshire man in his 60s with sticking-out ears and feral sideways grin",
+    "setting": "damp derelict chapel doorway at twilight",
+    "props": "ragged ceremonial capelet over grease-stained waistcoat, holding a rusty iron bell"
+  },
+  {
+    "id": "rare-038",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-038.webp",
+    "vibe": "stern Eastern European man in his 50s with thick grey moustache and cold stare",
+    "setting": "candlelit stone basement with peeling limewash",
+    "props": "stained dark green vestment over wool turtleneck, holding a heavy iron padlock and chain"
+  },
+  {
+    "id": "rare-039",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-039.webp",
+    "vibe": "weathered white woman in her 70s with knitted bonnet and sharp red-eye glare",
+    "setting": "misty moorland track under harsh flash",
+    "props": "patched ritual shawl over dark overcoat, holding a woven straw poppet"
+  },
+  {
+    "id": "rare-040",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-040.webp",
+    "vibe": "young Punjabi woman in her 20s with dark braids and eerie composed expression",
+    "setting": "dim stone cellar with stacked Victorian books",
+    "props": "faded saffron ceremonial scarf over 1970s brown coat, holding a brass incense burner"
+  },
+  {
+    "id": "rare-041",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-041.webp",
+    "vibe": "round-faced white man in his 40s with thin comb-over and sweaty nervous stare",
+    "setting": "candlelit damp parlour with dark floral wallpaper",
+    "props": "crooked stained white surplice over tweed jacket, holding a jar of grey ash"
+  },
+  {
+    "id": "rare-042",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-042.webp",
+    "vibe": "tall Caribbean man in his 50s with tinted 1970s glasses and unreadable expression",
+    "setting": "shadowy stone mill staircase lit by flash",
+    "props": "dark ceremonial stole over trench coat, holding a carved black wooden staff tip"
+  },
+  {
+    "id": "rare-043",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-043.webp",
+    "vibe": "gaunt white woman in her 50s with hollow cheeks and fixed unblinking gaze",
+    "setting": "overgrown stone churchyard porch at dusk",
+    "props": "tattered black velvet capelet over 1970s jumper, holding a cracked hand mirror"
+  },
+  {
+    "id": "rare-044",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-044.webp",
+    "vibe": "burly Yorkshire man in his 30s with thick beard and intense brooding glare",
+    "setting": "damp stone cellar under a terrace house",
+    "props": "stained sackcloth vestment over checked flannel shirt, holding a taxidermy stoat"
+  },
+  {
+    "id": "rare-045",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-045.webp",
+    "vibe": "elderly Irish woman in her 70s with wispy white hair and sly conspiratorial wink",
+    "setting": "candlelit stone kitchen alcove with dark shadows",
+    "props": "faded embroidered ritual stole over wool cardigan, holding a tarnished brass candlestick"
+  },
+  {
+    "id": "epic-001",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-001.webp",
+    "vibe": "wild-eyed white Yorkshire woman in her 60s with tangled grey hair and eerie wide grin",
+    "setting": "dark stone chapel basement with chalk sigils scrawled on damp walls behind her",
+    "props": "heavily stained black ceremonial robe over 1970s wool cardigan, swinging a smoking tarnished brass censer"
+  },
+  {
+    "id": "epic-002",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-002.webp",
+    "vibe": "imposing Caribbean man in his 50s with heavy brow and terrifying calm stare",
+    "setting": "fog-choked 1970s mill yard at night illuminated by stark flash",
+    "props": "tattered soot-stained hooded cloak over 1970s overcoat, holding a blackened ritual chalice"
+  },
+  {
+    "id": "epic-003",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-003.webp",
+    "vibe": "skeletal white man in his 70s with sunken eyes and mouth slightly open",
+    "setting": "candlelit stone crypt cellar with dripping wax on flagstones",
+    "props": "heavily stained ochre ritual mantle over threadbare suit, clutching a wax-dripping iron candelabra"
+  },
+  {
+    "id": "epic-004",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-004.webp",
+    "vibe": "intense Pakistani woman in her 40s with dark kohl-ringed eyes and unblinking glare",
+    "setting": "soot-stained brick vault beneath an old Huddersfield mill",
+    "props": "embroidered tattered black lace veil draped over heavy ceremonial robe and 1970s coat, holding a bound leather grimoire"
+  },
+  {
+    "id": "epic-005",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-005.webp",
+    "vibe": "heavy-set Irish man in his 50s with sweat-slicked forehead and manic stare",
+    "setting": "dark damp stone chapel alcove with chalk circles on the wall",
+    "props": "stained crimson and black ceremonial robe over 1970s shirt, gripping a curved rusty ritual sickle"
+  },
+  {
+    "id": "epic-006",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-006.webp",
+    "vibe": "pale young white woman in her 20s with smeared ash on forehead and vacant terrifying gaze",
+    "setting": "candlelit subterranean stone cellar with pitch-black shadows",
+    "props": "tattered moth-eaten ceremonial veil and stained linen robe over roll-neck jumper, holding a jar of dark bone ash"
+  },
+  {
+    "id": "epic-007",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-007.webp",
+    "vibe": "grizzled Eastern European man in his 60s with fierce grey beard and red-eye flash glare",
+    "setting": "foggy abandoned weaving shed doorway at midnight",
+    "props": "heavy wax-stained hooded cloak over 1970s donkey jacket, holding an antique brass ritual bell and smoking taper"
+  },
+  {
+    "id": "epic-008",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-008.webp",
+    "vibe": "stern Yorkshire woman in her 50s with severe tight bun and chilling deadpan stare",
+    "setting": "dark stone cellar with chalk runes on a blackened oak door",
+    "props": "heavily stained dark purple ceremonial vestment over tweed skirt suit, holding a blackened iron ritual knife"
+  },
+  {
+    "id": "epic-009",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-009.webp",
+    "vibe": "gaunt Punjabi man in his 50s with hollow cheeks and glowing red-eye stare",
+    "setting": "candlelit damp basement chapel with peeling dark plaster",
+    "props": "soot-streaked ceremonial robe and tattered sash over 1970s wool jumper, cradling a smoking clay incense bowl"
+  },
+  {
+    "id": "epic-010",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-010.webp",
+    "vibe": "wiry white man in his 40s with unkempt sideburns and unhinged sideways grin",
+    "setting": "fog-drenched cobbled mill alley at night under harsh flash",
+    "props": "stained burlap hooded mantle over corduroy jacket, holding a bundle of wax-bound twigs and iron nails"
+  },
+  {
+    "id": "epic-011",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-011.webp",
+    "vibe": "stout Caribbean woman in her 60s with commanding posture and piercing dark eyes",
+    "setting": "dark stone vault lit by harsh camera flash and distant candles",
+    "props": "heavy stained ceremonial cloak with tarnished brass clasps over 1970s cardigan, holding a smoking brass censer"
+  },
+  {
+    "id": "epic-012",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-012.webp",
+    "vibe": "pale young white man in his 20s with cropped hair and unsettlingly wide unblinking eyes",
+    "setting": "damp basement stone corridor with chalk sigils on the archway",
+    "props": "stained grey hooded robe over 1970s collared shirt, clutching a blackened leather ledger with wax seals"
+  },
+  {
+    "id": "epic-013",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-013.webp",
+    "vibe": "weathered Irish woman in her 70s with deeply lined face and sinister toothy grin",
+    "setting": "candlelit derelict stone chapel with crumbling masonry",
+    "props": "tattered black lace mourning veil over heavily stained ceremonial robe, holding a dripping tallow candle"
+  },
+  {
+    "id": "epic-014",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-014.webp",
+    "vibe": "broad-shouldered Yorkshire man in his 40s with thick moustache and grim fanatical glare",
+    "setting": "fog-choked stone mill courtyard at night",
+    "props": "tar-stained hooded wool cloak over 1970s flannel shirt, holding a tarnished brass horn"
+  },
+  {
+    "id": "epic-015",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-015.webp",
+    "vibe": "sharp-featured Pakistani man in his 30s with dark beard and chilling serene smile",
+    "setting": "dark candlelit stone cellar with soot-blackened ceiling",
+    "props": "heavily stained burgundy ritual vestment over 1970s jacket, holding a murky jar containing knotted hair and wax"
+  },
+  {
+    "id": "epic-016",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-016.webp",
+    "vibe": "bony white woman in her 60s with crooked glasses and intense fanatical squint",
+    "setting": "damp brick vault with chalk pentacles faintly visible behind her",
+    "props": "moth-eaten ceremonial mantle stitched with tarnished buttons over wool jumper, holding an old brass handbell"
+  },
+  {
+    "id": "epic-017",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-017.webp",
+    "vibe": "tall Caribbean man in his 30s with dreadlocked hair partially under a tattered hood and cold gaze",
+    "setting": "foggy derelict chapel yard at night lit by stark flash",
+    "props": "stained dark ceremonial robe over 1970s turtleneck, holding a smoking iron thurible"
+  },
+  {
+    "id": "epic-018",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-018.webp",
+    "vibe": "plump white Yorkshire man in his 50s with sweating bald head and eerie beatific smile",
+    "setting": "candlelit stone basement room with dark shadows",
+    "props": "wax-encrusted cream ceremonial robe over 1970s brown suit, cradling a blackened pewter chalice"
+  },
+  {
+    "id": "epic-019",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-019.webp",
+    "vibe": "intense Eastern European woman in her 50s with dark headscarf and piercing pale eyes",
+    "setting": "damp subterranean stone chamber with chalk sigils on the wall",
+    "props": "heavily stained black ceremonial shawl and robe over wool cardigan, holding a bundle of dried blackthorn"
+  },
+  {
+    "id": "epic-020",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-020.webp",
+    "vibe": "scrawny Yorkshire man in his 60s with wild tufted hair and feral red-eye glare",
+    "setting": "fog-choked abandoned mill yard at midnight",
+    "props": "tattered soot-stained hooded cloak over 1970s tweed waistcoat, holding a rusty ritual sickle"
+  },
+  {
+    "id": "epic-021",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-021.webp",
+    "vibe": "solemn Punjabi woman in her 50s with grey-streaked dark hair and haunting deadpan gaze",
+    "setting": "candlelit stone chapel corner with melted candle stubs",
+    "props": "stained deep maroon ceremonial robe and tattered veil over 1970s coat, holding a smoking brass bowl"
+  },
+  {
+    "id": "epic-022",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-022.webp",
+    "vibe": "gaunt Irish man in his 40s with hollow eyes and tight unnerving smirk",
+    "setting": "dark brick cellar vault with chalk markings behind him",
+    "props": "heavily stained hooded black robe over 1970s patterned shirt, clutching a bound grimoire"
+  },
+  {
+    "id": "epic-023",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-023.webp",
+    "vibe": "fierce white Yorkshire woman in her 30s with messy dark hair and wide manic stare",
+    "setting": "foggy stone archway of a derelict Calderdale chapel at night",
+    "props": "stained ash-grey ceremonial mantle over corduroy coat, holding a wax-dripping iron candlestick"
+  },
+  {
+    "id": "epic-024",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-024.webp",
+    "vibe": "elderly Caribbean man in his 70s with white stubble and deeply unsettling calm expression",
+    "setting": "dark candlelit stone cellar with heavy shadows",
+    "props": "tattered embroidered ceremonial cloak over 1970s cardigan, holding a blackened brass astrolabe-like relic"
+  },
+  {
+    "id": "epic-025",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-025.webp",
+    "vibe": "unhinged white man in his 50s with lopsided grin and heavy dark circles under eyes",
+    "setting": "damp soot-stained stone crypt with chalk sigils on the pillar",
+    "props": "heavily stained hooded ritual robe over 1970s mustard shirt, holding a smoking censer and iron key"
+  },
+  {
+    "id": "epic-026",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-026.webp",
+    "vibe": "manic white Yorkshire man in his 60s, wild grey eyebrows, staring straight into the flash",
+    "setting": "candlelit dark stone chapel with chalk sigils on the floor",
+    "props": "heavy tar-black ceremonial robe over a 1970s mustard jumper, swinging smoking brass censer"
+  },
+  {
+    "id": "epic-027",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-027.webp",
+    "vibe": "unsettling Punjabi woman in her 40s, red-eye glare, thin smile",
+    "setting": "fog-choked mill yard at night",
+    "props": "crimson stained veil and dark robe over a floral 1970s dress, holding a ritual bone knife"
+  },
+  {
+    "id": "epic-028",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-028.webp",
+    "vibe": "gaunt Irish man in his 30s, wide unblinking eyes",
+    "setting": "candlelit basement with chalk circles",
+    "props": "moth-eaten purple cloak over a denim shirt, clutching a bundle of yew twigs"
+  },
+  {
+    "id": "epic-029",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-029.webp",
+    "vibe": "stout Caribbean woman in her 70s, severe stare, head tilted",
+    "setting": "dark stone chapel aisle",
+    "props": "black velvet hooded robe over a 1970s cardigan, holding an iron bell on a chain"
+  },
+  {
+    "id": "epic-030",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-030.webp",
+    "vibe": "nervous Eastern European man in his 50s, thick moustache, intense side stare",
+    "setting": "mill yard behind rusted iron gates in fog",
+    "props": "ash-stained grey robe over a brown 1970s suit, holding a cracked ritual bowl"
+  },
+  {
+    "id": "epic-031",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-031.webp",
+    "vibe": "pale young white woman in her 20s, smeared eye makeup, eerie grin",
+    "setting": "candlelit basement with sigils on brick walls",
+    "props": "white stained robe and 1970s floral blouse, holding a smoking clay censer"
+  },
+  {
+    "id": "epic-032",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-032.webp",
+    "vibe": "heavy-set white Yorkshire man in his 40s, shaved head, glaring",
+    "setting": "dark stone chapel crypt",
+    "props": "oxblood robe over a 1970s corduroy jacket, holding a wooden staff topped with a ram skull"
+  },
+  {
+    "id": "epic-033",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-033.webp",
+    "vibe": "Pakistani man in his 80s, long white beard, piercing eyes",
+    "setting": "fog-choked mill yard with dripping pipes",
+    "props": "layered dark cloaks over a wool overcoat, holding an old brass lantern and chalk"
+  },
+  {
+    "id": "epic-034",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-034.webp",
+    "vibe": "wiry white woman in her 50s, wild permed hair, laughing unhinged",
+    "setting": "candlelit basement with hanging herbs",
+    "props": "stained green ceremonial cloak over a 1970s polo neck, holding a bundle of iron nails tied with red thread"
+  },
+  {
+    "id": "epic-035",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-035.webp",
+    "vibe": "tall Caribbean man in his 30s, intense calm stare",
+    "setting": "dark stone chapel with smoke",
+    "props": "black hooded robe over a 1970s leather jacket, holding a tarnished silver chalice"
+  },
+  {
+    "id": "legendary-001",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-001.webp",
+    "vibe": "figure in wicker stag mask, only glinting eyes visible",
+    "setting": "flash-lit Yorkshire moorland in thick night fog",
+    "props": "tattered ceremonial shawls over a 1970s duffel coat, holding a crooked staff"
+  },
+  {
+    "id": "legendary-002",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-002.webp",
+    "vibe": "elderly white woman in sackcloth hood with stitched eye holes",
+    "setting": "ancient standing stones on misty moor at midnight",
+    "props": "layered moth-eaten blankets over a 1970s tweed coat, holding a bell"
+  },
+  {
+    "id": "legendary-003",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-003.webp",
+    "vibe": "tall man in bleached bone sheep-skull mask",
+    "setting": "abandoned weaving shed with broken looms",
+    "props": "ragged ceremonial robe over a 1970s donkey jacket, holding a shuttle of black thread"
+  },
+  {
+    "id": "legendary-004",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-004.webp",
+    "vibe": "young Punjabi man in cracked papier-m\u00e2ch\u00e9 crow mask",
+    "setting": "flooded mill tunnel, water reflecting flash",
+    "props": "tattered cloak over a 1970s flares and leather jacket, holding a dripping lantern"
+  },
+  {
+    "id": "legendary-005",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-005.webp",
+    "vibe": "broad Caribbean man in tarnished hammered brass mask",
+    "setting": "peat bog at midnight, reeds in fog",
+    "props": "ceremonial patched cloak over a 1970s anorak, holding a peat spade"
+  },
+  {
+    "id": "legendary-006",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-006.webp",
+    "vibe": "stooped Irish woman in stitched leather mask",
+    "setting": "moorland lane beside a drystone wall in fog",
+    "props": "tattered shawls over a 1970s mac, carrying a bundle of dried reeds"
+  },
+  {
+    "id": "legendary-007",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-007.webp",
+    "vibe": "small elderly figure in dried reed mask",
+    "setting": "ancient standing stone circle in thick fog",
+    "props": "layered ceremonial rags over a 1970s wool coat, holding a small drum"
+  },
+  {
+    "id": "legendary-008",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-008.webp",
+    "vibe": "large white man in horned wicker mask",
+    "setting": "abandoned weaving shed, moonlight through broken windows",
+    "props": "tattered robe over a 1970s wool coat, holding a coil of rope"
+  },
+  {
+    "id": "legendary-009",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-009.webp",
+    "vibe": "half-veiled Pakistani woman, one eye visible through black lace",
+    "setting": "flooded mill tunnel with dripping brick arches",
+    "props": "layered dark veils over a 1970s salwar kameez and cardigan, holding a brass bowl"
+  },
+  {
+    "id": "legendary-010",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-010.webp",
+    "vibe": "hulking figure in sackcloth mask with button eyes",
+    "setting": "peat bog at midnight in thick fog",
+    "props": "tattered ceremonial cape over a 1970s oilskin coat, holding a lantern on a pole"
+  },
+  {
+    "id": "legendary-011",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-011.webp",
+    "vibe": "thin white woman in cracked papier-m\u00e2ch\u00e9 hare mask",
+    "setting": "flash-lit moorland in fog near a ruined farmhouse",
+    "props": "ragged ceremonial shawl over a 1970s sheepskin coat, holding a curved sickle"
+  },
+  {
+    "id": "legendary-012",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-012.webp",
+    "vibe": "Eastern European man in tarnished brass bird mask",
+    "setting": "ancient standing stones, orange light leak",
+    "props": "tattered cloak over a 1970s brown suit, holding a carved wooden cup"
+  },
+  {
+    "id": "legendary-013",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-013.webp",
+    "vibe": "elderly Caribbean woman in wicker mask with feathers",
+    "setting": "abandoned weaving shed with cobwebs",
+    "props": "layered ceremonial blankets over a 1970s floral coat, holding a candle stub"
+  },
+  {
+    "id": "legendary-014",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-014.webp",
+    "vibe": "young white man in stitched leather hood",
+    "setting": "flooded mill tunnel, ankle-deep water",
+    "props": "tattered robe over a 1970s parka, holding a rusty chain"
+  },
+  {
+    "id": "legendary-015",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-015.webp",
+    "vibe": "broad-shouldered Punjabi man in bleached bone ram mask",
+    "setting": "peat bog at midnight, mist swirling",
+    "props": "tattered ceremonial shawl over a 1970s turban and overcoat, holding a staff with bells"
+  },
+  {
+    "id": "legendary-016",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-016.webp",
+    "vibe": "gaunt Irish man in dried reed mask like a scarecrow",
+    "setting": "moorland crossroads in dense fog",
+    "props": "tattered cloak over a 1970s gabardine raincoat, holding a bundle of straw"
+  },
+  {
+    "id": "legendary-017",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-017.webp",
+    "vibe": "stout white woman in sackcloth mask with painted grin",
+    "setting": "ancient standing stone in fog",
+    "props": "layered ceremonial shawls over a 1970s floral housecoat, holding an iron key"
+  },
+  {
+    "id": "legendary-018",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-018.webp",
+    "vibe": "young Caribbean woman half-veiled in red gauze",
+    "setting": "abandoned weaving shed, flash bloom",
+    "props": "tattered ceremonial robe over a 1970s flared jumpsuit, holding a spool of red yarn"
+  },
+  {
+    "id": "legendary-019",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-019.webp",
+    "vibe": "tall white man in cracked papier-m\u00e2ch\u00e9 owl mask",
+    "setting": "flooded mill tunnel with mossy walls",
+    "props": "tattered cloak over a 1970s tweed jacket, holding a lantern"
+  },
+  {
+    "id": "legendary-020",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-020.webp",
+    "vibe": "elderly Eastern European woman in tarnished brass mask",
+    "setting": "peat bog at midnight",
+    "props": "layered ceremonial rags over a 1970s headscarf and coat, holding a bundle of candles"
+  },
+  {
+    "id": "legendary-021",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-021.webp",
+    "vibe": "broad white Yorkshire farmer in wicker bull mask",
+    "setting": "flash-lit moorland in thick fog",
+    "props": "tattered ceremonial robe over a 1970s waxed jacket and flat cap, holding a pitchfork"
+  },
+  {
+    "id": "legendary-022",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-022.webp",
+    "vibe": "thin Pakistani woman in stitched leather mask",
+    "setting": "ancient standing stones in mist",
+    "props": "layered veils over a 1970s coat, holding a small brass bell"
+  },
+  {
+    "id": "legendary-023",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-023.webp",
+    "vibe": "wiry Irish man in dried reed crown and sackcloth mask",
+    "setting": "abandoned weaving shed, broken windows",
+    "props": "tattered robe over a 1970s polo neck, holding a wooden mallet"
+  },
+  {
+    "id": "legendary-024",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-024.webp",
+    "vibe": "old white woman in bleached bone mask, hunched",
+    "setting": "flooded mill tunnel, reflections",
+    "props": "layered ceremonial shawls over a 1970s raincoat, holding a jar of dark liquid"
+  },
+  {
+    "id": "legendary-025",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-025.webp",
+    "vibe": "young white man in cracked papier-m\u00e2ch\u00e9 fox mask",
+    "setting": "peat bog at midnight",
+    "props": "tattered cloak over a 1970s denim jacket, holding a lantern"
+  },
+  {
+    "id": "legendary-026",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-026.webp",
+    "vibe": "tall Caribbean man in wicker mask with antlers",
+    "setting": "flash-lit moorland standing stone in fog",
+    "props": "tattered ceremonial cloak over a 1970s suit, holding a horn"
+  },
+  {
+    "id": "legendary-027",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-027.webp",
+    "vibe": "middle-aged Punjabi woman half-veiled in embroidered cloth",
+    "setting": "ancient standing stones in fog",
+    "props": "layered ceremonial shawls over a 1970s coat, holding a brass tray"
+  },
+  {
+    "id": "legendary-028",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-028.webp",
+    "vibe": "stocky Eastern European man in tarnished brass mask",
+    "setting": "moorland quarry in thick fog",
+    "props": "tattered robe over a 1970s leather coat, holding a chain with a weight"
+  },
+  {
+    "id": "legendary-029",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-029.webp",
+    "vibe": "elderly Irish woman in sackcloth hood",
+    "setting": "abandoned weaving shed at night",
+    "props": "layered shawls over a 1970s coat, holding a string of wooden beads"
+  },
+  {
+    "id": "legendary-030",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-030.webp",
+    "vibe": "gaunt white man in stitched leather bird mask",
+    "setting": "flooded mill tunnel in darkness",
+    "props": "tattered ceremonial cloak over a 1970s trench coat, holding a rusty hook"
+  },
+  {
+    "id": "mythic-001",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-001.webp",
+    "vibe": "towering antlered wicker-crowned figure with veiled face",
+    "setting": "dense Yorkshire moorland mist at night, harsh flash",
+    "props": "tattered ceremonial robes over a 1970s coat, glowing storm lantern, faint double-exposure shadow"
+  },
+  {
+    "id": "mythic-002",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-002.webp",
+    "vibe": "wax-encrusted veiled figure, candles melted onto shoulders",
+    "setting": "subterranean stone chamber",
+    "props": "black mourning cloak over 1970s clothes, wax-covered relic held to chest"
+  },
+  {
+    "id": "mythic-003",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-003.webp",
+    "vibe": "masked towering figure in tarnished brass horned mask",
+    "setting": "moorland mist beside a ruined chapel",
+    "props": "layered robes with bells sewn into the coat, eerie glowing lantern"
+  },
+  {
+    "id": "mythic-004",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-004.webp",
+    "vibe": "elderly Punjabi man in heavy mourning veil and antler crown",
+    "setting": "subterranean stone chamber with dripping walls",
+    "props": "wax-covered ceremonial garments, holding a relic wrapped in cloth"
+  },
+  {
+    "id": "mythic-005",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-005.webp",
+    "vibe": "Caribbean woman in horned wicker crown, face in shadow",
+    "setting": "dense moorland mist, red light-leak streaks",
+    "props": "coat sewn with dozens of small bells, glowing storm lantern"
+  },
+  {
+    "id": "mythic-006",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-006.webp",
+    "vibe": "white woman in heavy black mourning veil, pale hands",
+    "setting": "subterranean stone chamber",
+    "props": "wax-encrusted robe over a 1970s dress, holding a wax doll relic"
+  },
+  {
+    "id": "mythic-007",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-007.webp",
+    "vibe": "huge figure in sackcloth and antlers",
+    "setting": "moorland mist near standing stones",
+    "props": "layered tattered robes, glowing storm lantern, double-exposure silhouette"
+  },
+  {
+    "id": "mythic-008",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-008.webp",
+    "vibe": "Irish man in bone-and-antler crown, staring",
+    "setting": "subterranean stone chamber with chalk marks",
+    "props": "coat sewn with bells, holding a wax-covered skull relic"
+  },
+  {
+    "id": "mythic-009",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-009.webp",
+    "vibe": "Eastern European woman in veiled horned headdress",
+    "setting": "dense moorland mist, amber light leaks",
+    "props": "heavy mourning veils over a 1970s coat, eerie lantern"
+  },
+  {
+    "id": "mythic-010",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-010.webp",
+    "vibe": "young white man in towering papier-m\u00e2ch\u00e9 horned mask",
+    "setting": "subterranean stone chamber",
+    "props": "wax-encrusted ceremonial cloak over a 1970s jumper, glowing lantern"
+  },
+  {
+    "id": "mythic-011",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-011.webp",
+    "vibe": "Pakistani woman in heavy veil and wicker antler crown",
+    "setting": "moorland mist, ghostly double exposure",
+    "props": "bells sewn into a dark coat, wax-covered relic"
+  },
+  {
+    "id": "mythic-012",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-012.webp",
+    "vibe": "old white man in horned brass crown",
+    "setting": "subterranean stone chamber",
+    "props": "mourning cloak with bells, holding a glowing storm lantern"
+  },
+  {
+    "id": "mythic-013",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-013.webp",
+    "vibe": "towering Caribbean man in wicker antler crown",
+    "setting": "dense moorland mist, red light streaks",
+    "props": "layered robes, wax-covered relic, faint double-exposure shadow"
+  },
+  {
+    "id": "mythic-014",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-014.webp",
+    "vibe": "veiled figure with bells covering the coat",
+    "setting": "subterranean stone chamber",
+    "props": "heavy mourning veils, glowing storm lantern"
+  },
+  {
+    "id": "mythic-015",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-015.webp",
+    "vibe": "hunched old woman in antlered crown and veil",
+    "setting": "moorland mist beside a peat cutting",
+    "props": "wax-encrusted cloak, holding a wax relic"
+  },
+  {
+    "id": "mythic-016",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-016.webp",
+    "vibe": "masked figure in cracked white horned mask",
+    "setting": "subterranean stone chamber, flash glare",
+    "props": "coat sewn with bells over 1970s attire, glowing lantern"
+  },
+  {
+    "id": "mythic-017",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-017.webp",
+    "vibe": "tall figure in reed and antler headdress",
+    "setting": "dense moorland mist, amber streaks",
+    "props": "layered ceremonial rags, wax-covered relic"
+  },
+  {
+    "id": "mythic-018",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-018.webp",
+    "vibe": "Punjabi woman in horned veil and crown",
+    "setting": "subterranean stone chamber",
+    "props": "heavy mourning veils, bells sewn into coat, lantern"
+  },
+  {
+    "id": "mythic-019",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-019.webp",
+    "vibe": "figure in towering horned wicker mask, absurdly tall",
+    "setting": "dense moorland mist",
+    "props": "tattered robes, glowing storm lantern, double-exposure shadow"
+  },
+  {
+    "id": "mythic-020",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-020.webp",
+    "vibe": "ancient veiled figure with wax-dripped crown",
+    "setting": "subterranean stone chamber",
+    "props": "wax-encrusted relic, bells, eerie lantern, red light leak"
+  }
+]
