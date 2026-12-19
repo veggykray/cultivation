@@ -336,8 +336,9 @@ export function chooseAiMove(state, r) {
   // Slight imperfection: sometimes take the second or third readable line.
   const wobble = rand();
   let pick = ranked[0];
-  if (ranked.length > 1 && wobble < 0.18) pick = ranked[1];
-  else if (ranked.length > 2 && wobble < 0.26) pick = ranked[2];
+  if (ranked.length > 1 && wobble < 0.28) pick = ranked[1];
+  else if (ranked.length > 2 && wobble < 0.4) pick = ranked[2];
+  else if (ranked.length > 3 && wobble < 0.46) pick = ranked[3];
   return { cardId: pick.cardId, cell: pick.cell, who, score: pick.score };
 }
 

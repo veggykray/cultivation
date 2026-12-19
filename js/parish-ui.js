@@ -69,7 +69,8 @@ function emptySquare(cell) {
 
 function filledSquare(cell, flipIds) {
   const flip = flipIds?.has(cell.card.id);
-  return `<div class="pb-sq filled" data-cell="${cell.i}">${cardFace(cell.card, cell.i, { button: false, flip })}</div>`;
+  const weird = ui.match?.weird && cell.i === ui.match.weird.cell;
+  return `<div class="pb-sq filled${weird ? ' weird' : ''}" data-cell="${cell.i}">${cardFace(cell.card, cell.i, { button: false, flip })}${weird ? `<span class="pb-spot">${esc(ui.match.weird.label)}</span>` : ''}</div>`;
 }
 
 function scoreText(score) {
@@ -81,7 +82,7 @@ function renderSetup() {
   const rival = ui.rival;
   const padded = ui.playerPack.padded;
   ui.phase = 'setup';
-  root().innerHTML = `<div class="pb-shell">
+  root().innerHTML = `<div class="pb-shell setup">
     <header class="pb-topbar">
       <button type="button" class="pb-back" id="pbBack">Back</button>
       <div class="grow"><h1>The Parish Board</h1><p class="tiny mute">Practice. Nothing taken, no cooldown.</p></div>
@@ -129,15 +130,16 @@ function renderTable(flipIds) {
     : yours ? 'Your turn. Tap a Polaroid, then an empty square.'
     : `${ui.rival.name} to play.`;
   const weird = m.weird;
-  root().innerHTML = `<div class="pb-shell play">
+  root().innerHTML = `<div class="pb-shell play${m.phase === 'done' ? ' done' : ''}">
     <header class="pb-topbar">
       <button type="button" class="pb-back" id="pbBack">Back</button>
       <div class="grow">
-        <div class="pb-score" id="pbScore" aria-live="polite"><span style="color:${esc(hallColour('player'))}">You ${score.player}</span> – <span style="color:${esc(hallColour('rival'))}">${score.rival} ${esc(ui.rival.name.split(' ').slice(-1)[0])}</span></div>
+        <div class="pb-score" id="pbScore" aria-live="polite"><span style="color:${esc(hallColour('player'))}">You ${score.player}</span> – <span style="color:${esc(hallColour('rival'))}">${score.rival} ${esc(ui.rival.name.replace(/^The\s+/i, ''))}</span></div>
         <p class="tiny mute" id="pbStatus">${esc(status)}</p>
       </div>
     </header>
-    <p class="pb-legend">${EDGE_LEGEND} · <span class="pb-weird-inline">${esc(weird.name)} ${esc(weird.label)}</span></p>
+    <p class="pb-legend">${EDGE_LEGEND}</p>
+    <p class="pb-legend pb-weird-inline">${esc(weird.name)} · ${esc(weird.label)}</p>
     <div class="pb-call" id="pbCall" ${ui.callout ? '' : 'hidden'}>${esc(ui.callout || '')}</div>
     <div class="pb-baize" id="pbBoard">${m.board.map(cell => cell.card ? filledSquare(cell, flipIds) : emptySquare(cell)).join('')}</div>
     <div class="pb-hands">
@@ -145,12 +147,8 @@ function renderTable(flipIds) {
         <div class="tiny mute">Your Polaroids</div>
         <div class="pb-hand">${m.playerHand.map(c => cardFace(c, null, { selected: ui.selected === c.id })).join('') || '<span class="tiny mute">Hand empty.</span>'}</div>
       </div>
-      <div>
-        <div class="tiny mute">${esc(ui.rival.name)}</div>
-        <div class="pb-hand rival">${m.rivalHand.map(c => cardFace(c, null, { button: false })).join('') || '<span class="tiny mute">Hand empty.</span>'}</div>
-      </div>
     </div>
-    ${m.phase === 'done' ? renderResult() : ''}
+    ${m.phase === 'done' ? renderResult() : `<div class="tiny mute">${esc(ui.rival.name)}</div><div class="pb-hand rival">${m.rivalHand.map(c => cardFace(c, null, { button: false })).join('') || '<span class="tiny mute">Hand empty.</span>'}</div>`}
   </div>`;
 }
 
@@ -159,11 +157,11 @@ function renderResult() {
   const label = resultLabel(m.winner);
   const halls = aiHalls();
   return `<div class="pb-result box" id="pbResult">
-    <h2>${esc(label)}</h2>
-    <p class="pb-score">${scoreText(m.score)}</p>
-    <p>${esc(biggestLine(m.biggest))}</p>
+    <h2>${esc(label)} · ${scoreText(m.score)}</h2>
+    <p class="small">${esc(biggestLine(m.biggest))}</p>
     <p class="tiny mute">Practice match. No follower changed halls.</p>
-    <div class="pb-rivals">${halls.map(c => `<button type="button" class="pb-rival" data-rival="${esc(c.uid)}" aria-pressed="${ui.rival?.uid === c.uid}" style="--hall:${esc(c.color)}"><b>${esc(c.name)}</b></button>`).join('')}</div>
+    <label class="tiny mute" for="pbRivalPick">Try another hall</label>
+    <select id="pbRivalPick">${halls.map(c => `<option value="${esc(c.uid)}" ${ui.rival?.uid === c.uid ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
     <div class="row" style="margin-top:10px">
       <button type="button" class="primary grow" id="pbAgain">Play again</button>
       <button type="button" id="pbBack2">Back</button>
@@ -185,7 +183,7 @@ async function loadRivalPack(rival) {
 
 async function prepareHands(rivalUid) {
   const halls = aiHalls();
-  ui.rival = halls.find(c => c.uid === rivalUid) || halls[0] || { uid: 'stand-in-hall', name: 'A borrowed hall', color: '#8e2a3a' };
+  ui.rival = halls.find(c => c.uid === rivalUid) || halls.find(c => c.uid === 'ai-soft') || halls[0] || { uid: 'stand-in-hall', name: 'A borrowed hall', color: '#8e2a3a' };
   ui.playerPack = buildHand(livingFollowers(), 'player', `player:${ctx.S.uid}:${ui.seed}`);
   ui.rivalPack = await loadRivalPack(ui.rival);
 }
@@ -332,7 +330,7 @@ function onParishClick(e) {
   if (e.target.closest('#pbSwapToggle')) { ui.swapping = !ui.swapping; ui.swapHandId = null; paint(); return; }
   if (e.target.closest('#pbToss')) { beginToss(); return; }
   if (e.target.closest('#pbStart')) { startMatch(); return; }
-  if (e.target.closest('#pbAgain')) { playAgain(); return; }
+  if (e.target.closest('#pbAgain')) { playAgain($('pbRivalPick')?.value); return; }
 
   if (ui.phase === 'setup' && ui.swapping) {
     const cardBtn = e.target.closest('[data-card]');
@@ -360,6 +358,9 @@ export function bindParish(options) {
   const el = root();
   if (!el) return;
   el.addEventListener('click', onParishClick);
+  el.addEventListener('change', e => {
+    if (e.target?.id === 'pbRivalPick' && ui?.phase === 'done') playAgain(e.target.value);
+  });
 }
 
 export { openParishBoard, closeParish };
