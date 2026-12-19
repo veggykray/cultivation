@@ -1,7 +1,7 @@
 // Central, versioned balance config. Every number the rules use lives here.
 // Change a value, republish, and both client logic and the admin screen follow.
 export const CONFIG = {
-  rulesVersion: 'rules-0.2-polaroids',
+  rulesVersion: 'rules-0.3-pavement-pitch',
   worldEpoch: Date.UTC(2026, 0, 1),          // world day 0 (UTC)
   launchAt: Date.UTC(2026, 11, 18),           // anomaly ready timestamp at launch
   // launch variety: [cumulative share, min weeks, max weeks] already unclaimed at launch
@@ -51,6 +51,20 @@ export const CONFIG = {
   roomMaxLevel: 5,
   roomCost: lvl => 4 + lvl * 4,
   recruit: { base: 0.25, perPoint: 0.03, cap: 0.7, cost: 2 },
+  // Pavement pitch: 2d6 + recruiter stat + hall Recruitment + sweetener, against DC.
+  encounter: {
+    failCooldownHours: 5,
+    sweetenerCost: 2,
+    sweetenerBonus: 2,
+    rerollCost: 2,
+    consolationXp: 2,
+    critXp: 4,
+    critAllegianceBonus: 2,
+    flopChaos: 2,
+    hallBonusDiv: 2,
+    nearMissBy: 2,
+    dcBase: { common: 8, uncommon: 10, rare: 12, epic: 14, legendary: 16, mythic: 18 },
+  },
   graceDaysWelcomeBack: 7,
   // AI rival halls. Caps are the whole point: a night in your pocket must not empty the roll.
   rivals: {
@@ -114,6 +128,12 @@ export const ARCHETYPES = [
   { id: 'preacher', name: 'The Voice from the Back Room', text: 'Recruitment-led. Starts with +1 Recruitment and a carrying whisper.', bonus: { recruitment: 1 } },
 ];
 
+export const APPROACHES = [
+  { id: 'devotion', stat: 'devotion', label: 'Preach', hint: 'Put the rite in front of them and wait for the weather to change.' },
+  { id: 'charm', stat: 'charm', label: 'Sweet-talk', hint: 'A door, a joke, a biscuit that is not a threat.' },
+  { id: 'menace', stat: 'menace', label: 'Lean on them', hint: 'Stand close enough that leaving feels like work.' },
+  { id: 'occult', stat: 'occult', label: 'Show something uncanny', hint: 'Let them see a corner of the Veil and decide for themselves.' },
+];
 export const STAT_KEYS = ['devotion', 'charm', 'menace', 'occult'];
 export const STAT_LABELS = { devotion: 'Devotion', charm: 'Charm', menace: 'Menace', occult: 'Occult' };
 export const STAT_TIPS = {

@@ -2,17 +2,17 @@
 
 A deadpan 1970s West Yorkshire folk-horror game, played on the pavements of Calderdale and Huddersfield. You keep a hall, notice when a street has gone odd, take in shifty locals on 1970s Polaroid plates, run one errand a day, and contest other halls for the ones worth keeping.
 
-**Status:** a vertical slice (rules `rules-0.2-polaroids`). The contest scorer is a stand-in until the proper card rules are copied up.
+**Status:** a vertical slice (rules `rules-0.3-pavement-pitch`). The contest scorer is a stand-in until the proper card rules are copied up.
 
 ## Layout
 | Path | What it is |
 |---|---|
 | `index.html` | App shell and styles |
 | `js/config.js` | **All balance numbers** (tiers, stat budgets and caps, cooldown, dice, hand size, happenings) |
-| `js/engine.js` | Pure, deterministic rules: RNG, rarity, dice, member generation, perks, daily errands, happenings, `DemoResolver`, transfers, WGS84→BNG |
+| `js/engine.js` | Pure, deterministic rules: RNG, rarity, dice, member generation, perks, daily errands, happenings, pavement recruitment odds, `DemoResolver`, transfers, WGS84→BNG |
 | `js/flavour.js` | Names, quirks, pasts, quotes, perks, liabilities, and the odd things that happen to streets |
 | `js/portraits.js` | Pluggable portrait provider. Local manifest by default; remote library + on-demand generation is a config hook |
-| `js/game.js` | Rules that touch shared state: claims, daily errands, ageing, contests, transfers |
+| `js/game.js` | Rules that touch shared state: pavement encounters, daily errands, ageing, contests, transfers |
 | `js/memdb.js` | In-memory store with the same API, used by tests and the offline demo |
 | `js/map.js` | Canvas map drawn from open data (no tile server) |
 | `js/art.js` | Sigils and tier marks |
@@ -46,6 +46,9 @@ Devotion, Charm, Menace, Occult. Each tier rolls a total inside a budget and res
 
 ## Happenings
 Every six hours a few map anchors misbehave. The pick is a pure function of the anchor ids and the clock. Going to look while a happening is up can raise the rarity floor (Rare, Epic, Legendary, or rarely Mythic) or leave a strange bonus in the tin.
+
+## Pavement recruitment
+Going to look at a ready unclaimed spot no longer drops a stranger straight onto the roll. The hall meets them first: Polaroid, name, role, rarity, quote, and Devotion, Charm, Menace and Occult, plus a clue about what they hide behind. You pick Preach, Sweet-talk, Lean on them, or Show something uncanny, send the best available cultist (or swap), and may spend 2 from the tin for +2. The pitch is 2d6 plus that cultist's chosen stat, perk, and the hall's Recruitment bonus, against a DC from their rarity and the matching resisting stat. A double-six brings them in regardless; a double-one sends them into the drizzle. A miss by 1 or 2 can be pushed once for another 2 from the tin. Failure or walking away puts the pavement on a five-hour sulk rather than the usual seven days. The roll is written down as soon as the bones settle, so closing the plate does not buy another throw.
 
 ## Running
 - **Hosted:** the live build is a claude.ai artifact using its shared `db` and `user` capabilities.

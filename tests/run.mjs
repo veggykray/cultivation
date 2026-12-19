@@ -137,26 +137,62 @@ await t('onboarding: dice recomputed from seed, reroll capped, cohort persisted'
 });
 const anchor = geo.anchors[10];
 const at = (dx = 0) => ({ E: anchor.E + dx, N: anchor.N, accuracy: 8, at: now });
+async function beefHall(db, uid) {
+  const cult = await G.getCult(db, uid);
+  await db.doc('cults/' + uid).update({ attrs: { ...cult.attrs, recruitment: 20, resources: 20 } });
+  for (const m of await G.membersOf(db, uid)) await db.doc('members/' + m.id).update({ stats: { devotion: 12, charm: 12, menace: 12, occult: 12 }, perks: [] });
+}
+async function winPitch(db, uid, spot, pos, when, ids = null) {
+  const opened = await G.openEncounter(db, uid, spot, pos, when, ids);
+  if (opened.repeat) return opened;
+  assert.ok(opened.ok, opened.msg);
+  const rec = E.bestRecruiter(await G.membersOf(db, uid), 'charm', E.worldDay(when));
+  let rolled = await G.rollEncounter(db, uid, spot, pos, when, { approach: 'charm', recruiterId: rec.id });
+  if (rolled.nearMiss) rolled = await G.rerollEncounter(db, uid, spot, pos, when, { approach: 'charm', recruiterId: rec.id });
+  if (rolled.ok && !rolled.success) {
+    const later = when + (CONFIG.encounter.failCooldownHours + 0.2) * 3600e3;
+    return winPitch(db, uid, spot, { ...pos, at: later }, later, ids);
+  }
+  return rolled;
+}
 await t('claims: GPS denied / inaccurate / out of range rejected gently', async () => {
   const db = createMemoryDB({ clock }); await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
-  assert.equal((await G.claimAnomaly(db, 'u1', anchor, null, now)).code, 'no_position');
-  assert.equal((await G.claimAnomaly(db, 'u1', anchor, { ...at(), accuracy: 90 }, now)).code, 'inaccurate');
-  assert.equal((await G.claimAnomaly(db, 'u1', anchor, at(250), now)).code, 'range');
-  assert.equal((await G.claimAnomaly(db, 'u1', anchor, { ...at(), at: now - 600000 }, now)).code, 'stale');
+  assert.equal((await G.openEncounter(db, 'u1', anchor, null, now)).code, 'no_position');
+  assert.equal((await G.openEncounter(db, 'u1', anchor, { ...at(), accuracy: 90 }, now)).code, 'inaccurate');
+  assert.equal((await G.openEncounter(db, 'u1', anchor, at(250), now)).code, 'range');
+  assert.equal((await G.openEncounter(db, 'u1', anchor, { ...at(), at: now - 600000 }, now)).code, 'stale');
 });
 await t('claims: two concurrent claimers -> exactly one winner, unique member, cooldown set', async () => {
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now); await G.createCult(db, 'u2', { name: 'Order B', leaderName: 'Bea' }, now);
-  const [r1, r2] = await Promise.all([G.claimAnomaly(db, 'u1', anchor, at(), now), G.claimAnomaly(db, 'u2', anchor, at(20), now)]);
-  const wins = [r1, r2].filter(r => r.ok); assert.equal(wins.length, 1, JSON.stringify([r1.code, r2.code]));
-  const loserR = [r1, r2].find(r => !r.ok); assert.ok(['busy', 'cooldown', 'taken'].includes(loserR.code));
+  await beefHall(db, 'u1'); await beefHall(db, 'u2');
+  const o1 = await G.openEncounter(db, 'u1', anchor, at(), now);
+  const o2 = await G.openEncounter(db, 'u2', anchor, at(20), now);
+  assert.ok(o1.ok && o2.ok, JSON.stringify([o1.code, o2.code]));
+  const rec1 = E.bestRecruiter(await G.membersOf(db, 'u1'), 'charm', E.worldDay(now));
+  const rec2 = E.bestRecruiter(await G.membersOf(db, 'u2'), 'charm', E.worldDay(now));
+  let r1, r2, wins = [], t = now;
+  for (let n = 0; n < 6 && wins.length !== 1; n++) {
+    [r1, r2] = await Promise.all([
+      G.rollEncounter(db, 'u1', anchor, { ...at(), at: t }, t, { approach: 'charm', recruiterId: rec1.id }),
+      G.rollEncounter(db, 'u2', anchor, { ...at(20), at: t }, t, { approach: 'charm', recruiterId: rec2.id }),
+    ]);
+    wins = [r1, r2].filter(r => r.ok && r.success);
+    if (wins.length === 1) break;
+    t += (CONFIG.encounter.failCooldownHours + 0.2) * 3600e3;
+    await G.openEncounter(db, 'u1', anchor, { ...at(), at: t }, t);
+    await G.openEncounter(db, 'u2', anchor, { ...at(20), at: t }, t);
+  }
+  assert.equal(wins.length, 1, JSON.stringify([r1, r2].map(r => ({ ok: r.ok, code: r.code, outcome: r.outcome, success: r.success }))));
+  const loserR = [r1, r2].find(r => !(r.ok && r.success)); assert.ok(!loserR.ok || loserR.success === false);
   const a = (await db.doc('anomalies/' + anchor.id).get()).data();
-  assert.equal(a.cycle, 1); assert.equal(a.readySince, now + 7 * E.DAY);
+  assert.equal(a.cycle, 1); assert.equal(a.readySince, t + 7 * E.DAY);
   const ms = (await db.collection('members').get()).docs.filter(d => d.id.startsWith('m-' + anchor.id)); assert.equal(ms.length, 1);
-  const retry = await G.claimAnomaly(db, wins[0].member.owner, anchor, at(), now); assert.ok(retry.ok && retry.repeat);
+  const retry = await G.openEncounter(db, wins[0].member.owner, anchor, { ...at(), at: t }, t); assert.ok(retry.ok && retry.repeat);
   assert.equal((await db.collection('members').get()).docs.filter(d => d.id.startsWith('m-' + anchor.id)).length, 1);
   now += 8 * E.DAY;
-  const again = await G.claimAnomaly(db, 'u2', anchor, { ...at(), at: now }, now); assert.ok(again.ok); assert.equal(again.member.rarity, 'common');
+  await beefHall(db, 'u2');
+  const again = await winPitch(db, 'u2', anchor, { ...at(), at: now }, now); assert.ok(again.ok && again.success, again.msg || again.outcome); assert.equal(again.member.rarity, 'common');
   now -= 8 * E.DAY;
 });
 await t('daily: one major action per day, double-click safe, events + upgrades', async () => {
@@ -296,9 +332,13 @@ await t('happenings: deterministic window, rarity floor, and a claim that bites'
   const db = createMemoryDB({ clock: () => found.at });
   await G.createCult(db, 'u1', { name: 'Order of the Odd Pavement', leaderName: 'Mavis' }, found.at);
   const pos = { E: target.E, N: target.N, accuracy: 8, at: found.at };
-  const claim = await G.claimAnomaly(db, 'u1', target, pos, found.at, ids);
-  assert.ok(claim.ok, claim.msg);
+  await beefHall(db, 'u1');
+  const opened = await G.openEncounter(db, 'u1', target, pos, found.at, ids);
+  assert.ok(opened.ok, opened.msg);
   const order = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
+  assert.ok(order.indexOf(opened.stranger.rarity) >= order.indexOf(found.hit.effect.floor), opened.stranger.rarity + ' vs ' + found.hit.effect.floor);
+  const claim = await winPitch(db, 'u1', target, pos, found.at, ids);
+  assert.ok(claim.ok && (claim.success || claim.repeat), claim.msg || claim.outcome);
   assert.ok(order.indexOf(claim.member.rarity) >= order.indexOf(found.hit.effect.floor), claim.member.rarity + ' vs ' + found.hit.effect.floor);
   assert.equal(claim.happening.effect.kind, 'rarityFloor');
 });
@@ -445,5 +485,103 @@ await t('hosting: relative asset paths, manifest, worker, and pages workflow', (
   assert.match(sw, /\.\/index\.html/);
   assert.match(sw, /\.\/data\/portraits\.json/);
   assert.doesNotMatch(sw, /['"]\/sw\.js['"]/);
+});
+await t('encounter: odds, modifiers, crits, flops, and near misses', () => {
+  const stranger = { rarity: 'rare', stats: { devotion: 6, charm: 3, menace: 7, occult: 4 } };
+  const recruiter = { stats: { devotion: 4, charm: 8, menace: 2, occult: 3 }, perks: [{ fx: { charm: 2 } }] };
+  const cult = { attrs: { recruitment: 9 } };
+  const odds = E.encounterOdds({ recruiter, cult, stranger, approach: 'charm', sweetener: true });
+  assert.equal(odds.stat, 10);
+  assert.equal(odds.hall, 4);
+  assert.equal(odds.sweet, 2);
+  assert.equal(odds.mods, 16);
+  assert.equal(odds.dc, CONFIG.encounter.dcBase.rare + 3);
+  assert.equal(odds.need, odds.dc - odds.mods);
+  assert.match(odds.needText, /Need /);
+  assert.ok(odds.chancePct >= 0 && odds.chancePct <= 100);
+  assert.match(E.temperamentClue(stranger), /Menace/);
+  assert.match(E.temperamentClue(stranger), /Charm/);
+  const crit = E.resolveEncounterRoll({ dice: [6, 6], mods: 0, dc: 30 });
+  assert.equal(crit.outcome, 'crit'); assert.equal(crit.success, true);
+  const flop = E.resolveEncounterRoll({ dice: [1, 1], mods: 40, dc: 8 });
+  assert.equal(flop.outcome, 'flop'); assert.equal(flop.success, false); assert.equal(flop.nearMiss, false);
+  const hit = E.resolveEncounterRoll({ dice: [4, 4], mods: 8, dc: 16 });
+  assert.equal(hit.success, true); assert.equal(hit.outcome, 'success');
+  const near = E.resolveEncounterRoll({ dice: [3, 3], mods: 8, dc: 16 });
+  assert.equal(near.nearMiss, true); assert.equal(near.missBy, 2);
+  const miss = E.resolveEncounterRoll({ dice: [2, 3], mods: 4, dc: 16 });
+  assert.equal(miss.success, false); assert.equal(miss.nearMiss, false);
+  assert.equal(E.chanceOn2d6(8) > E.chanceOn2d6(10), true);
+  assert.equal(Math.round(E.chanceOn2d6(7) * 100), 58);
+  const best = E.bestRecruiter([
+    { id: 'a', status: 'active', slot: 'active', lifespan: 9000, bornDay: 0, stats: { devotion: 2, charm: 3, menace: 1, occult: 1 }, perks: [] },
+    { id: 'b', status: 'active', slot: 'reserve', lifespan: 9000, bornDay: 0, stats: { devotion: 2, charm: 6, menace: 1, occult: 1 }, perks: [{ fx: { charm: 1 } }] },
+    { id: 'c', status: 'active', slot: 'pending', lifespan: 9000, bornDay: 0, stats: { devotion: 9, charm: 9, menace: 9, occult: 9 }, perks: [] },
+  ], 'charm', 1);
+  assert.equal(best.id, 'b');
+});
+await t('encounter: sweetener spend, persisted roll, near-miss reroll, fail cooldown, no reopen cheese', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
+  const opened = await G.openEncounter(db, 'u1', anchor, at(), now);
+  assert.ok(opened.ok, opened.msg);
+  assert.equal(opened.stranger.id, E.encounterMemberId(anchor.id, 0));
+  assert.ok(opened.stranger.portraitPath);
+  const again = await G.openEncounter(db, 'u1', anchor, at(), now);
+  assert.equal(again.stranger.name, opened.stranger.name);
+  assert.equal(again.resumed, true);
+  const rec = E.bestRecruiter(await G.membersOf(db, 'u1'), 'charm', E.worldDay(now));
+  const cult0 = await G.getCult(db, 'u1');
+  await db.doc('cults/u1').update({ attrs: { ...cult0.attrs, resources: 6, recruitment: 2 } });
+  for (const m of await G.membersOf(db, 'u1')) await db.doc('members/' + m.id).update({ stats: { devotion: 1, charm: 1, menace: 1, occult: 1 }, perks: [] });
+  const rolled = await G.rollEncounter(db, 'u1', anchor, at(), now, { approach: 'charm', recruiterId: rec.id, sweetener: true });
+  assert.ok(rolled.ok, rolled.msg);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 4);
+  const stored = (await db.doc('anomalies/' + anchor.id).get()).data();
+  const mine = stored.pitches?.u1 || stored.encounter;
+  assert.equal(mine.attempts.length, 1);
+  const replay = await G.rollEncounter(db, 'u1', anchor, at(), now, { approach: 'devotion', recruiterId: rec.id });
+  if (rolled.success) { assert.ok(replay.ok && replay.repeat); assert.equal((await db.collection('members').get()).docs.filter(d => d.id.startsWith('m-' + anchor.id)).length, 1); }
+  else { assert.equal(replay.ok, false); assert.ok(['spent', 'near', 'cooldown'].includes(replay.code), replay.code); }
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 4);
+  if (rolled.nearMiss) {
+    const before = (await G.getCult(db, 'u1')).attrs.resources;
+    const push = await G.rerollEncounter(db, 'u1', anchor, at(), now, { approach: 'charm', recruiterId: rec.id });
+    assert.ok(push.ok, push.msg);
+    assert.equal((await G.getCult(db, 'u1')).attrs.resources, before - CONFIG.encounter.rerollCost);
+    const twice = await G.rerollEncounter(db, 'u1', anchor, at(), now, { approach: 'charm', recruiterId: rec.id });
+    assert.equal(twice.ok, false);
+  }
+  const after = (await db.doc('anomalies/' + anchor.id).get()).data();
+  if (!rolled.success && !(rolled.nearMiss && after.encounter.status === 'won')) {
+    if (after.encounter.status === 'near') {
+      const left = await G.walkAwayEncounter(db, 'u1', anchor, at(), now);
+      assert.ok(left.ok, left.msg);
+    }
+    const quiet = E.anomalyState(anchor.id, (await db.doc('anomalies/' + anchor.id).get()).data(), now);
+    assert.equal(quiet.ready, false);
+    assert.ok(quiet.cooldownLeft <= CONFIG.encounter.failCooldownHours * 3600e3 + 5);
+    assert.ok(quiet.cooldownLeft > 3 * 3600e3);
+    const reopen = await G.openEncounter(db, 'u1', anchor, at(), now);
+    assert.equal(reopen.ok, false);
+    assert.equal(reopen.code, 'cooldown');
+    const later = now + (CONFIG.encounter.failCooldownHours + 0.1) * 3600e3;
+    const back = await G.openEncounter(db, 'u1', anchor, { ...at(), at: later }, later);
+    assert.ok(back.ok, back.msg);
+    assert.equal(back.stranger.name, opened.stranger.name);
+  }
+});
+await t('encounter: walk away before a roll still sets the short cooldown', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
+  const spot = geo.anchors[11];
+  const pos = { E: spot.E, N: spot.N, accuracy: 8, at: now };
+  assert.ok((await G.openEncounter(db, 'u1', spot, pos, now)).ok);
+  const left = await G.walkAwayEncounter(db, 'u1', spot, pos, now);
+  assert.ok(left.ok, left.msg);
+  const quiet = E.anomalyState(spot.id, (await db.doc('anomalies/' + spot.id).get()).data(), now);
+  assert.equal(quiet.ready, false);
+  assert.ok(Math.abs(quiet.cooldownLeft - CONFIG.encounter.failCooldownHours * 3600e3) < 10);
+  assert.equal((await db.collection('members').get()).docs.filter(d => d.id.startsWith('m-' + spot.id)).length, 0);
 });
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
