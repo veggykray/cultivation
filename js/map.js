@@ -27,7 +27,8 @@ export class MapView {
     const pts = this.geo.regions.calderdale.flat().concat(this.geo.regions.hudFootprint.flat());
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    this.view = { E: (x0 + x1) / 2, N: (y0 + y1) / 2, s: Math.min((this.w - 20) / (x1 - x0), (this.h2 - 150) / (y1 - y0)) };
+    const inset = Math.min(200, Math.max(120, this.h2 * 0.28));
+    this.view = { E: (x0 + x1) / 2, N: (y0 + y1) / 2, s: Math.min((this.w - 24) / (x1 - x0), (this.h2 - inset) / (y1 - y0)) };
     this.dirty = true;
   }
   centerOn(E, N, s) { this.view.E = E; this.view.N = N; if (s) this.view.s = s; this.dirty = true; }
@@ -83,7 +84,7 @@ export class MapView {
     g.textAlign = 'center'; g.textBaseline = 'middle'; const placed = [];
     for (const t of this.geo.settlements) {
       const minS = t.streets > 200 ? 0 : t.streets > 40 ? 0.012 : t.streets > 8 ? 0.03 : 0.07; if (s < minS) continue;
-      const [x, y] = this.toScreen(t.E, t.N); if (x < 0 || y < 0 || x > this.w || y > this.h2) continue;
+      const [x, y] = this.toScreen(t.E, t.N); if (x < 8 || y < 176 || x > this.w - 8 || y > this.h2 - 120) continue;
       const fs = t.streets > 200 ? 17 : t.streets > 40 ? 14 : 12;
       g.font = `${t.streets > 200 ? '' : 'italic '}${fs}px "IM Fell English", Georgia, serif`;
       const wd = g.measureText(t.name).width; const box = [x - wd / 2 - 4, y - fs, x + wd / 2 + 4, y + fs];
@@ -95,21 +96,21 @@ export class MapView {
     const list = st.anchors; const cell = 62;
     if (s < 0.035) {
       const buckets = new Map();
-      for (const a of list) { const [x, y] = this.toScreen(a.E, a.N); if (x < -20 || y < -20 || x > this.w + 20 || y > this.h2 + 20) continue; const k = Math.floor(x / cell) + ',' + Math.floor(y / cell); const b = buckets.get(k) || { n: 0, x: 0, y: 0, best: null, a, odd: false }; b.n++; b.x += x; b.y += y; if (a.happening) b.odd = true; if (a.st.ready && (!b.best || a.st.tierIndex > b.best.st.tierIndex)) b.best = a; buckets.set(k, b); }
+      for (const a of list) { const [x, y] = this.toScreen(a.E, a.N); if (x < -20 || y < 160 || x > this.w + 20 || y > this.h2 - 100) continue; const k = Math.floor(x / cell) + ',' + Math.floor(y / cell); const b = buckets.get(k) || { n: 0, x: 0, y: 0, best: null, a, odd: false, hold: null }; b.n++; b.x += x; b.y += y; if (a.happening) b.odd = true; if (a.hold) b.hold = a.hold; if (a.st.ready && (!b.best || a.st.tierIndex > b.best.st.tierIndex)) b.best = a; buckets.set(k, b); }
       for (const b of buckets.values()) {
         const x = b.x / b.n, y = b.y / b.n; const t = b.best?.st.tier;
         if (b.n === 1) { this.marker(b.a, x, y); continue; }
-        g.beginPath(); g.arc(x, y, 11 + Math.min(8, Math.sqrt(b.n) * 1.4), 0, 7); g.fillStyle = '#120f0cbb'; g.fill(); g.lineWidth = 2; g.strokeStyle = b.odd ? '#f2bb5c' : (t ? t.color : '#6b5f4b'); g.stroke();
+        g.beginPath(); g.arc(x, y, 11 + Math.min(8, Math.sqrt(b.n) * 1.4), 0, 7); g.fillStyle = '#120f0cbb'; g.fill(); g.lineWidth = b.hold ? 3 : 2; g.strokeStyle = b.hold ? b.hold.color : (b.odd ? '#f2bb5c' : (t ? t.color : '#6b5f4b')); g.stroke();
         if (b.odd) { this.anim = true; g.fillStyle = '#f2bb5c'; g.font = '700 10px "Work Sans",sans-serif'; g.fillText('!', x + 12, y + 12); }
         g.fillStyle = '#efe6d4'; g.font = '600 12px "Work Sans",sans-serif'; g.fillText(String(b.n), x, y + 1); if (t) { g.fillStyle = t.color; g.fill(tierPath(t.shape, x + 12, y - 12, 5)); }
         this.markers.push({ x, y, cluster: true });
       }
-    } else for (const a of list) { const [x, y] = this.toScreen(a.E, a.N); if (x > -20 && y > -20 && x < this.w + 20 && y < this.h2 + 20) this.marker(a, x, y); }
+    } else for (const a of list) { const [x, y] = this.toScreen(a.E, a.N); if (x > -20 && y > 170 && x < this.w + 20 && y < this.h2 - 110) this.marker(a, x, y); }
     // rival HQs: settlement level only, never a person's location
     for (const hq of st.hqs) {
-      const [x, y] = this.toScreen(hq.E, hq.N); g.save(); g.translate(x, y - 22);
+      const [x, y] = this.toScreen(hq.E, hq.N); if (y < 190 || y > this.h2 - 100) continue; g.save(); g.translate(x, y - 22);
       g.beginPath(); g.moveTo(0, 12); g.lineTo(-9, -2); g.lineTo(-9, -12); g.lineTo(9, -12); g.lineTo(9, -2); g.closePath();
-      g.fillStyle = hq.mine ? '#d3a254' : '#8e2a3a'; g.fill(); g.strokeStyle = '#120f0c'; g.lineWidth = 1.5; g.stroke();
+      g.fillStyle = hq.mine ? '#d3a254' : (hq.color || '#8e2a3a'); g.fill(); g.strokeStyle = '#120f0c'; g.lineWidth = 1.5; g.stroke();
       g.fillStyle = '#efe6d4'; g.font = '600 11px "Work Sans",sans-serif'; g.fillText(String(hq.n), 0, -5); g.restore();
       this.markers.push({ x, y: y - 26, hq });
     }
@@ -124,6 +125,12 @@ export class MapView {
   }
   marker(a, x, y) {
     const g = this.g; const t = a.st.tier;
+    if (a.hold) {
+      g.beginPath(); g.arc(x, y, a.st.ready ? 16 : 12, 0, 7);
+      g.strokeStyle = a.hold.color || '#d3a254'; g.lineWidth = a.hold.mine ? 3.2 : 2.4; g.stroke();
+      g.fillStyle = a.hold.color || '#d3a254';
+      g.fillRect(x + 7, y - 18, 2, 11); g.fillRect(x + 8, y - 18, 8, 5);
+    }
     if (!a.st.ready) {
       g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#120f0c'; g.fill(); g.strokeStyle = '#6b5f4b'; g.lineWidth = 1.5; g.stroke();
       g.beginPath(); g.moveTo(x - 3, y - 3); g.lineTo(x + 3, y - 3); g.lineTo(x - 3, y + 3); g.lineTo(x + 3, y + 3); g.closePath(); g.strokeStyle = '#8f8068'; g.lineWidth = 1; g.stroke();

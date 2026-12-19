@@ -1,0 +1,54 @@
+// Tiny app shell. Relative URLs so the same worker serves
+// https://veggykray.github.io/cultivation/ and a local /.
+const CACHE = 'cultivation-phone-1';
+const CORE = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './data/portraits.json',
+  './data/geo.json',
+  './js/app.js',
+  './js/config.js',
+  './js/engine.js',
+  './js/flavour.js',
+  './js/game.js',
+  './js/map.js',
+  './js/art.js',
+  './js/portraits.js',
+  './js/memdb.js',
+  './js/admin.js',
+  './js/rivals.js',
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', event => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  const image = req.destination === 'image' || url.pathname.endsWith('.webp') || url.pathname.endsWith('.png');
+  if (image) {
+    event.respondWith(caches.open(CACHE).then(async cache => {
+      const hit = await cache.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) cache.put(req, res.clone());
+      return res;
+    }));
+    return;
+  }
+  event.respondWith(fetch(req).then(res => {
+    if (res.ok) {
+      const copy = res.clone();
+      caches.open(CACHE).then(cache => cache.put(req, copy));
+    }
+    return res;
+  }).catch(() => caches.match(req).then(hit => hit || caches.match('./index.html'))));
+});

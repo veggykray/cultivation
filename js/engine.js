@@ -62,7 +62,7 @@ export const tierById = id => CONFIG.tiers.find(t => t.id === id) || CONFIG.tier
 // ---------- geography ----------
 export const dist = (a, b) => Math.hypot(a.E - b.E, a.N - b.N);
 export function checkClaimPosition(pos, anchor, now) {
-  if (!pos) return { ok: false, code: 'no_position', msg: 'No fix yet. Allow location, or drop a development pin on the map.' };
+  if (!pos) return { ok: false, code: 'no_position', msg: 'No fix yet. Allow location, or tap to stroll onto the pavement.' };
   if (now - pos.at > 2 * 60 * 1000) return { ok: false, code: 'stale', msg: 'That fix is more than two minutes old. Take it again and step up.' };
   if (pos.accuracy > CONFIG.maxAccuracyM) return { ok: false, code: 'inaccurate', msg: `The fix is wobbling (only good to ${Math.round(pos.accuracy)} m). Step out under open sky and try again.` };
   const d = dist(pos, anchor);

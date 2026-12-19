@@ -61,7 +61,13 @@ Every six hours a few map anchors misbehave. The pick is a pure function of the 
 - Do not import West Yorkshire HER data without written WYAAS permission.
 - Plates in `assets/portraits/` are original generated images made for this game, in a 1970s Polaroid style, and are keyed by `data/portraits.json`.
 
+## On a phone
+Open the page over https (or add it to the home screen). The crosshair on the map chooses **Tap to stroll** or the phone's GPS. Stroll plays from the sofa, or from outside Calderdale: tap a pavement and the hall walks it. GPS asks once, shows whether it was allowed, and only counts when you are actually stood there. Asset URLs are relative, so the same build works at `/` and at `https://veggykray.github.io/cultivation/`.
+
+## Other halls
+Four rival cults share the valley. They hold pavements, recruit, race you to anything odd, and now and then try a border or a waverer. Time away is caught up in a short digest and then capped: they cannot empty the roll while the phone is in a pocket. Contest a coloured ring to take the pavement, nick the tin, or talk one of them over. Devotion, Charm, Menace and Occult all count, and so do perks and liabilities.
+
 ## Known limits
-- The claude.ai frame blocks GPS, so claims use a labelled development pin until the app is hosted on its own.
+- A page that is not https cannot read the phone's GPS. Tap to stroll still plays the whole valley.
 - There is no separate game server: rules run on each player's device against the shared store, so it suits people you trust.
 - Coverage: 92 settlements and 624 candidate road-point anchors. 18 audit names are unplaced (see the keeper's book). Churches and Masonic venues are not imported yet; use the importer there.
