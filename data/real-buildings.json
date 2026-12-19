@@ -1,0 +1,1002 @@
+{
+  "bounds": {
+    "description": "Cultivation map extent = bounding box of data/geo.json regions.calderdale + regions.hudFootprint (the area map.js fit() frames). Playable area is the union of those two polygons, not the whole rectangle.",
+    "lat_min": 53.5977,
+    "lat_max": 53.82563,
+    "lng_min": -2.17329,
+    "lng_max": -1.71044,
+    "bng_e_min": 388663,
+    "bng_e_max": 419240,
+    "bng_n_min": 411257,
+    "bng_n_max": 436597,
+    "crs_in_repo": "EPSG:27700 British National Grid (anchors stored as E/N metres)",
+    "anchor_extent_observed": {
+      "lat_min": 53.60185,
+      "lat_max": 53.79601,
+      "lng_min": -2.1531,
+      "lng_max": -1.71516
+    }
+  },
+  "buildings": [
+    {
+      "id": "cornholme-st-michael",
+      "name": "St Michael and All Angels, Cornholme",
+      "category": "church",
+      "town": "Cornholme",
+      "lat": 53.73221,
+      "lng": -2.13722,
+      "built": "c. 1902",
+      "note": "Grade II listed church at Cornholme"
+    },
+    {
+      "id": "todmorden-christ-church",
+      "name": "Christ Church, Todmorden",
+      "category": "church",
+      "town": "Todmorden",
+      "lat": 53.716203,
+      "lng": -2.099999,
+      "built": "1832",
+      "note": "Grade II Commissioners' church by L. Vulliamy"
+    },
+    {
+      "id": "todmorden-unitarian-church",
+      "name": "Todmorden Unitarian Church",
+      "category": "church",
+      "town": "Todmorden",
+      "lat": 53.711147,
+      "lng": -2.098995,
+      "built": "1865-1869",
+      "note": "Grade I listed church built in honour of John Fielden"
+    },
+    {
+      "id": "todmorden-st-mary",
+      "name": "St Mary's Church, Todmorden",
+      "category": "church",
+      "town": "Todmorden",
+      "lat": 53.713688,
+      "lng": -2.098296,
+      "built": "1770",
+      "note": "Grade II parish church with 1896 chancel"
+    },
+    {
+      "id": "todmorden-masonic-hall",
+      "name": "Todmorden Masonic Hall",
+      "category": "masonic",
+      "town": "Todmorden",
+      "lat": 53.713941,
+      "lng": -2.098245,
+      "built": "c. 1870",
+      "note": "Grade II listed Masonic hall on White Hart Fold"
+    },
+    {
+      "id": "todmorden-town-hall",
+      "name": "Todmorden Town Hall",
+      "category": "town_hall",
+      "town": "Todmorden",
+      "lat": 53.713896,
+      "lng": -2.097464,
+      "built": "1875",
+      "note": "Grade I listed classical town hall given by the Fielden family"
+    },
+    {
+      "id": "cross-stone-st-paul",
+      "name": "St Paul's Church, Cross Stone",
+      "category": "church",
+      "town": "Todmorden",
+      "lat": 53.720082,
+      "lng": -2.0824,
+      "built": "c. 1832",
+      "note": "Grade II Commissioners' church above Todmorden"
+    },
+    {
+      "id": "gibson-mill",
+      "name": "Gibson Mill, Hardcastle Crags",
+      "category": "mill",
+      "town": "Heptonstall",
+      "lat": 53.765133,
+      "lng": -2.042288,
+      "built": "early to mid 19th century",
+      "note": "Grade II cotton mill in the National Trust's Hardcastle Crags"
+    },
+    {
+      "id": "heptonstall-slack-baptist-chapel",
+      "name": "Mount Zion Baptist Chapel, Heptonstall Slack",
+      "category": "church",
+      "town": "Heptonstall",
+      "lat": 53.754844,
+      "lng": -2.036591,
+      "built": "1878",
+      "note": "Grade II former Baptist chapel with earlier manse"
+    },
+    {
+      "id": "heptonstall-baptist-cemetery",
+      "name": "Heptonstall Slack Baptist Cemetery",
+      "category": "graveyard",
+      "town": "Heptonstall",
+      "lat": 53.755194,
+      "lng": -2.03336,
+      "built": "1887",
+      "note": "Burial ground given to Mount Zion Baptist Church in 1887"
+    },
+    {
+      "id": "mytholm-st-james",
+      "name": "St James's Church, Mytholm",
+      "category": "church",
+      "town": "Hebden Bridge",
+      "lat": 53.743423,
+      "lng": -2.025148,
+      "built": "c. 1833",
+      "note": "Grade II Commissioners' church altered by R. Norman Shaw"
+    },
+    {
+      "id": "heptonstall-st-thomas",
+      "name": "St Thomas's Church, Heptonstall",
+      "category": "church",
+      "town": "Heptonstall",
+      "lat": 53.748439,
+      "lng": -2.022028,
+      "built": "c. 1850-1854",
+      "note": "Grade II* church by Mallinson and Healey"
+    },
+    {
+      "id": "heptonstall-old-church",
+      "name": "St Thomas à Becket (Old Church), Heptonstall",
+      "category": "church",
+      "town": "Heptonstall",
+      "lat": 53.748909,
+      "lng": -2.021775,
+      "built": "founded 1260",
+      "note": "Grade II* roofless medieval church ruin"
+    },
+    {
+      "id": "heptonstall-methodist-chapel",
+      "name": "Heptonstall Methodist Chapel",
+      "category": "church",
+      "town": "Heptonstall",
+      "lat": 53.749823,
+      "lng": -2.020118,
+      "built": "c. 1764",
+      "note": "Grade II* octagonal Wesleyan chapel whose foundation stone was laid by John Wesley"
+    },
+    {
+      "id": "nutclough-mill",
+      "name": "Nutclough Mill, Hebden Bridge",
+      "category": "mill",
+      "town": "Hebden Bridge",
+      "lat": 53.744324,
+      "lng": -2.010032,
+      "built": "early to mid 19th century",
+      "note": "Grade II mill with tall stair tower on Keighley Road"
+    },
+    {
+      "id": "pecket-well-mill",
+      "name": "Pecket Well Mill",
+      "category": "mill",
+      "town": "Pecket Well",
+      "lat": 53.763536,
+      "lng": -2.005656,
+      "built": "c. 1840-1858",
+      "note": "Grade II mill, engine house and chimney"
+    },
+    {
+      "id": "old-town-mill",
+      "name": "Old Town Mill, Old Town",
+      "category": "mill",
+      "town": "Hebden Bridge",
+      "lat": 53.752046,
+      "lng": -2.00357,
+      "built": "mid 19th century",
+      "note": "Grade II former textile mill"
+    },
+    {
+      "id": "hebden-bridge-town-hall",
+      "name": "Hebden Bridge Town Hall",
+      "category": "town_hall",
+      "town": "Hebden Bridge",
+      "lat": 53.74249,
+      "lng": -2.012973,
+      "built": "1897-1898",
+      "note": "Grade II former Hebden Royd council offices, dated 1897"
+    },
+    {
+      "id": "bridge-mill-hebden-bridge",
+      "name": "Bridge Mill, Hebden Bridge",
+      "category": "mill",
+      "town": "Hebden Bridge",
+      "lat": 53.7424,
+      "lng": -2.012397,
+      "built": "c. 1830",
+      "note": "Grade II mill with attached chimney by St George's Bridge"
+    },
+    {
+      "id": "cragg-vale-st-john",
+      "name": "St John's Church, Cragg Vale",
+      "category": "church",
+      "town": "Cragg Vale",
+      "lat": 53.705316,
+      "lng": -2.000751,
+      "built": "1839",
+      "note": "Grade II church rebuilt in 1839"
+    },
+    {
+      "id": "mytholmroyd-st-michael",
+      "name": "St Michael's Church, Mytholmroyd",
+      "category": "church",
+      "town": "Mytholmroyd",
+      "lat": 53.730194,
+      "lng": -1.981139,
+      "built": "1848",
+      "note": "Grade II church by Mallinson and Healey"
+    },
+    {
+      "id": "lumb-mill-wainstalls",
+      "name": "Lumb Mill, Wainstalls",
+      "category": "mill",
+      "town": "Wainstalls",
+      "lat": 53.756149,
+      "lng": -1.930141,
+      "built": "1803",
+      "note": "Grade II* mill converted to worsted spinning c. 1833"
+    },
+    {
+      "id": "luddenden-st-mary",
+      "name": "St Mary the Blessed Virgin, Luddenden",
+      "category": "church",
+      "town": "Luddenden",
+      "lat": 53.7324,
+      "lng": -1.938816,
+      "built": "1816-1817",
+      "note": "Grade II church by Thomas Taylor of Leeds"
+    },
+    {
+      "id": "oats-royd-mill",
+      "name": "Oats Royd Mill, Luddenden",
+      "category": "mill",
+      "town": "Luddenden",
+      "lat": 53.735593,
+      "lng": -1.94253,
+      "built": "mid 19th century (dated 1847)",
+      "note": "Grade II mill block dated 1847"
+    },
+    {
+      "id": "rishworth-new-mill",
+      "name": "Rishworth New Mill",
+      "category": "mill",
+      "town": "Rishworth",
+      "lat": 53.657828,
+      "lng": -1.946518,
+      "built": "mid 19th century",
+      "note": "Grade II mill with square clock tower"
+    },
+    {
+      "id": "mill-bank-old-water-mill",
+      "name": "The Old Water Mill, Mill Bank",
+      "category": "mill",
+      "town": "Mill Bank",
+      "lat": 53.687113,
+      "lng": -1.948223,
+      "built": "early to mid 19th century",
+      "note": "Grade II former cotton mill, now flats"
+    },
+    {
+      "id": "ripponden-st-bartholomew",
+      "name": "St Bartholomew's Church, Ripponden",
+      "category": "church",
+      "town": "Ripponden",
+      "lat": 53.674489,
+      "lng": -1.939217,
+      "built": "1729 (present church)",
+      "note": "Grade II parish church, rebuilt 1610 and 1729"
+    },
+    {
+      "id": "sowerby-st-peter",
+      "name": "St Peter's Church, Sowerby",
+      "category": "church",
+      "town": "Sowerby",
+      "lat": 53.705233,
+      "lng": -1.936522,
+      "built": "1763-1766",
+      "note": "Grade I classical church by John Wilson"
+    },
+    {
+      "id": "sowerby-bridge-cemetery",
+      "name": "Sowerby Bridge Cemetery",
+      "category": "graveyard",
+      "town": "Sowerby Bridge",
+      "lat": 53.709669,
+      "lng": -1.923578,
+      "built": "mid to late 19th century",
+      "note": "Victorian cemetery with Grade II listed chapel"
+    },
+    {
+      "id": "barkisland-christ-church",
+      "name": "Christ Church, Barkisland",
+      "category": "church",
+      "town": "Barkisland",
+      "lat": 53.675421,
+      "lng": -1.91937,
+      "built": "1854",
+      "note": "Grade II church by Mallinson and Healey"
+    },
+    {
+      "id": "st-george-hullen-edge",
+      "name": "St George's Church, Sowerby Bridge",
+      "category": "church",
+      "town": "Sowerby Bridge",
+      "lat": 53.70474,
+      "lng": -1.918542,
+      "built": "1839-1840",
+      "note": "Grade II church by Edward Walsh"
+    },
+    {
+      "id": "sowerby-bridge-old-town-hall",
+      "name": "Old Town Hall, Town Hall Street, Sowerby Bridge",
+      "category": "town_hall",
+      "town": "Sowerby Bridge",
+      "lat": 53.708546,
+      "lng": -1.911793,
+      "built": "1856",
+      "note": "Grade II former town hall, later a Lloyds Bank"
+    },
+    {
+      "id": "greenups-mill",
+      "name": "Greenups Mill, Sowerby Bridge",
+      "category": "mill",
+      "town": "Sowerby Bridge",
+      "lat": 53.708528,
+      "lng": -1.910642,
+      "built": "1793",
+      "note": "Grade II wool textile mill"
+    },
+    {
+      "id": "sowerby-bridge-christ-church",
+      "name": "Christ Church, Sowerby Bridge",
+      "category": "church",
+      "town": "Sowerby Bridge",
+      "lat": 53.7099,
+      "lng": -1.907231,
+      "built": "1819",
+      "note": "Grade II church by John Oates"
+    },
+    {
+      "id": "illingworth-st-mary",
+      "name": "St Mary the Virgin, Illingworth",
+      "category": "church",
+      "town": "Illingworth",
+      "lat": 53.751688,
+      "lng": -1.896021,
+      "built": "1777",
+      "note": "Grade II church of 1777, altered 1888 and 1929"
+    },
+    {
+      "id": "wheatley-christ-church",
+      "name": "Christ Church, Wheatley",
+      "category": "church",
+      "town": "Halifax",
+      "lat": 53.730818,
+      "lng": -1.888935,
+      "built": "1853-1854",
+      "note": "Grade II church by Mallinson and Healey"
+    },
+    {
+      "id": "old-lane-mill",
+      "name": "Old Lane Mill (Rawson's Mill), Halifax",
+      "category": "mill",
+      "town": "Halifax",
+      "lat": 53.733406,
+      "lng": -1.87086,
+      "built": "1825-1828",
+      "note": "Grade II* worsted mill"
+    },
+    {
+      "id": "all-souls-halifax",
+      "name": "All Souls' Church, Haley Hill",
+      "category": "church",
+      "town": "Halifax",
+      "lat": 53.730526,
+      "lng": -1.86274,
+      "built": "1856",
+      "note": "Grade I church by Sir George Gilbert Scott"
+    },
+    {
+      "id": "dean-clough-mills",
+      "name": "Dean Clough Mills, Halifax",
+      "category": "mill",
+      "town": "Halifax",
+      "lat": 53.727975,
+      "lng": -1.861467,
+      "built": "mid 19th century",
+      "note": "Grade II Crossley carpet mill complex"
+    },
+    {
+      "id": "king-cross-st-paul",
+      "name": "St Paul's Church, King Cross",
+      "category": "church",
+      "town": "Halifax",
+      "lat": 53.716671,
+      "lng": -1.879957,
+      "built": "1911-1912",
+      "note": "Grade II* church by Sir Charles Nicholson"
+    },
+    {
+      "id": "lister-lane-cemetery",
+      "name": "Lister Lane Cemetery, Halifax",
+      "category": "graveyard",
+      "town": "Halifax",
+      "lat": 53.722868,
+      "lng": -1.873764,
+      "built": "1841",
+      "note": "Victorian cemetery opened in 1841, with a listed mortuary chapel"
+    },
+    {
+      "id": "halifax-freemasons-hall",
+      "name": "Halifax Freemasons' Hall",
+      "category": "masonic",
+      "town": "Halifax",
+      "lat": 53.719696,
+      "lng": -1.862098,
+      "built": "mid to late 19th century",
+      "note": "Grade II listed Freemasons' hall"
+    },
+    {
+      "id": "square-chapel-steeple",
+      "name": "Square Chapel Steeple, Halifax",
+      "category": "church",
+      "town": "Halifax",
+      "lat": 53.721911,
+      "lng": -1.855801,
+      "built": "1855",
+      "note": "Grade II* steeple by Joseph James, all that remains of Square Chapel"
+    },
+    {
+      "id": "halifax-town-hall",
+      "name": "Halifax Town Hall",
+      "category": "town_hall",
+      "town": "Halifax",
+      "lat": 53.724356,
+      "lng": -1.860705,
+      "built": "1863",
+      "note": "Grade II* town hall designed by Charles Barry"
+    },
+    {
+      "id": "halifax-minster",
+      "name": "Halifax Minster",
+      "category": "church",
+      "town": "Halifax",
+      "lat": 53.723209,
+      "lng": -1.853774,
+      "built": "early 15th century",
+      "note": "Grade I listed parish minster with 12th-century fragments"
+    },
+    {
+      "id": "piece-hall",
+      "name": "The Piece Hall, Halifax",
+      "category": "town_hall",
+      "town": "Halifax",
+      "lat": 53.721954,
+      "lng": -1.856912,
+      "built": "1775-1779",
+      "note": "Grade I listed Georgian cloth hall"
+    },
+    {
+      "id": "halifax-borough-market",
+      "name": "Halifax Borough Market",
+      "category": "town_hall",
+      "town": "Halifax",
+      "lat": 53.722437,
+      "lng": -1.859421,
+      "built": "1891-1895",
+      "note": "Grade II* covered market by Leeming and Leeming"
+    },
+    {
+      "id": "stoney-royd-cemetery",
+      "name": "Stoney Royd Cemetery, Halifax",
+      "category": "graveyard",
+      "town": "Halifax",
+      "lat": 53.714193,
+      "lng": -1.850524,
+      "built": "1861",
+      "note": "Halifax Borough Cemetery, opened 1861"
+    },
+    {
+      "id": "copley-st-stephen",
+      "name": "St Stephen's Church, Copley",
+      "category": "church",
+      "town": "Copley",
+      "lat": 53.697277,
+      "lng": -1.873151,
+      "built": "1863",
+      "note": "Grade II* model-village church by W. H. Crossland"
+    },
+    {
+      "id": "skircoat-all-saints",
+      "name": "All Saints' Church, Skircoat Green",
+      "category": "church",
+      "town": "Halifax",
+      "lat": 53.700391,
+      "lng": -1.860494,
+      "built": "1858",
+      "note": "Grade II church by Mallinson and Healey"
+    },
+    {
+      "id": "southowram-st-anne",
+      "name": "St Anne in the Grove, Southowram",
+      "category": "church",
+      "town": "Southowram",
+      "lat": 53.709296,
+      "lng": -1.819106,
+      "built": "1815",
+      "note": "Grade II church by Thomas Taylor of Leeds"
+    },
+    {
+      "id": "northowram-st-matthew",
+      "name": "St Matthew's Church, Northowram",
+      "category": "church",
+      "town": "Northowram",
+      "lat": 53.738756,
+      "lng": -1.829334,
+      "built": "1911",
+      "note": "Grade II church by Walsh and Nicholas"
+    },
+    {
+      "id": "coley-st-john",
+      "name": "St John's Church, Coley",
+      "category": "church",
+      "town": "Hipperholme",
+      "lat": 53.738587,
+      "lng": -1.81231,
+      "built": "1816",
+      "note": "Grade II church restored c. 1900"
+    },
+    {
+      "id": "lightcliffe-old-st-matthew-tower",
+      "name": "Tower of Old St Matthew's, Lightcliffe",
+      "category": "church",
+      "town": "Lightcliffe",
+      "lat": 53.724555,
+      "lng": -1.789609,
+      "built": "1775",
+      "note": "Grade II tower of the former church by William Mallinson"
+    },
+    {
+      "id": "brighouse-st-martin",
+      "name": "St Martin's Church, Brighouse",
+      "category": "church",
+      "town": "Brighouse",
+      "lat": 53.704286,
+      "lng": -1.783984,
+      "built": "1831",
+      "note": "Grade II church with chancel by Hodgson Fowler"
+    },
+    {
+      "id": "brighouse-masonic-hall",
+      "name": "Brighouse Masonic Hall (Assembly Rooms)",
+      "category": "masonic",
+      "town": "Brighouse",
+      "lat": 53.700417,
+      "lng": -1.782346,
+      "built": "1906",
+      "note": "Stone Gothic Revival hall used by Freemasons since 1907"
+    },
+    {
+      "id": "brighouse-town-hall",
+      "name": "Brighouse Town Hall",
+      "category": "town_hall",
+      "town": "Brighouse",
+      "lat": 53.701397,
+      "lng": -1.781681,
+      "built": "1887",
+      "note": "Grade II town hall by John Lord"
+    },
+    {
+      "id": "brighouse-civic-hall",
+      "name": "Brighouse Civic Hall (old Town Hall)",
+      "category": "town_hall",
+      "town": "Brighouse",
+      "lat": 53.701725,
+      "lng": -1.779455,
+      "built": "1868",
+      "note": "Grade II former town hall of 1868, later a theatre and cinema"
+    },
+    {
+      "id": "perseverance-mill-brighouse",
+      "name": "Perseverance Mill, Brighouse",
+      "category": "mill",
+      "town": "Brighouse",
+      "lat": 53.700692,
+      "lng": -1.779458,
+      "built": "1831",
+      "note": "Grade II mill dated 1831"
+    },
+    {
+      "id": "brighouse-cemetery",
+      "name": "Brighouse Cemetery",
+      "category": "graveyard",
+      "town": "Brighouse",
+      "lat": 53.713939,
+      "lng": -1.785263,
+      "built": "1874",
+      "note": "Municipal cemetery consecrated in 1874"
+    },
+    {
+      "id": "rastrick-st-matthew",
+      "name": "St Matthew's Church, Rastrick",
+      "category": "church",
+      "town": "Rastrick",
+      "lat": 53.690485,
+      "lng": -1.791686,
+      "built": "c. 1796",
+      "note": "Grade II* church of c. 1796"
+    },
+    {
+      "id": "rastrick-library",
+      "name": "Rastrick Library",
+      "category": "town_hall",
+      "town": "Rastrick",
+      "lat": 53.688901,
+      "lng": -1.794946,
+      "built": "1912",
+      "note": "Grade II Carnegie-era library dated 1912"
+    },
+    {
+      "id": "elland-st-mary",
+      "name": "St Mary the Virgin, Elland",
+      "category": "church",
+      "town": "Elland",
+      "lat": 53.686857,
+      "lng": -1.837872,
+      "built": "13th-14th century",
+      "note": "Grade I medieval parish church"
+    },
+    {
+      "id": "elland-old-town-hall",
+      "name": "Elland Old Town Hall",
+      "category": "town_hall",
+      "town": "Elland",
+      "lat": 53.684278,
+      "lng": -1.834898,
+      "built": "1888",
+      "note": "Grade II Italianate former town hall by C. F. L. Horsfall"
+    },
+    {
+      "id": "exchange-mill-elland",
+      "name": "Exchange Mill, Elland",
+      "category": "mill",
+      "town": "Elland",
+      "lat": 53.687198,
+      "lng": -1.840187,
+      "built": "early to mid 19th century",
+      "note": "Grade II mill warehouse"
+    },
+    {
+      "id": "greetland-st-thomas",
+      "name": "St Thomas's Church, Greetland",
+      "category": "church",
+      "town": "Greetland",
+      "lat": 53.688503,
+      "lng": -1.872208,
+      "built": "1860",
+      "note": "Grade II church by T. Rushforth"
+    },
+    {
+      "id": "west-vale-st-john",
+      "name": "St John the Evangelist, West Vale",
+      "category": "church",
+      "town": "West Vale",
+      "lat": 53.687726,
+      "lng": -1.85301,
+      "built": "1880",
+      "note": "Grade II church at West Vale"
+    },
+    {
+      "id": "north-dean-mill",
+      "name": "North Dean Mill, West Vale",
+      "category": "mill",
+      "town": "West Vale",
+      "lat": 53.688508,
+      "lng": -1.852841,
+      "built": "1876-1877",
+      "note": "Grade II woollen mill by Richard Horsfall"
+    },
+    {
+      "id": "stainland-st-andrew",
+      "name": "St Andrew's Church, Stainland",
+      "category": "church",
+      "town": "Stainland",
+      "lat": 53.673041,
+      "lng": -1.877991,
+      "built": "1755",
+      "note": "Grade II former Independent chapel enlarged in 1840"
+    },
+    {
+      "id": "huddersfield-freemasons-hall",
+      "name": "Huddersfield Freemasons' Hall",
+      "category": "masonic",
+      "town": "Huddersfield",
+      "lat": 53.650206,
+      "lng": -1.784985,
+      "built": "mid 19th century",
+      "note": "Grade II listed Freemasons' hall on Fitzwilliam Street"
+    },
+    {
+      "id": "huddersfield-town-hall",
+      "name": "Huddersfield Town Hall",
+      "category": "town_hall",
+      "town": "Huddersfield",
+      "lat": 53.643847,
+      "lng": -1.782688,
+      "built": "1875-1881",
+      "note": "Grade II town hall built in two parts"
+    },
+    {
+      "id": "huddersfield-library",
+      "name": "Huddersfield Library and Art Gallery",
+      "category": "town_hall",
+      "town": "Huddersfield",
+      "lat": 53.644506,
+      "lng": -1.781586,
+      "built": "1937",
+      "note": "Grade II library and art gallery by E. H. Ashburner"
+    },
+    {
+      "id": "huddersfield-st-peter",
+      "name": "St Peter's Parish Church, Huddersfield",
+      "category": "church",
+      "town": "Huddersfield",
+      "lat": 53.64726,
+      "lng": -1.780946,
+      "built": "1834-1836",
+      "note": "Grade II* parish church by J. P. Pritchett"
+    },
+    {
+      "id": "huddersfield-holy-trinity",
+      "name": "Holy Trinity Church, Huddersfield",
+      "category": "church",
+      "town": "Huddersfield",
+      "lat": 53.649897,
+      "lng": -1.79299,
+      "built": "1816-1819",
+      "note": "Grade II* church by Thomas Taylor"
+    },
+    {
+      "id": "huddersfield-st-patrick",
+      "name": "St Patrick's Church, Huddersfield",
+      "category": "church",
+      "town": "Huddersfield",
+      "lat": 53.64898,
+      "lng": -1.787942,
+      "built": "1832",
+      "note": "Grade II Roman Catholic church"
+    },
+    {
+      "id": "huddersfield-st-thomas",
+      "name": "St Thomas's Church, Huddersfield",
+      "category": "church",
+      "town": "Huddersfield",
+      "lat": 53.642372,
+      "lng": -1.792301,
+      "built": "1857-1859",
+      "note": "Grade II* church by Sir George Gilbert Scott"
+    },
+    {
+      "id": "edgerton-cemetery",
+      "name": "Edgerton Cemetery, Huddersfield",
+      "category": "graveyard",
+      "town": "Huddersfield",
+      "lat": 53.654592,
+      "lng": -1.793841,
+      "built": "1855",
+      "note": "Victorian cemetery opened in 1855, with listed mortuary chapel and gatehouse"
+    },
+    {
+      "id": "birkby-st-john",
+      "name": "St John's Church, Birkby",
+      "category": "church",
+      "town": "Huddersfield",
+      "lat": 53.655883,
+      "lng": -1.788104,
+      "built": "1851-1853",
+      "note": "Grade II* church by William Butterfield"
+    },
+    {
+      "id": "priestroyd-mills",
+      "name": "Priestroyd Mills, Huddersfield",
+      "category": "mill",
+      "town": "Huddersfield",
+      "lat": 53.639795,
+      "lng": -1.781498,
+      "built": "1869",
+      "note": "Grade II mills dated 1869"
+    },
+    {
+      "id": "folly-hall-mill",
+      "name": "Folly Hall Mill, Huddersfield",
+      "category": "mill",
+      "town": "Huddersfield",
+      "lat": 53.640251,
+      "lng": -1.787002,
+      "built": "early 19th century",
+      "note": "Grade II* mill with ashlar front"
+    },
+    {
+      "id": "larchfield-mills",
+      "name": "Larchfield Mills, Huddersfield",
+      "category": "mill",
+      "town": "Huddersfield",
+      "lat": 53.641851,
+      "lng": -1.777223,
+      "built": "1865-1866",
+      "note": "Grade II spinning mill with weaving sheds"
+    },
+    {
+      "id": "lockwood-mechanics-institute",
+      "name": "Lockwood Mechanics' Institute",
+      "category": "town_hall",
+      "town": "Lockwood",
+      "lat": 53.632412,
+      "lng": -1.797022,
+      "built": "mid 19th century",
+      "note": "Grade II Mechanics' Institute on Meltham Road"
+    },
+    {
+      "id": "lockwood-methodist-church",
+      "name": "Lockwood Methodist Church",
+      "category": "church",
+      "town": "Lockwood",
+      "lat": 53.632485,
+      "lng": -1.797642,
+      "built": "1864",
+      "note": "Grade II Methodist church dated 1864"
+    },
+    {
+      "id": "newsome-mills",
+      "name": "Newsome Mills, Huddersfield",
+      "category": "mill",
+      "town": "Newsome",
+      "lat": 53.630085,
+      "lng": -1.784212,
+      "built": "late 19th century",
+      "note": "Grade II mill with tower and archway"
+    },
+    {
+      "id": "lindley-st-stephen",
+      "name": "St Stephen's Church, Lindley",
+      "category": "church",
+      "town": "Lindley",
+      "lat": 53.658887,
+      "lng": -1.822589,
+      "built": "1829",
+      "note": "Grade II church by J. Oates"
+    },
+    {
+      "id": "salendine-nook-baptist-chapel",
+      "name": "Salendine Nook Baptist Chapel",
+      "category": "church",
+      "town": "Huddersfield",
+      "lat": 53.657232,
+      "lng": -1.841086,
+      "built": "1843",
+      "note": "Grade II chapel rebuilt in 1843"
+    },
+    {
+      "id": "longwood-st-mark",
+      "name": "St Mark's Church, Longwood",
+      "category": "church",
+      "town": "Longwood",
+      "lat": 53.646202,
+      "lng": -1.833231,
+      "built": "1877-1882",
+      "note": "Grade II church by W. Cocking"
+    },
+    {
+      "id": "milnsbridge-st-luke",
+      "name": "Former Church of St Luke, Milnsbridge",
+      "category": "church",
+      "town": "Milnsbridge",
+      "lat": 53.637171,
+      "lng": -1.822196,
+      "built": "1845",
+      "note": "Grade II church by W. Wallen, redundant since 1982"
+    },
+    {
+      "id": "golcar-st-john",
+      "name": "St John's Church, Golcar",
+      "category": "church",
+      "town": "Golcar",
+      "lat": 53.638958,
+      "lng": -1.855243,
+      "built": "1829",
+      "note": "Grade II Commissioners' church built by Joseph Kaye"
+    },
+    {
+      "id": "lowestwood-titanic-mill",
+      "name": "Lowestwood (Titanic) Mill, Linthwaite",
+      "category": "mill",
+      "town": "Linthwaite",
+      "lat": 53.628423,
+      "lng": -1.853698,
+      "built": "c. 1911",
+      "note": "Grade II massive woollen mill"
+    },
+    {
+      "id": "linthwaite-christ-church",
+      "name": "Christ Church, Linthwaite",
+      "category": "church",
+      "town": "Linthwaite",
+      "lat": 53.6264,
+      "lng": -1.8461,
+      "built": "1828",
+      "note": "Grade II Commissioners' church"
+    },
+    {
+      "id": "westwood-mills",
+      "name": "Westwood Mills, Linthwaite",
+      "category": "mill",
+      "town": "Linthwaite",
+      "lat": 53.627925,
+      "lng": -1.857843,
+      "built": "early 19th century",
+      "note": "Grade II* mill complex"
+    },
+    {
+      "id": "honley-st-mary",
+      "name": "St Mary the Virgin, Honley",
+      "category": "church",
+      "town": "Honley",
+      "lat": 53.604937,
+      "lng": -1.792861,
+      "built": "1843",
+      "note": "Grade II church by R. D. Chantrell"
+    },
+    {
+      "id": "almondbury-all-hallows",
+      "name": "All Hallows, Almondbury",
+      "category": "church",
+      "town": "Almondbury",
+      "lat": 53.631792,
+      "lng": -1.746922,
+      "built": "13th-15th century",
+      "note": "Grade I medieval hilltop church"
+    },
+    {
+      "id": "kirkheaton-st-john",
+      "name": "St John the Baptist, Kirkheaton",
+      "category": "church",
+      "town": "Kirkheaton",
+      "lat": 53.651211,
+      "lng": -1.730895,
+      "built": "1887-1888, with medieval tower",
+      "note": "Grade II* parish church with Beaumont family monuments"
+    },
+    {
+      "id": "bradley-st-thomas",
+      "name": "Former St Thomas's Church, Bradley",
+      "category": "church",
+      "town": "Bradley",
+      "lat": 53.677649,
+      "lng": -1.740506,
+      "built": "1863-1865",
+      "note": "Grade II church by W. H. Crossland, later a gymnasium"
+    },
+    {
+      "id": "armitage-bridge-st-paul",
+      "name": "St Paul's Church, Armitage Bridge",
+      "category": "church",
+      "town": "Armitage Bridge",
+      "lat": 53.619688,
+      "lng": -1.798413,
+      "built": "1848",
+      "note": "Grade II church by R. D. Chantrell"
+    },
+    {
+      "id": "farnley-tyas-st-lucius",
+      "name": "St Lucius's Church, Farnley Tyas",
+      "category": "church",
+      "town": "Farnley Tyas",
+      "lat": 53.610596,
+      "lng": -1.753231,
+      "built": "1840",
+      "note": "Grade II Gothic Revival church by R. D. Chantrell"
+    }
+  ]
+}

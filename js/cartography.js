@@ -4,7 +4,15 @@
 
 export const CLOSE_SCALE = 0.08;
 export const CLOSE_FADE_FROM = 0.055;
-export const SYMBOL_KINDS = ['church', 'masonic', 'graveyard', 'parish', 'mill', 'canal', 'woods', 'stone'];
+export const SYMBOL_KINDS = ['church', 'masonic', 'graveyard', 'parish', 'town_hall', 'mill', 'canal', 'woods', 'stone'];
+export const BUILDING_KINDS = ['church', 'mill', 'town_hall', 'graveyard', 'masonic'];
+export const BUILDING_TYPE_LABELS = {
+  church: 'Church',
+  mill: 'Historic Mill',
+  town_hall: 'Town Hall',
+  graveyard: 'Victorian Graveyard',
+  masonic: 'Masonic Hall',
+};
 
 export function closeZoomAlpha(s) {
   if (!(s > CLOSE_FADE_FROM)) return 0;
@@ -30,17 +38,34 @@ export function surveyBlob(place = {}) {
 }
 
 export function classifySurveySymbol(place) {
+  const raw = place?.category || place?.kind;
+  if (BUILDING_KINDS.includes(raw)) return raw;
+  if (raw === 'parish') return 'town_hall';
   const blob = surveyBlob(place);
   if (!blob.trim()) return null;
-  for (const [kind, re] of RULES) if (re.test(blob)) return kind;
+  for (const [kind, re] of RULES) if (re.test(blob)) return kind === 'parish' ? 'town_hall' : kind;
   return null;
 }
 
 export function surveyLabel(kind) {
   return ({
-    church: 'Church', masonic: 'Lodge', graveyard: 'Burial ground', parish: 'Hall',
-    mill: 'Mill', canal: 'Lock', woods: 'Wood', stone: 'Stone',
+    church: 'Church', masonic: 'Masonic Hall', graveyard: 'Victorian Graveyard', parish: 'Town Hall',
+    town_hall: 'Town Hall', mill: 'Historic Mill', canal: 'Lock', woods: 'Wood', stone: 'Stone',
   })[kind] || '';
+}
+
+export function buildingTypeLabel(place) {
+  const kind = classifySurveySymbol(place);
+  return BUILDING_TYPE_LABELS[kind] || surveyLabel(kind) || 'Old building';
+}
+
+export function buildingSubtitle(place = {}) {
+  const bits = [buildingTypeLabel(place), place.town, place.built].filter(Boolean);
+  return bits.join(' · ') || place.near || '';
+}
+
+export function spotPlace(place = {}) {
+  return place.name || place.near || 'that building';
 }
 
 // Real Calder Valley / Huddersfield parish features, placed on BNG metres.

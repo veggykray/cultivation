@@ -1,7 +1,7 @@
 // Canvas parish survey drawn from bundled open data (BNG metres). No tile server needed.
 import { tierPath } from './art.js';
 import {
-  AMBIENT_LANDMARKS, WATERWAYS, LAND_WASHES, classifySurveySymbol, closeZoomAlpha, surveyLabel,
+  WATERWAYS, LAND_WASHES, classifySurveySymbol, closeZoomAlpha,
 } from './cartography.js';
 
 const INK = '#2a2118';
@@ -15,12 +15,13 @@ export class MapView {
     this.c = canvas; this.g = canvas.getContext('2d'); this.geo = geo; this.h = hooks;
     this.view = null; this.dirty = true; this.pointers = new Map(); this.markers = [];
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.paper = null; this.userMoved = false; this._fitBox = null;
+    this.paper = null; this.userMoved = false; this._fitBox = null; this.hover = null;
     const ro = new ResizeObserver(() => this.resize()); ro.observe(canvas);
     canvas.addEventListener('pointerdown', e => this.down(e));
     canvas.addEventListener('pointermove', e => this.move(e));
     canvas.addEventListener('pointerup', e => this.up(e));
     canvas.addEventListener('pointercancel', e => this.pointers.delete(e.pointerId));
+    canvas.addEventListener('pointerleave', () => { if (this.hover) { this.hover = null; this.dirty = true; } });
     canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0016)); }, { passive: false });
     canvas.tabIndex = 0;
     canvas.addEventListener('keydown', e => { const k = { ArrowLeft: [-60, 0], ArrowRight: [60, 0], ArrowUp: [0, -60], ArrowDown: [0, 60] }[e.key]; if (k) { this.pan(-k[0], -k[1]); e.preventDefault(); } if (e.key === '+' || e.key === '=') this.zoomAt(this.w / 2, this.h2 / 2, 1.4); if (e.key === '-') this.zoomAt(this.w / 2, this.h2 / 2, 1 / 1.4); });
@@ -91,6 +92,11 @@ export class MapView {
     const dx = e.offsetX - p.x, dy = e.offsetY - p.y; p.x = e.offsetX; p.y = e.offsetY;
     if (Math.hypot(p.x - p.x0, p.y - p.y0) > 6) this.moved = true;
     if (this.moved) this.pan(dx, dy);
+    else {
+      const hit = this.hit(e.offsetX, e.offsetY);
+      const id = hit?.a?.id || null;
+      if (id !== this.hover) { this.hover = id; this.dirty = true; }
+    }
   }
   up(e) {
     const p = this.pointers.get(e.pointerId); this.pointers.delete(e.pointerId);
@@ -111,18 +117,53 @@ export class MapView {
     if (fill) { g.fillStyle = fill; g.fill('evenodd'); }
     if (stroke) { g.setLineDash(dash || []); g.strokeStyle = stroke; g.stroke(); g.setLineDash([]); }
   }
+  waterways() {
+    return (this.geo.waterways && this.geo.waterways.length) ? this.geo.waterways : WATERWAYS;
+  }
   drawWater() {
     const g = this.g, s = this.view.s;
-    for (const w of WATERWAYS) {
+    g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
+    for (const w of this.waterways()) {
+      if (!w.pts?.length) continue;
       g.beginPath();
       w.pts.forEach(([E, N], i) => { const [x, y] = this.toScreen(E, N); i ? g.lineTo(x, y) : g.moveTo(x, y); });
-      g.lineJoin = 'round'; g.lineCap = 'round';
-      g.strokeStyle = w.kind === 'canal' ? '#3d5c68' : '#3a6474';
-      g.lineWidth = Math.max(1.4, Math.min(5.5, s * (w.kind === 'canal' ? 18 : 26)));
-      g.globalAlpha = 0.78; g.stroke();
-      g.strokeStyle = '#d7c49a'; g.lineWidth = Math.max(0.6, g.lineWidth * 0.28); g.globalAlpha = 0.35; g.stroke();
-      g.globalAlpha = 1;
+      g.strokeStyle = w.kind === 'canal' ? '#5d7380' : '#4e6a78';
+      g.lineWidth = Math.max(0.85, Math.min(2.1, s * (w.kind === 'canal' ? 10 : 13)));
+      g.globalAlpha = w.kind === 'canal' ? 0.34 : 0.4;
+      g.stroke();
     }
+    g.restore();
+  }
+  drawRoads() {
+    const roads = this.geo.roads; if (!roads?.length) return;
+    const g = this.g, s = this.view.s;
+    g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
+    for (const pass of ['minor', 'main']) {
+      g.strokeStyle = pass === 'main' ? '#8a6840' : '#a08058';
+      g.globalAlpha = pass === 'main' ? (s > 0.05 ? 0.34 : 0.24) : (s > 0.05 ? 0.2 : 0.13);
+      g.lineWidth = pass === 'main' ? Math.max(0.8, Math.min(1.7, s * 8)) : Math.max(0.55, Math.min(1.15, s * 5.5));
+      for (const r of roads) {
+        if ((r.class || 'minor') !== pass || !r.pts?.length) continue;
+        g.beginPath();
+        r.pts.forEach(([E, N], i) => { const [x, y] = this.toScreen(E, N); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+        g.stroke();
+      }
+    }
+    g.restore();
+  }
+  spreadMarks(marks, minD = 18) {
+    const pts = marks.map(m => ({ ...m }));
+    for (let k = 0; k < 5; k++) {
+      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+        const dx = pts[j].x - pts[i].x, dy = pts[j].y - pts[i].y;
+        const d = Math.hypot(dx, dy) || 0.01;
+        if (d >= minD) continue;
+        const push = (minD - d) / 2, ux = dx / d, uy = dy / d;
+        pts[i].x -= ux * push; pts[i].y -= uy * push;
+        pts[j].x += ux * push; pts[j].y += uy * push;
+      }
+    }
+    return pts;
   }
   drawWashes() {
     const g = this.g, s = this.view.s;
@@ -188,6 +229,11 @@ export class MapView {
       g.beginPath(); g.arc(0, 0, s * 0.16, 0, 7); g.stroke();
       for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4; g.beginPath(); g.moveTo(Math.cos(a) * s * 0.16, Math.sin(a) * s * 0.16); g.lineTo(Math.cos(a) * s * 0.52, Math.sin(a) * s * 0.52); g.stroke(); }
       g.strokeRect(-s * 0.28, s * 0.18, s * 0.56, s * 0.34);
+    } else if (kind === 'town_hall' || kind === 'parish') {
+      g.fillStyle = '#f0e2bc'; g.fillRect(-s * 0.42, -s * 0.08, s * 0.84, s * 0.5); g.strokeRect(-s * 0.42, -s * 0.08, s * 0.84, s * 0.5);
+      g.beginPath(); g.moveTo(-s * 0.5, -s * 0.08); g.lineTo(0, -s * 0.48); g.lineTo(s * 0.5, -s * 0.08); g.closePath(); g.stroke();
+      g.strokeRect(-s * 0.08, s * 0.12, s * 0.16, s * 0.3);
+      g.beginPath(); g.moveTo(-s * 0.28, s * 0.08); g.lineTo(-s * 0.28, s * 0.42); g.moveTo(s * 0.28, s * 0.08); g.lineTo(s * 0.28, s * 0.42); g.stroke();
     } else if (kind === 'canal') {
       g.beginPath(); g.moveTo(-s * 0.5, -s * 0.18); g.lineTo(s * 0.5, -s * 0.18); g.moveTo(-s * 0.5, s * 0.22); g.lineTo(s * 0.5, s * 0.22); g.stroke();
       g.strokeRect(-s * 0.12, -s * 0.34, s * 0.24, s * 0.72);
@@ -241,31 +287,19 @@ export class MapView {
     this.ring(this.geo.regions.calderdale, '#dcc89a55', '#3a2a18');
     this.ring(this.geo.regions.hudFootprint, '#d4c09444', '#3a2a18', [6, 3]);
     this.drawWashes();
+    this.drawRoads();
     this.drawWater();
     this.drawGrid();
-    const S = this.geo.streets; const r = Math.max(1, Math.min(2.6, s * 22));
-    g.fillStyle = s > 0.05 ? '#2c2218d0' : s > 0.02 ? '#3a2a1899' : '#4a3b2a77';
-    for (let i = 0; i < S.length; i += 2) { const [x, y] = this.toScreen(S[i], S[i + 1]); if (x > -4 && y > -4 && x < this.w + 4 && y < this.h2 + 4) g.fillRect(x - r / 2, y - r / 2, r, r); }
     g.textAlign = 'center'; g.textBaseline = 'middle'; const placed = [];
-    for (const t of this.geo.settlements) {
-      const minS = t.streets > 200 ? 0 : t.streets > 40 ? 0.012 : t.streets > 8 ? 0.03 : 0.07; if (s < minS) continue;
-      const [x, y] = this.toScreen(t.E, t.N); if (x < 8 || y < 176 || x > this.w - 8 || y > this.h2 - 120) continue;
-      const fs = t.streets > 200 ? 17 : t.streets > 40 ? 14 : 12;
-      g.font = `${t.streets > 200 ? '' : 'italic '}${fs}px "IM Fell English", Georgia, serif`;
-      const wd = g.measureText(t.name).width; const box = [x - wd / 2 - 4, y - fs, x + wd / 2 + 4, y + fs];
-      if (placed.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) continue;
-      placed.push([box[0] - 8, box[1] - 8, box[2] + 8, box[3] + 10]); g.lineWidth = 3; g.strokeStyle = '#f0e2bc'; g.strokeText(t.name, x, y);
-      g.fillStyle = t.confidence === 'low' ? '#4a3b2acc' : INK; g.fillText(t.name, x, y);
-    }
-    this.drawAmbient(closeA, placed);
     this.markers = []; this.anim = false;
-    const list = st.anchors; const cell = 62;
-    if (s < 0.035) {
+    const list = st.anchors; const cell = 54;
+    const labelled = [];
+    if (s < 0.022) {
       const buckets = new Map();
       for (const a of list) { const [x, y] = this.toScreen(a.E, a.N); if (x < -20 || y < 160 || x > this.w + 20 || y > this.h2 - 100) continue; const k = Math.floor(x / cell) + ',' + Math.floor(y / cell); const b = buckets.get(k) || { n: 0, x: 0, y: 0, best: null, a, odd: false, hold: null }; b.n++; b.x += x; b.y += y; if (a.happening) b.odd = true; if (a.hold) b.hold = a.hold; if (a.st.ready && (!b.best || a.st.tierIndex > b.best.st.tierIndex)) b.best = a; buckets.set(k, b); }
       for (const b of buckets.values()) {
         const x = b.x / b.n, y = b.y / b.n; const t = b.best?.st.tier;
-        if (b.n === 1) { this.marker(b.a, x, y, closeA); continue; }
+        if (b.n === 1) { this.marker(b.a, x, y, closeA); labelled.push({ a: b.a, x, y }); continue; }
         g.beginPath(); g.arc(x, y, 11 + Math.min(8, Math.sqrt(b.n) * 1.4), 0, 7);
         g.fillStyle = '#e8d7b0dd'; g.fill(); g.lineWidth = b.hold ? 2.6 : 1.8;
         g.strokeStyle = b.hold ? b.hold.color : (b.odd ? '#8a2a22' : (t ? t.color : INK)); g.stroke();
@@ -274,7 +308,13 @@ export class MapView {
         if (t) { g.fillStyle = t.color; g.fill(tierPath(t.shape, x + 12, y - 12, 5)); }
         this.markers.push({ x, y, cluster: true });
       }
-    } else for (const a of list) { const [x, y] = this.toScreen(a.E, a.N); if (x > -20 && y > 170 && x < this.w + 20 && y < this.h2 - 110) this.marker(a, x, y, closeA); }
+    } else {
+      const raw = [];
+      for (const a of list) { const [x, y] = this.toScreen(a.E, a.N); if (x > -20 && y > 170 && x < this.w + 20 && y < this.h2 - 110) raw.push({ a, x, y }); }
+      for (const m of this.spreadMarks(raw, s > 0.08 ? 24 : 18)) { this.marker(m.a, m.x, m.y, closeA); labelled.push(m); }
+    }
+    this.drawBuildingLabels(labelled, placed, st.focus);
+    this.drawSettlementLabels(placed);
     for (const hq of st.hqs) {
       const [x, y] = this.toScreen(hq.E, hq.N); if (y < 190 || y > this.h2 - 100) continue; g.save(); g.translate(x, y - 22);
       g.beginPath(); g.moveTo(0, 12); g.lineTo(-9, -2); g.lineTo(-9, -12); g.lineTo(9, -12); g.lineTo(9, -2); g.closePath();
@@ -296,6 +336,53 @@ export class MapView {
     this.drawCreases();
     this.drawVignette();
   }
+  shortBuildingName(a) {
+    return String(a.name || '').replace(/,.*$/, '').replace(/\s+\(.*\)$/, '');
+  }
+  drawSettlementLabels(placed) {
+    const g = this.g, s = this.view.s;
+    g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const t of this.geo.settlements) {
+      const minS = t.streets > 200 ? 0 : t.streets > 40 ? 0.012 : t.streets > 8 ? 0.03 : 0.07; if (s < minS) continue;
+      const [x, y] = this.toScreen(t.E, t.N); if (x < 8 || y < 176 || x > this.w - 8 || y > this.h2 - 120) continue;
+      const fs = t.streets > 200 ? 17 : t.streets > 40 ? 14 : 12;
+      g.font = `${t.streets > 200 ? '' : 'italic '}${fs}px "IM Fell English", Georgia, serif`;
+      const wd = g.measureText(t.name).width; const box = [x - wd / 2 - 4, y - fs, x + wd / 2 + 4, y + fs];
+      if (placed.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) continue;
+      placed.push([box[0] - 8, box[1] - 8, box[2] + 8, box[3] + 10]); g.lineWidth = 3; g.strokeStyle = '#f0e2bc'; g.strokeText(t.name, x, y);
+      g.fillStyle = t.confidence === 'low' ? '#4a3b2acc' : INK; g.fillText(t.name, x, y);
+    }
+    g.restore();
+  }
+  drawBuildingLabels(marks, placed, focus) {
+    const g = this.g, s = this.view.s;
+    const showAll = s >= 0.055;
+    g.save(); g.font = 'italic 11px "IM Fell English", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'top';
+    const hits = box => placed.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]));
+    const ordered = marks.slice().sort((a, b) => {
+      const as = (focus && a.a.id === focus.id) || a.a.id === this.hover ? 1 : 0;
+      const bs = (focus && b.a.id === focus.id) || b.a.id === this.hover ? 1 : 0;
+      return bs - as;
+    });
+    for (const m of ordered) {
+      placed.push([m.x - 16, m.y - 16, m.x + 16, m.y + 16]);
+      const selected = (focus && m.a.id === focus.id) || m.a.id === this.hover;
+      if (!showAll && !selected) continue;
+      const label = this.shortBuildingName(m.a); if (!label) continue;
+      const wd = g.measureText(label).width;
+      const candidates = [
+        [m.x - wd / 2 - 4, m.y + 16, m.x + wd / 2 + 4, m.y + 32, m.x, m.y + 17],
+        [m.x - wd / 2 - 4, m.y - 32, m.x + wd / 2 + 4, m.y - 16, m.x, m.y - 30],
+        [m.x + 18, m.y - 8, m.x + 22 + wd, m.y + 8, m.x + 20 + wd / 2, m.y - 6],
+        [m.x - 22 - wd, m.y - 8, m.x - 18, m.y + 8, m.x - 20 - wd / 2, m.y - 6],
+      ];
+      const pick = candidates.find(c => !hits(c.slice(0, 4))) || (selected ? candidates[0] : null);
+      if (!pick) continue;
+      placed.push(pick.slice(0, 4)); g.lineWidth = 3; g.strokeStyle = '#f0e2bc';
+      g.strokeText(label, pick[4], pick[5]); g.fillStyle = selected ? INK : INK_SOFT; g.fillText(label, pick[4], pick[5]);
+    }
+    g.restore();
+  }
   marker(a, x, y, closeA = 0) {
     const g = this.g; const t = a.st.tier;
     const kind = classifySurveySymbol(a);
@@ -307,34 +394,23 @@ export class MapView {
       g.setLineDash([4, 3]); g.strokeStyle = wash; g.lineWidth = a.hold.mine ? 2.8 : 2.2; g.stroke(); g.setLineDash([]);
       g.fillStyle = wash; g.fillRect(x + 8, y - 20, 2, 11); g.fillRect(x + 9, y - 20, 8, 5);
     }
-    if (!a.st.ready) {
-      g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#dcc89a'; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.4; g.stroke();
-      g.beginPath(); g.moveTo(x - 3, y); g.lineTo(x + 3, y); g.moveTo(x, y - 3); g.lineTo(x, y + 3); g.strokeStyle = INK_SOFT; g.lineWidth = 1; g.stroke();
-    } else {
-      const size = 7 + a.st.tierIndex * 1.3;
+    const size = a.st.ready ? 9 + a.st.tierIndex * 1.1 : 8;
+    g.beginPath(); g.arc(x, y, size + 6, 0, 7);
+    g.fillStyle = '#f0e2bcc8'; g.fill();
+    if (a.st.ready) {
       const pulse = a.st.tierIndex >= 4 && !this.reduced ? (Math.sin((this.t || 0) / 400) + 1) / 2 : 0; if (a.st.tierIndex >= 4) this.anim = true;
-      g.beginPath(); g.arc(x, y, size + 5 + pulse * 3, 0, 7);
+      g.beginPath(); g.arc(x, y, size + 6 + pulse * 3, 0, 7);
       g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke();
-      g.beginPath(); g.arc(x, y, size + 3, 0, 7);
-      g.strokeStyle = OCHRE; g.globalAlpha = 0.45 + pulse * 0.4; g.lineWidth = 1.4; g.stroke(); g.globalAlpha = 1;
-      if (closeA > 0.15 && kind) {
-        g.save(); g.globalAlpha = Math.min(1, closeA);
-        this.glyph(kind, x, y, size + 4, INK);
-        g.restore();
-        g.fillStyle = t.color; g.beginPath(); g.arc(x + size + 5, y - size - 4, 2.6, 0, 7); g.fill();
-      } else if (closeA > 0.15) {
-        g.fillStyle = t.color; g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fill();
-        g.strokeStyle = INK; g.lineWidth = 1; g.stroke();
-      } else {
-        g.fillStyle = t.color; g.fill(tierPath(t.shape, x, y, size * 0.72));
-        g.lineWidth = 1.2; g.strokeStyle = INK; g.stroke(tierPath(t.shape, x, y, size * 0.72));
-        if (t.shape === 'eye') { g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fillStyle = INK; g.fill(); }
-      }
+      g.beginPath(); g.arc(x, y, size + 4, 0, 7);
+      g.strokeStyle = OCHRE; g.globalAlpha = 0.4 + pulse * 0.35; g.lineWidth = 1.3; g.stroke(); g.globalAlpha = 1;
+    } else {
+      g.strokeStyle = INK_SOFT; g.lineWidth = 1.2; g.stroke();
     }
-    if (closeA > 0.2 && kind && a.st.ready) {
-      g.save(); g.globalAlpha = closeA; g.font = 'italic 10px "IM Fell English", Georgia, serif';
-      g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = INK_SOFT;
-      g.fillText(surveyLabel(kind), x, y + 14); g.restore();
+    g.save(); g.globalAlpha = a.st.ready ? 1 : 0.72;
+    this.glyph(kind || 'church', x, y, size + 5, INK);
+    g.restore();
+    if (a.st.ready) {
+      g.fillStyle = t.color; g.beginPath(); g.arc(x + size + 6, y - size - 5, 2.7, 0, 7); g.fill();
     }
     if (a.happening) {
       this.anim = true;

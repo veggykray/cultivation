@@ -23,7 +23,8 @@ A deadpan 1970s West Yorkshire folk-horror game, played on the pavements of Cald
 | `data/portraits.json` | 240-plate manifest (`id`, `tier`, `path`, `gender`, `vibe`, `setting`, `props`) |
 | `assets/portraits/` | The plates, `assets/portraits/<tier>/<tier>-NNN.webp` |
 | `assets/backdrops/` | Yorkshire scene plates used as screen backdrops and banners |
-| `data/geo.json` | Built region data (boundaries, settlements, road points, anchors, NHLE records) |
+| `data/geo.json` | Built region data (boundaries, settlements, verified building anchors, waterways, roads, NHLE records) |
+| `data/real-buildings.json` | 98 verified pre-1940 churches, mills, town halls, graveyards and Masonic halls |
 | `tools/build.py`, `tools/region_config.json` | Reproducible geodata build |
 | `tests/run.mjs` | Automated tests (`node tests/run.mjs`) |
 
@@ -64,6 +65,8 @@ Going to look at a ready unclaimed spot no longer drops a stranger straight amon
 - ONS Local Authority Districts (Dec 2013, generalised), OGL v3. Contains National Statistics data © Crown copyright and database right 2013.
 - OS Open Names (Apr 2026) road features via `uk-address-lookup`, OGL v3. Contains OS data © Crown copyright and database right 2026.
 - Historic England NHLE entries 1273056, 1133928, 1277385, 1420396, OGL. © Historic England 2026.
+- Verified pre-1940 landmark names, dates and notes compiled from Historic England listings.
+- OpenStreetMap waterways and roads used as a light background on the parish sheet, © OpenStreetMap contributors, ODbL.
 - Imported OpenStreetMap data (via the admin importer) is © OpenStreetMap contributors, ODbL.
 - Do not import West Yorkshire HER data without written WYAAS permission.
 - Plates in `assets/portraits/` are original generated images made for this game, in a 1970s Polaroid style, and are keyed by `data/portraits.json`.
@@ -80,4 +83,4 @@ Four rival cults share the valley. They hold pavements, recruit, race you to any
 ## Known limits
 - A page that is not https cannot read the phone's GPS. Tap to stroll still plays the whole valley.
 - There is no separate game server: rules run on each player's device against the shared store, so it suits people you trust.
-- Coverage: 92 settlements and 624 candidate road-point anchors. 18 audit names are unplaced (see the keeper's book). Churches and Masonic venues are not imported yet; use the importer there.
+- Coverage: 92 settlements and 98 verified pre-1940 building anchors. 18 audit names are unplaced (see the keeper's book). Spawn points are real churches, mills, town halls, graveyards and Masonic halls, not procedural road points.

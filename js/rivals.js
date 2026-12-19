@@ -73,7 +73,14 @@ function refreshCounts(world) {
 function pickAnchors(settlement, anchors, taken, n, salt) {
   const pool = anchors.filter(a => a.settlement === settlement && !taken.has(a.id));
   pool.sort((a, b) => (E.hash(salt + ':' + a.id) - E.hash(salt + ':' + b.id)) || (a.id < b.id ? -1 : 1));
-  return pool.slice(0, n);
+  if (pool.length >= n) return pool.slice(0, n);
+  const origin = pool[0] || anchors.find(a => a.settlement === settlement) || null;
+  const rest = anchors.filter(a => !taken.has(a.id) && !pool.some(p => p.id === a.id));
+  rest.sort((a, b) => {
+    if (origin) return E.dist(origin, a) - E.dist(origin, b);
+    return (E.hash(salt + ':' + a.id) - E.hash(salt + ':' + b.id)) || (a.id < b.id ? -1 : 1);
+  });
+  return pool.concat(rest).slice(0, n);
 }
 
 function decorateMember(m, uid, now, how) {
@@ -140,6 +147,27 @@ function makeRivalCult(def, now) {
 }
 
 const RARITY_RING = ['common', 'common', 'common', 'uncommon', 'uncommon', 'rare', 'common', 'uncommon', 'rare', 'epic'];
+
+function dropUnknownTurf(world, anchors) {
+  const ids = new Set((anchors || []).map(a => a.id));
+  world.turf = (world.turf || []).filter(t => ids.has(t.anchorId));
+}
+
+function reseedEmptyTurf(world, anchors, now) {
+  const taken = heldSet(world.turf);
+  for (const def of RIVAL_CULTS) {
+    const cult = world.cults[def.id];
+    if (!cult) continue;
+    if (world.turf.some(t => t.holder === def.id)) continue;
+    const members = livingOf(world.members, def.id);
+    const spots = pickAnchors(def.hq, anchors, taken, CONFIG.rivals.startHolds, def.id + ':reseed');
+    for (const a of spots) {
+      taken.add(a.id);
+      const stand = members.filter(m => !m.protected).slice(0, 2).map(m => m.id);
+      world.turf.push({ anchorId: a.id, holder: def.id, since: now, defenderIds: stand.length ? stand : (members[0] ? [members[0].id] : []), name: a.name, near: a.near });
+    }
+  }
+}
 
 function seedMissing(world, anchors, now) {
   const taken = heldSet(world.turf);
@@ -512,7 +540,9 @@ export function planRivalSync(world, opts) {
   const anchors = opts.anchors || [];
   const now = opts.now;
   const playerUid = opts.playerUid || null;
+  dropUnknownTurf(next, anchors);
   const seeded = seedMissing(next, anchors, now);
+  reseedEmptyTurf(next, anchors, now);
   const gifted = giftHome(next, anchors, playerUid, now);
   refreshCounts(next);
   const tickNow = tickIndex(now);

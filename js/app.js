@@ -9,6 +9,8 @@ import { portraitHTML, loadManifest } from './portraits.js';
 import { renderAdmin, adminClick, adminChange } from './admin.js';
 import { TURF_INTENTS, groupScore, hostilityLabel, leanStat } from './rivals.js';
 import { bindParish, openParishBoard } from './parish-ui.js';
+import { buildingSubtitle, buildingTypeLabel, spotPlace } from './cartography.js';
+import { migrateSavedAnchors } from './migrate.js';
 
 const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -129,9 +131,10 @@ function anchorById(id) { return allAnchors().find(a => a.id === id); }
 
 // ---------- anchors (approved neutral outdoor positions) ----------
 export function allAnchors() {
-  const base = S.geo.anchors.concat(Object.values(S.review.extra || {}));
+  const base = S.geo.anchors;
   return base.map(a => { const rv = S.review.anchors[a.id]; return rv?.dE || rv?.dN ? { ...a, E: a.E + (rv.dE || 0), N: a.N + (rv.dN || 0), review: rv } : { ...a, review: rv }; });
 }
+function spotLine(a) { return buildingSubtitle(a) || a?.near || ''; }
 function playableAnchors() {
   const t = now();
   return allAnchors().filter(a => a.review?.s !== 'disabled').map(a => ({ ...a, unreviewed: !!(S.owner && S.showCandidates && a.review?.s !== 'approved'), st: E.anomalyState(a.id, S.anomalies[a.id], t) }));
@@ -229,7 +232,7 @@ $('resBar')?.addEventListener('click', e => {
 // ---------- map ----------
 function renderLegend() {
   const open = $('legend').querySelector('details')?.open ?? matchMedia('(min-width:700px)').matches;
-  $('legend').innerHTML = `<details ${open ? 'open' : ''}><summary>Key</summary><div class="row" style="gap:8px;padding-bottom:6px">${CONFIG.tiers.map(t => `<span class="row" style="gap:3px">${tierIconSVG(t, 14)}${t.name}</span>`).join('')}<span class="row" style="gap:3px"><svg width="14" height="14" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="none" stroke="#2a7a72" stroke-width="3"/></svg>A hall's pavement</span><span class="row" style="gap:3px"><svg width="12" height="14" viewBox="0 0 20 22"><path d="M10 20 1 8V1h18v7z" fill="#8e2a3a"/></svg>Hall</span><span class="tiny">Zoom in for churches, lodges, and parish marks.</span></div></details>`;
+  $('legend').innerHTML = `<details ${open ? 'open' : ''}><summary>Key</summary><div class="row" style="gap:8px;padding-bottom:6px">${CONFIG.tiers.map(t => `<span class="row" style="gap:3px">${tierIconSVG(t, 14)}${t.name}</span>`).join('')}<span class="row" style="gap:3px"><svg width="14" height="14" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="none" stroke="#2a7a72" stroke-width="3"/></svg>A hall's building</span><span class="row" style="gap:3px"><svg width="12" height="14" viewBox="0 0 20 22"><path d="M10 20 1 8V1h18v7z" fill="#8e2a3a"/></svg>Hall</span><span class="tiny">Churches, mills, town halls, graveyards and lodges. Zoom or tap for the name.</span></div></details>`;
   const nA = playableAnchors().length;
   if (!nA) $('legend').innerHTML += `<div class="tiny" style="margin-top:4px;color:#ffd7c4">Every pavement has been shut.${S.owner ? ' The keeper\'s book can open them again.' : ''}</div>`;
 }
@@ -257,17 +260,18 @@ function anchorSheet(a) {
   const sofa = S.playMode !== 'gps';
   const prev = S.anomalies[a.id];
   const hap = currentHappenings().find(h => h.anchorId === a.id);
-  const place = a.near || a.name;
+  const place = spotPlace(a);
   const hold = holdOf(a.id);
   const rival = hold && !hold.mine && hold.ai ? S.cults[hold.uid] : null;
   const distLabel = d == null ? (sofa ? 'not stood there yet' : 'no fix yet') : (d < 1000 ? d + ' m' : (d / 1000).toFixed(1) + ' km') + ' off';
   sheet(`<div class="row" style="align-items:flex-start;gap:14px"><div aria-hidden="true">${sigilSVG(E.hash(a.id) % 8, hold?.color || (st.ready ? t.color : '#6b5f4b'), 64)}</div><div class="grow">
-    <h2 style="margin:0">${esc(a.name)}</h2><div class="mute small">Near ${esc(a.near)}, ${esc(settName(a.settlement))}${a.heritage ? ' · beside a listed frontage' : ''}</div>
+    <h2 style="margin:0">${esc(a.name)}</h2><div class="mute small">${esc(buildingTypeLabel(a))} · ${esc(a.town || settName(a.settlement))} · built ${esc(a.built || 'before 1940')}</div>
+    ${a.note ? `<p class="small" style="margin:6px 0 0">${esc(a.note)}</p>` : ''}
     <div class="row" style="margin-top:6px">${st.ready ? `<span class="pill">${tierIconSVG(t, 15)} ${t.name} if you go now</span>` : `<span class="pill">Quiet · back in ${fmtDur(st.cooldownLeft)}</span>`}<span class="pill">${esc(distLabel)}</span>${hold ? `<span class="pill" style="border-color:${esc(hold.color)}">${hold.mine ? 'Yours' : esc(hold.name)}</span>` : ''}</div></div></div>
     ${rival ? `<div class="banner" style="margin-top:10px"><b>${esc(rival.name)} are stood here.</b> Kept by ${esc(rival.leader?.name || 'someone with a surname')}. ${esc(rival.bio || '')}</div>` : hold?.mine ? '<p class="small">Your coat is on this step. You can still go and look when it stirs, or leave a garrison.</p>' : ''}
     ${hap ? `<div class="banner" style="margin-top:10px"><b>Something is off.</b> ${esc(E.happeningText(hap, place))}<br><span class="tiny">Folk who go and look while it's still odd tend to come back with stranger company, or with the tin heavier than it should be. The other halls know this too.</span></div>` : ''}
     ${st.ready ? `<p class="small">Left alone for ${st.weeks.toFixed(1)} weeks. ${st.nextTier ? `It'll thicken to <b>${st.nextTier.name}</b> in ${fmtDur(st.nextIn)} if nobody goes.` : 'It does not get stranger than this. That is not a comfort.'}</p>` : `<p class="small">${prev?.lastClaimBy ? `Last looked at by ${esc(prev.lastClaimBy === S.uid ? 'your hall' : cultName(prev.lastClaimBy))}.` : ''} Every hall sees the same wait.</p>`}
-    <p class="small mute">${sofa ? 'Tap to stroll is on, so the hall will walk this pavement for you.' : `On foot: stand on the public pavement, within ${a.radius || 100} m.`} Don't step into buildings, yards, or the road.</p>
+    <p class="small mute">${sofa ? 'Tap to stroll is on, so the hall will walk you to this building.' : `On foot: stand outside on the public pavement, within ${a.radius || 100} m.`} Don't step inside, into yards, or onto the road.</p>
     ${rival ? `<div class="actions">${Object.values(TURF_INTENTS).map(intent => `<button class="act" data-contest="${intent.id}" ${sofa || inRange ? '' : 'disabled'}><b>${intent.label}</b><span class="small mute">${intent.hint}</span></button>`).join('')}</div><div class="row" style="margin-top:8px">${sofa || inRange ? '' : '<button class="primary" id="sofaBtn">Too far for the fix. Stroll over anyway</button>'}<button id="centerBtn">Centre map</button><button id="scoutHere">Scout the hall</button></div>` : `<div class="row">${st.ready ? `<button class="primary grow" id="discBtn">${prev?.encounter?.uid === S.uid && ['open', 'near'].includes(prev.encounter.status) ? 'They are still waiting' : sofa && !inRange ? 'Stroll over and look' : 'Go and look'}</button>` : ''}${hold?.mine ? '<button id="fortBtn">Garrison the step</button>' : ''}<button id="centerBtn">Centre map</button></div>`}`);
   $('centerBtn') && ($('centerBtn').onclick = () => { map.centerOn(a.E, a.N, Math.max(map.view.s, 0.12)); });
   if ($('sofaBtn')) $('sofaBtn').onclick = () => { snapStroll(a); anchorSheet(a); };
@@ -389,8 +393,9 @@ function drawPitch() {
   const spotScene = encounterScene(p.anchor);
   setScene(spotScene, { lock: true });
   modal(`<div class="pitch">
-    ${sceneBanner(spotScene, p.anchor.near || p.anchor.name || 'On the pavement')}
-    <p class="mute tiny">On the pavement · ${esc(p.anchor.near || p.anchor.name)}</p>
+    ${sceneBanner(spotScene, p.anchor.name || 'On the step')}
+    <p class="mute tiny">${esc(buildingTypeLabel(p.anchor))} · ${esc(p.anchor.town || '')}${p.anchor.built ? ' · built ' + esc(p.anchor.built) : ''}</p>
+    ${p.anchor.note ? `<p class="tiny mute">${esc(p.anchor.note)}</p>` : ''}
     <div class="pitch-head">
       <div class="pitch-plate">${portraitHTML(m)}</div>
       <div class="grow">
@@ -399,7 +404,7 @@ function drawPitch() {
         <p class="pitch-quote">“${esc(m.quote)}”</p>
       </div>
     </div>
-    ${hap ? `<p class="banner">${esc(E.happeningText(hap, p.anchor.near || p.anchor.name))}</p>` : ''}
+    ${hap ? `<p class="banner">${esc(E.happeningText(hap, spotPlace(p.anchor)))}</p>` : ''}
     <div class="stats pitch-stats">${STAT_KEYS.map(k => `<span title="${esc(STAT_TIPS[k])}">${STAT_LABELS[k]} <b>${s[k]}</b></span>`).join('')}</div>
     <p class="small">${esc(clue)}</p>
     <h3>How you ask</h3>
@@ -549,7 +554,7 @@ function nearby() {
   const list = playableAnchors().map(a => ({ a, d: E.dist(ref, a) })).sort((x, y) => x.d - y.d).slice(0, 25);
   const odd = new Set(currentHappenings().map(h => h.anchorId));
   const where = S.pos ? (S.pos.dev ? 'your development pin' : S.pos.stroll || S.playMode !== 'gps' ? 'where you last strolled' : 'where you are stood') : 'the middle of the map';
-  sheet(`<h3>What's near</h3><p class="tiny mute">Measured from ${where}.</p><div class="list">${list.map(({ a, d }) => { const hold = holdOf(a.id); return `<button class="hit" data-anchor="${esc(a.id)}">${a.st.ready ? tierIconSVG(a.st.tier, 20) : '<span class="pill">quiet</span>'}<span class="grow"><b>${esc(a.name)}</b>${odd.has(a.id) ? ' <span class="pill">odd</span>' : ''}${hold ? ` <span class="pill">${hold.mine ? 'yours' : esc(hold.name)}</span>` : ''}<br><span class="tiny mute">${esc(a.near)}, ${esc(settName(a.settlement))} · ${a.st.ready ? a.st.tier.name : 'back in ' + fmtDur(a.st.cooldownLeft)}</span></span><span class="tiny">${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}</span></button>`; }).join('') || '<p>Nothing to stand on.</p>'}</div>`);
+  sheet(`<h3>What's near</h3><p class="tiny mute">Measured from ${where}.</p><div class="list">${list.map(({ a, d }) => { const hold = holdOf(a.id); return `<button class="hit" data-anchor="${esc(a.id)}">${a.st.ready ? tierIconSVG(a.st.tier, 20) : '<span class="pill">quiet</span>'}<span class="grow"><b>${esc(a.name)}</b>${odd.has(a.id) ? ' <span class="pill">odd</span>' : ''}${hold ? ` <span class="pill">${hold.mine ? 'yours' : esc(hold.name)}</span>` : ''}<br><span class="tiny mute">${esc(spotLine(a))} · ${a.st.ready ? a.st.tier.name : 'back in ' + fmtDur(a.st.cooldownLeft)}</span></span><span class="tiny">${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}</span></button>`; }).join('') || '<p>Nothing to stand on.</p>'}</div>`);
   $('sheetBody').onclick = e => { const b = e.target.closest('[data-anchor]'); if (!b) return; const a = playableAnchors().find(x => x.id === b.dataset.anchor); map.centerOn(a.E, a.N, Math.max(map.view.s, 0.1)); anchorSheet(a); };
 }
 $('nearbyBtn').onclick = nearby;
@@ -737,7 +742,7 @@ async function garrison(anchor) {
 function fortifyPicker() {
   const mine = rivalAnchors(S.uid);
   if (!mine.length) { toast('You have not got a pavement yet. Stroll onto one, or take one.'); return; }
-  modal(`<h2>Garrison a step</h2><p class="small mute">Costs 1 from the tin. Until the next stir, that pavement is harder to take.</p><div class="list">${mine.map(({ a }) => `<button class="hit" data-fort-anchor="${esc(a.id)}"><span class="grow"><b>${esc(a.name)}</b><br><span class="tiny mute">${esc(a.near)}</span></span></button>`).join('')}</div>`);
+  modal(`<h2>Garrison a step</h2><p class="small mute">Costs 1 from the tin. Until the next stir, that building is harder to take.</p><div class="list">${mine.map(({ a }) => `<button class="hit" data-fort-anchor="${esc(a.id)}"><span class="grow"><b>${esc(a.name)}</b><br><span class="tiny mute">${esc(spotLine(a))}</span></span></button>`).join('')}</div>`);
   $('modalBody').onclick = async e => { const b = e.target.closest('[data-fort-anchor]'); if (!b) return; b.disabled = true; await garrison(anchorById(b.dataset.fortAnchor) || { id: b.dataset.fortAnchor }); closeModal(); };
 }
 async function openScout(uid) {
@@ -747,7 +752,7 @@ async function openScout(uid) {
   const holds = rivalAnchors(uid);
   closeSheet();
   modal(`<div class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'rare', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider })}</div><div><h2 style="margin:0">${esc(c.name)}</h2><div class="small mute">Kept by ${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><p>${esc(c.bio || '')}</p><div class="row"><span class="pill">Followers ${members.length}</span><span class="pill">Pavements ${holds.length}</span><span class="pill">Leans ${esc(STAT_LABELS[lean.best] || lean.best)}</span><span class="pill">${esc(hostilityLabel(c.hostility || 0))}</span></div></div></div>
-  <h3>Where they are stood</h3><div class="list">${holds.slice(0, 8).map(({ a, d }) => `<button class="hit" data-go="${esc(a.id)}"><span class="grow"><b>${esc(a.name)}</b><br><span class="tiny mute">${esc(a.near)} · ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}</span></span><span class="tiny">Contest</span></button>`).join('') || '<p class="mute">No pavement with their coat on it.</p>'}</div>
+  <h3>Where they are stood</h3><div class="list">${holds.slice(0, 8).map(({ a, d }) => `<button class="hit" data-go="${esc(a.id)}"><span class="grow"><b>${esc(a.name)}</b><br><span class="tiny mute">${esc(spotLine(a))} · ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}</span></span><span class="tiny">Contest</span></button>`).join('') || '<p class="mute">No building with their coat on it.</p>'}</div>
   <p class="tiny mute">You get the shape of the followers, not the names. The one on the step you will meet if you contest.</p>`);
   $('modalBody').onclick = e => { const b = e.target.closest('[data-go]'); if (!b) return; const a = anchorById(b.dataset.go); if (!a) return; closeModal(); showRivalAnchor(a); };
 }
@@ -766,7 +771,7 @@ async function openContest(anchor, intent) {
     const spec = TURF_INTENTS[chosen];
     const picked = sel.map(id => elig.find(m => m.id === id)).filter(Boolean);
     const preview = picked.length ? groupScore(picked, spec.weights, 'preview:' + chosen + ':' + sel.join(',')) : { total: 0 };
-    modal(`<h2>${esc(spec.label)}</h2><p class="small">${esc(anchor.near || anchor.name)} · ${esc(cult.name)}. Their followers lean to <b>${esc(STAT_LABELS[lean.best])}</b>. ${esc(spec.hint)}</p>
+    modal(`<h2>${esc(spec.label)}</h2><p class="small">${esc(anchor.name)} · ${esc(spotLine(anchor))} · ${esc(cult.name)}. Their followers lean to <b>${esc(STAT_LABELS[lean.best])}</b>. ${esc(spec.hint)}</p>
       <div class="tabs2">${Object.values(TURF_INTENTS).map(it => `<button data-intent="${it.id}" aria-pressed="${chosen === it.id}">${it.label}</button>`).join('')}</div>
       <p class="small">Send up to ${CONFIG.handSize > 3 ? 3 : CONFIG.handSize}. Weight on the step so far: <b>${preview.total}</b>. The weather still gets a vote.</p>
       ${elig.length ? `<div class="grid2">${elig.slice(0, 12).map(m => cardHTML(m, { sel: sel.includes(m.id) })).join('')}</div>` : '<p class="banner">Nobody among the active followers can stand.</p>'}
@@ -982,7 +987,7 @@ export function renderTicker() {
   if (hs.length) {
     const h = hs[Math.floor(Date.now() / 9000) % hs.length];
     const a = anchorById(h.anchorId);
-    const place = a?.near || a?.name || 'a spot on the map';
+    const place = a ? spotPlace(a) : 'a building on the map';
     bits.push(`<button type="button" id="hapBtn"><b>Something's off${hs.length > 1 ? ` (${hs.length})` : ''}.</b> ${esc(E.happeningText(h, place))}</button>`);
     const w = E.happeningWindow(now());
     if (hapSeen !== w) { hapSeen = w; toast(E.happeningText(h, place), 6400); }
@@ -1025,7 +1030,7 @@ async function tick() {
 
 // ---------- boot ----------
 async function loadGeo() {
-  const res = await fetch('data/geo.json'); const total = 310000; const rd = res.body.getReader(); let got = 0; const parts = [];
+  const res = await fetch('data/geo.json'); const total = Number(res.headers.get('content-length')) || 410000; const rd = res.body.getReader(); let got = 0; const parts = [];
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; $('hSub').textContent = `Loading the map… ${Math.min(99, Math.round(got / total * 100))}%`; }
   return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
 }
@@ -1070,6 +1075,7 @@ async function syncRivalsSafe() {
   renderChips(); renderLegend();
   $('hSub').textContent = 'Seeing who else is in…';
   await connect();
+  try { await migrateSavedAnchors(S.db, S.geo.anchors, S.uid); } catch (e) { console.warn(e); }
   subscribe();
   syncRivalsSafe();
   if (S.playMode === 'gps') startGps();
@@ -1085,7 +1091,7 @@ async function syncRivalsSafe() {
     if (e.target.closest('#noteBtn')) { go('rivals'); return; }
     if (e.target.closest('#hapBtn')) {
       const hs = currentHappenings();
-      sheet(`<h3>What's been odd</h3><p class="tiny mute">It keeps this up for a few hours, then it picks somewhere else. Going to look while it's still odd is how you meet the stranger ones. The other halls are racing you.</p><div class="list">${hs.map(h => { const a = anchorById(h.anchorId); const place = a?.near || 'that spot'; return `<button class="hit" data-anchor="${esc(h.anchorId)}"><span class="grow"><b>${esc(a?.name || 'A spot')}</b><br><span class="small">${esc(E.happeningText(h, place))}</span></span></button>`; }).join('')}</div>`);
+      sheet(`<h3>What's been odd</h3><p class="tiny mute">It keeps this up for a few hours, then it picks somewhere else. Going to look while it's still odd is how you meet the stranger ones. The other halls are racing you.</p><div class="list">${hs.map(h => { const a = anchorById(h.anchorId); const place = a ? spotPlace(a) : 'that building'; return `<button class="hit" data-anchor="${esc(h.anchorId)}"><span class="grow"><b>${esc(a?.name || 'A building')}</b><br><span class="small">${esc(E.happeningText(h, place))}</span></span></button>`; }).join('')}</div>`);
       $('sheetBody').onclick = ev => { const b = ev.target.closest('[data-anchor]'); if (!b) return; const a = playableAnchors().find(x => x.id === b.dataset.anchor) || allAnchors().find(x => x.id === b.dataset.anchor); if (!a) return; map.centerOn(a.E, a.N, Math.max(map.view.s, 0.12)); const live = playableAnchors().find(x => x.id === a.id); if (live) anchorSheet(live); };
     }
   });
