@@ -1,7 +1,7 @@
 // Canvas parish survey drawn from bundled open data (BNG metres). No tile server needed.
 import { tierPath } from './art.js';
 import {
-  WATERWAYS, LAND_WASHES, classifySurveySymbol, closeZoomAlpha,
+  WATERWAYS, LAND_WASHES, classifySurveySymbol, closeZoomAlpha, organicFogHull,
 } from './cartography.js';
 
 const INK = '#2a2118';
@@ -310,7 +310,6 @@ export class MapView {
     this.drawRoads();
     this.drawWater();
     this.drawGrid();
-    this.drawZones(st.zones || []);
     g.textAlign = 'center'; g.textBaseline = 'middle'; const placed = [];
     this.markers = []; this.anim = false;
     const list = st.anchors; const cell = 54;
@@ -338,8 +337,6 @@ export class MapView {
       for (const a of list) { const [x, y] = this.toScreen(a.E, a.N); if (x > -20 && y > 56 && x < this.w + 20 && y < this.h2 - 48) raw.push({ a, x, y }); }
       for (const m of this.spreadMarks(raw, s > 0.08 ? 24 : 18)) { this.marker(m.a, m.x, m.y, closeA); labelled.push(m); }
     }
-    this.drawBuildingLabels(labelled, placed, st.focus);
-    this.drawSettlementLabels(placed);
     for (const hq of st.hqs) {
       const [x, y] = this.toScreen(hq.E, hq.N); if (y < 64 || y > this.h2 - 48) continue; g.save(); g.translate(x, y - 22);
       g.beginPath(); g.moveTo(0, 12); g.lineTo(-9, -2); g.lineTo(-9, -12); g.lineTo(9, -12); g.lineTo(9, -2); g.closePath();
@@ -363,6 +360,10 @@ export class MapView {
       const [x, y] = this.toScreen(z.bounds.E, z.bounds.N);
       this.markers.push({ x, y, zone: z });
     }
+    this.drawZones(st.zones || []);
+    this.drawBuildingLabels(labelled, placed, st.focus);
+    this.drawSettlementLabels(placed);
+    this.drawSealedLabels(st.zones || [], placed);
     this.drawCreases();
     this.drawVignette();
   }
@@ -413,24 +414,95 @@ export class MapView {
     }
     g.restore();
   }
+  zoneFogPoints(z) {
+    if (z.spots?.length) return z.spots;
+    if (!z.bounds) return [];
+    return [
+      { E: z.bounds.minE, N: z.bounds.minN }, { E: z.bounds.maxE, N: z.bounds.minN },
+      { E: z.bounds.maxE, N: z.bounds.maxN }, { E: z.bounds.minE, N: z.bounds.maxN },
+      { E: z.bounds.E, N: z.bounds.N },
+    ];
+  }
+  traceFogHull(g, hull) {
+    hull.forEach((p, i) => { const [x, y] = this.toScreen(p.E, p.N); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    if (hull.length) g.closePath();
+  }
   drawZones(zones) {
-    const g = this.g;
-    for (const z of zones) {
-      if (!z.bounds) continue;
-      const [x0, y0] = this.toScreen(z.bounds.minE, z.bounds.maxN);
-      const [x1, y1] = this.toScreen(z.bounds.maxE, z.bounds.minN);
-      g.save();
-      if (z.sealed) {
-        g.fillStyle = '#8a735588';
-        g.fillRect(x0, y0, x1 - x0, y1 - y0);
-        g.strokeStyle = '#5a3a1c'; g.lineWidth = 1.6; g.setLineDash([7, 4]); g.strokeRect(x0, y0, x1 - x0, y1 - y0); g.setLineDash([]);
-        g.fillStyle = '#3a2a18'; g.font = 'italic 14px "IM Fell English", Georgia, serif'; g.textAlign = 'center';
-        g.fillText(z.name + ' · sealed', (x0 + x1) / 2, (y0 + y1) / 2);
-      } else if (z.bounds) {
-        g.strokeStyle = '#6a543855'; g.lineWidth = 1; g.setLineDash([3, 5]); g.strokeRect(x0, y0, x1 - x0, y1 - y0); g.setLineDash([]);
-      }
-      g.restore();
+    const sealed = (zones || []).filter(z => z.sealed && (z.spots?.length || z.bounds));
+    if (!sealed.length) return;
+    const open = (zones || []).filter(z => !z.sealed && (z.spots?.length || z.bounds));
+    if (!this._fog || this._fog.width !== this.c.width || this._fog.height !== this.c.height) {
+      this._fog = document.createElement('canvas');
+      this._fog.width = Math.max(2, this.c.width);
+      this._fog.height = Math.max(2, this.c.height);
     }
+    const fog = this._fog, fg = fog.getContext('2d');
+    fg.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    fg.clearRect(0, 0, this.w, this.h2);
+    fg.save();
+    fg.filter = 'blur(16px)';
+    fg.fillStyle = 'rgba(235, 226, 206, 0.58)';
+    fg.beginPath();
+    for (const z of sealed) this.traceFogHull(fg, organicFogHull(this.zoneFogPoints(z), 'fog:' + z.id, 1080));
+    fg.fill();
+    fg.restore();
+    if (open.length) {
+      fg.save();
+      fg.globalCompositeOperation = 'destination-out';
+      fg.filter = 'blur(18px)';
+      fg.fillStyle = '#000';
+      fg.beginPath();
+      for (const z of open) this.traceFogHull(fg, organicFogHull(this.zoneFogPoints(z), 'open:' + z.id, 920));
+      fg.fill();
+      fg.restore();
+    }
+    if (!this._veil || this._veil.width !== this.c.width || this._veil.height !== this.c.height) {
+      this._veil = document.createElement('canvas');
+      this._veil.width = Math.max(2, this.c.width);
+      this._veil.height = Math.max(2, this.c.height);
+    }
+    const vg = this._veil.getContext('2d');
+    vg.setTransform(1, 0, 0, 1, 0, 0);
+    vg.clearRect(0, 0, this._veil.width, this._veil.height);
+    vg.filter = 'blur(6px)';
+    vg.drawImage(this.c, 0, 0);
+    vg.filter = 'none';
+    vg.globalCompositeOperation = 'destination-in';
+    vg.drawImage(fog, 0, 0);
+    vg.globalCompositeOperation = 'source-over';
+    this.g.save();
+    this.g.setTransform(1, 0, 0, 1, 0, 0);
+    this.g.drawImage(this._veil, 0, 0);
+    this.g.restore();
+    this.g.drawImage(fog, 0, 0, this.w, this.h2);
+  }
+  drawSealedLabels(zones, placed) {
+    const g = this.g;
+    g.save();
+    g.font = 'italic 14px "IM Fell English", Georgia, serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const hits = box => placed.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]));
+    for (const z of zones) {
+      if (!z.sealed || !z.bounds) continue;
+      const label = z.name + ' · sealed';
+      const wd = g.measureText(label).width;
+      const [cx, cy] = this.toScreen(z.bounds.E, z.bounds.N);
+      const spots = (z.spots || []).map(p => this.toScreen(p.E, p.N));
+      const candidates = [[cx, cy], [cx, cy - 22], [cx, cy + 22], [cx - 28, cy], [cx + 28, cy], [cx, cy - 40], [cx, cy + 40]];
+      const pick = candidates.find(([x, y]) => {
+        if (x < 36 || y < 64 || x > this.w - 36 || y > this.h2 - 52) return false;
+        const box = [x - wd / 2 - 6, y - 12, x + wd / 2 + 6, y + 12];
+        if (hits(box)) return false;
+        return !spots.some(([sx, sy]) => Math.hypot(sx - x, sy - y) < 26);
+      }) || candidates[0];
+      const [x, y] = pick;
+      placed.push([x - wd / 2 - 6, y - 12, x + wd / 2 + 6, y + 12]);
+      g.lineWidth = 3.2; g.strokeStyle = 'rgba(240, 226, 188, 0.82)';
+      g.strokeText(label, x, y);
+      g.fillStyle = '#3a3228';
+      g.fillText(label, x, y);
+    }
+    g.restore();
   }
   marker(a, x, y, closeA = 0) {
     const g = this.g; const t = a.st.tier;
