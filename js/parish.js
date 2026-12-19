@@ -59,6 +59,8 @@ export function cardFromMember(m, owner, extra = {}) {
     portraitProvider: m.portraitProvider,
     gender: m.gender,
     seed: m.seed,
+    perks: Array.isArray(m.perks) ? m.perks.map(p => ({ id: p.id, name: p.name, text: p.text, kind: p.kind })) : [],
+    ability: m.ability || '',
     owner,
     originalOwner: owner,
     standIn: !!extra.standIn,
