@@ -17,26 +17,24 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Anton&family=Archivo+Black&family=Caveat:wght@600;700&family=Courier+Prime:wght@400;700&family=IM+Fell+English:ital@0;1&family=Playfair+Display:ital,wght@0,900;1,900&family=Special+Elite&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="assets/backdrops/yorkshire-moor.jpg">
+<link rel="preload" as="image" href="assets/textures/desk-filthy-kraft.jpg">
+<link rel="preload" as="image" href="assets/textures/newsprint-filthy-1.jpg">
+<link rel="preload" as="image" href="assets/textures/newsprint-filthy-2.jpg">
 <style>
-:root{color-scheme:light;--bg:#1e1914;--bg2:#d8cab0;--card:#d8cab0;--line:#15120e;--ink:#15120e;--mute:#3a3228;--stone:#3d362c;--moss:#2f5a28;--wine:#9e1e18;--brass:#9e1e18;--amber:#9e1e18;--bad:#9e1e18;--paper:#dfd3b4;--news:#d8cab0;--cream:#e4d7b6;--oxblood:#9e1e18;--biro:#9e1e18;--kraft:#1e1914;--tape:rgba(186,154,78,.78);--news-a:#dfd3b4;--news-b:#cfc09b;--news-c:#d8cab0;--news-d:#c7b68e;--desk:#221c16;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);
+:root{color-scheme:light;--bg:#1e1914;--bg2:#d8cab0;--card:#d8cab0;--line:#14100c;--ink:#14100c;--mute:#3a3228;--stone:#3d362c;--moss:#2f5a28;--wine:#9e1e18;--brass:#9e1e18;--amber:#9e1e18;--bad:#9e1e18;--paper:#dfd3b4;--news:#d8cab0;--cream:#f6f1e3;--oxblood:#9e1e18;--biro:#9e1e18;--kraft:#1e1914;--tape:rgba(186,154,78,.78);--news-a:#dfd3b4;--news-b:#cfc09b;--news-c:#d8cab0;--news-d:#c7b68e;--desk:#221c16;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);
 --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .28 0 0 0 0 .22 0 0 0 0 .14 0 0 0 .38 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
---halftone:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Ccircle cx='1.2' cy='1.2' r='.55' fill='%2315120e' fill-opacity='.07'/%3E%3Ccircle cx='5.2' cy='5.1' r='.45' fill='%2315120e' fill-opacity='.05'/%3E%3C/svg%3E");
---stains:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='280' viewBox='0 0 420 280'%3E%3Cellipse cx='62' cy='48' rx='34' ry='28' fill='none' stroke='%236b4420' stroke-opacity='.22' stroke-width='7'/%3E%3Cellipse cx='62' cy='48' rx='22' ry='18' fill='none' stroke='%238a5a28' stroke-opacity='.12' stroke-width='3'/%3E%3Cellipse cx='348' cy='214' rx='46' ry='30' fill='%237a4a22' fill-opacity='.10'/%3E%3Cellipse cx='210' cy='90' rx='70' ry='36' fill='%235a3a18' fill-opacity='.07'/%3E%3Ccircle cx='390' cy='36' r='18' fill='%233a2414' fill-opacity='.10'/%3E%3Ccircle cx='28' cy='240' r='11' fill='%234a3018' fill-opacity='.12'/%3E%3Ccircle cx='300' cy='40' r='3' fill='%235a3a18' fill-opacity='.18'/%3E%3Ccircle cx='318' cy='58' r='2' fill='%235a3a18' fill-opacity='.16'/%3E%3Ccircle cx='140' cy='230' r='2.4' fill='%234a3018' fill-opacity='.2'/%3E%3Ccircle cx='156' cy='246' r='1.6' fill='%234a3018' fill-opacity='.18'/%3E%3Cpath d='M20 18c18 8 10 22 28 18' fill='none' stroke='%232a1c10' stroke-opacity='.12' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E")}
+--paper-1:url(assets/textures/newsprint-filthy-1.jpg);
+--paper-2:url(assets/textures/newsprint-filthy-2.jpg);
+--desk-photo:url(assets/textures/desk-filthy-kraft.jpg);
+--paper-tint:linear-gradient(rgba(235,224,198,.14),rgba(235,224,198,.14))}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;height:100dvh}
-body{margin:0;background:var(--kraft);color:var(--ink);font:16px/1.45 "Courier Prime","Courier New",monospace;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
-#scene{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:#1e1914}
-#sceneImg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;filter:saturate(.28) contrast(1.08) brightness(.2);opacity:0;transition:opacity .45s ease;transform:scale(1.04)}
-#sceneImg.in{opacity:.18}
-.scene-vignette{position:absolute;inset:0;background:
-  radial-gradient(ellipse at 18% 12%,rgba(90,58,28,.28),transparent 42%),
-  radial-gradient(ellipse at 82% 78%,rgba(18,12,8,.72),transparent 58%),
-  radial-gradient(circle at 70% 18%,rgba(70,42,18,.22),transparent 16%),
-  radial-gradient(circle at 24% 80%,rgba(40,24,12,.3),transparent 18%),
-  repeating-linear-gradient(90deg,rgba(255,220,170,.02) 0 2px,transparent 2px 5px),
-  repeating-linear-gradient(0deg,rgba(0,0,0,.08) 0 1px,transparent 1px 4px)}
-#scene:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.42;mix-blend-mode:overlay;
-  background-image:var(--grain),radial-gradient(ellipse at 50% 50%,transparent 40%,rgba(8,6,4,.55) 100%)}
+body{margin:0;background-color:var(--kraft);background-image:var(--desk-photo);background-repeat:no-repeat;background-size:cover;background-position:center;color:var(--ink);font:16px/1.45 "Courier Prime","Courier New",monospace;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+#scene{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background-color:#1e1914;background-image:var(--desk-photo);background-repeat:no-repeat;background-size:cover;background-position:center}
+#sceneImg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;opacity:0;visibility:hidden}
+#sceneImg.in{opacity:0}
+.scene-vignette{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,transparent 58%,rgba(8,6,4,.28) 100%)}
+#scene:after{content:none}
 body[data-tab="map"] #sceneImg{filter:saturate(.28) contrast(1.02) brightness(.22)}
 body[data-scene-lock="1"] #sceneImg{filter:saturate(.4) contrast(1.08) brightness(.3)}
 .scene-banner{position:relative;margin:0 -14px 14px;height:clamp(108px,22vw,168px);overflow:hidden;background:#fbf8f0;cursor:pointer;padding:8px 8px 0;box-shadow:2px 4px 10px rgba(0,0,0,.4)}
@@ -129,7 +127,7 @@ nav button{border:2px solid transparent;border-radius:0;background:none;display:
 nav button[aria-current=page]{background:#17140f;color:#f1ead8;border-color:#17140f}
 nav svg{width:18px;height:18px;flex:none}
 .wrap{max-width:1000px;margin:0 auto}
-.view:not(#v-map) .wrap{background:#efe8d6;color:#17140f;border:0;border-radius:0;padding:12px 14px 18px;box-shadow:4px 6px 14px rgba(0,0,0,.5);background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.025) 0 1px,transparent 1px 3px)}
+.view:not(#v-map) .wrap{background:#efe8d6;color:#14100c;border:0;border-radius:0;padding:12px 14px 18px;box-shadow:4px 6px 14px rgba(0,0,0,.5)}
 .view:not(#v-map) h1,.view:not(#v-map) h2,.view:not(#v-map) h3,.view:not(#v-map) p,.modal h1,.modal h2,.modal h3,.modal p,.sheet h2,.sheet h3,.sheet p{text-shadow:none}
 </style>
 <div id="app">
@@ -246,7 +244,7 @@ nav svg{width:18px;height:18px;flex:none}
 <style>
 .sheet-back{position:fixed;inset:0;background:#1a1612cc;z-index:30;display:none}
 .sheet-back.on{display:block}
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;background:#efe8d6;color:#17140f;border-top:0;border-radius:0;max-height:min(92dvh,100%);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px calc(16px + var(--safe-r)) calc(18px + var(--safe-b)) calc(16px + var(--safe-l));transform:translateY(105%);transition:transform .22s ease;max-width:720px;margin:0 auto;box-shadow:0 -8px 24px rgba(0,0,0,.45);background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.025) 0 1px,transparent 1px 3px)}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;background:#efe8d6;color:#14100c;border-top:0;border-radius:0;max-height:min(92dvh,100%);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px calc(16px + var(--safe-r)) calc(18px + var(--safe-b)) calc(16px + var(--safe-l));transform:translateY(105%);transition:transform .22s ease;max-width:720px;margin:0 auto;box-shadow:0 -8px 24px rgba(0,0,0,.45)}
 .sheet.on{transform:none}
 .sheet .grab{width:44px;height:5px;border-radius:0;background:#17140f;margin:0 auto 10px}
 .sheet .x{position:absolute;right:10px;top:8px;width:44px;padding:0;border:0;background:none;font-size:24px;box-shadow:none;color:#17140f}
@@ -254,7 +252,7 @@ nav svg{width:18px;height:18px;flex:none}
 .modal.on{display:block}
 .modal.on::before{content:"";position:fixed;inset:0;pointer-events:none;background:
   radial-gradient(ellipse at 50% 36%,#2a252055 0%,#1a1612cc 62%,#14110ef2 100%)}
-.modal .inner{max-width:760px;margin:0 auto;position:relative;z-index:1;background:#efe8d6;color:#17140f;border:0;border-radius:0;padding:18px 16px 20px;box-shadow:4px 8px 18px rgba(0,0,0,.5);background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.025) 0 1px,transparent 1px 3px)}
+.modal .inner{max-width:760px;margin:0 auto;position:relative;z-index:1;background:#efe8d6;color:#14100c;border:0;border-radius:0;padding:18px 16px 20px;box-shadow:4px 8px 18px rgba(0,0,0,.5)}
 .modal .x{position:absolute;right:6px;top:6px;width:44px;padding:0;border:2px solid #17140f;background:#f6f1e3;border-radius:0;font-size:26px;z-index:2;color:#17140f;box-shadow:2px 2px 0 #17140f}
 .box{background:#f6f1e3;color:#17140f;border:2px solid #17140f;border-radius:0;padding:14px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -358,7 +356,7 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .pitch-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .pitch-actions button{flex:1 1 140px;min-height:48px}
 @media(max-width:389px){.pitch-head{grid-template-columns:80px minmax(0,1fr)}.pitch-plate .polaroid{width:80px}.pitch-rec,.pitch-rec .polaroid{width:64px}}
-.parish{position:fixed;inset:0;z-index:60;background:#2a2520;display:none;overflow:hidden}
+.parish{position:fixed;inset:0;z-index:60;background-color:#2a2520;background-image:var(--desk-photo);background-repeat:no-repeat;background-size:cover;background-position:center;display:none;overflow:hidden}
 .parish.on{display:block}
 .parish[hidden]{display:none!important}
 .pb-shell{height:100%;height:100dvh;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(8px + var(--safe-t)) calc(10px + var(--safe-r)) calc(12px + var(--safe-b)) calc(10px + var(--safe-l));max-width:760px;margin:0 auto;color:#17140f}
@@ -381,9 +379,7 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .pb-score-riv{color:#b3231c}
 .pb-call{margin:0;padding:6px 10px;border-radius:0;background:#b3231c;border:2px solid #17140f;color:#fbf6ea;font-family:"Anton",sans-serif;font-size:20px;text-align:center}
 .pb-call[hidden]{display:none}
-.pb-shell.play{display:flex;flex-direction:column;height:100dvh;overflow:hidden;max-width:none;padding:calc(6px + var(--safe-t)) calc(8px + var(--safe-r)) calc(6px + var(--safe-b)) calc(8px + var(--safe-l));background:
-  radial-gradient(ellipse at 30% 20%,rgba(120,96,60,.28),transparent 60%),
-  #2a2520;color:#17140f}
+.pb-shell.play{display:flex;flex-direction:column;height:100dvh;overflow:hidden;max-width:none;padding:calc(6px + var(--safe-t)) calc(8px + var(--safe-r)) calc(6px + var(--safe-b)) calc(8px + var(--safe-l));background-color:#2a2520;background-image:var(--desk-photo);background-repeat:no-repeat;background-size:cover;background-position:center;color:#14100c}
 .pb-shell.play .pb-topbar{background:#efe8d6;padding:6px 8px;box-shadow:3px 4px 10px rgba(0,0,0,.4)}
 .pb-shell.play .pb-topbar{margin:0 0 4px;align-items:center}
 .pb-shell.play .pb-topbar h1{font-size:22px}
@@ -601,17 +597,34 @@ pre{background:#f6f1e3;color:#17140f;border:2px solid #17140f}
   #statsBtn{padding:0 5px;font-size:9px}
   #hBadges .pill{padding:1px 4px;font-size:9px}
 }
-/* Filthy 1970s newsprint: grain, stains, soot edges. Text stays charcoal on aged paper. */
-.newsprint,header,nav,.view:not(#v-map) .wrap,.sheet,.modal .inner,.box,.card,.stand,.mini,.banner,.act,.faith-card,.stats-pop,.chips,.legend,.dispatch-card,.toast,.mapbar input,.mapbar button,.fab button,#keyBtn,.res,.cap-meter,pre,.pb-shell:not(.play),.pb-rival,.pb-toss,.pb-inspect,.pb-result,.lightbox-card{
-  color:#15120e;
-  background-color:var(--news-c);
-  background-image:var(--stains),var(--grain),var(--halftone),
-    repeating-linear-gradient(90deg,rgba(21,18,14,.035) 0 1px,transparent 1px 46px),
-    repeating-linear-gradient(0deg,rgba(21,18,14,.03) 0 1px,transparent 1px 17px),
-    linear-gradient(165deg,var(--news-a) 0%,var(--news-c) 38%,var(--news-b) 72%,var(--news-d) 100%);
-  background-blend-mode:multiply,multiply,normal,normal,normal,normal;
-  box-shadow:inset 0 0 22px rgba(42,28,14,.22),inset 0 0 0 1px rgba(70,48,24,.18),3px 5px 12px rgba(0,0,0,.48);
+/* Photographic filthy newsprint. One crop per surface, never tiled. */
+.newsprint,header,nav,.view:not(#v-map) .wrap,.sheet,.modal .inner,.box,.card,.stand,.mini,.banner,.act,.faith-card,.stats-pop,.chips,.legend,.dispatch-card,.toast,.mapbar input,.mapbar button,.fab button,#keyBtn,.res,.cap-meter,pre,.pb-shell:not(.play),.pb-rival,.pb-toss,.pb-inspect,.pb-result,.lightbox-card,.map-attr{
+  color:#14100c;
+  background-color:#d8cab0;
+  background-image:var(--paper-tint),var(--paper-1);
+  background-repeat:no-repeat;
+  background-size:cover;
+  background-position:center;
+  background-blend-mode:normal;
+  box-shadow:inset 0 0 18px rgba(42,28,14,.16),inset 0 0 0 1px rgba(70,48,24,.18),3px 5px 12px rgba(0,0,0,.48);
 }
+header,.view:not(#v-map) .wrap,.modal .inner,.card:nth-child(4n+1),.stand:nth-child(odd),.box:nth-child(odd),.faith-card:nth-child(odd),.act:nth-child(odd),.mapbar input,.fab button,#keyBtn,.toast,.pb-toss,.lightbox-card{
+  background-image:var(--paper-tint),var(--paper-1);
+  background-repeat:no-repeat;
+  background-size:cover;
+}
+nav,.sheet,.stats-pop,.chips,.legend,.dispatch-card,.card:nth-child(4n+2),.stand:nth-child(even),.box:nth-child(even),.faith-card:nth-child(even),.act:nth-child(even),.mapbar button,.banner,.mini,.cap-meter,pre,.pb-rival,.pb-inspect,.pb-result,.pb-shell:not(.play){
+  background-image:var(--paper-tint),var(--paper-2);
+  background-repeat:no-repeat;
+  background-size:cover;
+}
+header,.card:nth-child(4n+1),.stand:nth-child(odd),.mapbar input,.toast{background-position:top left}
+nav,.card:nth-child(4n+2),.stand:nth-child(even),.legend,.dispatch-card{background-position:bottom right}
+.view:not(#v-map) .wrap,.modal .inner,.card:nth-child(4n+3),.box:nth-child(odd),.chips{background-position:center}
+.sheet,.stats-pop,.card:nth-child(4n+4),.faith-card:nth-child(even),.mapbar button{background-position:top right}
+.banner,.mini,.fab button,#keyBtn,.lightbox-card,.pb-inspect{background-position:bottom left}
+.card:nth-child(4n+3){background-image:var(--paper-tint),var(--paper-1);background-repeat:no-repeat;background-size:cover;background-position:center}
+.card:nth-child(4n+4){background-image:var(--paper-tint),var(--paper-2);background-repeat:no-repeat;background-size:cover;background-position:top right}
 .sheet,.modal .inner,.stats-pop,.chips,.legend,.dispatch-card,.toast,.box,.banner,.faith-card{
   clip-path:polygon(0.4% 1.2%,2.2% 0,18% 0.8%,41% 0,63% 1.1%,86% 0.3%,99.4% 1.4%,100% 8%,99.2% 27%,100% 51%,99.1% 74%,100% 93%,97.8% 100%,78% 99.1%,54% 100%,31% 98.8%,9% 100%,0.6% 98.6%,0 91%,0.8% 68%,0 44%,0.7% 19%);
 }
@@ -640,9 +653,9 @@ h1,h2,h3,p,.small,.tiny,button,label,td,th{color:inherit}
 .mute,#hSub{color:#3a3228}
 a,.host-stamp,.stat-high,.stat-high b,.stat-broken,.stat-broken b,.perkline .bad,.liability,.pb-score-riv{color:#9e1e18}
 h1,.r1,.r4,button.primary,button.wine,.dev,.dispatch-badge,.pb-call,.pb-n.boosted{color:#f6f1e3}
-h1{background:#15120e}
+h1{background:#14100c}
 button.primary,button.wine,.dev,.dispatch-badge{background-image:none;background-color:#9e1e18;color:#f6f1e3}
-nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expanded=true],#statsBtn[aria-expanded=true],.tabs2 button[aria-pressed=true],.pitch-act[aria-pressed=true]{background-image:none;background-color:#15120e;color:#f6f1e3}
+nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expanded=true],#statsBtn[aria-expanded=true],.tabs2 button[aria-pressed=true],.pitch-act[aria-pressed=true]{background-image:none;background-color:#14100c;color:#f6f1e3}
 #mapc{filter:sepia(.12) contrast(1.03)}
 </style>
 <div class="sheet-back" id="sheetBack"></div>
