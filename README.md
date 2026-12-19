@@ -14,7 +14,8 @@ A deadpan 1970s West Yorkshire folk-horror game, played on the pavements of Cald
 | `js/portraits.js` | Pluggable portrait provider. Local manifest by default; remote library + on-demand generation is a config hook |
 | `js/game.js` | Rules that touch shared state: pavement encounters, daily errands, ageing, contests, transfers |
 | `js/memdb.js` | In-memory store with the same API, used by tests and the offline demo |
-| `js/map.js` | Canvas map drawn from open data (no tile server) |
+| `js/map.js` | Canvas parish survey drawn from open data (no tile server) |
+| `js/cartography.js` | Close-zoom ink symbols, ambient landmarks, and survey classification |
 | `js/art.js` | Sigils and tier marks |
 | `js/admin.js` | Keeper's book: site review, coverage, landmark import, test rivals |
 | `js/parish.js` | The Parish Board: 3×3 Polaroid-flip rules, Weird Spots, Conversion Chains |

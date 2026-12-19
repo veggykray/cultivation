@@ -1,11 +1,21 @@
-// Canvas map drawn from bundled open data (BNG metres). No tile server needed.
+// Canvas parish survey drawn from bundled open data (BNG metres). No tile server needed.
 import { tierPath } from './art.js';
+import {
+  AMBIENT_LANDMARKS, WATERWAYS, LAND_WASHES, classifySurveySymbol, closeZoomAlpha, surveyLabel,
+} from './cartography.js';
+
+const INK = '#2a2118';
+const INK_SOFT = '#4a3b2a';
+const VELLUM = '#f0e2bc';
+const OCHRE = '#b8862e';
+const TEAL_WASH = '#2a7a72';
 
 export class MapView {
   constructor(canvas, geo, hooks) {
     this.c = canvas; this.g = canvas.getContext('2d'); this.geo = geo; this.h = hooks;
     this.view = null; this.dirty = true; this.pointers = new Map(); this.markers = [];
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.paper = null; this.userMoved = false; this._fitBox = null;
     const ro = new ResizeObserver(() => this.resize()); ro.observe(canvas);
     canvas.addEventListener('pointerdown', e => this.down(e));
     canvas.addEventListener('pointermove', e => this.move(e));
@@ -21,21 +31,55 @@ export class MapView {
     const r = this.c.getBoundingClientRect(); if (!r.width) return;
     this.dpr = Math.min(2, devicePixelRatio || 1); this.w = r.width; this.h2 = r.height;
     this.c.width = r.width * this.dpr; this.c.height = r.height * this.dpr;
-    if (!this.view) this.fit(); this.dirty = true;
+    this.paper = this.makePaper();
+    if (this.w < 80 || this.h2 < 60) { this.dirty = true; return; }
+    const grew = this._fitBox && (this.w > this._fitBox.w + 48 || this.h2 > this._fitBox.h + 48);
+    if (!this.view || this.view.s <= 0 || (!this.userMoved && grew)) this.fit();
+    this.dirty = true;
+  }
+  makePaper() {
+    const c = document.createElement('canvas');
+    c.width = Math.max(2, Math.round(this.w * this.dpr));
+    c.height = Math.max(2, Math.round(this.h2 * this.dpr));
+    const g = c.getContext('2d');
+    g.fillStyle = VELLUM; g.fillRect(0, 0, c.width, c.height);
+    const img = g.getImageData(0, 0, c.width, c.height); const d = img.data;
+    for (let y = 0, i = 0; y < c.height; y++) for (let x = 0; x < c.width; x++, i += 4) {
+      const n = Math.imul(x + 19, 374761393) ^ Math.imul(y + 7, 668265263);
+      const grain = ((n >>> 16) & 255) - 128;
+      d[i] = Math.max(0, Math.min(255, d[i] + grain * 0.07));
+      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + grain * 0.055 - 2));
+      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + grain * 0.04 - 8));
+    }
+    g.putImageData(img, 0, 0);
+    g.globalAlpha = 0.07;
+    for (let i = 0; i < 14; i++) {
+      const x = ((i * 97) % 100) / 100 * c.width, y = ((i * 53) % 100) / 100 * c.height;
+      const rad = (50 + (i * 17) % 110) * this.dpr;
+      const grd = g.createRadialGradient(x, y, 4, x, y, rad);
+      grd.addColorStop(0, i % 2 ? '#c4a46a33' : '#a7844a2e'); grd.addColorStop(1, '#0000');
+      g.fillStyle = grd; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+    return c;
   }
   fit() {
+    if (!this.w || !this.h2) return;
     const pts = this.geo.regions.calderdale.flat().concat(this.geo.regions.hudFootprint.flat());
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    const inset = Math.min(200, Math.max(120, this.h2 * 0.28));
-    this.view = { E: (x0 + x1) / 2, N: (y0 + y1) / 2, s: Math.min((this.w - 24) / (x1 - x0), (this.h2 - inset) / (y1 - y0)) };
+    const inset = Math.min(Math.max(72, this.h2 * 0.22), Math.max(24, this.h2 - 48));
+    const s = Math.min((this.w - 28) / (x1 - x0), Math.max(36, this.h2 - inset) / (y1 - y0));
+    this.view = { E: (x0 + x1) / 2, N: (y0 + y1) / 2, s: Math.max(0.004, s) };
+    this._fitBox = { w: this.w, h: this.h2 }; this.userMoved = false;
     this.dirty = true;
   }
-  centerOn(E, N, s) { this.view.E = E; this.view.N = N; if (s) this.view.s = s; this.dirty = true; }
+  centerOn(E, N, s) { this.view.E = E; this.view.N = N; if (s) this.view.s = s; this.userMoved = true; this.dirty = true; }
   toScreen(E, N) { const v = this.view; return [(E - v.E) * v.s + this.w / 2, -(N - v.N) * v.s + this.h2 / 2]; }
   toWorld(x, y) { const v = this.view; return { E: (x - this.w / 2) / v.s + v.E, N: -(y - this.h2 / 2) / v.s + v.N }; }
-  pan(dx, dy) { this.view.E -= dx / this.view.s; this.view.N += dy / this.view.s; this.dirty = true; }
-  zoomAt(x, y, f) { const before = this.toWorld(x, y); this.view.s = Math.max(0.004, Math.min(1.2, this.view.s * f)); const after = this.toWorld(x, y); this.view.E += before.E - after.E; this.view.N += before.N - after.N; this.dirty = true; }
+  pan(dx, dy) { this.view.E -= dx / this.view.s; this.view.N += dy / this.view.s; this.userMoved = true; this.dirty = true; }
+  zoomAt(x, y, f) { const before = this.toWorld(x, y); this.view.s = Math.max(0.004, Math.min(1.2, this.view.s * f)); const after = this.toWorld(x, y); this.view.E += before.E - after.E; this.view.N += before.N - after.N; this.userMoved = true; this.dirty = true; }
+  zoomBy(f) { this.zoomAt(this.w / 2, this.h2 / 2, f); }
   down(e) { this.c.setPointerCapture(e.pointerId); this.pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY, x0: e.offsetX, y0: e.offsetY }); this.moved = false; }
   move(e) {
     const p = this.pointers.get(e.pointerId); if (!p) return;
@@ -67,20 +111,141 @@ export class MapView {
     if (fill) { g.fillStyle = fill; g.fill('evenodd'); }
     if (stroke) { g.setLineDash(dash || []); g.strokeStyle = stroke; g.stroke(); g.setLineDash([]); }
   }
+  drawWater() {
+    const g = this.g, s = this.view.s;
+    for (const w of WATERWAYS) {
+      g.beginPath();
+      w.pts.forEach(([E, N], i) => { const [x, y] = this.toScreen(E, N); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+      g.lineJoin = 'round'; g.lineCap = 'round';
+      g.strokeStyle = w.kind === 'canal' ? '#3d5c68' : '#3a6474';
+      g.lineWidth = Math.max(1.4, Math.min(5.5, s * (w.kind === 'canal' ? 18 : 26)));
+      g.globalAlpha = 0.78; g.stroke();
+      g.strokeStyle = '#d7c49a'; g.lineWidth = Math.max(0.6, g.lineWidth * 0.28); g.globalAlpha = 0.35; g.stroke();
+      g.globalAlpha = 1;
+    }
+  }
+  drawWashes() {
+    const g = this.g, s = this.view.s;
+    for (const w of LAND_WASHES) {
+      const [x, y] = this.toScreen(w.E, w.N); const r = Math.max(10, w.r * s);
+      if (x < -r || y < -r || x > this.w + r || y > this.h2 + r) continue;
+      g.beginPath(); g.ellipse(x, y, r, r * 0.72, 0.3, 0, 7);
+      g.fillStyle = w.kind === 'water' ? '#6a8a8a55' : w.kind === 'moor' ? '#8a7a4a44' : '#5d6e3e55';
+      g.fill();
+      if (w.kind !== 'water' && s > 0.03) {
+        g.strokeStyle = w.kind === 'moor' ? '#6a5a3288' : '#3f4e2a88'; g.lineWidth = 1; g.stroke();
+      }
+    }
+  }
+  drawGrid() {
+    const s = this.view.s; if (s < 0.03) return;
+    const g = this.g; const step = s > 0.12 ? 500 : 1000;
+    const a = this.toWorld(0, 0), b = this.toWorld(this.w, this.h2);
+    const e0 = Math.floor(Math.min(a.E, b.E) / step) * step, e1 = Math.ceil(Math.max(a.E, b.E) / step) * step;
+    const n0 = Math.floor(Math.min(a.N, b.N) / step) * step, n1 = Math.ceil(Math.max(a.N, b.N) / step) * step;
+    g.save(); g.strokeStyle = '#6a543844'; g.lineWidth = 0.8;
+    for (let E = e0; E <= e1; E += step) { const [x] = this.toScreen(E, 0); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, this.h2); g.stroke(); }
+    for (let N = n0; N <= n1; N += step) { const [, y] = this.toScreen(0, N); g.beginPath(); g.moveTo(0, y); g.lineTo(this.w, y); g.stroke(); }
+    g.restore();
+  }
+  drawCreases() {
+    const g = this.g;
+    g.save(); g.strokeStyle = '#6a4e2c33'; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(this.w * 0.33, 0); g.lineTo(this.w * 0.34, this.h2); g.stroke();
+    g.beginPath(); g.moveTo(this.w * 0.67, 0); g.lineTo(this.w * 0.66, this.h2); g.stroke();
+    g.beginPath(); g.moveTo(0, this.h2 * 0.5); g.lineTo(this.w, this.h2 * 0.505); g.stroke();
+    g.restore();
+  }
+  drawVignette() {
+    const g = this.g;
+    const grd = g.createRadialGradient(this.w / 2, this.h2 / 2, Math.min(this.w, this.h2) * 0.34, this.w / 2, this.h2 / 2, Math.max(this.w, this.h2) * 0.78);
+    grd.addColorStop(0, '#0000'); grd.addColorStop(1, '#5a3a1c66');
+    g.fillStyle = grd; g.fillRect(0, 0, this.w, this.h2);
+    g.strokeStyle = '#3a2a18'; g.lineWidth = 8; g.strokeRect(4, 4, this.w - 8, this.h2 - 8);
+    g.strokeStyle = '#8a6a3a'; g.lineWidth = 1.4; g.strokeRect(11, 11, this.w - 22, this.h2 - 22);
+  }
+  glyph(kind, x, y, size, ink = INK) {
+    const g = this.g; g.save(); g.translate(x, y); g.strokeStyle = ink; g.fillStyle = ink;
+    g.lineWidth = Math.max(1.1, size * 0.09); g.lineJoin = 'round'; g.lineCap = 'round';
+    const s = size;
+    if (kind === 'church') {
+      g.fillStyle = '#f0e2bc'; g.fillRect(-s * 0.4, -s * 0.02, s * 0.8, s * 0.52); g.strokeRect(-s * 0.4, -s * 0.02, s * 0.8, s * 0.52);
+      g.fillRect(-s * 0.16, -s * 0.38, s * 0.32, s * 0.38); g.strokeRect(-s * 0.16, -s * 0.38, s * 0.32, s * 0.38);
+      g.beginPath(); g.moveTo(0, -s * 0.78); g.lineTo(0, -s * 0.38); g.moveTo(-s * 0.18, -s * 0.6); g.lineTo(s * 0.18, -s * 0.6); g.stroke();
+    } else if (kind === 'masonic') {
+      g.strokeRect(-s * 0.34, -s * 0.02, s * 0.68, s * 0.46);
+      g.beginPath(); g.moveTo(-s * 0.42, s * 0.4); g.lineTo(0, -s * 0.5); g.lineTo(s * 0.42, s * 0.4); g.stroke();
+      g.beginPath(); g.arc(0, -s * 0.08, s * 0.28, 0.2, Math.PI - 0.2); g.stroke();
+    } else if (kind === 'graveyard') {
+      for (const [dx, dy, h] of [[-s * 0.28, s * 0.08, 0.72], [0, -s * 0.04, 0.9], [s * 0.3, s * 0.12, 0.64]]) {
+        g.beginPath(); g.moveTo(dx, dy + s * 0.28); g.lineTo(dx, dy - s * h * 0.42); g.moveTo(dx - s * 0.12, dy - s * h * 0.22); g.lineTo(dx + s * 0.12, dy - s * h * 0.22); g.stroke();
+      }
+    } else if (kind === 'parish') {
+      g.strokeRect(-s * 0.48, -s * 0.18, s * 0.96, s * 0.62);
+      g.beginPath(); g.moveTo(-s * 0.48, -s * 0.18); g.lineTo(0, -s * 0.52); g.lineTo(s * 0.48, -s * 0.18); g.stroke();
+      g.strokeRect(-s * 0.1, s * 0.08, s * 0.2, s * 0.36);
+    } else if (kind === 'mill') {
+      g.beginPath(); g.arc(0, 0, s * 0.16, 0, 7); g.stroke();
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4; g.beginPath(); g.moveTo(Math.cos(a) * s * 0.16, Math.sin(a) * s * 0.16); g.lineTo(Math.cos(a) * s * 0.52, Math.sin(a) * s * 0.52); g.stroke(); }
+      g.strokeRect(-s * 0.28, s * 0.18, s * 0.56, s * 0.34);
+    } else if (kind === 'canal') {
+      g.beginPath(); g.moveTo(-s * 0.5, -s * 0.18); g.lineTo(s * 0.5, -s * 0.18); g.moveTo(-s * 0.5, s * 0.22); g.lineTo(s * 0.5, s * 0.22); g.stroke();
+      g.strokeRect(-s * 0.12, -s * 0.34, s * 0.24, s * 0.72);
+    } else if (kind === 'woods') {
+      g.beginPath(); g.moveTo(0, -s * 0.5); g.lineTo(s * 0.28, s * 0.08); g.lineTo(-s * 0.28, s * 0.08); g.closePath(); g.stroke();
+      g.beginPath(); g.moveTo(-s * 0.22, -s * 0.18); g.lineTo(0, s * 0.28); g.lineTo(-s * 0.44, s * 0.28); g.closePath(); g.stroke();
+      g.beginPath(); g.moveTo(s * 0.22, -s * 0.12); g.lineTo(s * 0.46, s * 0.3); g.lineTo(-s * 0.02, s * 0.3); g.closePath(); g.stroke();
+    } else if (kind === 'stone') {
+      g.beginPath(); g.moveTo(-s * 0.16, s * 0.4); g.lineTo(-s * 0.1, -s * 0.42); g.lineTo(s * 0.14, -s * 0.36); g.lineTo(s * 0.2, s * 0.4); g.closePath(); g.stroke();
+    } else {
+      g.beginPath(); g.arc(0, 0, s * 0.22, 0, 7); g.stroke();
+      g.beginPath(); g.moveTo(-s * 0.34, 0); g.lineTo(s * 0.34, 0); g.moveTo(0, -s * 0.34); g.lineTo(0, s * 0.34); g.stroke();
+    }
+    g.restore();
+  }
+  drawAmbient(alpha, occupied = []) {
+    if (alpha <= 0.02) return;
+    const g = this.g, s = this.view.s; const placed = occupied.slice();
+    g.save(); g.globalAlpha = alpha;
+    for (const lm of AMBIENT_LANDMARKS) {
+      const [x, y] = this.toScreen(lm.E, lm.N);
+      if (x < 10 || y < 150 || x > this.w - 10 || y > this.h2 - 96) continue;
+      g.beginPath(); g.arc(x, y, s > 0.16 ? 11 : 9, 0, 7); g.fillStyle = '#f0e2bcc8'; g.fill();
+      this.glyph(lm.kind, x, y, s > 0.16 ? 16 : 13);
+      const nearTown = occupied.some(b => x > b[0] - 18 && x < b[2] + 18 && y > b[1] - 18 && y < b[3] + 22);
+      if (s > 0.13 && !nearTown) {
+        g.font = 'italic 11px "IM Fell English", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'top';
+        const label = lm.name; const wd = g.measureText(label).width;
+        const hits = box => placed.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]));
+        const below = [x - wd / 2 - 4, y + 13, x + wd / 2 + 4, y + 29];
+        const above = [x - wd / 2 - 4, y - 28, x + wd / 2 + 4, y - 12];
+        const box = !hits(below) ? below : !hits(above) ? above : null;
+        if (box) {
+          placed.push(box); g.lineWidth = 3; g.strokeStyle = '#f0e2bc';
+          const ty = box === below ? y + 15 : y - 27;
+          g.strokeText(label, x, ty); g.fillStyle = INK; g.fillText(label, x, ty);
+        }
+      }
+    }
+    g.restore();
+  }
   draw() {
     if (!this.view || !this.w) return;
     this.dirty = false; const g = this.g, st = this.h.state(), s = this.view.s;
+    const closeA = closeZoomAlpha(s);
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    g.fillStyle = '#1a1612'; g.fillRect(0, 0, this.w, this.h2);
+    if (this.paper) g.drawImage(this.paper, 0, 0, this.w, this.h2);
+    else { g.fillStyle = VELLUM; g.fillRect(0, 0, this.w, this.h2); }
     g.lineWidth = 1.2;
-    this.ring(this.geo.regions.kirklees, '#ffffff06', '#6b5f4b', [3, 4]);
-    this.ring(this.geo.regions.calderdale, '#c9b48a14', '#b99a5f');
-    this.ring(this.geo.regions.hudFootprint, '#c9b48a14', '#b99a5f', [6, 3]);
-    // street points: real OS Open Names road features, drawn as an etched texture
-    const S = this.geo.streets; const r = Math.max(1, Math.min(3.2, s * 28));
-    g.fillStyle = s > 0.05 ? '#c9b48a8c' : s > 0.02 ? '#c9b48a66' : '#c9b48a40';
+    this.ring(this.geo.regions.kirklees, '#cbb89233', '#6a5438', [3, 4]);
+    this.ring(this.geo.regions.calderdale, '#dcc89a55', '#3a2a18');
+    this.ring(this.geo.regions.hudFootprint, '#d4c09444', '#3a2a18', [6, 3]);
+    this.drawWashes();
+    this.drawWater();
+    this.drawGrid();
+    const S = this.geo.streets; const r = Math.max(1, Math.min(2.6, s * 22));
+    g.fillStyle = s > 0.05 ? '#2c2218d0' : s > 0.02 ? '#3a2a1899' : '#4a3b2a77';
     for (let i = 0; i < S.length; i += 2) { const [x, y] = this.toScreen(S[i], S[i + 1]); if (x > -4 && y > -4 && x < this.w + 4 && y < this.h2 + 4) g.fillRect(x - r / 2, y - r / 2, r, r); }
-    // settlement labels, bigger places first, skip overlaps
     g.textAlign = 'center'; g.textBaseline = 'middle'; const placed = [];
     for (const t of this.geo.settlements) {
       const minS = t.streets > 200 ? 0 : t.streets > 40 ? 0.012 : t.streets > 8 ? 0.03 : 0.07; if (s < minS) continue;
@@ -89,9 +254,10 @@ export class MapView {
       g.font = `${t.streets > 200 ? '' : 'italic '}${fs}px "IM Fell English", Georgia, serif`;
       const wd = g.measureText(t.name).width; const box = [x - wd / 2 - 4, y - fs, x + wd / 2 + 4, y + fs];
       if (placed.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) continue;
-      placed.push(box); g.lineWidth = 3; g.strokeStyle = '#1a1612'; g.strokeText(t.name, x, y); g.fillStyle = t.confidence === 'low' ? '#d9c9a6aa' : '#efe2c4'; g.fillText(t.name, x, y);
+      placed.push([box[0] - 8, box[1] - 8, box[2] + 8, box[3] + 10]); g.lineWidth = 3; g.strokeStyle = '#f0e2bc'; g.strokeText(t.name, x, y);
+      g.fillStyle = t.confidence === 'low' ? '#4a3b2acc' : INK; g.fillText(t.name, x, y);
     }
-    // anomalies with clustering at wide zoom
+    this.drawAmbient(closeA, placed);
     this.markers = []; this.anim = false;
     const list = st.anchors; const cell = 62;
     if (s < 0.035) {
@@ -99,58 +265,87 @@ export class MapView {
       for (const a of list) { const [x, y] = this.toScreen(a.E, a.N); if (x < -20 || y < 160 || x > this.w + 20 || y > this.h2 - 100) continue; const k = Math.floor(x / cell) + ',' + Math.floor(y / cell); const b = buckets.get(k) || { n: 0, x: 0, y: 0, best: null, a, odd: false, hold: null }; b.n++; b.x += x; b.y += y; if (a.happening) b.odd = true; if (a.hold) b.hold = a.hold; if (a.st.ready && (!b.best || a.st.tierIndex > b.best.st.tierIndex)) b.best = a; buckets.set(k, b); }
       for (const b of buckets.values()) {
         const x = b.x / b.n, y = b.y / b.n; const t = b.best?.st.tier;
-        if (b.n === 1) { this.marker(b.a, x, y); continue; }
-        g.beginPath(); g.arc(x, y, 11 + Math.min(8, Math.sqrt(b.n) * 1.4), 0, 7); g.fillStyle = '#120f0cbb'; g.fill(); g.lineWidth = b.hold ? 3 : 2; g.strokeStyle = b.hold ? b.hold.color : (b.odd ? '#f2bb5c' : (t ? t.color : '#6b5f4b')); g.stroke();
-        if (b.odd) { this.anim = true; g.fillStyle = '#f2bb5c'; g.font = '700 10px "Work Sans",sans-serif'; g.fillText('!', x + 12, y + 12); }
-        g.fillStyle = '#efe6d4'; g.font = '600 12px "Work Sans",sans-serif'; g.fillText(String(b.n), x, y + 1); if (t) { g.fillStyle = t.color; g.fill(tierPath(t.shape, x + 12, y - 12, 5)); }
+        if (b.n === 1) { this.marker(b.a, x, y, closeA); continue; }
+        g.beginPath(); g.arc(x, y, 11 + Math.min(8, Math.sqrt(b.n) * 1.4), 0, 7);
+        g.fillStyle = '#e8d7b0dd'; g.fill(); g.lineWidth = b.hold ? 2.6 : 1.8;
+        g.strokeStyle = b.hold ? b.hold.color : (b.odd ? '#8a2a22' : (t ? t.color : INK)); g.stroke();
+        if (b.odd) { this.anim = true; g.fillStyle = '#8a2a22'; g.font = '700 10px "IM Fell English",serif'; g.fillText('!', x + 12, y + 12); }
+        g.fillStyle = INK; g.font = '600 12px "IM Fell English",serif'; g.fillText(String(b.n), x, y + 1);
+        if (t) { g.fillStyle = t.color; g.fill(tierPath(t.shape, x + 12, y - 12, 5)); }
         this.markers.push({ x, y, cluster: true });
       }
-    } else for (const a of list) { const [x, y] = this.toScreen(a.E, a.N); if (x > -20 && y > 170 && x < this.w + 20 && y < this.h2 - 110) this.marker(a, x, y); }
-    // rival HQs: settlement level only, never a person's location
+    } else for (const a of list) { const [x, y] = this.toScreen(a.E, a.N); if (x > -20 && y > 170 && x < this.w + 20 && y < this.h2 - 110) this.marker(a, x, y, closeA); }
     for (const hq of st.hqs) {
       const [x, y] = this.toScreen(hq.E, hq.N); if (y < 190 || y > this.h2 - 100) continue; g.save(); g.translate(x, y - 22);
       g.beginPath(); g.moveTo(0, 12); g.lineTo(-9, -2); g.lineTo(-9, -12); g.lineTo(9, -12); g.lineTo(9, -2); g.closePath();
-      g.fillStyle = hq.mine ? '#d3a254' : (hq.color || '#8e2a3a'); g.fill(); g.strokeStyle = '#120f0c'; g.lineWidth = 1.5; g.stroke();
-      g.fillStyle = '#efe6d4'; g.font = '600 11px "Work Sans",sans-serif'; g.fillText(String(hq.n), 0, -5); g.restore();
+      g.fillStyle = hq.mine ? '#c4963a' : (hq.color || '#7a3040'); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke();
+      g.fillStyle = '#f4ead2'; g.font = '600 11px "IM Fell English",serif'; g.fillText(String(hq.n), 0, -5); g.restore();
       this.markers.push({ x, y: y - 26, hq });
     }
-    // player position (dev or real), only ever drawn for this viewer
     if (st.pos) {
       const [x, y] = this.toScreen(st.pos.E, st.pos.N);
-      g.beginPath(); g.arc(x, y, Math.max(6, st.pos.accuracy * s), 0, 7); g.fillStyle = '#f2bb5c22'; g.fill();
-      g.beginPath(); g.arc(x, y, 7, 0, 7); g.fillStyle = st.pos.dev ? '#ff8a5c' : '#f2bb5c'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#120f0c'; g.stroke();
-      if (s > 0.05) { g.beginPath(); g.arc(x, y, 100 * s, 0, 7); g.setLineDash([4, 4]); g.strokeStyle = '#f2bb5c88'; g.lineWidth = 1.2; g.stroke(); g.setLineDash([]); }
+      g.beginPath(); g.arc(x, y, Math.max(6, st.pos.accuracy * s), 0, 7); g.fillStyle = '#b8862e22'; g.fill();
+      g.save(); g.translate(x, y);
+      g.beginPath(); g.moveTo(0, -11); g.lineTo(3.2, -2); g.lineTo(11, 0); g.lineTo(3.2, 2); g.lineTo(0, 11); g.lineTo(-3.2, 2); g.lineTo(-11, 0); g.lineTo(-3.2, -2); g.closePath();
+      g.fillStyle = st.pos.dev ? '#a34a28' : '#c4963a'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = INK; g.stroke();
+      g.beginPath(); g.arc(0, 0, 2.2, 0, 7); g.fillStyle = INK; g.fill();
+      g.restore();
+      if (s > 0.05) { g.beginPath(); g.arc(x, y, 100 * s, 0, 7); g.setLineDash([4, 4]); g.strokeStyle = '#8a623088'; g.lineWidth = 1.2; g.stroke(); g.setLineDash([]); }
     }
-    if (st.focus) { const [x, y] = this.toScreen(st.focus.E, st.focus.N); g.beginPath(); g.arc(x, y, 20, 0, 7); g.strokeStyle = '#f2bb5c'; g.lineWidth = 2; g.stroke(); }
+    if (st.focus) { const [x, y] = this.toScreen(st.focus.E, st.focus.N); g.beginPath(); g.arc(x, y, 20, 0, 7); g.strokeStyle = OCHRE; g.lineWidth = 2; g.stroke(); }
+    this.drawCreases();
+    this.drawVignette();
   }
-  marker(a, x, y) {
+  marker(a, x, y, closeA = 0) {
     const g = this.g; const t = a.st.tier;
+    const kind = classifySurveySymbol(a);
     if (a.hold) {
-      g.beginPath(); g.arc(x, y, a.st.ready ? 16 : 12, 0, 7);
-      g.strokeStyle = a.hold.color || '#d3a254'; g.lineWidth = a.hold.mine ? 3.2 : 2.4; g.stroke();
-      g.fillStyle = a.hold.color || '#d3a254';
-      g.fillRect(x + 7, y - 18, 2, 11); g.fillRect(x + 8, y - 18, 8, 5);
+      const wash = a.hold.mine ? TEAL_WASH : (a.hold.color || '#7a3040');
+      g.beginPath(); g.arc(x, y, a.st.ready ? 22 : 18, 0, 7);
+      g.fillStyle = wash + '33'; g.fill();
+      g.beginPath(); g.arc(x, y, a.st.ready ? 18 : 14, 0, 7);
+      g.setLineDash([4, 3]); g.strokeStyle = wash; g.lineWidth = a.hold.mine ? 2.8 : 2.2; g.stroke(); g.setLineDash([]);
+      g.fillStyle = wash; g.fillRect(x + 8, y - 20, 2, 11); g.fillRect(x + 9, y - 20, 8, 5);
     }
     if (!a.st.ready) {
-      g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#120f0c'; g.fill(); g.strokeStyle = '#6b5f4b'; g.lineWidth = 1.5; g.stroke();
-      g.beginPath(); g.moveTo(x - 3, y - 3); g.lineTo(x + 3, y - 3); g.lineTo(x - 3, y + 3); g.lineTo(x + 3, y + 3); g.closePath(); g.strokeStyle = '#8f8068'; g.lineWidth = 1; g.stroke();
+      g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#dcc89a'; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.4; g.stroke();
+      g.beginPath(); g.moveTo(x - 3, y); g.lineTo(x + 3, y); g.moveTo(x, y - 3); g.lineTo(x, y + 3); g.strokeStyle = INK_SOFT; g.lineWidth = 1; g.stroke();
     } else {
       const size = 7 + a.st.tierIndex * 1.3;
       const pulse = a.st.tierIndex >= 4 && !this.reduced ? (Math.sin((this.t || 0) / 400) + 1) / 2 : 0; if (a.st.tierIndex >= 4) this.anim = true;
-      g.save(); g.shadowColor = t.color; g.shadowBlur = 6 + a.st.tierIndex * 3 + pulse * 8;
-      g.fillStyle = t.color; g.fill(tierPath(t.shape, x, y, size)); g.restore();
-      g.lineWidth = 1.5; g.strokeStyle = '#120f0c'; g.stroke(tierPath(t.shape, x, y, size));
-      if (t.shape === 'eye') { g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fillStyle = '#120f0c'; g.fill(); }
+      g.beginPath(); g.arc(x, y, size + 5 + pulse * 3, 0, 7);
+      g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke();
+      g.beginPath(); g.arc(x, y, size + 3, 0, 7);
+      g.strokeStyle = OCHRE; g.globalAlpha = 0.45 + pulse * 0.4; g.lineWidth = 1.4; g.stroke(); g.globalAlpha = 1;
+      if (closeA > 0.15 && kind) {
+        g.save(); g.globalAlpha = Math.min(1, closeA);
+        this.glyph(kind, x, y, size + 4, INK);
+        g.restore();
+        g.fillStyle = t.color; g.beginPath(); g.arc(x + size + 5, y - size - 4, 2.6, 0, 7); g.fill();
+      } else if (closeA > 0.15) {
+        g.fillStyle = t.color; g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fill();
+        g.strokeStyle = INK; g.lineWidth = 1; g.stroke();
+      } else {
+        g.fillStyle = t.color; g.fill(tierPath(t.shape, x, y, size * 0.72));
+        g.lineWidth = 1.2; g.strokeStyle = INK; g.stroke(tierPath(t.shape, x, y, size * 0.72));
+        if (t.shape === 'eye') { g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fillStyle = INK; g.fill(); }
+      }
+    }
+    if (closeA > 0.2 && kind && a.st.ready) {
+      g.save(); g.globalAlpha = closeA; g.font = 'italic 10px "IM Fell English", Georgia, serif';
+      g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = INK_SOFT;
+      g.fillText(surveyLabel(kind), x, y + 14); g.restore();
     }
     if (a.happening) {
       this.anim = true;
       const pulse = this.reduced ? 0.4 : (Math.sin((this.t || 0) / 420) + 1) / 2;
-      g.beginPath(); g.arc(x, y, 14 + pulse * 7, 0, 7);
-      g.strokeStyle = '#f2bb5c'; g.lineWidth = 2; g.setLineDash([3, 3]); g.stroke(); g.setLineDash([]);
-      g.fillStyle = '#f2bb5c'; g.font = '700 11px "Work Sans",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText('!', x, y - (a.st.ready ? 16 : 14));
+      g.beginPath(); g.arc(x, y, 15 + pulse * 6, 0, 7);
+      g.strokeStyle = pulse > 0.5 ? '#8a2a22' : '#b86a22'; g.lineWidth = 2; g.setLineDash([3, 3]); g.stroke(); g.setLineDash([]);
+      g.save(); g.translate(x, y - (a.st.ready ? 18 : 15));
+      g.beginPath(); g.moveTo(0, -5); g.lineTo(1.6, -1.4); g.lineTo(5.2, -1.4); g.lineTo(2.3, 0.8); g.lineTo(3.4, 4.6); g.lineTo(0, 2.2); g.lineTo(-3.4, 4.6); g.lineTo(-2.3, 0.8); g.lineTo(-5.2, -1.4); g.lineTo(-1.6, -1.4); g.closePath();
+      g.fillStyle = '#8a2a22'; g.fill(); g.restore();
     }
-    if (a.unreviewed) { g.beginPath(); g.arc(x + 8, y - 8, 3, 0, 7); g.fillStyle = '#ff8a5c'; g.fill(); }
+    if (a.unreviewed) { g.beginPath(); g.arc(x + 8, y - 8, 3, 0, 7); g.fillStyle = '#a34a28'; g.fill(); }
     this.markers.push({ x, y, a });
   }
 }

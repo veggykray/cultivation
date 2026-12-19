@@ -109,20 +109,27 @@ nav svg{width:22px;height:22px}
 </header>
 <div id="main">
 <style>
-#mapc{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;background:#1a1612}
+#mapc{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;background:#f0e2bc}
 .map-top{position:absolute;left:8px;right:8px;top:8px;z-index:3;display:flex;flex-direction:column;gap:6px;pointer-events:none}
 .map-top>*{pointer-events:auto}
 .mapbar{display:flex;gap:8px}
-.mapbar input{background:#120f0ce8;backdrop-filter:blur(4px)}
+.mapbar input,.mapbar button{background:#efe0bcee;color:#2a2118;border-color:#6a5438;backdrop-filter:blur(3px)}
+.mapbar input::placeholder{color:#6a5438}
 .map-bottom{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;display:flex;align-items:flex-end;gap:8px;pointer-events:none}
 .map-bottom>*{pointer-events:auto}
 .fab{display:flex;flex-direction:column;gap:8px;flex:none}
-.fab button{background:#1d1814ee;width:48px;height:48px;min-height:48px;padding:0;display:grid;place-items:center}
-.fab button.on{border-color:var(--amber);color:var(--amber)}
+.fab button{background:#efe0bcee;color:#2a2118;border-color:#6a5438;width:48px;height:48px;min-height:48px;padding:0;display:grid;place-items:center;box-shadow:inset 0 0 0 1px #c4a46a88}
+.fab button.on{border-color:#8a6230;color:#6a3e12;background:#e6c98aee}
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.chips::-webkit-scrollbar{display:none}
-.chip{flex:none;min-height:44px;padding:4px 12px;border-radius:999px;background:#120f0cdd;font-size:13px;display:inline-flex;align-items:center;gap:5px}
+.chip{flex:none;min-height:44px;padding:4px 12px;border-radius:999px;background:#efe0bcee;color:#2a2118;border-color:#6a5438;font-size:13px;display:inline-flex;align-items:center;gap:5px}
 .chip[aria-pressed=false]{opacity:.55}
-.legend{flex:1;min-width:0;background:#120f0cdd;border:1px solid var(--line);border-radius:10px;padding:2px 10px;font-size:13px}.legend summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+.legend{flex:1;min-width:0;background:#efe0bcee;color:#2a2118;border:1px solid #6a5438;border-radius:10px;padding:2px 10px;font-size:13px}.legend summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+.map-compass,.map-attr{position:absolute;z-index:2;pointer-events:none}
+.map-compass{left:12px;bottom:128px;width:62px;height:62px;filter:drop-shadow(0 1px 1px #3a241466)}
+.map-attr{left:12px;bottom:194px;font:italic 11px/1.2 "IM Fell English",Georgia,serif;color:#3a2a18;background:#efe0bcc8;border:1px solid #6a543888;padding:3px 7px;letter-spacing:.04em}
+@media(min-width:700px){.map-compass{bottom:168px}.map-attr{bottom:234px}}
+@media(max-width:699px){.map-compass{width:46px;height:46px;bottom:118px}.map-compass svg{width:46px;height:46px}.map-attr{display:none}}
+.ticker button{background:#efe0bcee;color:#2a2118;border-color:#8a6230}
 .toastbox{position:absolute;left:50%;transform:translateX(-50%);top:auto;bottom:8px;z-index:6;display:grid;gap:6px;width:min(92%,460px);pointer-events:none}
 #main:has(#v-map.on) .toastbox{top:auto;bottom:96px}
 .toast{pointer-events:auto;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -130,6 +137,19 @@ nav svg{width:22px;height:22px}
 </style>
 <section class="view on" id="v-map" aria-label="Map">
   <canvas id="mapc" aria-label="Map of Calderdale and Huddersfield. Spots you can stand, and the odd thing happening. Use the Nearby list for a text version."></canvas>
+  <div class="map-compass" aria-hidden="true">
+    <svg viewBox="0 0 80 80" width="62" height="62">
+      <circle cx="40" cy="40" r="36" fill="#efe0bc" stroke="#3a2a18" stroke-width="1.6"/>
+      <circle cx="40" cy="40" r="28" fill="none" stroke="#6a5438" stroke-width="0.8"/>
+      <path d="M40 8 L44 36 L40 32 L36 36 Z" fill="#6a2a22"/>
+      <path d="M40 72 L44 44 L40 48 L36 44 Z" fill="#3a2a18"/>
+      <path d="M8 40 L36 36 L32 40 L36 44 Z" fill="#3a2a18"/>
+      <path d="M72 40 L44 36 L48 40 L44 44 Z" fill="#3a2a18"/>
+      <circle cx="40" cy="40" r="3.2" fill="#c4963a" stroke="#3a2a18" stroke-width="1"/>
+      <text x="40" y="18" text-anchor="middle" font-size="8" font-family="IM Fell English, serif" fill="#3a2a18">N</text>
+    </svg>
+  </div>
+  <div class="map-attr" aria-hidden="true">Parish Survey · Calderdale</div>
   <div class="map-top">
     <div class="mapbar"><input id="search" list="settlementList" placeholder="Town or village" aria-label="Name a town or a village" autocomplete="off"><datalist id="settlementList"></datalist><button id="nearbyBtn" aria-label="What's near">Nearby</button></div>
     <div class="chips" id="chips"></div>
@@ -138,6 +158,8 @@ nav svg{width:22px;height:22px}
   <div class="map-bottom">
     <div class="legend" id="legend"></div>
     <div class="fab">
+      <button id="zoomInBtn" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button id="zoomOutBtn" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg></button>
       <button id="fitBtn" aria-label="Show whole region" title="Whole region"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button id="locBtn" aria-label="How you are walking" title="Stroll or phone location"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
     </div>
@@ -227,7 +249,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 @media(max-width:560px){.vs{grid-template-columns:1fr}.vs>div:nth-child(2){padding-top:0!important;text-align:center}}
 .ticker[hidden]{display:none}
 .ticker{display:grid;gap:6px}
-.ticker button{width:100%;text-align:left;background:#1a120ce8;border-color:var(--brass);height:44px;min-height:44px;max-height:44px;padding:0 12px;line-height:44px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ticker button{width:100%;text-align:left;background:#efe0bcee;color:#2a2118;border-color:#8a6230;height:44px;min-height:44px;max-height:44px;padding:0 12px;line-height:44px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;width:100%;min-height:44px;padding:8px 0;box-sizing:border-box}
 .stand{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;align-items:start;padding:12px;margin:0 0 10px;background:rgba(22,18,14,.78);border:1px solid rgba(201,180,138,.24);border-radius:14px}
 .stand .acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}

@@ -10,6 +10,9 @@ import {
   createMatch, placeCard, startPlay, scoreOf, chooseAiMove, legalMoves, isLegalMove,
   edgeValue, pickStrongHand, padRoster, buildHand, cardFromMember, WEIRD_SPOTS,
 } from '../js/parish.js';
+import {
+  classifySurveySymbol, closeZoomAlpha, isCloseZoom, AMBIENT_LANDMARKS, CLOSE_SCALE, surveyLabel,
+} from '../js/cartography.js';
 import fs from 'node:fs';
 const geo = JSON.parse(fs.readFileSync(new URL('../data/geo.json', import.meta.url)));
 let pass = 0, fail = 0; const results = [];
@@ -794,5 +797,36 @@ await t('parish: AI moves are legal and scoring counts board plus unplayed hands
   if (sc.player > sc.rival) assert.equal(m.winner, 'player');
   else if (sc.rival > sc.player) assert.equal(m.winner, 'rival');
   else assert.equal(m.winner, 'draw');
+});
+await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
+  assert.equal(isCloseZoom(0.02), false);
+  assert.equal(isCloseZoom(CLOSE_SCALE), true);
+  assert.equal(closeZoomAlpha(0.02), 0);
+  assert.equal(closeZoomAlpha(0.2), 1);
+  assert.ok(closeZoomAlpha(0.067) > 0 && closeZoomAlpha(0.067) < 1);
+});
+await t('cartography: names pick church, lodge, graveyard, mill and canal marks', () => {
+  assert.equal(classifySurveySymbol({ name: 'Halifax Minster', near: 'Dispensary Walk' }), 'church');
+  assert.equal(classifySurveySymbol({ near: 'Church Street' }), 'church');
+  assert.equal(classifySurveySymbol({ near: 'Churchill Street' }), null);
+  assert.equal(classifySurveySymbol({ name: 'Hebden Bridge Masonic Hall' }), 'masonic');
+  assert.equal(classifySurveySymbol({ name: 'Ember Lodge' }), 'masonic');
+  assert.equal(classifySurveySymbol({ name: 'Lister Lane Cemetery' }), 'graveyard');
+  assert.equal(classifySurveySymbol({ near: 'Rishworth Mill Lane' }), 'mill');
+  assert.equal(classifySurveySymbol({ name: 'The Mossed Loom' }), 'mill');
+  assert.equal(classifySurveySymbol({ name: 'Tuel Lane Lock' }), 'canal');
+  assert.equal(classifySurveySymbol({ settlement: 'ovenden wood' }), 'woods');
+  assert.equal(classifySurveySymbol({ name: 'The Whispering Cairn' }), 'stone');
+  assert.equal(classifySurveySymbol({ name: 'The Moth Stile', near: 'Lennox Road' }), null);
+  assert.equal(surveyLabel('church'), 'Church');
+  assert.equal(surveyLabel('masonic'), 'Lodge');
+});
+await t('cartography: ambient landmarks include churches and lodges inside the valley', () => {
+  const kinds = new Set(AMBIENT_LANDMARKS.map(l => l.kind));
+  for (const k of ['church', 'masonic', 'graveyard', 'mill', 'canal', 'parish', 'woods', 'stone']) assert.ok(kinds.has(k), k);
+  assert.ok(AMBIENT_LANDMARKS.filter(l => l.kind === 'church').length >= 12);
+  assert.ok(AMBIENT_LANDMARKS.filter(l => l.kind === 'masonic').length >= 6);
+  assert.equal(new Set(AMBIENT_LANDMARKS.map(l => l.id)).size, AMBIENT_LANDMARKS.length);
+  for (const l of AMBIENT_LANDMARKS) assert.ok(E.pointInRings(l.E, l.N, regionRings), l.name);
 });
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
