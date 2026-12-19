@@ -1,7 +1,7 @@
-"""Replace procedural road anchors with verified pre-1940 buildings.
+"""Replace procedural road anchors with verified pre-1940 buildings and historic POIs.
 
-Reads data/real-buildings.json, converts WGS84 to EPSG:27700 with pyproj,
-and writes anchors, waterways and roads into data/geo.json.
+Reads data/real-buildings.json and data/real-pois.json, converts WGS84 to EPSG:27700
+with pyproj, and writes anchors, waterways and roads into data/geo.json.
 
 Optional OSM extracts (Overpass JSON) may be passed as:
   python3 tools/place_real_buildings.py --water /tmp/osm/water.json --roads /tmp/osm/roads.json
@@ -13,6 +13,7 @@ from pyproj import Transformer
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GEO_PATH = os.path.join(ROOT, 'data', 'geo.json')
 BLD_PATH = os.path.join(ROOT, 'data', 'real-buildings.json')
+POI_PATH = os.path.join(ROOT, 'data', 'real-pois.json')
 T = Transformer.from_crs(4326, 27700, always_xy=True)
 
 TYPE_NEAR = {
@@ -21,6 +22,9 @@ TYPE_NEAR = {
     'town_hall': 'Town Hall',
     'graveyard': 'Victorian Graveyard',
     'masonic': 'Masonic Hall',
+    'woods': 'Woods',
+    'castle': 'Castle & Tower',
+    'manor': 'Historic Manor',
 }
 
 
@@ -53,10 +57,13 @@ def match_settlement(town, E, N, district, settlements):
     return min(pool, key=lambda s: math.hypot(s['E'] - E, s['N'] - N))
 
 
-def build_anchors(geo, buildings):
+def build_anchors(geo, buildings, pois=None):
     region = geo['regions']['calderdale'] + geo['regions']['hudFootprint']
     anchors = []
-    for b in buildings:
+    rows = [(b, 'b-', 'Historic England / verified pre-1940 landmark') for b in buildings]
+    for p in pois or []:
+        rows.append((p, 'p-', 'Verified Calderdale and Huddersfield historic landmark'))
+    for b, prefix, source in rows:
         e, n = T.transform(b['lng'], b['lat'])
         E, N = int(round(e)), int(round(n))
         if not point_in_rings(E, N, region):
@@ -68,7 +75,7 @@ def build_anchors(geo, buildings):
         kind = b['category']
         label = TYPE_NEAR[kind]
         anchors.append({
-            'id': 'b-' + b['id'],
+            'id': prefix + b['id'],
             'name': b['name'],
             'category': kind,
             'kind': kind,
@@ -82,7 +89,7 @@ def build_anchors(geo, buildings):
             'district': district,
             'near': f"{b['town']} · {label} · {b['built']}",
             'status': 'verified',
-            'source': 'Historic England / verified pre-1940 landmark',
+            'source': source,
         })
     ids = [a['id'] for a in anchors]
     if len(ids) != len(set(ids)):
@@ -153,14 +160,16 @@ def main():
     args = ap.parse_args()
     geo = json.load(open(GEO_PATH))
     src = json.load(open(BLD_PATH))
-    anchors = build_anchors(geo, src['buildings'])
+    pois = json.load(open(POI_PATH)).get('pois', []) if os.path.exists(POI_PATH) else []
+    anchors = build_anchors(geo, src['buildings'], pois)
     geo['anchors'] = anchors
     if args.water:
         geo['waterways'] = load_osm_lines(args.water, water_meta, 18)
     if args.roads:
         geo['roads'] = load_osm_lines(args.roads, road_meta, 42)
     geo['meta']['counts']['anchors'] = len(anchors)
-    geo['meta']['counts']['buildings'] = len(anchors)
+    geo['meta']['counts']['buildings'] = sum(1 for a in anchors if a['id'].startswith('b-'))
+    geo['meta']['counts']['pois'] = sum(1 for a in anchors if a['id'].startswith('p-'))
     if geo.get('waterways'):
         geo['meta']['counts']['waterways'] = len(geo['waterways'])
     if geo.get('roads'):
@@ -173,6 +182,12 @@ def main():
             'via': 'data/real-buildings.json (Historic England listings and local landmark checks)',
             'licence': 'Open Government Licence v3.0 where Historic England listing data is used',
             'attribution': 'Building names, dates and notes compiled from Historic England / verified pre-1940 landmarks',
+        },
+        {
+            'name': 'Verified Calderdale and Huddersfield historic woods, castles and manors',
+            'via': 'data/real-pois.json (Historic England listings and local landmark checks)',
+            'licence': 'Open Government Licence v3.0 where Historic England listing data is used',
+            'attribution': 'Place names, dates and notes compiled from Historic England / verified historic landmarks',
         },
         {
             'name': 'OpenStreetMap waterways and roads',

@@ -23,8 +23,9 @@ A deadpan 1970s West Yorkshire folk-horror game, played on the pavements of Cald
 | `data/portraits.json` | 240-plate manifest (`id`, `tier`, `path`, `gender`, `vibe`, `setting`, `props`) |
 | `assets/portraits/` | The plates, `assets/portraits/<tier>/<tier>-NNN.webp` |
 | `assets/backdrops/` | Yorkshire scene plates used as screen backdrops and banners |
-| `data/geo.json` | Built region data (boundaries, settlements, verified building anchors, waterways, roads, NHLE records) |
+| `data/geo.json` | Built region data (boundaries, settlements, verified building and POI anchors, waterways, roads, NHLE records) |
 | `data/real-buildings.json` | 98 verified pre-1940 churches, mills, town halls, graveyards and Masonic halls |
+| `data/real-pois.json` | 35 verified historic woods, castles and towers, and manors |
 | `tools/build.py`, `tools/region_config.json` | Reproducible geodata build |
 | `tests/run.mjs` | Automated tests (`node tests/run.mjs`) |
 
@@ -59,7 +60,7 @@ Going to look at a ready unclaimed spot no longer drops a stranger straight amon
 - **Hosted:** the live build is a claude.ai artifact using its shared `db` and `user` capabilities.
 - **Locally:** `python3 -m http.server` in this folder, then open `http://localhost:8000`. Without claude.ai the app falls back to a labelled single-device demo.
 - **Tests:** `node tests/run.mjs` (Node 22+).
-- **Rebuild data:** `pip install pyproj shapely`, then `python3 tools/build.py`. It expects ONS `lad.json` (github.com/martinjc/UK-GeoJSON) and the npm package `uk-address-lookup@0.1.0`; fix the paths at the top of the script.
+- **Rebuild data:** `pip install pyproj shapely`, then `python3 tools/build.py`. It expects ONS `lad.json` (github.com/martinjc/UK-GeoJSON) and the npm package `uk-address-lookup@0.1.0`; fix the paths at the top of the script. To refresh the verified map spots, run `python3 tools/place_real_buildings.py`.
 
 ## Data and licences
 - ONS Local Authority Districts (Dec 2013, generalised), OGL v3. Contains National Statistics data © Crown copyright and database right 2013.
@@ -83,4 +84,4 @@ Four rival cults share the valley. They hold pavements, recruit, race you to any
 ## Known limits
 - A page that is not https cannot read the phone's GPS. Tap to stroll still plays the whole valley.
 - There is no separate game server: rules run on each player's device against the shared store, so it suits people you trust.
-- Coverage: 92 settlements and 98 verified pre-1940 building anchors. 18 audit names are unplaced (see the keeper's book). Spawn points are real churches, mills, town halls, graveyards and Masonic halls, not procedural road points.
+- Coverage: 92 settlements and 133 verified historic anchors (98 pre-1940 buildings plus 35 woods, castles and manors). 18 audit names are unplaced (see the keeper's book). Spawn points are real churches, mills, town halls, graveyards, Masonic halls, woods, castles and towers, and historic manors, not procedural road points.

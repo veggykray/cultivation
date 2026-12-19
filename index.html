@@ -30,7 +30,10 @@ body{margin:0;background:#0c0a08;color:var(--ink);font:16px/1.5 "Work Sans",syst
   linear-gradient(#0c0a08c4 0%,#15120f55 30%,#0c0a08e6 100%)}
 body[data-tab="map"] #sceneImg{filter:saturate(.72) contrast(1.02) brightness(.42)}
 body[data-scene-lock="1"] #sceneImg{filter:saturate(.86) contrast(1.08) brightness(.58)}
-.scene-banner{position:relative;margin:0 -14px 14px;height:clamp(118px,24vw,188px);overflow:hidden;border-radius:16px 16px 0 0;background:#120f0c}
+.scene-banner{position:relative;margin:0 -14px 14px;height:clamp(118px,24vw,188px);overflow:hidden;border-radius:16px 16px 0 0;background:#120f0c;cursor:pointer}
+.sheet .scene-banner{margin:-14px calc(-16px - var(--safe-r)) 14px calc(-16px - var(--safe-l));border-radius:18px 18px 0 0}
+.photo-zoom{cursor:pointer}
+.photo-zoom:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .scene-banner img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;filter:saturate(.88) contrast(1.08);opacity:0;transition:opacity .4s ease}
 .scene-banner img.in{opacity:1}
 .scene-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(#0c0a0833 0%,transparent 34%,#120f0cf2 100%)}
@@ -214,6 +217,7 @@ nav svg{width:22px;height:22px}
 .perkline{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;color:var(--stone)}
 .perkline .bad,.liability{color:#e7b2a8}
 .polaroid{position:relative;display:block;background:#f4ecdc;color:#2a2118;padding:6px 6px 16px;line-height:0;box-shadow:0 8px 16px #0007}
+.polaroid.photo-zoom{cursor:zoom-in}
 .polaroid img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:#241c16;filter:saturate(.9) contrast(1.05)}
 .polaroid img.gone{display:none}
 .polaroid .plab{position:absolute;left:0;right:0;bottom:1px;text-align:center;font:italic 10px "IM Fell English",serif;letter-spacing:.08em;line-height:1.4;text-transform:uppercase;color:#4a3c2c}
@@ -355,6 +359,7 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .pb-right{grid-column:3;grid-row:2;align-self:center;justify-self:center;width:var(--badge);height:var(--badge)}
 .pb-bot{grid-column:2;grid-row:3;justify-self:center;align-self:center;width:var(--badge);height:var(--badge)}
 .pb-n.boosted{background:#f2bb5c;color:#1d140a;border-color:#fff1c4;box-shadow:0 0 0 2px #8a1f12,0 0 8px #f2bb5c}
+.pb-zoom{position:absolute;right:4px;top:4px;z-index:2;width:22px;height:22px;border-radius:50%;background:#1a1410cc;color:#f4ecdc;font-size:12px;line-height:22px;text-align:center;cursor:zoom-in;box-shadow:0 1px 4px #0008}
 .pb-polaroid{grid-column:2;grid-row:2;position:relative;display:flex;flex-direction:column;width:100%;padding:6px 6px 0;background-color:#f3ead4;background-image:
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .33 0 0 0 0 .2 0 0 0 .28 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
   radial-gradient(ellipse at 0% 0%,#e4cc9a88,transparent 42%),
@@ -469,11 +474,30 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
   .pb-baize .pb-nm{font-size:10px}
   .pb-baize .pb-polaroid{padding:3px 3px 0}
 }
+.lightbox{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:calc(18px + var(--safe-t)) calc(16px + var(--safe-r)) calc(18px + var(--safe-b)) calc(16px + var(--safe-l));background:#070605ee}
+.lightbox.on{display:flex}
+.lightbox[hidden]{display:none!important}
+.lightbox-x{position:absolute;right:calc(10px + var(--safe-r));top:calc(10px + var(--safe-t));width:44px;height:44px;padding:0;border:0;background:#1a1410cc;color:#f4ecdc;border-radius:10px;font-size:28px;z-index:2}
+.lightbox-card{margin:0;max-width:min(960px,100%);max-height:100%;display:flex;flex-direction:column;align-items:center;gap:10px}
+.lightbox-card img{display:block;max-width:100%;max-height:min(78dvh,820px);width:auto;height:auto;object-fit:contain;background:#120f0c;box-shadow:0 18px 48px #000c;filter:saturate(.92) contrast(1.05)}
+.lightbox-card figcaption{text-align:center;color:#f4ecdc;font-family:"IM Fell English",Georgia,serif}
+.lightbox-card figcaption b{display:block;font-size:22px;font-weight:400}
+.lightbox-card figcaption span{display:block;margin-top:4px;color:#c9b48a;font-family:"Work Sans",system-ui,sans-serif;text-transform:capitalize}
 </style>
 <div class="sheet-back" id="sheetBack"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="grab"></div><button class="x" id="sheetX" aria-label="Close">×</button><div id="sheetBody"></div></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="inner"><button class="x" id="modalX" aria-label="Close">×</button><div id="modalBody"></div></div></div>
 <div class="parish" id="parish" hidden role="dialog" aria-modal="true" aria-label="The Parish Board"></div>
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Photograph">
+  <button type="button" class="lightbox-x" id="lightboxX" aria-label="Close photograph">×</button>
+  <figure class="lightbox-card">
+    <img id="lightboxImg" alt="">
+    <figcaption>
+      <b id="lightboxCaption"></b>
+      <span id="lightboxMeta" class="tiny"></span>
+    </figcaption>
+  </figure>
+</div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

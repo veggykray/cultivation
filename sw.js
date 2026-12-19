@@ -1,6 +1,6 @@
 // Tiny app shell. Relative URLs so the same worker serves
 // https://veggykray.github.io/cultivation/ and a local /.
-const CACHE = 'cultivation-phone-6';
+const CACHE = 'cultivation-phone-7';
 const CORE = [
   './',
   './index.html',
@@ -28,6 +28,12 @@ const CORE = [
   './assets/backdrops/yorkshire-canal.jpg',
   './assets/backdrops/yorkshire-hall.jpg',
   './assets/backdrops/yorkshire-moor.jpg',
+  './assets/backdrops/yorkshire-church.jpg',
+  './assets/backdrops/yorkshire-mill.jpg',
+  './assets/backdrops/yorkshire-town-hall.jpg',
+  './assets/backdrops/yorkshire-masonic.jpg',
+  './assets/backdrops/yorkshire-castle.jpg',
+  './assets/backdrops/yorkshire-manor.jpg',
 ];
 
 self.addEventListener('install', event => {
