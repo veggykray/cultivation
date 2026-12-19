@@ -52,6 +52,25 @@ export const CONFIG = {
   roomCost: lvl => 4 + lvl * 4,
   recruit: { base: 0.25, perPoint: 0.03, cap: 0.7, cost: 2 },
   graceDaysWelcomeBack: 7,
+  // AI rival halls. Caps are the whole point: a night in your pocket must not empty the roll.
+  rivals: {
+    tickMs: 30 * 60 * 1000,
+    maxCatchup: 8,
+    startHolds: 3,
+    homeGift: 2,
+    holdCap: 8,
+    rollCap: 16,
+    starterRoll: 8,
+    maxExpand: 2,
+    maxRecruit: 1,
+    maxAnchorLoss: 1,
+    maxPoach: 1,
+    party: 3,
+    homeDefence: 1.12,
+    fortifyDefence: 1.28,
+    rivalHome: 1.08,
+    reachM: 25000,
+  },
 };
 
 export const ROLES = ['Acolyte', 'Scribe', 'Enforcer', 'Oracle', 'Archivist', 'Artisan', 'Warden', 'Seer', 'Envoy', 'Apothecary', 'Cartographer', 'Chronicler'];

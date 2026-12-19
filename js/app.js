@@ -7,6 +7,7 @@ import { MapView } from './map.js';
 import { sigilSVG, tierIconSVG, SIGILS } from './art.js';
 import { portraitHTML, loadManifest } from './portraits.js';
 import { renderAdmin, adminClick, adminChange } from './admin.js';
+import { TURF_INTENTS, groupScore, hostilityLabel, leanStat } from './rivals.js';
 
 const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,7 +17,8 @@ export const S = {
   geo: null, db: null, uid: null, owner: false, mode: 'loading', cult: null, cultsLoaded: false,
   members: [], cults: {}, anomalies: {}, chFrom: [], chTo: [], chron: [], review: { anchors: {}, extra: {} }, heritage: [],
   pos: null, devPosMode: false, clockDays: ls.get('clockDays', 0), tiersOn: new Set(CONFIG.tiers.map(t => t.id)), readyOnly: false,
-  showCandidates: false, tab: 'map', cardFilter: 'active', cardSort: 'power', rivalsTab: 'rivals', chronTab: 'log', favs: new Set(ls.get('favs', [])),
+  showCandidates: false, tab: 'map', cardFilter: 'active', cardSort: 'power', rivalsTab: 'standings', chronTab: 'log', favs: new Set(ls.get('favs', [])),
+  playMode: ls.get('playMode', 'stroll'), geoState: 'stroll', geoWatch: null, turf: {}, rivalMeta: null,
   lastResult: null, adminState: { sett: '' },
 };
 export const now = () => Date.now() + S.clockDays * E.DAY;
@@ -73,11 +75,20 @@ export function allAnchors() {
 }
 function playableAnchors() {
   const t = now();
-  return allAnchors().filter(a => a.review?.s === 'approved' || (S.owner && S.showCandidates && !a.review)).map(a => ({ ...a, unreviewed: a.review?.s !== 'approved', st: E.anomalyState(a.id, S.anomalies[a.id], t) }));
+  return allAnchors().filter(a => a.review?.s !== 'disabled').map(a => ({ ...a, unreviewed: !!(S.owner && S.showCandidates && a.review?.s !== 'approved'), st: E.anomalyState(a.id, S.anomalies[a.id], t) }));
+}
+function holdOf(id) {
+  const t = S.turf?.[id];
+  if (!t?.holder) return null;
+  const c = S.cults[t.holder];
+  return { uid: t.holder, color: c?.color || (t.holder === S.uid ? '#d3a254' : '#8e2a3a'), mine: t.holder === S.uid, name: c?.name || 'A hall', ai: !!c?.ai };
+}
+export function liveAnchorRecords() {
+  return allAnchors().filter(a => a.review?.s !== 'disabled').map(a => ({ id: a.id, E: a.E, N: a.N, name: a.name, near: a.near, settlement: a.settlement }));
 }
 function visibleAnchors() {
   const odd = new Set(currentHappenings().map(h => h.anchorId));
-  return playableAnchors().filter(a => odd.has(a.id) || (a.st.ready ? S.tiersOn.has(a.st.tier.id) : !S.readyOnly));
+  return playableAnchors().filter(a => odd.has(a.id) || holdOf(a.id) || (a.st.ready ? S.tiersOn.has(a.st.tier.id) : !S.readyOnly));
 }
 
 // ---------- header ----------
@@ -86,6 +97,10 @@ function renderHeader() {
   if (S.mode === 'demo') b.push('<span class="pill dev" title="Single-device demo: not shared with other players">Demo</span>');
   if (S.clockDays) b.push(`<span class="pill dev" title="Development clock">+${S.clockDays}d</span>`);
   if (S.pos?.dev) b.push('<span class="pill dev" title="Development position">DEV pos</span>');
+  if (S.playMode === 'gps' && S.geoState === 'granted') b.push('<span class="pill" title="Phone GPS">On foot</span>');
+  else if (S.playMode === 'gps' && S.geoState === 'fuzzy') b.push('<span class="pill dev">Fuzzy fix</span>');
+  else if (S.playMode === 'gps' && S.geoState === 'prompt') b.push('<span class="pill">Asking…</span>');
+  else b.push('<span class="pill" title="Remote play. Distance will not stop you.">Strolling</span>');
   $('hBadges').innerHTML = b.join('');
   if (!c) { $('hSigil').innerHTML = sigilSVG(0, '#6b5f4b', 34); return; }
   $('hSigil').innerHTML = sigilSVG(c.sigil, c.color, 34); $('hName').textContent = c.name;
@@ -97,9 +112,9 @@ function renderHeader() {
 // ---------- map ----------
 function renderLegend() {
   const open = $('legend').querySelector('details')?.open ?? matchMedia('(min-width:700px)').matches;
-  $('legend').innerHTML = `<details ${open ? 'open' : ''}><summary>Key</summary><div class="row" style="gap:8px;padding-bottom:6px">${CONFIG.tiers.map(t => `<span class="row" style="gap:3px">${tierIconSVG(t, 14)}${t.name}</span>`).join('')}<span class="row" style="gap:3px"><svg width="14" height="14" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="#120f0c" stroke="#8f8068" stroke-width="2"/></svg>Resting</span><span class="row" style="gap:3px"><svg width="12" height="14" viewBox="0 0 20 22"><path d="M10 20 1 8V1h18v7z" fill="#8e2a3a"/></svg>Rival HQ</span></div></details>`;
+  $('legend').innerHTML = `<details ${open ? 'open' : ''}><summary>Key</summary><div class="row" style="gap:8px;padding-bottom:6px">${CONFIG.tiers.map(t => `<span class="row" style="gap:3px">${tierIconSVG(t, 14)}${t.name}</span>`).join('')}<span class="row" style="gap:3px"><svg width="14" height="14" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="none" stroke="#d3a254" stroke-width="3"/></svg>A hall's pavement</span><span class="row" style="gap:3px"><svg width="12" height="14" viewBox="0 0 20 22"><path d="M10 20 1 8V1h18v7z" fill="#8e2a3a"/></svg>Hall</span></div></details>`;
   const nA = playableAnchors().length;
-  if (!nA) $('legend').innerHTML += `<div class="tiny" style="margin-top:4px;color:#ffd7c4">No pavement has been cleared yet.${S.owner ? ' Chronicle › Settings › Admin, and tick the spots you\'ll stand.' : ' The keeper of the map is still walking the list.'}</div>`;
+  if (!nA) $('legend').innerHTML += `<div class="tiny" style="margin-top:4px;color:#ffd7c4">Every pavement has been shut.${S.owner ? ' The keeper\'s book can open them again.' : ''}</div>`;
 }
 function renderChips() {
   $('chips').innerHTML = CONFIG.tiers.map(t => `<button class="chip" data-tier="${t.id}" aria-pressed="${S.tiersOn.has(t.id)}">${tierIconSVG(t, 13)}${t.name}</button>`).join('') + `<button class="chip" data-ready="1" aria-pressed="${S.readyOnly}">Ready only</button>`;
@@ -107,33 +122,76 @@ function renderChips() {
 $('chips').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.tier) { S.tiersOn.has(b.dataset.tier) ? S.tiersOn.delete(b.dataset.tier) : S.tiersOn.add(b.dataset.tier); } else S.readyOnly = !S.readyOnly; renderChips(); map.dirty = true; };
 function mapState() {
   const hq = {};
-  for (const c of Object.values(S.cults)) { const s = sett(c.hq); if (!s || (S.cult?.blocked || []).includes(c.uid)) continue; (hq[s.id] ||= { E: s.E, N: s.N, n: 0, ids: [], mine: false }); hq[s.id].n++; hq[s.id].ids.push(c.uid); if (c.uid === S.uid) hq[s.id].mine = true; }
+  for (const c of Object.values(S.cults)) { const s = sett(c.hq); if (!s || (S.cult?.blocked || []).includes(c.uid)) continue; (hq[s.id] ||= { E: s.E, N: s.N, n: 0, ids: [], mine: false, color: c.color }); hq[s.id].n++; hq[s.id].ids.push(c.uid); if (c.uid === S.uid) { hq[s.id].mine = true; hq[s.id].color = c.color || '#d3a254'; } else if (!hq[s.id].mine && c.color) hq[s.id].color = c.color; }
   const odd = new Set(currentHappenings().map(h => h.anchorId));
-  return { anchors: visibleAnchors().map(a => odd.has(a.id) ? { ...a, happening: true } : a), hqs: Object.entries(hq).map(([id, h]) => ({ ...h, id })), pos: S.pos, focus: S.focus };
+  return { anchors: visibleAnchors().map(a => { const hold = holdOf(a.id); const row = odd.has(a.id) ? { ...a, happening: true } : { ...a }; if (hold) row.hold = hold; return row; }), hqs: Object.entries(hq).map(([id, h]) => ({ ...h, id })), pos: S.pos, focus: S.focus };
+}
+function snapStroll(a) {
+  S.pos = { E: a.E, N: a.N, accuracy: 5, at: now(), dev: false, stroll: true };
+  S.playMode = 'stroll'; S.geoState = 'stroll'; ls.set('playMode', 'stroll'); stopGps();
+  renderHeader(); map && (map.dirty = true);
 }
 function anchorSheet(a) {
-  a = playableAnchors().find(x => x.id === a.id) || a; S.focus = a; map.dirty = true;
+  a = playableAnchors().find(x => x.id === a.id) || a;
+  if (!a.st) a = { ...a, st: E.anomalyState(a.id, S.anomalies?.[a.id], now()) };
+  S.focus = a; map.dirty = true;
   const st = a.st, t = st.tier, d = S.pos ? Math.round(E.dist(S.pos, a)) : null;
   const inRange = d != null && d <= (a.radius || CONFIG.claimRadiusM);
+  const sofa = S.playMode !== 'gps';
   const prev = S.anomalies[a.id];
   const hap = currentHappenings().find(h => h.anchorId === a.id);
   const place = a.near || a.name;
-  sheet(`<div class="row" style="align-items:flex-start;gap:14px"><div aria-hidden="true">${sigilSVG(E.hash(a.id) % 8, st.ready ? t.color : '#6b5f4b', 64)}</div><div class="grow">
+  const hold = holdOf(a.id);
+  const rival = hold && !hold.mine && hold.ai ? S.cults[hold.uid] : null;
+  const distLabel = d == null ? (sofa ? 'not stood there yet' : 'no fix yet') : (d < 1000 ? d + ' m' : (d / 1000).toFixed(1) + ' km') + ' off';
+  sheet(`<div class="row" style="align-items:flex-start;gap:14px"><div aria-hidden="true">${sigilSVG(E.hash(a.id) % 8, hold?.color || (st.ready ? t.color : '#6b5f4b'), 64)}</div><div class="grow">
     <h2 style="margin:0">${esc(a.name)}</h2><div class="mute small">Near ${esc(a.near)}, ${esc(settName(a.settlement))}${a.heritage ? ' · beside a listed frontage' : ''}</div>
-    <div class="row" style="margin-top:6px">${st.ready ? `<span class="pill">${tierIconSVG(t, 15)} ${t.name} if you go now</span>` : `<span class="pill">Quiet · back in ${fmtDur(st.cooldownLeft)}</span>`}${d != null ? `<span class="pill">${d < 1000 ? d + ' m' : (d / 1000).toFixed(1) + ' km'} off</span>` : ''}${a.unreviewed ? '<span class="pill dev">Not cleared (keeper\'s view)</span>' : ''}</div></div></div>
-    ${hap ? `<div class="banner" style="margin-top:10px"><b>Something is off.</b> ${esc(E.happeningText(hap, place))}<br><span class="tiny">Folk who go and look while it's still odd tend to come back with stranger company, or with the tin heavier than it should be.</span></div>` : ''}
+    <div class="row" style="margin-top:6px">${st.ready ? `<span class="pill">${tierIconSVG(t, 15)} ${t.name} if you go now</span>` : `<span class="pill">Quiet · back in ${fmtDur(st.cooldownLeft)}</span>`}<span class="pill">${esc(distLabel)}</span>${hold ? `<span class="pill" style="border-color:${esc(hold.color)}">${hold.mine ? 'Yours' : esc(hold.name)}</span>` : ''}</div></div></div>
+    ${rival ? `<div class="banner" style="margin-top:10px"><b>${esc(rival.name)} are stood here.</b> Kept by ${esc(rival.leader?.name || 'someone with a surname')}. ${esc(rival.bio || '')}</div>` : hold?.mine ? '<p class="small">Your coat is on this step. You can still go and look when it stirs, or leave a garrison.</p>' : ''}
+    ${hap ? `<div class="banner" style="margin-top:10px"><b>Something is off.</b> ${esc(E.happeningText(hap, place))}<br><span class="tiny">Folk who go and look while it's still odd tend to come back with stranger company, or with the tin heavier than it should be. The other halls know this too.</span></div>` : ''}
     ${st.ready ? `<p class="small">Left alone for ${st.weeks.toFixed(1)} weeks. ${st.nextTier ? `It'll thicken to <b>${st.nextTier.name}</b> in ${fmtDur(st.nextIn)} if nobody goes.` : 'It does not get stranger than this. That is not a comfort.'}</p>` : `<p class="small">${prev?.lastClaimBy ? `Last looked at by ${esc(prev.lastClaimBy === S.uid ? 'your hall' : cultName(prev.lastClaimBy))}.` : ''} Every hall sees the same wait.</p>`}
-    <p class="small mute">Stand on the public pavement, anywhere within ${a.radius || 100} m. Don't step into buildings, yards, or the road. The hall does not send you indoors.</p>
-    <div class="row">${st.ready ? `<button class="primary grow" id="discBtn" ${inRange ? '' : 'disabled'}>Go and look</button>` : ''}<button id="centerBtn">Centre map</button></div>
-    ${st.ready && !inRange ? `<p class="tiny mute">${d == null ? 'Get a fix first (or drop a development pin).' : 'Closer. Or stay in and pin a card in the newsagent\'s window: that\'s on the Hall tab.'}</p>` : ''}`);
-  $('centerBtn').onclick = () => { map.centerOn(a.E, a.N, Math.max(map.view.s, 0.12)); };
+    <p class="small mute">${sofa ? 'Tap to stroll is on, so the hall will walk this pavement for you.' : `On foot: stand on the public pavement, within ${a.radius || 100} m.`} Don't step into buildings, yards, or the road.</p>
+    ${rival ? `<div class="actions">${Object.values(TURF_INTENTS).map(intent => `<button class="act" data-contest="${intent.id}" ${sofa || inRange ? '' : 'disabled'}><b>${intent.label}</b><span class="small mute">${intent.hint}</span></button>`).join('')}</div><div class="row" style="margin-top:8px">${sofa || inRange ? '' : '<button class="primary" id="sofaBtn">Too far for the fix. Stroll over anyway</button>'}<button id="centerBtn">Centre map</button><button id="scoutHere">Scout the hall</button></div>` : `<div class="row">${st.ready ? `<button class="primary grow" id="discBtn">${sofa && !inRange ? 'Stroll over and look' : 'Go and look'}</button>` : ''}${hold?.mine ? '<button id="fortBtn">Garrison the step</button>' : ''}<button id="centerBtn">Centre map</button></div>`}`);
+  $('centerBtn') && ($('centerBtn').onclick = () => { map.centerOn(a.E, a.N, Math.max(map.view.s, 0.12)); });
+  if ($('sofaBtn')) $('sofaBtn').onclick = () => { snapStroll(a); anchorSheet(a); };
+  if ($('fortBtn')) $('fortBtn').onclick = () => garrison(a);
+  if ($('scoutHere') && rival) $('scoutHere').onclick = () => openScout(rival.uid);
   if ($('discBtn')) $('discBtn').onclick = async e => {
     e.target.disabled = true; e.target.textContent = 'Looking…';
-    if (S.pos?.dev) S.pos.at = now();
+    if (!(await ensureStanding(a))) { anchorSheet(a); return; }
     const r = await G.claimAnomaly(S.db, S.uid, a, S.pos, now(), happeningIds());
     if (!r.ok) { toast(r.msg); anchorSheet(a); return; }
     closeSheet(); reveal(r.member, r.repeat);
   };
+  $('sheetBody').onclick = async e => {
+    const b = e.target.closest('[data-contest]');
+    if (!b || b.disabled) return;
+    if (S.playMode === 'gps' && !inRange) { snapStroll(a); }
+    else if (S.playMode !== 'gps') snapStroll(a);
+    openContest(a, b.dataset.contest);
+  };
+}
+async function ensureStanding(a) {
+  if (!S.cult) { toast('Put a hall on the books first.'); return false; }
+  if (S.playMode === 'gps' && !S.pos?.dev) {
+    const pos = await freshGps();
+    if (!pos) return false;
+    return true;
+  }
+  if (S.pos?.dev) { S.pos.at = now(); return true; }
+  snapStroll(a);
+  return true;
+}
+function freshGps() {
+  return new Promise(resolve => {
+    if (!window.isSecureContext) { toast('Location needs https. Tap to stroll is the way in.'); resolve(null); return; }
+    if (!navigator.geolocation) { toast('This phone will not share a fix.'); resolve(null); return; }
+    navigator.geolocation.getCurrentPosition(p => resolve(applyFix(p.coords)), err => {
+      S.geoState = err.code === 1 ? 'denied' : 'timeout';
+      toast(S.geoState === 'denied' ? 'Location is blocked. Switch to tap to stroll.' : 'The fix did not arrive. Try again, or stroll.');
+      resolve(null);
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
+  });
 }
 function reveal(m, repeat) {
   const t = tier(m.rarity);
@@ -148,31 +206,73 @@ function reveal(m, repeat) {
 }
 $('search').addEventListener('change', e => { const s = S.geo.settlements.find(x => x.name.toLowerCase() === e.target.value.trim().toLowerCase()); if (s) { map.centerOn(s.E, s.N, 0.09); e.target.blur(); } else toast('Nobody round here calls it that.'); });
 $('fitBtn').onclick = () => map.fit();
-$('devPosBtn').onclick = () => { S.devPosMode = !S.devPosMode; $('devPosBtn').classList.toggle('on', S.devPosMode); toast(S.devPosMode ? 'Development pin: tap the map where you mean to stand.' : 'Development pin off.'); };
-$('locBtn').onclick = () => {
-  if (!navigator.geolocation) return locFail();
-  navigator.geolocation.getCurrentPosition(p => {
-    const b = E.wgs84ToBng(p.coords.latitude, p.coords.longitude);
-    S.pos = { E: b.E, N: b.N, accuracy: p.coords.accuracy, at: now(), dev: false };
-    if (!E.pointInRings(b.E, b.N, [...S.geo.regions.calderdale, ...S.geo.regions.hudFootprint])) toast('You\'re off the map. The hall will still take a card in the window.');
-    map.centerOn(b.E, b.N, Math.max(map.view.s, 0.1)); renderHeader();
-  }, locFail, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
-};
-function locFail() {
-  sheet(`<h3>No fix from here</h3><p>This page is sitting inside a frame that won't hand over the browser's location. A proper fix works once the hall has its own front door.</p><p>Until then, drop a <b>development pin</b>: tap the pin button, then tap the map. It wears a DEV badge and only you can see it.</p><p class="mute small">Only a fresh fix, taken when you tap Go and look, is used. Nothing is followed in the background, and nobody else is shown where you stood.</p>`);
+$('locBtn').onclick = () => playSheet();
+function stopGps() {
+  if (S.geoWatch != null && navigator.geolocation) navigator.geolocation.clearWatch(S.geoWatch);
+  S.geoWatch = null;
+}
+function applyFix(coords) {
+  const b = E.wgs84ToBng(coords.latitude, coords.longitude);
+  S.pos = { E: b.E, N: b.N, accuracy: coords.accuracy, at: now(), dev: false, stroll: false };
+  S.geoState = coords.accuracy > CONFIG.maxAccuracyM ? 'fuzzy' : 'granted';
+  S.geoInside = E.pointInRings(b.E, b.N, [...S.geo.regions.calderdale, ...S.geo.regions.hudFootprint]);
+  renderHeader(); map && (map.dirty = true);
+  return S.pos;
+}
+function startGps() {
+  if (!window.isSecureContext) { S.geoState = 'insecure'; S.playMode = 'stroll'; ls.set('playMode', 'stroll'); toast('Location needs the hall\'s own front door (https). Tap to stroll is on.'); return; }
+  if (!navigator.geolocation) { S.geoState = 'unsupported'; S.playMode = 'stroll'; ls.set('playMode', 'stroll'); toast('This browser will not share a fix. Tap to stroll is on.'); return; }
+  S.playMode = 'gps'; ls.set('playMode', 'gps'); S.geoState = 'prompt'; renderHeader();
+  stopGps();
+  S.geoWatch = navigator.geolocation.watchPosition(p => {
+    const first = S.geoState === 'prompt' || !S.pos || S.pos.stroll;
+    applyFix(p.coords);
+    if (first && map) {
+      map.centerOn(S.pos.E, S.pos.N, Math.max(map.view.s, 0.08));
+      if (!S.geoInside) toast('You are off the Calderdale map. Tap to stroll still walks the valley.');
+    }
+  }, err => {
+    S.geoState = err.code === 1 ? 'denied' : 'timeout';
+    S.playMode = 'stroll'; ls.set('playMode', 'stroll'); stopGps();
+    toast(S.geoState === 'denied' ? 'Location is off. Tap to stroll still works, from the kitchen or from anywhere.' : 'The fix did not arrive. Tap to stroll is on.');
+    renderHeader();
+  }, { enableHighAccuracy: true, maximumAge: 4000, timeout: 12000 });
+}
+function playSheet() {
+  const line = {
+    stroll: 'Tap to stroll is on. Play from the sofa, from the kitchen, or from outside the valley. Tap a street and the hall walks it. Real walking is still here when you want it.',
+    prompt: 'The phone is asking. Allow it and the map walks with you. Refuse it and tap to stroll stays on.',
+    granted: `On foot. The fix is good to ${Math.round(S.pos?.accuracy || 0)} m. Nothing is kept, and nobody else is shown where you stood.`,
+    fuzzy: `The fix is wobbling (about ${Math.round(S.pos?.accuracy || 0)} m). Open sky helps. Or go back to tap to stroll.`,
+    denied: 'Location is blocked for this page. Tap to stroll still walks every pavement.',
+    insecure: 'This page is not on https, so the phone will not share a fix. Tap to stroll is the way in.',
+    unsupported: 'This browser has no location to give. Tap to stroll is on.',
+    timeout: 'The fix did not arrive in time. Tap to stroll is on.',
+  }[S.geoState] || 'Tap to stroll is on.';
+  sheet(`<h3>How you are walking</h3><p>${line}</p>
+    <div class="actions">
+      <button class="act" id="modeStroll"><b>Tap to stroll</b><span class="small mute">Distance does not stop you. The pin jumps to the pavement you choose.</span></button>
+      <button class="act" id="modeGps"><b>Use the phone</b><span class="small mute">Real GPS. You have to be stood there.</span></button>
+    </div>
+    ${S.owner ? '<p style="margin-top:12px"><button id="modeDev">Development pin (keeper)</button> <span class="tiny mute">Tap the map after this. It wears a DEV badge.</span></p>' : ''}
+    <p class="tiny mute">A fix is only taken when you ask for it, or while On foot is lit. It is not kept.</p>`);
+  $('modeStroll').onclick = () => { stopGps(); S.playMode = 'stroll'; S.geoState = 'stroll'; ls.set('playMode', 'stroll'); if (S.pos) S.pos.stroll = true; closeSheet(); toast('Tap a pavement. The hall will walk you there.'); renderHeader(); };
+  $('modeGps').onclick = () => { closeSheet(); startGps(); };
+  if ($('modeDev')) $('modeDev').onclick = () => { S.devPosMode = !S.devPosMode; closeSheet(); toast(S.devPosMode ? 'Development pin: tap the map where you mean to stand.' : 'Development pin off.'); };
 }
 function nearby() {
   const ref = S.pos || map.toWorld(map.w / 2, map.h2 / 2);
   const list = playableAnchors().map(a => ({ a, d: E.dist(ref, a) })).sort((x, y) => x.d - y.d).slice(0, 25);
   const odd = new Set(currentHappenings().map(h => h.anchorId));
-  sheet(`<h3>What's near</h3><p class="tiny mute">Measured from ${S.pos ? (S.pos.dev ? 'your development pin' : 'where you are stood') : 'the middle of the map'}.</p><div class="list">${list.map(({ a, d }) => `<button style="all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;width:100%" data-anchor="${esc(a.id)}">${a.st.ready ? tierIconSVG(a.st.tier, 20) : '<span class="pill">quiet</span>'}<span class="grow"><b>${esc(a.name)}</b>${odd.has(a.id) ? ' <span class="pill">odd</span>' : ''}<br><span class="tiny mute">${esc(a.near)}, ${esc(settName(a.settlement))} · ${a.st.ready ? a.st.tier.name : 'back in ' + fmtDur(a.st.cooldownLeft)}</span></span><span class="tiny">${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}</span></button>`).join('') || '<p>Nothing cleared to stand on yet.</p>'}</div>`);
+  const where = S.pos ? (S.pos.dev ? 'your development pin' : S.pos.stroll || S.playMode !== 'gps' ? 'where you last strolled' : 'where you are stood') : 'the middle of the map';
+  sheet(`<h3>What's near</h3><p class="tiny mute">Measured from ${where}.</p><div class="list">${list.map(({ a, d }) => { const hold = holdOf(a.id); return `<button class="hit" data-anchor="${esc(a.id)}">${a.st.ready ? tierIconSVG(a.st.tier, 20) : '<span class="pill">quiet</span>'}<span class="grow"><b>${esc(a.name)}</b>${odd.has(a.id) ? ' <span class="pill">odd</span>' : ''}${hold ? ` <span class="pill">${hold.mine ? 'yours' : esc(hold.name)}</span>` : ''}<br><span class="tiny mute">${esc(a.near)}, ${esc(settName(a.settlement))} · ${a.st.ready ? a.st.tier.name : 'back in ' + fmtDur(a.st.cooldownLeft)}</span></span><span class="tiny">${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}</span></button>`; }).join('') || '<p>Nothing to stand on.</p>'}</div>`);
   $('sheetBody').onclick = e => { const b = e.target.closest('[data-anchor]'); if (!b) return; const a = playableAnchors().find(x => x.id === b.dataset.anchor); map.centerOn(a.E, a.N, Math.max(map.view.s, 0.1)); anchorSheet(a); };
 }
 $('nearbyBtn').onclick = nearby;
 function hqSheet(h) {
   const cs = h.ids.map(id => S.cults[id]).filter(Boolean);
-  sheet(`<h3>${esc(settName(h.id))}</h3><p class="tiny mute">A hall names a town, never a street. That's as close as anyone else gets.</p><div class="list">${cs.map(c => `<div class="row"><span>${sigilSVG(c.sigil, c.color, 30)}</span><span class="grow"><b>${esc(c.name)}</b><br><span class="tiny mute">Rank ${E.rankOf(c.xp)} · ${c.wins || 0}–${c.losses || 0}–${c.draws || 0}</span></span>${c.uid !== S.uid ? `<button data-profile="${esc(c.uid)}">Have a look</button>` : '<span class="pill">You</span>'}</div>`).join('')}</div>`);
-  $('sheetBody').onclick = e => { const b = e.target.closest('[data-profile]'); if (b) rivalProfile(b.dataset.profile); };
+  sheet(`<h3>${esc(settName(h.id))}</h3><p class="tiny mute">A hall names a town, never a street. That's as close as anyone else gets.</p><div class="list">${cs.map(c => `<div class="row"><span>${sigilSVG(c.sigil, c.color, 30)}</span><span class="grow"><b>${esc(c.name)}</b>${c.ai ? ' <span class="pill">rival</span>' : ''}<br><span class="tiny mute">${c.ai ? esc(c.leader?.name || '') + ' · ' : ''}Rank ${E.rankOf(c.xp)} · pavements ${c.anchorsHeld ?? '—'} · roll ${c.uid === S.uid ? living().length : (c.roll ?? '—')}</span></span>${c.uid === S.uid ? '<span class="pill">You</span>' : c.ai ? `<button data-scout="${esc(c.uid)}">Scout</button>` : `<button data-profile="${esc(c.uid)}">Have a look</button>`}</div>`).join('')}</div>`);
+  $('sheetBody').onclick = e => { const s = e.target.closest('[data-scout]'); const b = e.target.closest('[data-profile]'); if (s) openScout(s.dataset.scout); else if (b) rivalProfile(b.dataset.profile); };
 }
 
 // ---------- cards ----------
@@ -289,32 +389,121 @@ function eventPicker() {
 
 // ---------- rivals & battles ----------
 const myOpen = () => [...S.chFrom, ...S.chTo];
+function turfCount(uid) { return Object.values(S.turf || {}).filter(t => t.holder === uid).length; }
+function standCard(c) {
+  const mine = c.uid === S.uid;
+  const holds = turfCount(c.uid) || c.anchorsHeld || 0;
+  const roll = mine ? living().length : (c.roll ?? '—');
+  const host = mine ? null : (c.hostility ?? 0);
+  const recent = (c.recent || []).slice(0, 2).map(r => `<div class="tiny mute">${esc(r.text)}</div>`).join('') || '<div class="tiny mute">Nothing written in the margin yet.</div>';
+  return `<article class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'uncommon', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider })}</div><div><div class="row" style="gap:6px">${sigilSVG(c.sigil, c.color, 28)}<b>${esc(c.name)}</b>${mine ? '<span class="pill">You</span>' : ''}</div><div class="tiny mute">${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><div class="row" style="margin-top:6px"><span class="pill">Pavements ${holds}</span><span class="pill">Roll ${roll}</span><span class="pill">Notoriety ${c.notoriety || c.reputation || 0}</span></div>${host == null ? '' : `<div class="attr"><span class="small">Hostility</span><span class="bar" title="${esc(hostilityLabel(host))}"><i style="width:${Math.max(4, Math.min(100, host))}%;background:${c.color || 'var(--wine)'}"></i></span><b>${host}</b></div><div class="tiny mute">${esc(hostilityLabel(host))}</div>`}${recent}<div class="acts">${mine ? `<button data-fort="1">Fortify</button><button data-rt="board">The board</button><button id="standMap">Map</button>` : `<button data-scout="${esc(c.uid)}">Scout</button><button class="primary" data-qcontest="${esc(c.uid)}">Contest</button><button data-showhall="${esc(c.uid)}">On the map</button>`}</div></div></article>`;
+}
 function renderRivals() {
   if (!S.cult) { $('rivalsBody').innerHTML = ''; return; }
   const inbox = S.chTo.filter(c => c.status === 'pending'), out = S.chFrom.filter(c => c.status === 'pending');
   const hist = myOpen().filter(c => !['pending'].includes(c.status)).sort((a, b) => b.createdAt - a.createdAt);
-  const others = Object.values(S.cults).filter(c => c.uid !== S.uid && !(S.cult.blocked || []).includes(c.uid));
+  const ais = Object.values(S.cults).filter(c => c.ai).sort((a, b) => (b.anchorsHeld || 0) - (a.anchorsHeld || 0) || a.name.localeCompare(b.name));
+  const humans = Object.values(S.cults).filter(c => c.uid !== S.uid && !c.ai && !(S.cult.blocked || []).includes(c.uid));
   let body = '';
-  if (S.rivalsTab === 'rivals') body = others.length ? `<div class="list">${others.sort((a, b) => Math.abs(a.rating - S.cult.rating) - Math.abs(b.rating - S.cult.rating)).map(c => `<div class="row"><span>${sigilSVG(c.sigil, c.color, 38)}</span><span class="grow"><b>${esc(c.name)}</b><br><span class="tiny mute">${esc(settName(c.hq))} · ${today() - c.foundedDay} days on the books · rank ${E.rankOf(c.xp)} · rating ${c.rating} (${Math.abs(c.rating - S.cult.rating) < 100 ? 'a fair match' : c.rating > S.cult.rating ? 'stronger' : 'weaker'}) · ${c.wins || 0}–${c.losses || 0}–${c.draws || 0}${c.challengesOff ? ' · not taking callers' : ''}</span></span><button data-profile="${esc(c.uid)}">Have a look</button><button class="primary" data-challenge="${esc(c.uid)}" ${c.challengesOff ? 'disabled' : ''}>Call on them</button></div>`).join('')}</div>`
-    : `<p>No other hall has put its name in the book. Share this page with someone you trust (as Contributor) and they can found one.${S.owner ? ' Or whistle up a test rival from Settings › Admin.' : ''}</p>`;
+  if (S.rivalsTab === 'standings') body = `${ais.length ? [S.cult, ...ais].map(standCard).join('') : '<p>The other halls are still putting their coats on.</p>'}${humans.length ? `<h3>Halls that still answer the door</h3><div class="list">${humans.map(c => `<div class="row"><span>${sigilSVG(c.sigil, c.color, 32)}</span><span class="grow"><b>${esc(c.name)}</b><br><span class="tiny mute">${esc(settName(c.hq))} · rating ${c.rating}</span></span><button data-profile="${esc(c.uid)}">Have a look</button><button class="primary" data-challenge="${esc(c.uid)}" ${c.challengesOff ? 'disabled' : ''}>Call on them</button></div>`).join('')}</div>` : ''}`;
   else if (S.rivalsTab === 'inbox') body = `<h3>Sent to you</h3>${inbox.map(c => `<div class="box" style="margin-bottom:8px"><b>${esc(cultName(c.from))}</b> wants a ${c.ranked ? `<b>ranked</b> contest. Up to <b>${c.stake}</b> of your roll could change halls` : 'practice, with nothing taken'}. <span class="tiny mute">Goes cold in ${fmtDur(c.expiresAt - now())}.</span><div class="row" style="margin-top:8px"><button class="primary" data-accept="${c.id}">Pick a hand</button><button data-decline="${c.id}">Not tonight</button></div></div>`).join('') || '<p class="mute">The mat is empty.</p>'}
     <h3>You sent</h3>${out.map(c => `<div class="row"><span class="grow">To ${esc(cultName(c.to))} · ${c.ranked ? 'ranked, up to ' + c.stake : 'practice'} · goes cold in ${fmtDur(c.expiresAt - now())}</span><button data-cancel="${c.id}">Withdraw</button></div>`).join('') || '<p class="mute">None out.</p>'}`;
   else if (S.rivalsTab === 'history') body = `<div class="list">${hist.map(c => { const R = c.result; const won = R?.winner === S.uid, lost = R?.loser === S.uid; return `<div class="row"><span class="grow"><b>${esc(cultName(c.from === S.uid ? c.to : c.from))}</b> · ${c.ranked ? 'ranked' : 'practice'}<br><span class="tiny mute">${new Date(c.createdAt).toLocaleString('en-GB')} · ${c.status}${R ? ` · ${won ? 'you had them' : lost ? 'they had you' : 'neither budged'} (${R.tier})${R.transfers.length ? ` · ${R.transfers.length} changed halls` : ''}` : ''}</span></span>${R ? `<button data-battle="${c.id}">The result</button>` : ''}</div>`; }).join('') || '<p class="mute">Nothing contested yet.</p>'}</div>`;
-  else { const all = Object.values(S.cults); const by = S.lbSort || 'rating'; body = `<div class="tabs2">${['rating', 'wins', 'discoveries', 'reputation'].map(k => `<button data-lb="${k}" aria-pressed="${by === k}">${k}</button>`).join('')}</div><table><thead><tr><th>#</th><th>Hall</th><th>Town</th><th>${by}</th></tr></thead><tbody>${all.sort((a, b) => (b[by] || 0) - (a[by] || 0)).map((c, i) => `<tr><td>${i + 1}</td><td>${esc(c.name)}${c.uid === S.uid ? ' (you)' : ''}</td><td>${esc(settName(c.hq))}</td><td>${c[by] || 0}</td></tr>`).join('')}</tbody></table><p class="tiny mute">The town is the one the hall declared. It is never where a person is standing.</p>`; }
-  $('rivalsBody').innerHTML = `<h1>Other halls</h1><div class="tabs2">${[['rivals', 'Halls'], ['inbox', `Mat${inbox.length ? ' (' + inbox.length + ')' : ''}`], ['history', 'Already done'], ['board', 'The board']].map(([k, l]) => `<button data-rt="${k}" aria-pressed="${S.rivalsTab === k}">${l}</button>`).join('')}</div>
-  <p class="banner">Tonight's contest is scored on a temporary rite: summed stats, a little seeded weather, and whatever the jobs owe each other. The proper card rules are still being copied up.</p>${body}`;
+  else { const all = Object.values(S.cults); const by = S.lbSort || 'anchorsHeld'; body = `<div class="tabs2">${[['anchorsHeld', 'pavements'], ['roll', 'roll'], ['notoriety', 'notoriety'], ['rating', 'rating']].map(([k, l]) => `<button data-lb="${k}" aria-pressed="${by === k}">${l}</button>`).join('')}</div><div class="scroll"><table><thead><tr><th>#</th><th>Hall</th><th>Town</th><th>${esc(by)}</th></tr></thead><tbody>${all.sort((a, b) => ((b.uid === S.uid ? turfCount(b.uid) : b[by]) || 0) - ((a.uid === S.uid ? turfCount(a.uid) : a[by]) || 0)).map((c, i) => `<tr><td>${i + 1}</td><td>${esc(c.name)}${c.uid === S.uid ? ' (you)' : ''}</td><td>${esc(settName(c.hq))}</td><td>${c.uid === S.uid && by === 'anchorsHeld' ? turfCount(c.uid) : (by === 'roll' && c.uid === S.uid ? living().length : (c[by] || 0))}</td></tr>`).join('')}</tbody></table></div><p class="tiny mute">The town is the one the hall declared. It is never where a person is standing.</p>`; }
+  $('rivalsBody').innerHTML = `<h1>Valley standings</h1><p class="small mute">Four other halls were already on the pavements. They recruit, they race you to anything odd, and they will have a go at a border if you leave it. A night in your pocket does not let them empty the roll.</p><div class="tabs2">${[['standings', 'Valley'], ['inbox', `Mat${inbox.length ? ' (' + inbox.length + ')' : ''}`], ['history', 'Already done'], ['board', 'The board']].map(([k, l]) => `<button data-rt="${k}" aria-pressed="${S.rivalsTab === k}">${l}</button>`).join('')}</div>${body}`;
+  const sm = $('standMap'); if (sm) sm.onclick = () => go('map');
 }
 $('rivalsBody').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.rt) { S.rivalsTab = d.rt; renderRivals(); }
   else if (d.lb) { S.lbSort = d.lb; renderRivals(); }
   else if (d.profile) rivalProfile(d.profile);
+  else if (d.scout) openScout(d.scout);
+  else if (d.qcontest) quickContest(d.qcontest);
+  else if (d.showhall) showRival(d.showhall);
+  else if (d.fort) fortifyPicker();
   else if (d.challenge) challengeSetup(d.challenge);
   else if (d.accept) acceptFlow(myOpen().find(c => c.id === d.accept));
   else if (d.decline) { b.disabled = true; const r = await G.respondChallenge(S.db, S.uid, d.decline, false, [], now()); toast(r.ok ? 'Not tonight. Their hand is free.' : r.msg); }
   else if (d.cancel) { b.disabled = true; const r = await G.cancelChallenge(S.db, S.uid, d.cancel, now()); toast(r.ok ? 'Withdrawn.' : r.msg); }
   else if (d.battle) battleView(myOpen().find(c => c.id === d.battle));
 });
+function rivalAnchors(uid) {
+  const home = sett(S.cult?.hq);
+  const ref = S.pos || (home ? { E: home.E, N: home.N } : null);
+  return Object.entries(S.turf || {}).filter(([, t]) => t.holder === uid).map(([id]) => anchorById(id)).filter(Boolean).map(a => ({ a, d: ref ? E.dist(ref, a) : 0 })).sort((x, y) => x.d - y.d);
+}
+function showRival(uid) {
+  const hit = rivalAnchors(uid)[0];
+  if (!hit) { toast('They have not put a coat on a pavement you can see.'); return; }
+  go('map'); requestAnimationFrame(() => { map.resize(); map.centerOn(hit.a.E, hit.a.N, Math.max(map.view?.s || 0.08, 0.08)); anchorSheet(hit.a); });
+}
+function quickContest(uid) {
+  const hit = rivalAnchors(uid)[0];
+  if (!hit) { toast('Nothing of theirs to contest yet.'); return; }
+  if (S.playMode !== 'gps') snapStroll(hit.a);
+  openContest(hit.a, 'flip');
+}
+async function garrison(anchor) {
+  const r = await G.fortifyTurf(S.db, S.uid, { id: anchor.id, name: anchor.name, near: anchor.near }, now());
+  toast(r.ok ? r.text : r.msg);
+  if (r.ok) closeSheet();
+}
+function fortifyPicker() {
+  const mine = rivalAnchors(S.uid);
+  if (!mine.length) { toast('You have not got a pavement yet. Stroll onto one, or take one.'); return; }
+  modal(`<h2>Garrison a step</h2><p class="small mute">Costs 1 from the tin. Until the next stir, that pavement is harder to take.</p><div class="list">${mine.map(({ a }) => `<button class="hit" data-fort-anchor="${esc(a.id)}"><span class="grow"><b>${esc(a.name)}</b><br><span class="tiny mute">${esc(a.near)}</span></span></button>`).join('')}</div>`);
+  $('modalBody').onclick = async e => { const b = e.target.closest('[data-fort-anchor]'); if (!b) return; b.disabled = true; await garrison(anchorById(b.dataset.fortAnchor) || { id: b.dataset.fortAnchor }); closeModal(); };
+}
+async function openScout(uid) {
+  const c = S.cults[uid]; if (!c) return;
+  const members = (await G.membersOf(S.db, uid)).filter(m => m.status !== 'deceased');
+  const lean = leanStat(members);
+  const holds = rivalAnchors(uid);
+  closeSheet();
+  modal(`<div class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'rare', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider })}</div><div><h2 style="margin:0">${esc(c.name)}</h2><div class="small mute">Kept by ${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><p>${esc(c.bio || '')}</p><div class="row"><span class="pill">Roll ${members.length}</span><span class="pill">Pavements ${holds.length}</span><span class="pill">Leans ${esc(STAT_LABELS[lean.best] || lean.best)}</span><span class="pill">${esc(hostilityLabel(c.hostility || 0))}</span></div></div></div>
+  <h3>Where they are stood</h3><div class="list">${holds.slice(0, 8).map(({ a, d }) => `<button class="hit" data-go="${esc(a.id)}"><span class="grow"><b>${esc(a.name)}</b><br><span class="tiny mute">${esc(a.near)} · ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}</span></span><span class="tiny">Contest</span></button>`).join('') || '<p class="mute">No pavement with their coat on it.</p>'}</div>
+  <p class="tiny mute">You get the shape of the roll, not the names. The one on the step you will meet if you contest.</p>`);
+  $('modalBody').onclick = e => { const b = e.target.closest('[data-go]'); if (!b) return; const a = anchorById(b.dataset.go); if (!a) return; closeModal(); showRivalAnchor(a); };
+}
+function showRivalAnchor(a) { go('map'); requestAnimationFrame(() => { map.resize(); map.centerOn(a.E, a.N, Math.max(map.view?.s || 0.1, 0.1)); anchorSheet(a); }); }
+async function openContest(anchor, intent) {
+  const hold = holdOf(anchor.id);
+  const cult = hold && S.cults[hold.uid];
+  if (!cult?.ai) { toast('Nobody from a rival hall is stood there.'); return; }
+  if (!S.cult) { toast('Put a hall on the books first.'); return; }
+  const defenders = (await G.membersOf(S.db, cult.uid)).filter(m => m.status !== 'deceased');
+  const lean = leanStat(defenders);
+  let chosen = TURF_INTENTS[intent] ? intent : 'flip';
+  const elig = sortMembers(living().filter(m => !m.lock && m.slot !== 'pending' && !E.lifeState(m, today()).dead), 'power');
+  const sel = [];
+  const draw = () => {
+    const spec = TURF_INTENTS[chosen];
+    const picked = sel.map(id => elig.find(m => m.id === id)).filter(Boolean);
+    const preview = picked.length ? groupScore(picked, spec.weights, 'preview:' + chosen + ':' + sel.join(',')) : { total: 0 };
+    modal(`<h2>${esc(spec.label)}</h2><p class="small">${esc(anchor.near || anchor.name)} · ${esc(cult.name)}. Their roll leans to <b>${esc(STAT_LABELS[lean.best])}</b>. ${esc(spec.hint)}</p>
+      <div class="tabs2">${Object.values(TURF_INTENTS).map(it => `<button data-intent="${it.id}" aria-pressed="${chosen === it.id}">${it.label}</button>`).join('')}</div>
+      <p class="small">Send up to ${CONFIG.handSize > 3 ? 3 : CONFIG.handSize}. Weight on the step so far: <b>${preview.total}</b>. The weather still gets a vote.</p>
+      ${elig.length ? `<div class="grid2">${elig.slice(0, 12).map(m => cardHTML(m, { sel: sel.includes(m.id) })).join('')}</div>` : '<p class="banner">Nobody on the active roll can stand.</p>'}
+      <div class="box" style="margin-top:12px"><button class="primary" id="contestGo" ${sel.length ? '' : 'disabled'}>Send ${sel.length || ''} </button> <span class="tiny mute">${sel.length} of 3 promised.</span></div>`);
+    $('modalBody').onclick = async e => {
+      const intentBtn = e.target.closest('[data-intent]');
+      if (intentBtn) { chosen = intentBtn.dataset.intent; draw(); return; }
+      const card = e.target.closest('[data-mid]');
+      if (card) { const i = sel.indexOf(card.dataset.mid); if (i >= 0) sel.splice(i, 1); else if (sel.length < 3) sel.push(card.dataset.mid); draw(); return; }
+      if (e.target.id === 'contestGo') {
+        e.target.disabled = true; e.target.textContent = 'On the step…';
+        if (S.playMode !== 'gps') snapStroll(anchor);
+        const r = await G.contestTurf(S.db, S.uid, { id: anchor.id, name: anchor.name, near: anchor.near, E: anchor.E, N: anchor.N }, chosen, sel.slice(), now());
+        if (!r.ok) { toast(r.msg); e.target.disabled = false; e.target.textContent = 'Send them'; return; }
+        modal(`<h2>${r.win ? 'You had the step' : 'They kept it'}</h2><p>${esc(r.text)}</p><p class="small mute">Your weight ${r.atk?.total ?? '—'} · theirs ${r.def?.total ?? '—'} · ${esc(r.tier || '')}${r.poached ? ` · ${esc(r.poached.name)} came back with you` : ''}${r.nicked ? ` · tin ${r.nicked}` : ''}${r.flipped ? ' · the pavement changed hands' : ''}</p><button class="primary" id="contestDone">Back to the map</button>`);
+        $('contestDone').onclick = () => { closeModal(); go('map'); };
+      }
+    };
+  };
+  closeSheet();
+  draw();
+}
 async function rivalProfile(uid) {
   const c = S.cults[uid]; if (!c) return;
   const n = (await S.db.collection('members').where('owner', '==', uid).get()).docs.filter(d => d.data().status !== 'deceased').length;
@@ -411,7 +600,7 @@ function settingsHTML() {
   <h2>Development tools</h2><p class="banner">For testing. They wear a DEV badge wherever they're on. A proper hosted build would leave them in the shed.</p>
   <label for="clockIn">Development clock (days ahead)</label><div class="row"><input id="clockIn" type="number" min="0" max="400" step="1" value="${S.clockDays}" style="width:120px"><button id="clockGo">Wind it</button></div>
   <p class="tiny mute">Moves only your clock, so you can watch spots thicken, errands return, and people age. Everyone else keeps the real day.</p>
-  <p class="small">Development pin: tap the pin on the map, then tap where you mean to stand.</p>
+  <p class="small">Tap the crosshair on the map to choose tap-to-stroll or the phone's GPS. The keeper's development pin is in that same sheet.</p>
   <h2>What other halls can see</h2><p class="small">Your position is used only when you tap Go and look. It is not kept, and it is not shown. Other halls see your name, sigil, the words you put in the book, your chosen town, your age, rank and record. Not where you stood, and not the roll you haven't shown.</p>
   <p class="small mute">Honest limit of this build: there is no separate server. The rules run on each player's own device against the shared store, so it suits people you trust. The roll stays hidden because the screens hide it, not because the store refuses to answer.</p>
   <div class="row"><button id="exportMe">Copy my book (JSON)</button><button class="wine" id="deleteMe">Strike the hall off</button></div>
@@ -439,8 +628,8 @@ function onboarding() {
     const rolls = E.rollLeader(S.uid, st.attempt, arch);
     const steps = [
       `<h1>Cultivation</h1><p style="font-family:'IM Fell English',serif;font-size:21px">Rain on the setts. Mill chimneys against a sky the colour of a used tea towel. Calderdale and Huddersfield, about 1974, and a lot of people who will not quite say what they do on a Tuesday.</p>
-       <p>You'll keep a hall. You'll walk the public pavements, notice when a street has gone odd, take in the sort of person a committee would not minute, and contest other halls for the ones worth keeping.</p>
-       <p class="small mute">You stand on the pavement. You do not go into buildings, yards, or the road. If you'd rather not go out, pin a card in the newsagent's window and let them come to you.</p>
+       <p>You'll keep a hall. You'll walk the public pavements, notice when a street has gone odd, take in the sort of person a committee would not minute, and contest other halls for the ones worth keeping. Four of those halls are already out there. They do not wait.</p>
+       <p class="small mute">You stand on the pavement. You do not go into buildings, yards, or the road. If you'd rather not go out, tap to stroll: the hall walks the street for you, from the sofa or from anywhere outside the valley. A card in the newsagent's window still works, on the Hall tab.</p>
        ${S.mode === 'demo' ? '<p class="banner">This view keeps its own book. Nothing here is shared with another player.</p>' : ''}`,
       `<h2>Who's keeping the hall</h2><div class="list">${ARCHETYPES.map(a => `<label class="row"><input type="radio" name="arch" value="${a.id}" ${st.archetype === a.id ? 'checked' : ''} style="width:auto;min-height:0"><span><b>${a.name}</b><br><span class="small mute">${a.text}</span></span></label>`).join('')}</div>
        <label for="lName" style="display:block;margin-top:10px">The name on the rent book</label><input id="lName" maxlength="40" value="${esc(st.leaderName)}" placeholder="e.g. Trevor &quot;Wet-Pocket&quot; Clough">`,
@@ -497,19 +686,39 @@ let rq = 0;
 export function renderTicker() {
   const el = $('ticker'); if (!el) return;
   const hs = currentHappenings();
-  if (!hs.length || !S.cult) { el.hidden = true; el.innerHTML = ''; return; }
-  const h = hs[Math.floor(Date.now() / 9000) % hs.length];
-  const a = anchorById(h.anchorId);
-  const place = a?.near || a?.name || 'a spot on the map';
+  const notes = (S.rivalMeta?.notices || []).filter(n => n?.text);
+  if ((!hs.length && !notes.length) || !S.cult) { el.hidden = true; el.innerHTML = ''; return; }
+  const bits = [];
+  if (hs.length) {
+    const h = hs[Math.floor(Date.now() / 9000) % hs.length];
+    const a = anchorById(h.anchorId);
+    const place = a?.near || a?.name || 'a spot on the map';
+    bits.push(`<button type="button" id="hapBtn"><b>Something's off${hs.length > 1 ? ` (${hs.length})` : ''}.</b> ${esc(E.happeningText(h, place))}</button>`);
+    const w = E.happeningWindow(now());
+    if (hapSeen !== w) { hapSeen = w; toast(E.happeningText(h, place), 6400); }
+  }
+  if (notes.length) {
+    const note = notes[Math.floor(Date.now() / 11000) % notes.length];
+    bits.push(`<button type="button" id="noteBtn"><b>${esc(note.by || 'Another hall')}.</b> ${esc(note.text)}</button>`);
+  }
   el.hidden = false;
-  el.innerHTML = `<button type="button" id="hapBtn"><b>Something's off${hs.length > 1 ? ` (${hs.length})` : ''}.</b> ${esc(E.happeningText(h, place))}</button>`;
-  const w = E.happeningWindow(now());
-  if (hapSeen !== w) { hapSeen = w; toast(E.happeningText(h, place), 6400); }
+  el.innerHTML = bits.join('');
+}
+function maybeDigest() {
+  const meta = S.rivalMeta;
+  if (!meta?.digest?.length || !S.cult) return;
+  if (ls.get('digestSeen') === meta.digestTick) return;
+  if ($('modal').classList.contains('on')) return;
+  ls.set('digestSeen', meta.digestTick);
+  modal(`<h2>While you were away…</h2><div class="list">${meta.digest.map(d => `<div class="small">${esc(d.text)}</div>`).join('')}</div><p class="tiny mute">They are capped. One pavement, one waverer, and then the book gets bored.</p><button class="primary" id="digestOk">See the valley</button>`);
+  $('digestOk').onclick = () => { closeModal(); go('rivals'); };
 }
 export function renderAll() {
   cancelAnimationFrame(rq);
   rq = requestAnimationFrame(() => {
     renderHeader(); renderLegend(); renderTicker(); if (map) map.dirty = true;
+    const loc = $('locBtn'); if (loc) { loc.classList.toggle('on', S.playMode === 'gps'); loc.setAttribute('aria-pressed', S.playMode === 'gps' ? 'true' : 'false'); }
+    maybeDigest();
     if (S.tab === 'cult') renderCult(); if (S.tab === 'cards') renderCards(); if (S.tab === 'rivals') renderRivals(); if (S.tab === 'chronicle') renderChron(); if (S.tab === 'admin') renderAdmin();
     const n = S.chTo.filter(c => c.status === 'pending').length; const rb = document.querySelector('[data-tab=rivals]'); rb.lastChild.textContent = n ? `Rivals (${n})` : 'Rivals';
   });
@@ -541,7 +750,7 @@ async function connect() {
 }
 function subscribe() {
   const db = S.db; const onErr = e => { console.warn(e); toast('Lost connection to the shared world. Showing what was last loaded.'); };
-  db.collection('cults').onSnapshot(q => { S.cults = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); const had = !!S.cult; S.cult = S.cults[S.uid] || null; if (!q.metadata.fromCache) { const first = !S.cultsLoaded; S.cultsLoaded = true; if (!S.cult && !$('modal').classList.contains('on')) onboarding(); if (first || !had) tick(); } renderAll(); }, onErr);
+  db.collection('cults').onSnapshot(q => { S.cults = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); const had = !!S.cult; S.cult = S.cults[S.uid] || null; if (!q.metadata.fromCache) { const first = !S.cultsLoaded; S.cultsLoaded = true; if (!S.cult && !$('modal').classList.contains('on')) onboarding(); if (first || !had) tick(); if (S.cult && (first || !had)) syncRivalsSafe(); } renderAll(); }, onErr);
   db.collection('members').where('owner', '==', S.uid).onSnapshot(q => { S.members = q.docs.map(d => d.data()); renderAll(); }, onErr);
   db.collection('anomalies').onSnapshot(q => { S.anomalies = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); renderAll(); }, onErr);
   db.collection('challenges').where('from', '==', S.uid).onSnapshot(q => { S.chFrom = q.docs.map(d => d.data()); renderAll(); }, onErr);
@@ -549,25 +758,39 @@ function subscribe() {
   db.collection('chron').where('uid', '==', S.uid).onSnapshot(q => { S.chron = q.docs.map(d => d.data()); renderAll(); }, onErr);
   db.doc('config/review').onSnapshot(s => { S.review = s.exists ? { anchors: {}, extra: {}, ...s.data() } : { anchors: {}, extra: {} }; renderAll(); }, onErr);
   db.collection('heritage').onSnapshot(q => { S.heritage = q.docs.flatMap(d => d.data().sites || []); renderAll(); }, onErr);
+  db.collection('turf').onSnapshot(q => { S.turf = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); renderAll(); }, onErr);
+  db.doc('config/rivals').onSnapshot(s => { S.rivalMeta = s.exists ? s.data() : null; renderAll(); }, onErr);
+}
+async function syncRivalsSafe() {
+  if (!S.db || !S.geo || S._syncing) return;
+  S._syncing = true;
+  try { await G.syncRivals(S.db, S.uid, liveAnchorRecords(), now()); }
+  catch (e) { console.warn(e); }
+  finally { S._syncing = false; }
 }
 (async () => {
   try { S.geo = await loadGeo(); } catch (e) { $('hSub').textContent = 'The map would not come. Reload and try the door again.'; return; }
   try { await loadManifest(); } catch (e) { toast('The photograph drawer is stuck. Captions will have to do.'); }
   $('settlementList').innerHTML = S.geo.settlements.map(s => `<option value="${esc(s.name)}">`).join('');
-  map = new MapView($('mapc'), S.geo, { state: mapState, onAnchor: anchorSheet, onHq: hqSheet, onEmpty: w => { if (S.devPosMode) { S.pos = { E: w.E, N: w.N, accuracy: 5, at: now(), dev: true }; S.devPosMode = false; $('devPosBtn').classList.remove('on'); toast('Development position set. Its accuracy is shown as 5 m.'); renderHeader(); map.dirty = true; } } });
+  map = new MapView($('mapc'), S.geo, { state: mapState, onAnchor: anchorSheet, onHq: hqSheet, onEmpty: w => { if (S.devPosMode) { S.pos = { E: w.E, N: w.N, accuracy: 5, at: now(), dev: true, stroll: false }; S.devPosMode = false; toast('Development position set. Its accuracy is shown as 5 m.'); renderHeader(); map.dirty = true; } } });
   renderChips(); renderLegend();
   $('hSub').textContent = 'Seeing who else is in…';
   await connect();
   subscribe();
-  if (S.mode === 'demo') window.__cv = { S, map, anchorSheet, playableAnchors, currentHappenings };
+  syncRivalsSafe();
+  if (S.playMode === 'gps') startGps();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (S.mode === 'demo') window.__cv = { S, map, anchorSheet, playableAnchors, currentHappenings, openContest };
   go(location.hash.slice(1) || 'map');
   setInterval(() => { map.dirty = true; renderHeader(); }, 30000);
   setInterval(tick, 5 * 60000);
+  setInterval(syncRivalsSafe, 60000);
   setTimeout(() => { if (!S.cultsLoaded) toast('The book is slow to answer. What you can see may be behind.'); }, 10000);
   document.getElementById('main').addEventListener('click', e => {
+    if (e.target.closest('#noteBtn')) { go('rivals'); return; }
     if (e.target.closest('#hapBtn')) {
       const hs = currentHappenings();
-      sheet(`<h3>What's been odd</h3><p class="tiny mute">It keeps this up for a few hours, then it picks somewhere else. Going to look while it's still odd is how you meet the stranger ones.</p><div class="list">${hs.map(h => { const a = anchorById(h.anchorId); const place = a?.near || 'that spot'; return `<button style="all:unset;display:block;cursor:pointer;width:100%" data-anchor="${esc(h.anchorId)}"><b>${esc(a?.name || 'A spot')}</b><br><span class="small">${esc(E.happeningText(h, place))}</span></button>`; }).join('')}</div>`);
+      sheet(`<h3>What's been odd</h3><p class="tiny mute">It keeps this up for a few hours, then it picks somewhere else. Going to look while it's still odd is how you meet the stranger ones. The other halls are racing you.</p><div class="list">${hs.map(h => { const a = anchorById(h.anchorId); const place = a?.near || 'that spot'; return `<button class="hit" data-anchor="${esc(h.anchorId)}"><span class="grow"><b>${esc(a?.name || 'A spot')}</b><br><span class="small">${esc(E.happeningText(h, place))}</span></span></button>`; }).join('')}</div>`);
       $('sheetBody').onclick = ev => { const b = ev.target.closest('[data-anchor]'); if (!b) return; const a = playableAnchors().find(x => x.id === b.dataset.anchor) || allAnchors().find(x => x.id === b.dataset.anchor); if (!a) return; map.centerOn(a.E, a.N, Math.max(map.view.s, 0.12)); const live = playableAnchors().find(x => x.id === a.id); if (live) anchorSheet(live); };
     }
   });

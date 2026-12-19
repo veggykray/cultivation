@@ -4,6 +4,8 @@ import * as G from '../js/game.js';
 import * as E from '../js/engine.js';
 import { CONFIG, STAT_KEYS } from '../js/config.js';
 import { getManifest, portraitHTML, createRemoteProvider, PORTRAIT_PROVIDER_HOOK } from '../js/portraits.js';
+import { RIVAL_CULTS } from '../js/flavour.js';
+import { planRivalSync, applyContest, groupScore, TURF_INTENTS } from '../js/rivals.js';
 import fs from 'node:fs';
 const geo = JSON.parse(fs.readFileSync(new URL('../data/geo.json', import.meta.url)));
 let pass = 0, fail = 0; const results = [];
@@ -299,5 +301,142 @@ await t('happenings: deterministic window, rarity floor, and a claim that bites'
   const order = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
   assert.ok(order.indexOf(claim.member.rarity) >= order.indexOf(found.hit.effect.floor), claim.member.rarity + ' vs ' + found.hit.effect.floor);
   assert.equal(claim.happening.effect.kind, 'rarityFloor');
+});
+await t('rivals: four real halls, plates, and a save that keeps its people', async () => {
+  const person = /^(?:(?:Old|Father|Doctor|Aunty|Auntie|Sister|Brother|Deacon|Canon|Mother|Uncle|Reverend)\s+)?[A-Z][a-z']+(?:\s+"[^"]+")?\s+[A-Z][a-z']+$/;
+  assert.ok(RIVAL_CULTS.length >= 3 && RIVAL_CULTS.length <= 4);
+  assert.equal(new Set(RIVAL_CULTS.map(r => r.id)).size, RIVAL_CULTS.length);
+  assert.equal(new Set(RIVAL_CULTS.map(r => r.color)).size, RIVAL_CULTS.length);
+  assert.equal(new Set(RIVAL_CULTS.map(r => r.personality)).size, RIVAL_CULTS.length);
+  const man = new Set(getManifest().map(p => p.id));
+  for (const def of RIVAL_CULTS) {
+    assert.match(def.leaderName, person, def.leaderName);
+    assert.ok(def.bio && def.notices.length >= 2);
+    for (const k of STAT_KEYS) assert.equal(typeof def.weights[k], 'number');
+  }
+  const anchors = [];
+  for (const def of RIVAL_CULTS) for (let i = 0; i < 8; i++) anchors.push({ id: `${def.hq}-${i}`, E: 400000 + i * 90, N: 400000 + (def.sigil * 1000), name: `Lane ${i}`, near: `${def.town} Lane ${i}`, settlement: def.hq });
+  const keeper = { id: 'keep', name: 'Old Keeper', rarity: 'common', owner: 'u1', status: 'active', slot: 'active', protected: true, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 8, charm: 4, menace: 3, occult: 2 }, perks: [], history: [] };
+  const waver = { id: 'waver', name: 'Wavering Wilf', rarity: 'common', owner: 'u1', status: 'active', slot: 'active', protected: false, allegiance: 3, lifespan: 9000, bornDay: 0, stats: { devotion: 1, charm: 2, menace: 1, occult: 1 }, perks: [], history: [] };
+  const extras = Array.from({ length: 6 }, (_, i) => ({ id: 'x' + i, name: 'Extra ' + i, rarity: 'common', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 2, charm: 2, menace: 2, occult: 2 }, perks: [], history: [] }));
+  const beforeIds = [keeper.id, waver.id, ...extras.map(m => m.id)];
+  const world = {
+    cults: { u1: { uid: 'u1', name: 'Order of the Kept Mug', leader: { name: 'Mags' }, hq: 'halifax-calderdale', attrs: { faith: 8, resources: 10, mystery: 4, recruitment: 4, chaos: 0, doubt: 0 }, xp: 0, doctrines: ['knowledge'], rooms: {}, homeTurfGifted: true } },
+    members: [keeper, waver, ...extras],
+    turf: [{ anchorId: 'halifax-calderdale-6', holder: 'u1', since: now, defenderIds: ['keep'] }, { anchorId: 'halifax-calderdale-7', holder: 'u1', since: now, defenderIds: ['keep'] }],
+    anomalies: {}, lastTick: null, notices: [], digest: [], digestTick: 0, truncated: false,
+  };
+  const caught = planRivalSync(world, { anchors, happenings: [], now, playerUid: 'u1' });
+  assert.equal(caught.ticksRun, CONFIG.rivals.maxCatchup);
+  assert.equal(caught.world.lastTick, Math.floor(now / CONFIG.rivals.tickMs));
+  assert.ok(caught.digest.length >= 1);
+  for (const def of RIVAL_CULTS) {
+    const cult = caught.world.cults[def.id];
+    assert.ok(cult?.ai, def.id);
+    assert.equal(cult.leader.name, def.leaderName);
+    assert.ok(man.has(cult.leader.portrait), cult.leader.portrait);
+    assert.match(cult.leader.portraitPath, /^assets\/portraits\//);
+    assert.ok(!cult.leader.portraitPath.startsWith('/'));
+    const roll = caught.world.members.filter(m => m.owner === def.id && m.status !== 'deceased');
+    assert.ok(roll.length >= CONFIG.rivals.starterRoll - 1, def.id + ' roll ' + roll.length);
+    for (const m of roll) {
+      for (const k of STAT_KEYS) assert.equal(typeof m.stats[k], 'number');
+      if (m.portraitPath) assert.match(m.portraitPath, /^assets\//);
+    }
+    assert.ok(caught.world.turf.filter(t => t.holder === def.id).length >= 1);
+  }
+  const still = caught.world.members.filter(m => beforeIds.includes(m.id) && m.owner === 'u1');
+  assert.ok(still.length >= beforeIds.length - CONFIG.rivals.maxPoach, 'poached ' + (beforeIds.length - still.length));
+  assert.ok(still.length >= CONFIG.rosterFloor);
+  const turfLeft = caught.world.turf.filter(t => t.holder === 'u1').length;
+  assert.ok(turfLeft >= 2 - CONFIG.rivals.maxAnchorLoss);
+  assert.equal(caught.world.cults.u1.name, 'Order of the Kept Mug');
+  const again = planRivalSync(caught.world, { anchors, happenings: [], now, playerUid: 'u1' });
+  assert.equal(again.ticksRun, 0);
+  const stale = structuredClone(caught.world);
+  stale.lastTick = caught.world.lastTick - 100;
+  const far = planRivalSync(stale, { anchors, happenings: [], now: now + 5 * 86400000, playerUid: 'u1' });
+  assert.equal(far.ticksRun, CONFIG.rivals.maxCatchup);
+  assert.equal(far.truncated, true);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of the Kept Mug', leaderName: 'Mags', hq: 'halifax-calderdale' }, now);
+  const original = await G.membersOf(db, 'u1');
+  const synced = await G.syncRivals(db, 'u1', anchors, now);
+  assert.ok(synced.ok);
+  const kept = await G.getCult(db, 'u1');
+  assert.equal(kept.name, 'Order of the Kept Mug');
+  assert.equal(kept.leader.name, 'Mags');
+  for (const m of original) {
+    const row = await db.doc('members/' + m.id).get();
+    assert.equal(row.exists, true);
+    assert.equal(row.data().name, m.name);
+    assert.equal(row.data().portrait, m.portrait);
+  }
+  const owned = (await G.membersOf(db, 'u1')).filter(m => original.some(o => o.id === m.id));
+  assert.ok(owned.length >= original.length - CONFIG.rivals.maxPoach);
+  assert.equal((await db.collection('cults').get()).docs.filter(d => d.data().ai).length, RIVAL_CULTS.length);
+  const second = await G.syncRivals(db, 'u1', anchors, now);
+  assert.equal(second.ticksRun, 0);
+});
+await t('rivals: contest flips a pavement and a tin nick does not', () => {
+  const anchors = RIVAL_CULTS.flatMap(def => Array.from({ length: 8 }, (_, i) => ({ id: `${def.hq}-${i}`, E: 400000 + i * 90, N: 410000 + def.sigil * 800, name: `Lane ${i}`, near: `Near ${i}`, settlement: def.hq })));
+  const seeded = planRivalSync({ cults: {}, members: [], turf: [], anomalies: {}, lastTick: tickSafe(now), notices: [], digest: [], digestTick: 0 }, { anchors, happenings: [], now, playerUid: null });
+  const turf = seeded.world.turf.find(t => t.holder === 'ai-wardens');
+  assert.ok(turf, 'wardens hold a pavement');
+  const anchor = anchors.find(a => a.id === turf.anchorId);
+  const hand = [0, 1, 2].map(i => ({ id: 'h' + i, name: 'Heavy ' + i, owner: 'u1', status: 'active', slot: 'active', protected: false, lifespan: 9000, bornDay: 0, stats: { devotion: 4, charm: 2, menace: 15, occult: 3 }, perks: [{ name: 'Hook', kind: 'perk', fx: { menace: 1 } }, { name: 'Bad knee', kind: 'liability', fx: { variance: -1 } }] }));
+  const quiet = { id: 'q', name: 'Quiet', owner: 'u1', status: 'active', slot: 'active', lifespan: 9000, bornDay: 0, stats: { devotion: 1, charm: 12, menace: 1, occult: 2 }, perks: [] };
+  seeded.world.cults.u1 = { uid: 'u1', name: 'Order of the Kept Mug', attrs: { resources: 4, faith: 1, mystery: 1, recruitment: 1, chaos: 0, doubt: 0 }, homeTurfGifted: true };
+  seeded.world.members.push(...hand, quiet);
+  const menace = groupScore(hand, TURF_INTENTS.flip.weights, 'preview').total;
+  const charm = groupScore(hand, TURF_INTENTS.nick.weights, 'preview').total;
+  assert.ok(menace > charm, 'menace hand should weigh more when taking ground');
+  const flip = applyContest(seeded.world, { playerUid: 'u1', anchor, intent: 'flip', handIds: hand.map(m => m.id), now });
+  assert.equal(flip.ok, true, flip.msg);
+  assert.equal(flip.win, true);
+  assert.equal(flip.flipped, true);
+  assert.equal(flip.world.turf.find(t => t.anchorId === anchor.id).holder, 'u1');
+  const other = seeded.world.turf.find(t => t.holder === 'ai-soft');
+  const nick = applyContest(seeded.world, { playerUid: 'u1', anchor: anchors.find(a => a.id === other.anchorId), intent: 'nick', handIds: ['q'], now });
+  assert.equal(nick.ok, true, nick.msg);
+  assert.equal(nick.flipped, false);
+  assert.equal(nick.world.turf.find(t => t.anchorId === other.anchorId).holder, 'ai-soft');
+});
+function tickSafe(t) { return Math.floor(t / CONFIG.rivals.tickMs); }
+await t('hosting: relative asset paths, manifest, worker, and pages workflow', () => {
+  const rootRel = /(?:src|href|fetch\(|register\()\s*['"]\/(?!\/)/;
+  const files = ['index.html', 'manifest.webmanifest', 'sw.js', 'js/app.js', 'js/game.js', 'js/portraits.js', 'js/rivals.js'];
+  for (const f of files) {
+    const text = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+    assert.equal(rootRel.test(text), false, f + ' has a root-relative URL');
+    assert.equal(text.includes('"/assets') || text.includes("'/assets") || text.includes('"/data') || text.includes("'/data") || text.includes('"/sw.js') || text.includes('"/manifest'), false);
+  }
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /viewport-fit=cover/);
+  assert.match(html, /100dvh/);
+  assert.match(html, /safe-area-inset-top/);
+  assert.match(html, /safe-area-inset-bottom/);
+  assert.match(html, /apple-mobile-web-app-capable/);
+  assert.match(html, /href="manifest\.webmanifest"/);
+  assert.match(html, /href="assets\/icons\/icon-192\.png"/);
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /register\('sw\.js'\)/);
+  const manifest = JSON.parse(fs.readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
+  assert.equal(manifest.start_url, './');
+  assert.equal(manifest.scope, './');
+  assert.ok(manifest.icons.some(i => i.src === 'assets/icons/icon-192.png' && i.sizes === '192x192'));
+  assert.ok(manifest.icons.some(i => i.src === 'assets/icons/icon-512.png' && i.sizes === '512x512'));
+  for (const icon of ['assets/icons/icon-192.png', 'assets/icons/icon-512.png']) {
+    const buf = fs.readFileSync(new URL('../' + icon, import.meta.url));
+    assert.equal(buf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', icon);
+  }
+  const yml = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
+  for (const action of ['actions/checkout@v4', 'actions/configure-pages@v5', 'actions/upload-pages-artifact@v3', 'actions/deploy-pages@v4']) assert.ok(yml.includes(action), action);
+  assert.match(yml, /branches:\s*\[main\]/);
+  assert.match(yml, /workflow_dispatch/);
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /\.\/index\.html/);
+  assert.match(sw, /\.\/data\/portraits\.json/);
+  assert.doesNotMatch(sw, /['"]\/sw\.js['"]/);
 });
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

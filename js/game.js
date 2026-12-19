@@ -3,6 +3,7 @@
 import { CONFIG, ARCHETYPES } from './config.js';
 import * as E from './engine.js';
 import { assignPortraitAsync } from './portraits.js';
+import { planRivalSync, applyContest, applyFortify } from './rivals.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const err = (code, msg, extra = {}) => ({ ok: false, code, msg, ...extra });
@@ -110,6 +111,13 @@ export async function claimAnomaly(db, uid, anchor, pos, now, anchorIds = null) 
     const s = await aref.get();
     const st = E.anomalyState(anchor.id, s.exists ? s.data() : null, now);
     const prev = s.exists ? s.data() : null;
+    const tref = db.doc(`turf/${anchor.id}`);
+    const ts = await tref.get();
+    const prevTurf = ts.exists ? ts.data() : null;
+    if (prevTurf?.holder && prevTurf.holder !== uid) {
+      const holder = await getCult(db, prevTurf.holder);
+      if (holder?.ai) return err('held', `${holder.name} has a coat on this pavement. Contest it, or nick the tin off them.`);
+    }
     if (!st.ready) {
       if (prev?.lastClaimBy === uid && prev.lastMember) { const m = await db.doc(`members/${prev.lastMember}`).get(); if (m.exists && m.data().owner === uid) return { ok: true, repeat: true, member: m.data() }; }
       return err('cooldown', prev?.lastClaimBy && prev.lastClaimBy !== uid ? 'Another hall got there first. It will go quiet, then it will not.' : 'This spot is quiet. It will stir again.', { readyAt: st.readySince });
@@ -139,6 +147,12 @@ export async function claimAnomaly(db, uid, anchor, pos, now, anchorIds = null) 
     const place = anchor.near || anchor.name;
     const odd = hap ? ` ${E.happeningText(hap, place)} ${member.name} was stood in the middle of it.` : '';
     await chronicle(db, uid, now, `At ${anchor.name}, near ${place}, the pavement did something it does not put on the rates: ${member.name}, ${tier.name} ${member.role}, came and stood with us.${odd}${member.slot === 'pending' ? ' The spare beds are full, so they wait in the passage. Nobody is turned away.' : ''}`, 'discovery');
+    await tref.set({
+      anchorId: anchor.id, holder: uid,
+      since: prevTurf?.holder === uid ? prevTurf.since : now,
+      defenderIds: prevTurf?.holder === uid && prevTurf.defenderIds?.length ? prevTurf.defenderIds : [],
+      name: anchor.name, near: anchor.near,
+    });
     return { ok: true, member, tier, happening: hap };
   });
 }
@@ -237,7 +251,7 @@ export async function createChallenge(db, uid, toUid, { ranked = true, stake = 1
   const lk = await lockHand(db, hand, uid, cid, day); if (!lk.ok) return lk;
   await db.doc(`challenges/${cid}`).set({ id: cid, from: uid, to: toUid, ranked, stake, status: 'pending', createdAt: now, expiresAt: now + CONFIG.challengeExpiryHours * 3600e3, handFrom: hand, snapFrom: lk.cards.map(snapCard), handTo: [], snapTo: [], rules: CONFIG.rulesVersion, resolver: E.DemoResolver.id, seen: { [uid]: true } });
   await chronicle(db, uid, now, `${me.name} called on ${them.name}${ranked ? ` (ranked, up to ${stake} souls who might change halls)` : ' (practice, nothing taken)'}.`, 'challenge');
-  if (them.npc) await npcRespond(db, cid, now);
+  if (them.npc || them.ai) await npcRespond(db, cid, now);
   return { ok: true, id: cid };
 }
 
@@ -335,8 +349,8 @@ export async function resolveChallenge(db, uid, cid, now) {
     await ref.update({ status: 'resolved', resolvedAt: now });
     const wn = R.winner ? (R.winner === c.from ? A.name : B.name) : null;
     const line = `${A.name} ${R.A.total} – ${R.B.total} ${B.name}: ${wn ? `${wn} had it (${R.tier}, margin ${Math.round(R.margin * 100)}%)` : 'neither hall would budge'}.${R.transfers.length ? ` ${R.transfers.length} ${R.transfers.length > 1 ? 'souls' : 'soul'} changed halls.` : ''}`;
-    if (!A.npc) await chronicle(db, c.from, now, line, 'battle');
-    if (!B.npc) await chronicle(db, c.to, now, line, 'battle');
+    if (!A.npc && !A.ai) await chronicle(db, c.from, now, line, 'battle');
+    if (!B.npc && !B.ai) await chronicle(db, c.to, now, line, 'battle');
     return { ok: true, challenge: (await ref.get()).data() };
   }, 20000);
 }
@@ -358,4 +372,112 @@ export async function createNpcCult(db, now, n = 0) {
     await db.doc(`members/${m.id}`).set({ ...m, owner: uid, originalOwner: uid, acquiredAt: now, status: 'active', slot: 'active', protected: false, allegiance: 7, xp: 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: 'founding' }] });
   }
   return uid;
+}
+
+// ---------- AI rival cults ----------
+const PLAYER_RIVAL_FIELDS = ['homeTurfGifted', 'fortifiedAnchor', 'fortifyUntil', 'roll', 'anchorsHeld', 'notoriety'];
+
+async function loadRivalWorld(db) {
+  const [cults, members, turf, anomalies, cfg] = await Promise.all([
+    db.collection('cults').get(),
+    db.collection('members').get(),
+    db.collection('turf').get(),
+    db.collection('anomalies').get(),
+    db.doc('config/rivals').get(),
+  ]);
+  const c = cfg.exists ? cfg.data() : {};
+  return {
+    cults: Object.fromEntries(cults.docs.map(d => [d.id, d.data()])),
+    members: members.docs.map(d => d.data()),
+    turf: turf.docs.map(d => d.data()),
+    anomalies: Object.fromEntries(anomalies.docs.map(d => [d.id, d.data()])),
+    lastTick: Number.isFinite(c.lastTick) ? c.lastTick : null,
+    notices: c.notices || [],
+    digest: c.digest || [],
+    digestTick: c.digestTick || 0,
+    truncated: !!c.truncated,
+  };
+}
+
+async function persistRivalWorld(db, before, after, now, playerUid) {
+  const happened = new Set();
+  for (const [id, doc] of Object.entries(after.anomalies || {})) {
+    if (JSON.stringify(before.anomalies?.[id] || null) === JSON.stringify(doc)) continue;
+    const live = await db.doc('anomalies/' + id).get();
+    const st = E.anomalyState(id, live.exists ? live.data() : null, now);
+    if (!st.ready) continue;
+    const m = (after.members || []).find(x => x.id === doc.lastMember);
+    if (m) {
+      const ex = await db.doc('members/' + m.id).get();
+      if (!ex.exists) await db.doc('members/' + m.id).set(m);
+      happened.add(m.id);
+    }
+    await db.doc('anomalies/' + id).set(doc);
+  }
+  for (const [uid, cult] of Object.entries(after.cults)) {
+    const prev = before.cults[uid];
+    if (!prev) { await db.doc('cults/' + uid).set(cult); continue; }
+    if (JSON.stringify(prev) === JSON.stringify(cult)) continue;
+    if (uid === playerUid) {
+      const patch = {};
+      for (const k of PLAYER_RIVAL_FIELDS) if (cult[k] !== prev[k]) patch[k] = cult[k] ?? null;
+      if ((cult.attrs?.resources ?? null) !== (prev.attrs?.resources ?? null)) patch.attrs = { resources: cult.attrs?.resources ?? 0 };
+      if (Object.keys(patch).length) await db.doc('cults/' + uid).update(patch);
+    } else if (cult.ai) await db.doc('cults/' + uid).set(cult);
+  }
+  const beforeM = new Map((before.members || []).map(m => [m.id, m]));
+  for (const m of after.members || []) {
+    if (m.origin?.kind === 'rival-happening' && !happened.has(m.id) && !beforeM.has(m.id)) continue;
+    if (JSON.stringify(beforeM.get(m.id)) !== JSON.stringify(m)) await db.doc('members/' + m.id).set(m);
+  }
+  const beforeT = new Map((before.turf || []).map(t => [t.anchorId, t]));
+  for (const t of after.turf || []) {
+    if (JSON.stringify(beforeT.get(t.anchorId)) !== JSON.stringify(t)) await db.doc('turf/' + t.anchorId).set({ ...t, anchorId: t.anchorId });
+  }
+  await db.doc('config/rivals').set({
+    lastTick: after.lastTick,
+    notices: after.notices || [],
+    digest: after.digest || [],
+    digestTick: after.digestTick || 0,
+    truncated: !!after.truncated,
+  });
+}
+
+export async function syncRivals(db, playerUid, anchors, now) {
+  const body = async () => {
+    const before = await loadRivalWorld(db);
+    const happenings = E.activeHappenings((anchors || []).map(a => a.id), now);
+    const plan = planRivalSync(before, { anchors: anchors || [], happenings, now, playerUid });
+    await persistRivalWorld(db, before, plan.world, now, playerUid);
+    if (plan.ticksRun && plan.digest?.length && playerUid && before.cults[playerUid]) {
+      await chronicle(db, playerUid, now, plan.digest.map(d => d.text).join(' '), 'rivals');
+    }
+    return { ok: true, digest: plan.digest || [], digestTick: plan.world.digestTick || 0, ticksRun: plan.ticksRun, truncated: !!plan.truncated, seeded: plan.seeded || [] };
+  };
+  const leased = () => withLease(db.doc('config/rivals'), playerUid || 'map', body);
+  if (playerUid && await getCult(db, playerUid)) return withLease(db.doc('cults/' + playerUid), playerUid || 'map', leased);
+  return leased();
+}
+
+export async function contestTurf(db, playerUid, anchor, intent, handIds, now) {
+  return withLease(db.doc('config/rivals'), playerUid, () => withLease(db.doc('cults/' + playerUid), playerUid, async () => {
+    const before = await loadRivalWorld(db);
+    const res = applyContest(before, { playerUid, anchor, intent, handIds, now });
+    if (!res.ok) return res;
+    await persistRivalWorld(db, before, res.world, now, playerUid);
+    await chronicle(db, playerUid, now, res.text, 'contest');
+    const { world, ...out } = res;
+    return out;
+  }));
+}
+
+export async function fortifyTurf(db, playerUid, anchor, now) {
+  return withLease(db.doc('cults/' + playerUid), playerUid, async () => {
+    const before = await loadRivalWorld(db);
+    const res = applyFortify(before, { playerUid, anchor, now });
+    if (!res.ok) return res;
+    await persistRivalWorld(db, before, res.world, now, playerUid);
+    await chronicle(db, playerUid, now, res.text, 'garrison');
+    return { ok: true, text: res.text };
+  });
 }
