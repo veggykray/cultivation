@@ -126,7 +126,7 @@ function inspectCard() {
 function perkText(card) {
   const list = card.perks || [];
   if (list.length) return list.map(p => `${p.name}: ${p.text}`).join(' ');
-  return card.ability || 'No particular trick written on the back.';
+  return card.ability || 'No perk recorded.';
 }
 
 function inspectInner() {
@@ -137,7 +137,7 @@ function inspectInner() {
   const cell = cellOf(card.id);
   const nums = edgeNums(card, cell ? cell.i : null);
   const rarity = RARITY_NAME[card.rarity] || card.rarity || 'Common';
-  const who = card.owner === 'player' ? 'Your hall' : (ui.rival?.name || 'Rival hall');
+  const who = card.owner === 'player' ? 'Your cult' : (ui.rival?.name || 'Rival cult');
   const boosted = cell && ui.match?.weird?.cell === cell.i ? ui.match.weird : null;
   return `<div class="pb-inspect-art">${portraitHTML(card, { eager: true })}</div>
     <div class="pb-inspect-copy">
@@ -170,16 +170,16 @@ function renderSetup() {
   root().innerHTML = `<div class="pb-shell setup">
     <header class="pb-topbar">
       <button type="button" class="pb-back" id="pbBack">Back</button>
-      <div class="grow"><h1>The Parish Board</h1><p class="tiny mute">Practice. Nothing taken, no cooldown.</p></div>
+      <div class="grow"><h1>Parish Board</h1><p class="tiny mute">Practice match. Nothing is taken, and there is no cooldown.</p></div>
     </header>
     <p class="pb-legend" aria-label="Edge legend">${EDGE_LEGEND}</p>
     <section class="box">
-      <h2>Who's across the baize</h2>
-      <div class="pb-rivals" role="list">${halls.map(c => `<button type="button" class="pb-rival" data-rival="${esc(c.uid)}" aria-pressed="${rival?.uid === c.uid}" style="--hall:${esc(c.color)}"><b>${esc(c.name)}</b><span class="tiny mute">${esc(c.leader?.name || '')}</span></button>`).join('') || '<p class="mute">The other halls are still putting their coats on.</p>'}</div>
+      <h2>Choose a rival cult</h2>
+      <div class="pb-rivals" role="list">${halls.map(c => `<button type="button" class="pb-rival" data-rival="${esc(c.uid)}" aria-pressed="${rival?.uid === c.uid}" style="--hall:${esc(c.color)}"><b>${esc(c.name)}</b><span class="tiny mute">${esc(c.leader?.name || '')}</span></button>`).join('') || '<p class="mute">The rival cults are still getting ready.</p>'}</div>
     </section>
     <section class="box" style="margin-top:10px">
       <div class="row"><h2 class="grow" style="margin:0">Your five</h2><button type="button" id="pbSwapToggle">${ui.swapping ? 'Done swapping' : 'Quick swap'}</button></div>
-      <p class="tiny mute">${padded ? 'A fresh hall is short of five, so stand-in cultists fill the spare chairs. They leave when the match ends.' : 'The strongest five Polaroids are already in your hand. Swap any of them before the coin.'}</p>
+      <p class="tiny mute">${padded ? 'A new cult is short of five followers, so stand-in cultists fill the spare places. They leave when the match ends.' : 'Your strongest five followers are already in your hand. Swap any of them before the coin toss.'}</p>
       <div class="pb-hand pick">${ui.playerPack.hand.map(c => cardFace(c, null, { selected: ui.swapHandId === c.id || ui.inspectId === c.id })).join('')}</div>
       ${ui.swapping ? `<p class="tiny mute" style="margin-top:8px">Tap one of yours, then a spare from the bench.</p><div class="pb-bench">${ui.playerPack.bench.map(c => cardFace(c, null, { selected: ui.inspectId === c.id })).join('') || '<p class="mute">No spare Polaroids on the bench.</p>'}</div>` : ''}
     </section>
@@ -194,14 +194,14 @@ function renderToss() {
   root().innerHTML = `<div class="pb-shell">
     <header class="pb-topbar">
       <button type="button" class="pb-back" id="pbBack">Back</button>
-      <div class="grow"><h1>The Parish Board</h1></div>
+      <div class="grow"><h1>Parish Board</h1></div>
     </header>
     <div class="pb-toss" id="pbTossBanner">
       <div class="pb-coin" aria-hidden="true">½</div>
       <h2>Coin toss</h2>
       <p>${line}</p>
       <p class="tiny mute">${esc(ui.rival.name)} · practice, nothing taken</p>
-      <button type="button" class="primary" id="pbStart">To the baize</button>
+      <button type="button" class="primary" id="pbStart">Start the match</button>
     </div>
   </div>`;
 }
@@ -212,7 +212,7 @@ function renderTable(flipIds) {
   m.score = score;
   const yours = m.turn === 'player' && m.phase === 'play';
   const status = m.phase === 'done' ? resultLabel(m.winner)
-    : ui.busy ? (m.turn === 'rival' ? `${ui.rival.name} are considering the baize…` : 'The Polaroids are turning…')
+    : ui.busy ? (m.turn === 'rival' ? `${ui.rival.name} are choosing a move…` : 'The Polaroids are turning…')
     : yours ? 'Your turn. Tap a Polaroid, then an empty square.'
     : `${ui.rival.name} to play.`;
   const weird = m.weird;
@@ -255,8 +255,8 @@ function renderResult() {
   return `<div class="pb-result box" id="pbResult">
     <h2>${esc(label)} · ${scoreText(m.score)}</h2>
     <p class="small">${esc(biggestLine(m.biggest))}</p>
-    <p class="tiny mute">Practice match. No follower changed halls.</p>
-    <label class="tiny mute" for="pbRivalPick">Try another hall</label>
+    <p class="tiny mute">Practice match. No follower changed cults.</p>
+    <label class="tiny mute" for="pbRivalPick">Try another cult</label>
     <select id="pbRivalPick">${halls.map(c => `<option value="${esc(c.uid)}" ${ui.rival?.uid === c.uid ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
     <div class="row" style="margin-top:10px">
       <button type="button" class="primary grow" id="pbAgain">Play again</button>
@@ -279,7 +279,7 @@ async function loadRivalPack(rival) {
 
 async function prepareHands(rivalUid) {
   const halls = aiHalls();
-  ui.rival = halls.find(c => c.uid === rivalUid) || halls.find(c => c.uid === 'ai-soft') || halls[0] || { uid: 'stand-in-hall', name: 'A borrowed hall', color: '#8e2a3a' };
+  ui.rival = halls.find(c => c.uid === rivalUid) || halls.find(c => c.uid === 'ai-soft') || halls[0] || { uid: 'stand-in-hall', name: 'A stand-in cult', color: '#8e2a3a' };
   ui.playerPack = buildHand(livingFollowers(), 'player', `player:${ctx.S.uid}:${ui.seed}`);
   ui.rivalPack = await loadRivalPack(ui.rival);
 }
@@ -293,7 +293,7 @@ function closeParish() {
 }
 
 async function openParishBoard(rivalUid) {
-  if (!ctx?.S?.cult) { ctx.toast('Put a hall on the books first.'); return; }
+  if (!ctx?.S?.cult) { ctx.toast('Create your cult first.'); return; }
   ui = {
     seed: String(Date.now()),
     phase: 'setup',
@@ -311,7 +311,7 @@ async function openParishBoard(rivalUid) {
   const el = root();
   el.hidden = false;
   el.classList.add('on');
-  el.innerHTML = `<div class="pb-shell"><p class="mute">Laying the baize…</p></div>`;
+  el.innerHTML = `<div class="pb-shell"><p class="mute">Setting up the board…</p></div>`;
   try { await G.syncRivals(ctx.S.db, ctx.S.uid, ctx.liveAnchors(), ctx.now()); } catch { /* halls already on the books will do */ }
   await prepareHands(rivalUid);
   paint();

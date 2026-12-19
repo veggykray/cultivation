@@ -63,10 +63,10 @@ const BACKDROPS = {
 const TAB_SCENE = { map: 'moor', cult: 'hall', cards: 'graveyard', rivals: 'alley', chronicle: 'woods', admin: 'woods' };
 const SCENE_CAPTION = {
   moor: 'The valley, about 1974',
-  alley: 'Other halls on the setts',
+  alley: 'Rival cults on the streets',
   hall: 'The hall, lamps low',
   graveyard: 'The ones who stayed',
-  woods: 'What the minute-book kept',
+  woods: 'What the chronicle kept',
   canal: 'Fog on the cut',
   church: 'A church on the hill',
   mill: 'The mill, windows dark',
@@ -171,7 +171,7 @@ function preloadBackdrops() {
 bindSceneFades(document);
 const sett = id => S.geo.settlements.find(s => s.id === id);
 const settName = id => sett(id)?.name || 'Unknown';
-const cultName = uid => S.cults[uid]?.name || (uid === S.uid ? S.cult?.name : 'Another hall');
+const cultName = uid => S.cults[uid]?.name || (uid === S.uid ? S.cult?.name : 'Another cult');
 const tier = id => E.tierById(id);
 const living = () => S.members.filter(m => m.status !== 'deceased');
 const STAT_SHORT = { devotion: 'Dev', charm: 'Cha', menace: 'Men', occult: 'Occ' };
@@ -216,7 +216,7 @@ function holdOf(id) {
   const t = S.turf?.[id];
   if (!t?.holder) return null;
   const c = S.cults[t.holder];
-  return { uid: t.holder, color: c?.color || (t.holder === S.uid ? '#d3a254' : '#8e2a3a'), mine: t.holder === S.uid, name: c?.name || 'A hall', ai: !!c?.ai };
+  return { uid: t.holder, color: c?.color || (t.holder === S.uid ? '#d3a254' : '#8e2a3a'), mine: t.holder === S.uid, name: c?.name || 'A cult', ai: !!c?.ai };
 }
 export function liveAnchorRecords() {
   return allAnchors().filter(a => a.review?.s !== 'disabled').map(a => ({ id: a.id, E: a.E, N: a.N, name: a.name, near: a.near, settlement: a.settlement }));
@@ -241,31 +241,31 @@ const RES_ICON = {
   doubt: '<svg viewBox="0 0 24 24" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.8.4-1.4 1-1.4 2"/><path d="M12 17h.01"/></svg>',
 };
 const RES_HELP = {
-  tin: 'Tin is coin, string, and things from the shed. Gather to fill it; recruiting, drilling, and building spend it.',
-  roll: 'Followers are the living souls on your books. Going to look, and the card in the window, bring more.',
-  pavements: 'Pavements are the spots your hall holds. Take them on the map, and garrison the ones worth keeping.',
-  faith: 'Faith is how well the hall holds together. Keep the lamps low to raise it.',
-  mystery: 'Mystery is what the margin notes have admitted. Read the minutes to raise it.',
-  pull: 'Pull is how hard the card in the window recruits. A higher number makes someone more likely to answer.',
-  rank: 'Rank rises with hall XP from errands, looking, and contests. Higher rank opens more doctrine slots.',
-  name: 'Name is how far the hall is talked about in the valley. Contests and held pavements raise it.',
-  errand: 'Errand is the one proper job the hall can do today. Looking on the map does not spend it.',
-  chaos: 'Chaos is how many people have noticed. Lower is safer; secrecy keeps it down.',
-  doubt: 'Doubt is how many of your own are unconvinced. Lower is better; rites settle it.',
+  tin: 'Resources are coin, string, and things from the shed. Gather to fill them; recruiting, training, and building spend them.',
+  roll: 'Followers are the living people in your cult. Visiting a spot, and recruiting from a window notice, bring more.',
+  pavements: 'Spots are the map locations your cult holds. Take them on the map, and fortify the ones worth keeping.',
+  faith: 'Faith is how well the cult holds together. Hold a rite to raise it.',
+  mystery: 'Mystery is how much occult knowledge the cult has gathered. Research raises it.',
+  pull: 'Recruitment is how likely a window notice is to bring someone in. A higher number makes a reply more likely.',
+  rank: 'Rank rises with cult XP from daily actions, visiting spots, and contests. Higher rank opens more doctrine slots.',
+  name: 'Notoriety is how widely the cult is talked about. Contests and held spots raise it.',
+  errand: 'Daily action is the one proper job the cult can do today. Visiting a spot on the map does not spend it.',
+  chaos: 'Chaos is how many outsiders have noticed the cult. Lower is safer; secrecy keeps it down.',
+  doubt: 'Doubt is how many of your own followers are unconvinced. Lower is better; rites settle it.',
 };
 let lastRes = null;
 function resourceItems() {
   const c = S.cult, a = c.attrs || {}, used = c.lastActionDay === today();
   return [
-    { id: 'tin', label: 'Tin', value: a.resources ?? 0, low: (a.resources ?? 0) < CONFIG.recruit.cost },
+    { id: 'tin', label: 'Resources', value: a.resources ?? 0, low: (a.resources ?? 0) < CONFIG.recruit.cost },
     { id: 'roll', label: 'Followers', value: living().length },
-    { id: 'pavements', label: 'Pavements', value: turfCount(S.uid) || c.anchorsHeld || 0 },
+    { id: 'pavements', label: 'Spots', value: turfCount(S.uid) || c.anchorsHeld || 0 },
     { id: 'faith', label: 'Faith', value: a.faith ?? 0 },
     { id: 'mystery', label: 'Mystery', value: a.mystery ?? 0 },
-    { id: 'pull', label: 'Pull', value: a.recruitment ?? 0 },
+    { id: 'pull', label: 'Recruitment', value: a.recruitment ?? 0 },
     { id: 'rank', label: 'Rank', value: E.rankOf(c.xp) },
-    { id: 'name', label: 'Name', value: c.notoriety ?? c.reputation ?? 0 },
-    { id: 'errand', label: 'Errand', value: used ? 'Spent' : 'Ready' },
+    { id: 'name', label: 'Notoriety', value: c.notoriety ?? c.reputation ?? 0 },
+    { id: 'errand', label: 'Daily action', value: used ? 'Spent' : 'Ready' },
     { id: 'chaos', label: 'Chaos', value: a.chaos ?? 0 },
     { id: 'doubt', label: 'Doubt', value: a.doubt ?? 0 },
   ];
@@ -295,7 +295,7 @@ function renderHeader() {
   $('hSigil').innerHTML = sigilSVG(c.sigil, c.color, 34); $('hName').textContent = c.name;
   const used = c.lastActionDay === today();
   const midnight = (today() + 1) * E.DAY + CONFIG.worldEpoch;
-  $('hSub').textContent = used ? 'Errand spent, back in ' + fmtDur(midnight - now()) : 'The day\'s errand is waiting';
+  $('hSub').textContent = used ? 'Daily action spent, back in ' + fmtDur(midnight - now()) : 'Today\'s daily action is ready';
 }
 $('resBar')?.addEventListener('click', e => {
   const b = e.target.closest('[data-help]'); if (!b) return;
@@ -305,12 +305,12 @@ $('resBar')?.addEventListener('click', e => {
 // ---------- map ----------
 function renderLegend() {
   const open = $('legend').querySelector('details')?.open ?? matchMedia('(min-width:700px)').matches;
-  $('legend').innerHTML = `<details ${open ? 'open' : ''}><summary>Key</summary><div class="row" style="gap:8px;padding-bottom:6px">${CONFIG.tiers.map(t => `<span class="row" style="gap:3px">${tierIconSVG(t, 14)}${t.name}</span>`).join('')}<span class="row" style="gap:3px"><svg width="14" height="14" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="none" stroke="#2a7a72" stroke-width="3"/></svg>A hall's building</span><span class="row" style="gap:3px"><svg width="12" height="14" viewBox="0 0 20 22"><path d="M10 20 1 8V1h18v7z" fill="#8e2a3a"/></svg>Hall</span><span class="tiny">Churches, mills, town halls, graveyards, lodges, woods, castles and towers, and historic manors. Zoom or tap for the name.</span></div></details>`;
+  $('legend').innerHTML = `<details ${open ? 'open' : ''}><summary>Key</summary><div class="row" style="gap:8px;padding-bottom:6px">${CONFIG.tiers.map(t => `<span class="row" style="gap:3px">${tierIconSVG(t, 14)}${t.name}</span>`).join('')}<span class="row" style="gap:3px"><svg width="14" height="14" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="none" stroke="#2a7a72" stroke-width="3"/></svg>A cult's spot</span><span class="row" style="gap:3px"><svg width="12" height="14" viewBox="0 0 20 22"><path d="M10 20 1 8V1h18v7z" fill="#8e2a3a"/></svg>Cult HQ</span><span class="tiny">Churches, mills, town halls, graveyards, lodges, woods, castles and towers, and historic manors. Zoom or tap for the name.</span></div></details>`;
   const nA = playableAnchors().length;
-  if (!nA) $('legend').innerHTML += `<div class="tiny" style="margin-top:4px;color:#ffd7c4">Every pavement has been shut.${S.owner ? ' The keeper\'s book can open them again.' : ''}</div>`;
+  if (!nA) $('legend').innerHTML += `<div class="tiny" style="margin-top:4px;color:#ffd7c4">Every spot has been shut.${S.owner ? ' The admin screen can open them again.' : ''}</div>`;
 }
 function renderChips() {
-  $('chips').innerHTML = CONFIG.tiers.map(t => `<button class="chip" data-tier="${t.id}" aria-pressed="${S.tiersOn.has(t.id)}">${tierIconSVG(t, 13)}${t.name}</button>`).join('') + `<button class="chip" data-ready="1" aria-pressed="${S.readyOnly}">Ready only</button>`;
+  $('chips').innerHTML = CONFIG.tiers.map(t => `<button class="chip" data-tier="${t.id}" aria-pressed="${S.tiersOn.has(t.id)}">${tierIconSVG(t, 13)}${t.name}</button>`).join('') + `<button class="chip" data-ready="1" aria-pressed="${S.readyOnly}">Ready spots only</button>`;
 }
 $('chips').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.tier) { S.tiersOn.has(b.dataset.tier) ? S.tiersOn.delete(b.dataset.tier) : S.tiersOn.add(b.dataset.tier); } else S.readyOnly = !S.readyOnly; renderChips(); map.dirty = true; };
 function mapState() {
@@ -342,11 +342,11 @@ function anchorSheet(a) {
     <h2 style="margin:0">${esc(a.name)}</h2><div class="mute small">${esc(buildingTypeLabel(a))} · ${esc(a.town || settName(a.settlement))} · built ${esc(a.built || 'before 1940')}</div>
     ${a.note ? `<p class="small" style="margin:6px 0 0">${esc(a.note)}</p>` : ''}
     <div class="row" style="margin-top:6px">${st.ready ? `<span class="pill">${tierIconSVG(t, 15)} ${t.name} if you go now</span>` : `<span class="pill">Quiet · back in ${fmtDur(st.cooldownLeft)}</span>`}<span class="pill">${esc(distLabel)}</span>${hold ? `<span class="pill" style="border-color:${esc(hold.color)}">${hold.mine ? 'Yours' : esc(hold.name)}</span>` : ''}</div></div></div>
-    ${rival ? `<div class="banner" style="margin-top:10px"><b>${esc(rival.name)} are stood here.</b> Kept by ${esc(rival.leader?.name || 'someone with a surname')}. ${esc(rival.bio || '')}</div>` : hold?.mine ? '<p class="small">Your coat is on this step. You can still go and look when it stirs, or leave a garrison.</p>' : ''}
-    ${hap ? `<div class="banner" style="margin-top:10px"><b>Something is off.</b> ${esc(E.happeningText(hap, place))}<br><span class="tiny">Folk who go and look while it's still odd tend to come back with stranger company, or with the tin heavier than it should be. The other halls know this too.</span></div>` : ''}
-    ${st.ready ? `<p class="small">Left alone for ${st.weeks.toFixed(1)} weeks. ${st.nextTier ? `It'll thicken to <b>${st.nextTier.name}</b> in ${fmtDur(st.nextIn)} if nobody goes.` : 'It does not get stranger than this. That is not a comfort.'}</p>` : `<p class="small">${prev?.lastClaimBy ? `Last looked at by ${esc(prev.lastClaimBy === S.uid ? 'your hall' : cultName(prev.lastClaimBy))}.` : ''} Every hall sees the same wait.</p>`}
-    <p class="small mute">${sofa ? 'Tap to stroll is on, so the hall will walk you to this building.' : `On foot: stand outside on the public pavement, within ${a.radius || 100} m.`} Don't step inside, into yards, or onto the road.</p>
-    ${rival ? `<div class="actions">${Object.values(TURF_INTENTS).map(intent => `<button class="act" data-contest="${intent.id}" ${sofa || inRange ? '' : 'disabled'}><b>${intent.label}</b><span class="small mute">${intent.hint}</span></button>`).join('')}</div><div class="row" style="margin-top:8px">${sofa || inRange ? '' : '<button class="primary" id="sofaBtn">Too far for the fix. Stroll over anyway</button>'}<button id="centerBtn">Centre map</button><button id="scoutHere">Scout the hall</button></div>` : `<div class="row">${st.ready ? `<button class="primary grow" id="discBtn">${prev?.encounter?.uid === S.uid && ['open', 'near'].includes(prev.encounter.status) ? 'They are still waiting' : sofa && !inRange ? 'Stroll over and look' : 'Go and look'}</button>` : ''}${hold?.mine ? '<button id="fortBtn">Garrison the step</button>' : ''}<button id="centerBtn">Centre map</button></div>`}`);
+    ${rival ? `<div class="banner" style="margin-top:10px"><b>${esc(rival.name)} are stood here.</b> Kept by ${esc(rival.leader?.name || 'someone with a surname')}. ${esc(rival.bio || '')}</div>` : hold?.mine ? '<p class="small">Your cult holds this spot. You can still recruit here when it becomes active again, or fortify it.</p>' : ''}
+    ${hap ? `<div class="banner" style="margin-top:10px"><b>Something is off.</b> ${esc(E.happeningText(hap, place))}<br><span class="tiny">People who visit while it is still odd tend to come back with stranger company, or with more Resources than they should. Rival cults know this too.</span></div>` : ''}
+    ${st.ready ? `<p class="small">Left alone for ${st.weeks.toFixed(1)} weeks. ${st.nextTier ? `Rarity will rise to <b>${st.nextTier.name}</b> in ${fmtDur(st.nextIn)} if nobody visits.` : 'This is the highest rarity this spot can reach.'}</p>` : `<p class="small">${prev?.lastClaimBy ? `Last looked at by ${esc(prev.lastClaimBy === S.uid ? 'your cult' : cultName(prev.lastClaimBy))}.` : ''} Every cult sees the same wait.</p>`}
+    <p class="small mute">${sofa ? 'Tap to stroll is on, so the game will move you to this spot.' : `On foot: stand outside on the public pavement, within ${a.radius || 100} m.`} Don't step inside, into yards, or onto the road.</p>
+    ${rival ? `<div class="actions">${Object.values(TURF_INTENTS).map(intent => `<button class="act" data-contest="${intent.id}" ${sofa || inRange ? '' : 'disabled'}><b>${intent.label}</b><span class="small mute">${intent.hint}</span></button>`).join('')}</div><div class="row" style="margin-top:8px">${sofa || inRange ? '' : '<button class="primary" id="sofaBtn">Too far for the fix. Stroll over anyway</button>'}<button id="centerBtn">Centre map</button><button id="scoutHere">Scout this cult</button></div>` : `<div class="row">${st.ready ? `<button class="primary grow" id="discBtn">${prev?.encounter?.uid === S.uid && ['open', 'near'].includes(prev.encounter.status) ? 'They are still waiting' : sofa && !inRange ? 'Stroll over and visit' : 'Visit this spot'}</button>` : ''}${hold?.mine ? '<button id="fortBtn">Fortify this spot</button>' : ''}<button id="centerBtn">Centre map</button></div>`}`);
   $('centerBtn') && ($('centerBtn').onclick = () => { map.centerOn(a.E, a.N, Math.max(map.view.s, 0.12)); });
   if ($('sofaBtn')) $('sofaBtn').onclick = () => { snapStroll(a); anchorSheet(a); };
   if ($('fortBtn')) $('fortBtn').onclick = () => garrison(a);
@@ -369,7 +369,7 @@ function anchorSheet(a) {
   };
 }
 async function ensureStanding(a) {
-  if (!S.cult) { toast('Put a hall on the books first.'); return false; }
+  if (!S.cult) { toast('Create your cult first.'); return false; }
   if (S.playMode === 'gps' && !S.pos?.dev) {
     const pos = await freshGps();
     if (!pos) return false;
@@ -412,7 +412,7 @@ function currentOdds(stranger) {
 }
 function openPitch(anchor, opened) {
   const stranger = opened.stranger || opened.encounter?.stranger;
-  if (!stranger) return toast('The pavement would not give a name.');
+  if (!stranger) return toast('This spot did not produce a recruit.');
   const enc = opened.encounter || {};
   S.pitch = {
     anchor, stranger, encounter: enc, happening: opened.happening || null,
@@ -442,33 +442,33 @@ function drawPitch() {
   const recs = pitchRecruiters();
   const approachBtns = E.APPROACHES.map(a => {
     const pct = E.encounterOdds({ recruiter: rec, cult: S.cult, stranger: m, approach: a.id, sweetener: p.sweetener }).chancePct;
-    return `<button class="act pitch-act" data-approach="${a.id}" aria-pressed="${p.approach === a.id}" title="${esc(a.hint)}" ${near || rolled ? 'disabled' : ''}><b>${esc(a.label)} (${pct}%)</b><span class="tiny">Resist ${STAT_LABELS[a.stat]} ${s[a.stat]}</span></button>`;
+    return `<button class="act pitch-act" data-approach="${a.id}" aria-pressed="${p.approach === a.id}" title="${esc(a.hint)}" ${near || rolled ? 'disabled' : ''}><b>${esc(a.label)} (${pct}%)</b><span class="tiny">They resist with ${STAT_LABELS[a.stat]} ${s[a.stat]}</span></button>`;
   }).join('');
-  const recCard = rec ? `<div class="row" style="align-items:flex-start;gap:10px"><div class="pitch-rec">${portraitHTML(rec)}</div><div class="grow"><b>${esc(rec.name)}</b><div class="tiny mute">${esc(rec.role)} · ${STAT_LABELS[p.approach]} ${E.recruiterStat(rec, p.approach)}</div><div class="stats">${statLine(rec)}</div></div>${near || rolled ? '' : '<button id="swapRec">Swap</button>'}</div>` : '<p class="banner">Nobody among the active followers or spare beds can make the pitch.</p>';
-  const picker = p.picking ? `<div class="box" style="margin-top:8px"><p class="tiny mute">Best for this approach is already chosen. Tap another if you want a different mouth.</p><div class="list">${recs.slice().sort((a, b) => E.recruiterStat(b, p.approach) - E.recruiterStat(a, p.approach)).map(x => `<button class="hit" data-rec="${esc(x.id)}"><span class="grow"><b>${esc(x.name)}</b><br><span class="tiny mute">${esc(x.role)} · ${STAT_LABELS[p.approach]} ${E.recruiterStat(x, p.approach)}</span></span>${x.id === rec?.id ? '<span class="pill">Pitching</span>' : ''}</button>`).join('')}</div></div>` : '';
+  const recCard = rec ? `<div class="row" style="align-items:flex-start;gap:10px"><div class="pitch-rec">${portraitHTML(rec)}</div><div class="grow"><b>${esc(rec.name)}</b><div class="tiny mute">${esc(rec.role)} · ${STAT_LABELS[p.approach]} ${E.recruiterStat(rec, p.approach)}</div><div class="stats">${statLine(rec)}</div></div>${near || rolled ? '' : '<button id="swapRec">Swap</button>'}</div>` : '<p class="banner">Nobody among the active followers or reserve can make the pitch.</p>';
+  const picker = p.picking ? `<div class="box" style="margin-top:8px"><p class="tiny mute">The best follower for this approach is already chosen. Tap another if you want someone else to speak.</p><div class="list">${recs.slice().sort((a, b) => E.recruiterStat(b, p.approach) - E.recruiterStat(a, p.approach)).map(x => `<button class="hit" data-rec="${esc(x.id)}"><span class="grow"><b>${esc(x.name)}</b><br><span class="tiny mute">${esc(x.role)} · ${STAT_LABELS[p.approach]} ${E.recruiterStat(x, p.approach)}</span></span>${x.id === rec?.id ? '<span class="pill">Pitching</span>' : ''}</button>`).join('')}</div></div>` : '';
   let outcome = '';
   if (last && enc.status && enc.status !== 'open') {
     const won = last.outcome === 'success' || last.outcome === 'crit';
     outcome = `<div class="box pitch-out ${won ? 'win' : last.outcome === 'near' ? 'near' : 'loss'}" id="pitchOut">
       <div class="dice-row" aria-live="polite">${dieHTML(last.dice[0])}${dieHTML(last.dice[1])}<b>${last.sum} + ${last.mods} = ${last.total}</b></div>
-      <p class="small" style="margin:8px 0 0">${last.outcome === 'crit' ? 'Double-six. They are already putting the kettle on.' : last.outcome === 'flop' ? 'Double-one. They have remembered the last bus, which is not due for an hour, and they are taking it anyway.' : last.outcome === 'near' ? `Nearly. Missed by ${last.missBy}. You can push your luck once, for ${CONFIG.encounter.rerollCost} from the tin.` : won ? 'They nod, as if this was their idea.' : 'Not enough. They look at the rain as if it had a better offer.'}</p></div>`;
+      <p class="small" style="margin:8px 0 0">${last.outcome === 'crit' ? 'Double-six. They are already putting the kettle on.' : last.outcome === 'flop' ? 'Double-one. They have remembered the last bus, which is not due for an hour, and they are taking it anyway.' : last.outcome === 'near' ? `Nearly. Missed by ${last.missBy}. You can push your luck once, by spending ${CONFIG.encounter.rerollCost} Resources.` : won ? 'They nod, as if this was their idea.' : 'Not enough. They look at the rain as if it had a better offer.'}</p></div>`;
   }
   const actions = [];
   if (enc.status === 'open' || !enc.status) {
     actions.push(`<button class="primary grow" id="rollBtn" ${!rec || p.rolling ? 'disabled' : ''}>Roll the dice</button>`);
     actions.push('<button id="leaveBtn">Leave them be</button>');
   } else if (near) {
-    actions.push(`<button class="primary grow" id="rerollBtn" ${tin < CONFIG.encounter.rerollCost || p.rolling ? 'disabled' : ''}>Push your luck · ${CONFIG.encounter.rerollCost} from the tin</button>`);
+    actions.push(`<button class="primary grow" id="rerollBtn" ${tin < CONFIG.encounter.rerollCost || p.rolling ? 'disabled' : ''}>Push your luck · Costs ${CONFIG.encounter.rerollCost} Resources</button>`);
     actions.push('<button id="leaveBtn">Let them go</button>');
   } else if (enc.status === 'won' && p.member) {
-    actions.push('<button class="primary" id="seeJoined">See the plate</button><button id="okBtn">Carry on</button>');
+    actions.push('<button class="primary" id="seeJoined">See their card</button><button id="okBtn">Carry on</button>');
   } else {
-    actions.push('<button class="primary" id="okBtn">Back to the pavement</button>');
+    actions.push('<button class="primary" id="okBtn">Back to the spot</button>');
   }
   const spotScene = encounterScene(p.anchor);
   setScene(spotScene, { lock: true });
   modal(`<div class="pitch">
-    ${spotBanner(p.anchor, p.anchor.name || 'On the step')}
+    ${spotBanner(p.anchor, p.anchor.name || 'At this spot')}
     <p class="mute tiny">${esc(buildingTypeLabel(p.anchor))} · ${esc(p.anchor.town || '')}${p.anchor.built ? ' · built ' + esc(p.anchor.built) : ''}</p>
     ${p.anchor.note ? `<p class="tiny mute">${esc(p.anchor.note)}</p>` : ''}
     <div class="pitch-head">
@@ -486,8 +486,8 @@ function drawPitch() {
     <div class="actions">${approachBtns}</div>
     <h3 style="margin-top:12px">Who makes the pitch</h3>
     ${recCard}${picker}
-    <label class="row sweet-row"><input type="checkbox" id="sweetTog" ${p.sweetener ? 'checked' : ''} ${near || rolled || !canSweet ? 'disabled' : ''}><span>Sweeten it · ${CONFIG.encounter.sweetenerCost} from the tin · +${CONFIG.encounter.sweetenerBonus} on the bones${!canSweet ? ' · the tin is too light' : ''}</span></label>
-    <div id="diceStage" class="dice-row" ${p.rolling ? '' : 'hidden'}>${dieHTML(1, true)}${dieHTML(1, true)}<span class="mute">The bones are deciding…</span></div>
+    <label class="row sweet-row"><input type="checkbox" id="sweetTog" ${p.sweetener ? 'checked' : ''} ${near || rolled || !canSweet ? 'disabled' : ''}><span>Sweeten the pitch · Costs ${CONFIG.encounter.sweetenerCost} Resources (+${CONFIG.encounter.sweetenerBonus} to your dice roll)${!canSweet ? ' · not enough Resources' : ''}</span></label>
+    <div id="diceStage" class="dice-row" ${p.rolling ? '' : 'hidden'}>${dieHTML(1, true)}${dieHTML(1, true)}<span class="mute">The dice are rolling…</span></div>
     ${outcome}
     <div class="row pitch-actions">${actions.join('')}</div>
   </div>`);
@@ -525,7 +525,7 @@ async function playDice(dice) {
   if (reduce) { stage.innerHTML = `${dieHTML(dice[0])}${dieHTML(dice[1])}`; return; }
   const started = Date.now();
   while (Date.now() - started < 780) {
-    stage.innerHTML = `${dieHTML(1 + Math.floor(Math.random() * 6), true)}${dieHTML(1 + Math.floor(Math.random() * 6), true)}<span class="mute">The bones are deciding…</span>`;
+    stage.innerHTML = `${dieHTML(1 + Math.floor(Math.random() * 6), true)}${dieHTML(1 + Math.floor(Math.random() * 6), true)}<span class="mute">The dice are rolling…</span>`;
     await new Promise(r => setTimeout(r, 70));
   }
   stage.innerHTML = `${dieHTML(dice[0])}${dieHTML(dice[1])}<span class="mute">Settled.</span>`;
@@ -551,18 +551,18 @@ async function doPitchLeave() {
   const p = S.pitch; if (!p) return;
   const r = await G.walkAwayEncounter(S.db, S.uid, p.anchor, S.pos, now());
   if (!r.ok) { toast(r.msg); return; }
-  toast('They keep the evening. The pavement will sulk for a few hours.');
+  toast('They keep the evening. This spot stays quiet for a few hours.');
   closeModal(); S.pitch = null;
 }
 function reveal(m, repeat) {
   const t = tier(m.rarity);
   const odd = m.origin?.happening?.text ? `<p class="small">${esc(E.happeningText({ text: m.origin.happening.text }, m.origin.portal || 'that spot'))}</p>` : '';
-  modal(`<div style="text-align:center;perspective:900px"><p class="mute">${repeat ? 'Already among your followers. Here\'s the slip.' : 'They were waiting like a bus.'}</p>
+  modal(`<div style="text-align:center;perspective:900px"><p class="mute">${repeat ? 'Already among your followers. Here is their card.' : 'They were waiting at this spot.'}</p>
   <div class="reveal" style="max-width:280px;margin:8px auto 0">${portraitHTML(m)}</div>
   <h2 style="margin-top:14px">${esc(m.name)}</h2><div class="row" style="justify-content:center">${tierIconSVG(t, 18)} ${t.name} ${esc(m.role)}</div>
   <p style="font-style:italic;font-family:'IM Fell English',serif;font-size:19px">“${esc(m.quote)}”</p>
-  ${odd}<p class="small">${esc(m.backstory)}</p>${m.slot === 'pending' ? '<p class="banner">The beds are full, so they wait in the passage. Nobody is turned away.</p>' : ''}
-  <div class="row" style="justify-content:center"><button class="primary" id="seeCard">See the plate</button><button id="okBtn">Carry on</button></div></div>`);
+  ${odd}<p class="small">${esc(m.backstory)}</p>${m.slot === 'pending' ? '<p class="banner">The active and reserve places are full, so they wait as overflow. Nobody is turned away.</p>' : ''}
+  <div class="row" style="justify-content:center"><button class="primary" id="seeCard">See their card</button><button id="okBtn">Carry on</button></div></div>`);
   $('okBtn').onclick = closeModal; $('seeCard').onclick = () => memberDetail(m.id);
 }
 $('search').addEventListener('change', e => { const s = S.geo.settlements.find(x => x.name.toLowerCase() === e.target.value.trim().toLowerCase()); if (s) { map.centerOn(s.E, s.N, 0.09); e.target.blur(); } else toast('Nobody round here calls it that.'); });
@@ -583,7 +583,7 @@ function applyFix(coords) {
   return S.pos;
 }
 function startGps() {
-  if (!window.isSecureContext) { S.geoState = 'insecure'; S.playMode = 'stroll'; ls.set('playMode', 'stroll'); toast('Location needs the hall\'s own front door (https). Tap to stroll is on.'); return; }
+  if (!window.isSecureContext) { S.geoState = 'insecure'; S.playMode = 'stroll'; ls.set('playMode', 'stroll'); toast('Location needs a secure https page. Tap to stroll is on.'); return; }
   if (!navigator.geolocation) { S.geoState = 'unsupported'; S.playMode = 'stroll'; ls.set('playMode', 'stroll'); toast('This browser will not share a fix. Tap to stroll is on.'); return; }
   S.playMode = 'gps'; ls.set('playMode', 'gps'); S.geoState = 'prompt'; renderHeader();
   stopGps();
@@ -603,23 +603,23 @@ function startGps() {
 }
 function playSheet() {
   const line = {
-    stroll: 'Tap to stroll is on. Play from the sofa, from the kitchen, or from outside the valley. Tap a street and the hall walks it. Real walking is still here when you want it.',
+    stroll: 'Tap to stroll is on. Play from the sofa, from the kitchen, or from outside the valley. Tap a spot and the game moves you there. Real walking is still here when you want it.',
     prompt: 'The phone is asking. Allow it and the map walks with you. Refuse it and tap to stroll stays on.',
     granted: `On foot. The fix is good to ${Math.round(S.pos?.accuracy || 0)} m. Nothing is kept, and nobody else is shown where you stood.`,
     fuzzy: `The fix is wobbling (about ${Math.round(S.pos?.accuracy || 0)} m). Open sky helps. Or go back to tap to stroll.`,
-    denied: 'Location is blocked for this page. Tap to stroll still walks every pavement.',
+    denied: 'Location is blocked for this page. Tap to stroll still visits every spot.',
     insecure: 'This page is not on https, so the phone will not share a fix. Tap to stroll is the way in.',
     unsupported: 'This browser has no location to give. Tap to stroll is on.',
     timeout: 'The fix did not arrive in time. Tap to stroll is on.',
   }[S.geoState] || 'Tap to stroll is on.';
   sheet(`<h3>How you are walking</h3><p>${line}</p>
     <div class="actions">
-      <button class="act" id="modeStroll"><b>Tap to stroll</b><span class="small mute">Distance does not stop you. The pin jumps to the pavement you choose.</span></button>
+      <button class="act" id="modeStroll"><b>Tap to stroll</b><span class="small mute">Distance does not stop you. The pin jumps to the spot you choose.</span></button>
       <button class="act" id="modeGps"><b>Use the phone</b><span class="small mute">Real GPS. You have to be stood there.</span></button>
     </div>
-    ${S.owner ? '<p style="margin-top:12px"><button id="modeDev">Development pin (keeper)</button> <span class="tiny mute">Tap the map after this. It wears a DEV badge.</span></p>' : ''}
+    ${S.owner ? '<p style="margin-top:12px"><button id="modeDev">Development pin (admin)</button> <span class="tiny mute">Tap the map after this. It wears a DEV badge.</span></p>' : ''}
     <p class="tiny mute">A fix is only taken when you ask for it, or while On foot is lit. It is not kept.</p>`);
-  $('modeStroll').onclick = () => { stopGps(); S.playMode = 'stroll'; S.geoState = 'stroll'; ls.set('playMode', 'stroll'); if (S.pos) S.pos.stroll = true; closeSheet(); toast('Tap a pavement. The hall will walk you there.'); renderHeader(); };
+  $('modeStroll').onclick = () => { stopGps(); S.playMode = 'stroll'; S.geoState = 'stroll'; ls.set('playMode', 'stroll'); if (S.pos) S.pos.stroll = true; closeSheet(); toast('Tap a spot. Your cult will take you there.'); renderHeader(); };
   $('modeGps').onclick = () => { closeSheet(); startGps(); };
   if ($('modeDev')) $('modeDev').onclick = () => { S.devPosMode = !S.devPosMode; closeSheet(); toast(S.devPosMode ? 'Development pin: tap the map where you mean to stand.' : 'Development pin off.'); };
 }
@@ -634,18 +634,18 @@ function nearby() {
 $('nearbyBtn').onclick = nearby;
 function hqSheet(h) {
   const cs = h.ids.map(id => S.cults[id]).filter(Boolean);
-  sheet(`<h3>${esc(settName(h.id))}</h3><p class="tiny mute">A hall names a town, never a street. That's as close as anyone else gets.</p><div class="list">${cs.map(c => `<div class="row"><span>${sigilSVG(c.sigil, c.color, 30)}</span><span class="grow"><b>${esc(c.name)}</b>${c.ai ? ' <span class="pill">rival</span>' : ''}<br><span class="tiny mute">${c.ai ? esc(c.leader?.name || '') + ' · ' : ''}Rank ${E.rankOf(c.xp)} · pavements ${c.anchorsHeld ?? '—'} · followers ${c.uid === S.uid ? living().length : (c.roll ?? '—')}</span></span>${c.uid === S.uid ? '<span class="pill">You</span>' : c.ai ? `<button data-scout="${esc(c.uid)}">Scout</button>` : `<button data-profile="${esc(c.uid)}">Have a look</button>`}</div>`).join('')}</div>`);
+  sheet(`<h3>${esc(settName(h.id))}</h3><p class="tiny mute">A cult names a town, never a street. That's as close as anyone else gets.</p><div class="list">${cs.map(c => `<div class="row"><span>${sigilSVG(c.sigil, c.color, 30)}</span><span class="grow"><b>${esc(c.name)}</b>${c.ai ? ' <span class="pill">rival</span>' : ''}<br><span class="tiny mute">${c.ai ? esc(c.leader?.name || '') + ' · ' : ''}Rank ${E.rankOf(c.xp)} · spots ${c.anchorsHeld ?? '—'} · followers ${c.uid === S.uid ? living().length : (c.roll ?? '—')}</span></span>${c.uid === S.uid ? '<span class="pill">You</span>' : c.ai ? `<button data-scout="${esc(c.uid)}">Scout</button>` : `<button data-profile="${esc(c.uid)}">Have a look</button>`}</div>`).join('')}</div>`);
   $('sheetBody').onclick = e => { const s = e.target.closest('[data-scout]'); const b = e.target.closest('[data-profile]'); if (s) openScout(s.dataset.scout); else if (b) rivalProfile(b.dataset.profile); };
 }
 
 // ---------- cards ----------
 function cardHTML(m, o = {}) {
   const t = tier(m.rarity), life = E.lifeState(m, today());
-  return `<button class="card${o.sel ? ' sel' : ''}" data-mid="${esc(m.id)}" aria-label="${esc(m.name)}, ${t.name} ${esc(m.role)}, weight ${E.power(m)}" ${o.disabled ? 'disabled' : ''}>
+  return `<button class="card${o.sel ? ' sel' : ''}" data-mid="${esc(m.id)}" aria-label="${esc(m.name)}, ${t.name} ${esc(m.role)}, total stats ${E.power(m)}" ${o.disabled ? 'disabled' : ''}>
   <span class="art">${portraitHTML(m)}</span>
   <span class="rk"><span class="pill" style="background:#000a">${tierIconSVG(t, 14)}${t.name}</span></span>
   ${m.lock ? '<span class="lockb pill" style="background:#000a">Promised</span>' : S.favs.has(m.id) ? '<span class="lockb pill" style="background:#000a">★</span>' : ''}
-  <span class="meta"><span class="nm">${esc(m.name)}</span><br><span class="tiny mute">${esc(m.role)} · ${life.dead ? 'Struck off' : life.label}${m.protected ? ' · Kept' : ''}</span>
+  <span class="meta"><span class="nm">${esc(m.name)}</span><br><span class="tiny mute">${esc(m.role)} · ${life.dead ? 'Deceased' : life.label}${m.protected ? ' · Kept' : ''}</span>
   <span class="perkline tiny">${perkLine(m)}</span>
   <span class="stats">${statLine(m)}</span></span></button>`;
 }
@@ -660,9 +660,9 @@ function renderCards() {
   const fl = { active: m => m.status !== 'deceased' && m.slot === 'active', reserve: m => m.status !== 'deceased' && m.slot === 'reserve', pending: m => m.status !== 'deceased' && m.slot === 'pending', fallen: m => m.status === 'deceased', all: () => true }[S.cardFilter];
   const list = sortMembers(S.members.filter(fl), S.cardSort);
   $('cardsBody').innerHTML = `${sceneBanner('graveyard')}<h1>Followers</h1>
-  <div class="tabs2" role="group" aria-label="Filter">${[['active', `Active ${counts.active}/${cap.active}`], ['reserve', `Spare beds ${counts.reserve}/${cap.reserve}`], ['pending', `In the passage ${counts.pending}`], ['fallen', `Struck off ${counts.fallen}`], ['all', 'All']].map(([k, l]) => `<button data-cf="${k}" aria-pressed="${S.cardFilter === k}">${l}</button>`).join('')}
-  <select id="cardSort" aria-label="Sort" style="width:auto">${[['power', 'weight'], ['rarity', 'strangeness'], ['role', 'job'], ['name', 'name'], ['life', 'years left'], ['newest', 'just in']].map(([k, l]) => `<option value="${k}" ${S.cardSort === k ? 'selected' : ''}>Sort: ${l}</option>`).join('')}</select></div>
-  <div class="grid2">${list.map(m => cardHTML(m)).join('') || '<p class="mute">Nobody in this bit of the followers. Either the hall is new, or they\'ve gone for chips and not come back.</p>'}</div>`;
+  <div class="tabs2" role="group" aria-label="Filter">${[['active', `Active ${counts.active}/${cap.active}`], ['reserve', `Reserve ${counts.reserve}/${cap.reserve}`], ['pending', `Overflow ${counts.pending}`], ['fallen', `Deceased ${counts.fallen}`], ['all', 'All']].map(([k, l]) => `<button data-cf="${k}" aria-pressed="${S.cardFilter === k}">${l}</button>`).join('')}
+  <select id="cardSort" aria-label="Sort" style="width:auto">${[['power', 'total stats'], ['rarity', 'rarity'], ['role', 'job'], ['name', 'name'], ['life', 'years left'], ['newest', 'newest']].map(([k, l]) => `<option value="${k}" ${S.cardSort === k ? 'selected' : ''}>Sort: ${l}</option>`).join('')}</select></div>
+  <div class="grid2">${list.map(m => cardHTML(m)).join('') || '<p class="mute">Nobody in this group of followers. Either the cult is new, or they have left.</p>'}</div>`;
 }
 $('cardsBody').addEventListener('click', e => { const f = e.target.closest('[data-cf]'); if (f) { S.cardFilter = f.dataset.cf; renderCards(); return; } const c = e.target.closest('[data-mid]'); if (c) memberDetail(c.dataset.mid); });
 $('cardsBody').addEventListener('change', e => { if (e.target.id === 'cardSort') { S.cardSort = e.target.value; renderCards(); } });
@@ -674,19 +674,19 @@ async function memberDetail(id) {
   const cap = E.capacity(S.cult || {}); const L = living();
   const canActive = mine && m.slot !== 'active' && L.filter(x => x.slot === 'active').length < cap.active && !life.dead;
   const canReserve = mine && m.slot !== 'reserve' && L.filter(x => x.slot === 'reserve').length < cap.reserve && !life.dead;
-  const perks = (m.perks || []).map(p => `<p class="small ${p.kind === 'liability' ? 'liability' : ''}" style="margin:4px 0"><b>${p.kind === 'liability' ? 'Liability' : 'Perk'} · ${esc(p.name)}.</b> ${esc(p.text)}</p>`).join('') || `<p class="small"><b>Note:</b> ${esc(m.ability || 'Nothing written in the margin.')}</p>`;
+  const perks = (m.perks || []).map(p => `<p class="small ${p.kind === 'liability' ? 'liability' : ''}" style="margin:4px 0"><b>${p.kind === 'liability' ? 'Liability' : 'Perk'} · ${esc(p.name)}.</b> ${esc(p.text)}</p>`).join('') || `<p class="small"><b>Note:</b> ${esc(m.ability || 'No perk or note recorded.')}</p>`;
   modal(`<div class="row" style="align-items:flex-start;gap:16px"><div style="flex:1 1 220px;max-width:280px">${portraitHTML(m)}</div>
-  <div style="flex:2 1 280px"><h2 style="margin:0">${esc(m.name)}</h2><div class="row small">${tierIconSVG(t, 18)} ${t.name} ${esc(m.role)} · Weight ${E.power(m)} <span class="tiny mute">(cap ${E.statCapFor(m.rarity)} a stat)</span></div>
+  <div style="flex:2 1 280px"><h2 style="margin:0">${esc(m.name)}</h2><div class="row small">${tierIconSVG(t, 18)} ${t.name} ${esc(m.role)} · Total stats ${E.power(m)} <span class="tiny mute">(cap ${E.statCapFor(m.rarity)} a stat)</span></div>
   ${statBars(m)}
   ${perks}
   <p class="small"><b>Stands out at:</b> ${esc(bestName(m))} · <b>Goes quiet at:</b> ${esc(worstName(m))}<br><b>Manner:</b> ${esc((m.personality || []).join(', '))}<br><b>Quirk:</b> ${esc(m.quirk)}</p>
   <p style="font-style:italic;font-family:'IM Fell English',serif;font-size:18px">“${esc(m.quote)}”</p><p class="small">${esc(m.backstory)}</p></div></div>
-  <div class="box" style="margin-top:12px"><div class="row small"><span class="pill">${life.dead ? 'Struck off' : life.label}</span><span>Age ${years} · ${life.dead ? m.lifespan + ' days as a follower' : life.left + ' of ' + m.lifespan + ' days left'}</span><span>Sworn ${m.allegiance ?? 7}/10${(m.allegiance ?? 7) < 6 ? ' (still settling)' : ''}</span><span>XP ${m.xp || 0}</span><span>${m.slot === 'active' ? 'Active followers' : m.slot === 'reserve' ? 'On a spare bed' : m.slot === 'pending' ? 'In the passage' : esc(m.slot)}</span>${m.protected ? '<span class="pill">Founding soul, not for taking</span>' : ''}${m.lock ? '<span class="pill">Promised to a contest</span>' : ''}</div>
-  <p class="tiny mute" style="margin:8px 0 0">Their years were fixed when they joined and run one game-day to the real day. Changing halls does not wind them back.</p></div>
-  <h3 style="margin-top:14px">Where they came from</h3><p class="small">${esc(m.origin?.kind || 'nobody wrote it down')}${m.origin?.portal ? `, at ${esc(m.origin.portal)}, ${esc(settName(m.origin.settlement))} (the ${m.origin.cycle + 1}${['st', 'nd', 'rd'][m.origin.cycle] || 'th'} time that spot woke)` : ''}. First put on the books by ${esc(cultName(m.originalOwner))}.</p>
+  <div class="box" style="margin-top:12px"><div class="row small"><span class="pill">${life.dead ? 'Deceased' : life.label}</span><span>Age ${years} · ${life.dead ? m.lifespan + ' days as a follower' : life.left + ' of ' + m.lifespan + ' days left'}</span><span>Sworn ${m.allegiance ?? 7}/10${(m.allegiance ?? 7) < 6 ? ' (still settling)' : ''}</span><span>XP ${m.xp || 0}</span><span>${m.slot === 'active' ? 'Active followers' : m.slot === 'reserve' ? 'Reserve' : m.slot === 'pending' ? 'Overflow' : esc(m.slot)}</span>${m.protected ? '<span class="pill">Founding follower, cannot be taken</span>' : ''}${m.lock ? '<span class="pill">Locked for a contest</span>' : ''}</div>
+  <p class="tiny mute" style="margin:8px 0 0">Their years were fixed when they joined and run one game-day to the real day. Changing cults does not reset their age.</p></div>
+  <h3 style="margin-top:14px">Where they came from</h3><p class="small">${esc(m.origin?.kind || 'nobody wrote it down')}${m.origin?.portal ? `, at ${esc(m.origin.portal)}, ${esc(settName(m.origin.settlement))} (the ${m.origin.cycle + 1}${['st', 'nd', 'rd'][m.origin.cycle] || 'th'} time that spot woke)` : ''}. First recruited by ${esc(cultName(m.originalOwner))}.</p>
   <div class="list small">${(m.history || []).map(h => `<div>${new Date(h.at).toLocaleDateString('en-GB')} · ${esc(h.how)} → ${esc(cultName(h.owner))}${h.from ? ` (from ${esc(cultName(h.from))})` : ''}</div>`).join('')}</div>
-  ${mine ? `<div class="row" style="margin-top:12px"><button id="favBtn">${S.favs.has(m.id) ? 'Take the star off' : '★ Keep this one close'}</button>${canActive ? '<button id="toActive">Make active</button>' : ''}${canReserve ? '<button id="toReserve">Onto a spare bed</button>' : ''}</div>` : ''}
-  <p class="tiny mute">Slip ${esc(m.id)} · ${esc(m.loreSource || 'followers')} · plate ${esc(m.portrait || 'unnumbered')}</p>`);
+  ${mine ? `<div class="row" style="margin-top:12px"><button id="favBtn">${S.favs.has(m.id) ? 'Take the star off' : '★ Keep this one close'}</button>${canActive ? '<button id="toActive">Make active</button>' : ''}${canReserve ? '<button id="toReserve">Move to reserve</button>' : ''}</div>` : ''}
+  <p class="tiny mute">ID ${esc(m.id)} · ${esc(m.loreSource || 'followers')} · plate ${esc(m.portrait || 'unnumbered')}</p>`);
   const mv = slot => async () => { await S.db.doc('members/' + m.id).update({ slot }); toast(`${m.name} moved to ${slot}.`); closeModal(); };
   if ($('favBtn')) $('favBtn').onclick = () => { S.favs.has(m.id) ? S.favs.delete(m.id) : S.favs.add(m.id); ls.set('favs', [...S.favs]); memberDetail(m.id); renderCards(); };
   if ($('toActive')) $('toActive').onclick = mv('active');
@@ -694,7 +694,7 @@ async function memberDetail(id) {
 }
 
 // ---------- cult dashboard ----------
-const ATTR_HELP = { faith: 'How well the hall holds together', mystery: 'What the margin notes have admitted', resources: 'Coin, string, and things from the shed', recruitment: 'How hard the card in the window pulls', chaos: 'How many people have noticed (lower is better)', doubt: 'How many of your own are unconvinced (lower is better)' };
+const ATTR_HELP = { faith: 'How well the cult holds together', mystery: 'Occult knowledge the cult has gathered', resources: 'Coin, string, and supplies from the shed', recruitment: 'How likely a window notice is to recruit someone', chaos: 'How many people have noticed (lower is better)', doubt: 'How many of your own are unconvinced (lower is better)' };
 function renderCult() {
   const c = S.cult; if (!c) { $('cultBody').innerHTML = ''; return; }
   const day = today(), used = c.lastActionDay === day, rank = E.rankOf(c.xp), cap = E.capacity(c);
@@ -703,23 +703,23 @@ function renderCult() {
   $('cultBody').innerHTML = `${sceneBanner('hall')}
   <div class="row" style="gap:16px;align-items:flex-start"><div style="width:132px">${portraitHTML({ name: c.leader.name, rarity: c.leader.rarity || 'uncommon', portrait: c.leader.portrait, portraitPath: c.leader.portraitPath, portraitProvider: c.leader.portraitProvider })}</div>
   <div class="grow"><div class="row">${sigilSVG(c.sigil, c.color, 44)}<h1 style="margin:0">${esc(c.name)}</h1></div>
-  <p class="small" style="margin:4px 0">Kept by <b>${esc(c.leader.name)}</b>, ${esc(ARCHETYPES.find(a => a.id === c.leader.archetype)?.name || '')} · home town ${esc(settName(c.hq))} · on the books ${day - c.foundedDay} days</p>
+  <p class="small" style="margin:4px 0">Kept by <b>${esc(c.leader.name)}</b>, ${esc(ARCHETYPES.find(a => a.id === c.leader.archetype)?.name || '')} · home town ${esc(settName(c.hq))} · founded ${day - c.foundedDay} days ago</p>
   <p class="small mute" style="margin:0">${esc(c.bio)}</p>
   <div style="margin-top:8px" class="small">Rank ${rank} · ${c.xp} XP${nextXp ? ` · ${nextXp - c.xp} to rank ${rank + 1}` : ''}</div><div class="bar"><i style="width:${nextXp ? Math.min(100, (c.xp - CONFIG.rankXp[rank]) / (nextXp - CONFIG.rankXp[rank]) * 100) : 100}%"></i></div></div></div>
   <div class="box" style="margin-top:14px">${Object.keys(ATTR_HELP).map(k => `<div class="attr"><span class="small">${k[0].toUpperCase() + k.slice(1)}</span><span class="bar" title="${ATTR_HELP[k]}"><i style="width:${Math.min(100, c.attrs[k] * 2.5)}%;background:${['chaos', 'doubt'].includes(k) ? 'var(--wine)' : 'var(--brass)'}"></i></span><b>${c.attrs[k]}</b></div>`).join('')}
   <p class="tiny mute" style="margin:6px 0 0">${Object.entries(ATTR_HELP).map(([k, v]) => `${k}: ${v}`).join(' · ')}</p></div>
-  <h2 style="margin-top:20px">Today's errand</h2>
-  <p class="small mute">${used ? 'Spent. Another comes when the day ticks over at midnight.' : 'One proper errand a day. Going to look at a spot on the map is separate, and does not spend it.'}</p>
+  <h2 style="margin-top:20px">Today's daily action</h2>
+  <p class="small mute">${used ? 'Spent. Another is available after midnight.' : 'One daily action a day. Visiting a spot on the map is separate, and does not spend it.'}</p>
   ${S.lastResult ? `<div class="box small" style="margin-bottom:10px;border-color:var(--brass)">${esc(S.lastResult)}</div>` : ''}
-  <div class="actions">${act('ritual', 'Keep the lamps low', 'Faith up, one waverer settled, Doubt down')}${act('recruit', 'Card in the window', `Costs ${CONFIG.recruit.cost} from the tin · ${Math.round(Math.min(CONFIG.recruit.cap, CONFIG.recruit.base + CONFIG.recruit.perPoint * c.attrs.recruitment) * 100)}% chance someone answers`, c.attrs.resources < CONFIG.recruit.cost)}${act('research', 'Read the minutes', 'Mystery, and a little XP')}${act('train', 'Drill someone', 'Costs 1 from the tin · +1 to a stat, up to their cap', c.attrs.resources < 1)}${act('gather', 'Do the rounds', 'Jumble, sheds, and widows. The tin gets heavier')}
-  <button class="act" data-act="event" ${used ? 'disabled' : ''}><b>${esc(ev.title)}</b><span class="small mute">What's come up: ${esc(ev.body)}</span></button></div>
-  <h2 style="margin-top:20px">The rooms</h2><p class="small mute">Building work spends the day's errand as well. Mind the tin.</p>
+  <div class="actions">${act('ritual', 'Hold a rite', 'Raises Faith, settles one wavering follower, lowers Doubt')}${act('recruit', 'Recruit with a notice', `Costs ${CONFIG.recruit.cost} Resources · ${Math.round(Math.min(CONFIG.recruit.cap, CONFIG.recruit.base + CONFIG.recruit.perPoint * c.attrs.recruitment) * 100)}% chance someone answers`, c.attrs.resources < CONFIG.recruit.cost)}${act('research', 'Research', 'Raises Mystery, and a little XP')}${act('train', 'Train a follower', 'Costs 1 Resource · +1 to a stat, up to their cap', c.attrs.resources < 1)}${act('gather', 'Gather resources', 'Collects supplies. Resources go up')}
+  <button class="act" data-act="event" ${used ? 'disabled' : ''}><b>${esc(ev.title)}</b><span class="small mute">Today's event: ${esc(ev.body)}</span></button></div>
+  <h2 style="margin-top:20px">The rooms</h2><p class="small mute">Building work spends the day's daily action as well. Watch your Resources.</p>
   <div class="actions">${ROOMS.map(r => { const lvl = (c.rooms || {})[r.id] || 0, cost = CONFIG.roomCost(lvl), max = lvl >= CONFIG.roomMaxLevel; return `<div class="box"><b style="font-family:'IM Fell English',serif;font-size:19px">${r.name}</b> <span class="pill">Level ${lvl}</span><p class="small mute" style="margin:4px 0 8px">${r.text}</p><button data-room="${r.id}" ${used || max || c.attrs.resources < cost ? 'disabled' : ''}>${max ? 'Complete' : `Build (${cost} Resources)`}</button></div>`; }).join('')}</div>
-  <h2 style="margin-top:20px">What you hold to</h2><p class="small mute">${(c.doctrines || []).length} of ${cap.doctrineSlots} kept. More room opens as the hall rises.</p>
+  <h2 style="margin-top:20px">What you hold to</h2><p class="small mute">${(c.doctrines || []).length} of ${cap.doctrineSlots} kept. More slots open as the cult rises in rank.</p>
   <div class="list">${DOCTRINES.map(d => { const on = c.doctrines.includes(d.id); return `<div class="row"><span class="grow"><b>${d.name}</b><br><span class="small mute">${d.text}</span></span>${on ? '<span class="pill">Held</span>' : `<button data-doc="${d.id}" ${c.doctrines.length >= cap.doctrineSlots ? 'disabled' : ''}>Adopt</button>`}</div>`; }).join('')}</div>
   ${c.lore ? `<p class="small"><b>In our own words:</b> ${esc(c.lore)} <span class="mute">(said, not scored)</span></p>` : ''}
-  <h2 style="margin-top:20px">How you stand</h2><div class="row small"><span class="pill">Rating ${c.rating}</span><span class="pill">${c.wins || 0} won · ${c.losses || 0} lost · ${c.draws || 0} drawn</span><span class="pill">${c.discoveries || 0} times you went and looked</span><span class="pill">Name in the valley ${c.reputation || 0}</span></div>
-  <label class="row" style="margin-top:12px"><input type="checkbox" id="chOff" style="width:auto;min-height:0" ${c.challengesOff ? '' : 'checked'}> Take contests from other halls</label>`;
+  <h2 style="margin-top:20px">How you stand</h2><div class="row small"><span class="pill">Rating ${c.rating}</span><span class="pill">${c.wins || 0} won · ${c.losses || 0} lost · ${c.draws || 0} drawn</span><span class="pill">${c.discoveries || 0} spots visited</span><span class="pill">Reputation ${c.reputation || 0}</span></div>
+  <label class="row" style="margin-top:12px"><input type="checkbox" id="chOff" style="width:auto;min-height:0" ${c.challengesOff ? '' : 'checked'}> Accept challenges from other cults</label>`;
 }
 $('cultBody').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -727,7 +727,7 @@ $('cultBody').addEventListener('click', async e => {
   if (b.dataset.act === 'event') return eventPicker();
   if (b.dataset.act) return runAction(b.dataset.act, {});
   if (b.dataset.room) return runAction('upgrade', { room: b.dataset.room });
-  if (b.dataset.doc) { await S.db.doc('cults/' + S.uid).update({ doctrines: [...S.cult.doctrines, b.dataset.doc] }); await G.chronicle(S.db, S.uid, now(), `The hall took up the ${DOCTRINES.find(d => d.id === b.dataset.doc).name}.`, 'doctrine'); }
+  if (b.dataset.doc) { await S.db.doc('cults/' + S.uid).update({ doctrines: [...S.cult.doctrines, b.dataset.doc] }); await G.chronicle(S.db, S.uid, now(), `The cult adopted the ${DOCTRINES.find(d => d.id === b.dataset.doc).name}.`, 'doctrine'); }
 });
 $('cultBody').addEventListener('change', async e => { if (e.target.id === 'chOff') await S.db.doc('cults/' + S.uid).update({ challengesOff: !e.target.checked }); });
 async function runAction(kind, opts) {
@@ -739,7 +739,7 @@ async function runAction(kind, opts) {
 }
 function trainPicker() {
   const L = living().filter(m => !m.lock && m.slot !== 'pending');
-  modal(`<h2>Drill someone</h2><p class="small mute">Raise one stat by 1, up to that soul's own cap (a Mythic can go past 10; a Common stops at 5). Costs 1 from the tin and the day's errand.</p>
+  modal(`<h2>Train a follower</h2><p class="small mute">Raise one stat by 1, up to that follower's own cap (a Mythic can go past 10; a Common stops at 5). Costs 1 Resource and the day's daily action.</p>
   <label>Stat <select id="trStat">${STAT_KEYS.map(k => `<option value="${k}">${STAT_LABELS[k]}</option>`).join('')}</select></label>
   <div class="grid2" style="margin-top:10px">${sortMembers(L, 'power').map(m => cardHTML(m)).join('')}</div>`);
   $('modalBody').onclick = e => { const c = e.target.closest('[data-mid]'); if (c) runAction('train', { memberId: c.dataset.mid, stat: $('trStat').value }); };
@@ -758,8 +758,8 @@ function standCard(c) {
   const holds = turfCount(c.uid) || c.anchorsHeld || 0;
   const roll = mine ? living().length : (c.roll ?? '—');
   const host = mine ? null : (c.hostility ?? 0);
-  const recent = (c.recent || []).slice(0, 2).map(r => `<div class="tiny mute">${esc(r.text)}</div>`).join('') || '<div class="tiny mute">Nothing written in the margin yet.</div>';
-  return `<article class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'uncommon', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider })}</div><div><div class="row" style="gap:6px">${sigilSVG(c.sigil, c.color, 28)}<b>${esc(c.name)}</b>${mine ? '<span class="pill">You</span>' : ''}</div><div class="tiny mute">${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><div class="row" style="margin-top:6px"><span class="pill">Pavements ${holds}</span><span class="pill">Followers ${roll}</span><span class="pill">Notoriety ${c.notoriety || c.reputation || 0}</span></div>${host == null ? '' : `<div class="attr"><span class="small">Hostility</span><span class="bar" title="${esc(hostilityLabel(host))}"><i style="width:${Math.max(4, Math.min(100, host))}%;background:${c.color || 'var(--wine)'}"></i></span><b>${host}</b></div><div class="tiny mute">${esc(hostilityLabel(host))}</div>`}${recent}<div class="acts">${mine ? `<button data-fort="1">Fortify</button><button data-rt="board">The board</button><button id="standMap">Map</button>` : `<button data-scout="${esc(c.uid)}">Scout</button><button class="primary" data-qcontest="${esc(c.uid)}">Contest</button><button data-showhall="${esc(c.uid)}">On the map</button>`}</div></div></article>`;
+  const recent = (c.recent || []).slice(0, 2).map(r => `<div class="tiny mute">${esc(r.text)}</div>`).join('') || '<div class="tiny mute">No recent activity yet.</div>';
+  return `<article class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'uncommon', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider })}</div><div><div class="row" style="gap:6px">${sigilSVG(c.sigil, c.color, 28)}<b>${esc(c.name)}</b>${mine ? '<span class="pill">You</span>' : ''}</div><div class="tiny mute">${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><div class="row" style="margin-top:6px"><span class="pill">Spots ${holds}</span><span class="pill">Followers ${roll}</span><span class="pill">Notoriety ${c.notoriety || c.reputation || 0}</span></div>${host == null ? '' : `<div class="attr"><span class="small">Hostility</span><span class="bar" title="${esc(hostilityLabel(host))}"><i style="width:${Math.max(4, Math.min(100, host))}%;background:${c.color || 'var(--wine)'}"></i></span><b>${host}</b></div><div class="tiny mute">${esc(hostilityLabel(host))}</div>`}${recent}<div class="acts">${mine ? `<button data-fort="1">Fortify</button><button data-rt="board">Standings</button><button id="standMap">Map</button>` : `<button data-scout="${esc(c.uid)}">Scout</button><button class="primary" data-qcontest="${esc(c.uid)}">Contest</button><button data-showhall="${esc(c.uid)}">On the map</button>`}</div></div></article>`;
 }
 function renderRivals() {
   if (!S.cult) { $('rivalsBody').innerHTML = ''; return; }
@@ -768,12 +768,12 @@ function renderRivals() {
   const ais = Object.values(S.cults).filter(c => c.ai).sort((a, b) => (b.anchorsHeld || 0) - (a.anchorsHeld || 0) || a.name.localeCompare(b.name));
   const humans = Object.values(S.cults).filter(c => c.uid !== S.uid && !c.ai && !(S.cult.blocked || []).includes(c.uid));
   let body = '';
-  if (S.rivalsTab === 'standings') body = `${ais.length ? [S.cult, ...ais].map(standCard).join('') : '<p>The other halls are still putting their coats on.</p>'}${humans.length ? `<h3>Halls that still answer the door</h3><div class="list">${humans.map(c => `<div class="row"><span>${sigilSVG(c.sigil, c.color, 32)}</span><span class="grow"><b>${esc(c.name)}</b><br><span class="tiny mute">${esc(settName(c.hq))} · rating ${c.rating}</span></span><button data-profile="${esc(c.uid)}">Have a look</button><button class="primary" data-challenge="${esc(c.uid)}" ${c.challengesOff ? 'disabled' : ''}>Call on them</button></div>`).join('')}</div>` : ''}`;
-  else if (S.rivalsTab === 'inbox') body = `<h3>Sent to you</h3>${inbox.map(c => `<div class="box" style="margin-bottom:8px"><b>${esc(cultName(c.from))}</b> wants a ${c.ranked ? `<b>ranked</b> contest. Up to <b>${c.stake}</b> of your followers could change halls` : 'practice, with nothing taken'}. <span class="tiny mute">Goes cold in ${fmtDur(c.expiresAt - now())}.</span><div class="row" style="margin-top:8px"><button class="primary" data-accept="${c.id}">Pick a hand</button><button data-decline="${c.id}">Not tonight</button></div></div>`).join('') || '<p class="mute">The mat is empty.</p>'}
-    <h3>You sent</h3>${out.map(c => `<div class="row"><span class="grow">To ${esc(cultName(c.to))} · ${c.ranked ? 'ranked, up to ' + c.stake : 'practice'} · goes cold in ${fmtDur(c.expiresAt - now())}</span><button data-cancel="${c.id}">Withdraw</button></div>`).join('') || '<p class="mute">None out.</p>'}`;
-  else if (S.rivalsTab === 'history') body = `<div class="list">${hist.map(c => { const R = c.result; const won = R?.winner === S.uid, lost = R?.loser === S.uid; return `<div class="row"><span class="grow"><b>${esc(cultName(c.from === S.uid ? c.to : c.from))}</b> · ${c.ranked ? 'ranked' : 'practice'}<br><span class="tiny mute">${new Date(c.createdAt).toLocaleString('en-GB')} · ${c.status}${R ? ` · ${won ? 'you had them' : lost ? 'they had you' : 'neither budged'} (${R.tier})${R.transfers.length ? ` · ${R.transfers.length} changed halls` : ''}` : ''}</span></span>${R ? `<button data-battle="${c.id}">The result</button>` : ''}</div>`; }).join('') || '<p class="mute">Nothing contested yet.</p>'}</div>`;
-  else { const all = Object.values(S.cults); const by = S.lbSort || 'anchorsHeld'; const lbLabels = { anchorsHeld: 'pavements', roll: 'followers', notoriety: 'notoriety', rating: 'rating' }; body = `<div class="tabs2">${[['anchorsHeld', 'pavements'], ['roll', 'followers'], ['notoriety', 'notoriety'], ['rating', 'rating']].map(([k, l]) => `<button data-lb="${k}" aria-pressed="${by === k}">${l}</button>`).join('')}</div><div class="scroll"><table><thead><tr><th>#</th><th>Hall</th><th>Town</th><th>${esc(lbLabels[by] || by)}</th></tr></thead><tbody>${all.sort((a, b) => ((b.uid === S.uid ? turfCount(b.uid) : b[by]) || 0) - ((a.uid === S.uid ? turfCount(a.uid) : a[by]) || 0)).map((c, i) => `<tr><td>${i + 1}</td><td>${esc(c.name)}${c.uid === S.uid ? ' (you)' : ''}</td><td>${esc(settName(c.hq))}</td><td>${c.uid === S.uid && by === 'anchorsHeld' ? turfCount(c.uid) : (by === 'roll' && c.uid === S.uid ? living().length : (c[by] || 0))}</td></tr>`).join('')}</tbody></table></div><p class="tiny mute">The town is the one the hall declared. It is never where a person is standing.</p>`; }
-  $('rivalsBody').innerHTML = `${sceneBanner('alley')}<button type="button" class="primary pb-playbtn" data-parish="1">Play Parish Board (test)</button><p class="tiny mute" style="margin:-6px 0 12px">Practice on the baize. No cooldown, and no follower changes halls.</p><h1>Valley standings</h1><p class="small mute">Four other halls were already on the pavements. They recruit, they race you to anything odd, and they will have a go at a border if you leave it. A night in your pocket does not let them empty the followers.</p><div class="tabs2">${[['standings', 'Valley'], ['inbox', `Mat${inbox.length ? ' (' + inbox.length + ')' : ''}`], ['history', 'Already done'], ['board', 'The board']].map(([k, l]) => `<button data-rt="${k}" aria-pressed="${S.rivalsTab === k}">${l}</button>`).join('')}</div>${body}`;
+  if (S.rivalsTab === 'standings') body = `${ais.length ? [S.cult, ...ais].map(standCard).join('') : '<p>The rival cults are still getting ready.</p>'}${humans.length ? `<h3>Other player cults</h3><div class="list">${humans.map(c => `<div class="row"><span>${sigilSVG(c.sigil, c.color, 32)}</span><span class="grow"><b>${esc(c.name)}</b><br><span class="tiny mute">${esc(settName(c.hq))} · rating ${c.rating}</span></span><button data-profile="${esc(c.uid)}">Have a look</button><button class="primary" data-challenge="${esc(c.uid)}" ${c.challengesOff ? 'disabled' : ''}>Challenge them</button></div>`).join('')}</div>` : ''}`;
+  else if (S.rivalsTab === 'inbox') body = `<h3>Sent to you</h3>${inbox.map(c => `<div class="box" style="margin-bottom:8px"><b>${esc(cultName(c.from))}</b> wants a ${c.ranked ? `<b>ranked</b> contest. Up to <b>${c.stake}</b> of your followers could change cults` : 'practice, with nothing taken'}. <span class="tiny mute">Goes cold in ${fmtDur(c.expiresAt - now())}.</span><div class="row" style="margin-top:8px"><button class="primary" data-accept="${c.id}">Pick a hand</button><button data-decline="${c.id}">Not tonight</button></div></div>`).join('') || '<p class="mute">No challenges waiting.</p>'}
+    <h3>You sent</h3>${out.map(c => `<div class="row"><span class="grow">To ${esc(cultName(c.to))} · ${c.ranked ? 'ranked, up to ' + c.stake : 'practice'} · goes cold in ${fmtDur(c.expiresAt - now())}</span><button data-cancel="${c.id}">Withdraw</button></div>`).join('') || '<p class="mute">No challenges sent.</p>'}`;
+  else if (S.rivalsTab === 'history') body = `<div class="list">${hist.map(c => { const R = c.result; const won = R?.winner === S.uid, lost = R?.loser === S.uid; return `<div class="row"><span class="grow"><b>${esc(cultName(c.from === S.uid ? c.to : c.from))}</b> · ${c.ranked ? 'ranked' : 'practice'}<br><span class="tiny mute">${new Date(c.createdAt).toLocaleString('en-GB')} · ${c.status}${R ? ` · ${won ? 'you won' : lost ? 'you lost' : 'draw'} (${R.tier})${R.transfers.length ? ` · ${R.transfers.length} changed cults` : ''}` : ''}</span></span>${R ? `<button data-battle="${c.id}">The result</button>` : ''}</div>`; }).join('') || '<p class="mute">No past battles yet.</p>'}</div>`;
+  else { const all = Object.values(S.cults); const by = S.lbSort || 'anchorsHeld'; const lbLabels = { anchorsHeld: 'spots', roll: 'followers', notoriety: 'notoriety', rating: 'rating' }; body = `<div class="tabs2">${[['anchorsHeld', 'spots'], ['roll', 'followers'], ['notoriety', 'notoriety'], ['rating', 'rating']].map(([k, l]) => `<button data-lb="${k}" aria-pressed="${by === k}">${l}</button>`).join('')}</div><div class="scroll"><table><thead><tr><th>#</th><th>Cult</th><th>Town</th><th>${esc(lbLabels[by] || by)}</th></tr></thead><tbody>${all.sort((a, b) => ((b.uid === S.uid ? turfCount(b.uid) : b[by]) || 0) - ((a.uid === S.uid ? turfCount(a.uid) : a[by]) || 0)).map((c, i) => `<tr><td>${i + 1}</td><td>${esc(c.name)}${c.uid === S.uid ? ' (you)' : ''}</td><td>${esc(settName(c.hq))}</td><td>${c.uid === S.uid && by === 'anchorsHeld' ? turfCount(c.uid) : (by === 'roll' && c.uid === S.uid ? living().length : (c[by] || 0))}</td></tr>`).join('')}</tbody></table></div><p class="tiny mute">The town is the one the cult declared. It is never a player's real location.</p>`; }
+  $('rivalsBody').innerHTML = `${sceneBanner('alley')}<button type="button" class="primary pb-playbtn" data-parish="1">Play Parish Board</button><p class="tiny mute" style="margin:-6px 0 12px">Practice match. No cooldown, and no follower changes cults.</p><h1>Rival Cults</h1><p class="small mute">Four rival cults are already active across the valley. They recruit followers, race you to landmarks, and will challenge any spot you leave undefended. They can't wipe out your followers while you're away.</p><div class="tabs2">${[['standings', 'Rival Cults'], ['inbox', `Challenges${inbox.length ? ' (' + inbox.length + ')' : ''}`], ['history', 'Past Battles'], ['board', 'Standings']].map(([k, l]) => `<button data-rt="${k}" aria-pressed="${S.rivalsTab === k}">${l}</button>`).join('')}</div>${body}`;
   const sm = $('standMap'); if (sm) sm.onclick = () => go('map');
 }
 $('rivalsBody').addEventListener('click', async e => {
@@ -799,7 +799,7 @@ function rivalAnchors(uid) {
 }
 function showRival(uid) {
   const hit = rivalAnchors(uid)[0];
-  if (!hit) { toast('They have not put a coat on a pavement you can see.'); return; }
+  if (!hit) { toast('They do not hold a spot you can see.'); return; }
   go('map'); requestAnimationFrame(() => { map.resize(); map.centerOn(hit.a.E, hit.a.N, Math.max(map.view?.s || 0.08, 0.08)); anchorSheet(hit.a); });
 }
 function quickContest(uid) {
@@ -815,8 +815,8 @@ async function garrison(anchor) {
 }
 function fortifyPicker() {
   const mine = rivalAnchors(S.uid);
-  if (!mine.length) { toast('You have not got a pavement yet. Stroll onto one, or take one.'); return; }
-  modal(`<h2>Garrison a step</h2><p class="small mute">Costs 1 from the tin. Until the next stir, that building is harder to take.</p><div class="list">${mine.map(({ a }) => `<button class="hit" data-fort-anchor="${esc(a.id)}"><span class="grow"><b>${esc(a.name)}</b><br><span class="tiny mute">${esc(spotLine(a))}</span></span></button>`).join('')}</div>`);
+  if (!mine.length) { toast('You do not hold a spot yet. Visit one, or take one.'); return; }
+  modal(`<h2>Fortify a spot</h2><p class="small mute">Costs 1 Resource. Until the next rival turn, that spot is harder to take.</p><div class="list">${mine.map(({ a }) => `<button class="hit" data-fort-anchor="${esc(a.id)}"><span class="grow"><b>${esc(a.name)}</b><br><span class="tiny mute">${esc(spotLine(a))}</span></span></button>`).join('')}</div>`);
   $('modalBody').onclick = async e => { const b = e.target.closest('[data-fort-anchor]'); if (!b) return; b.disabled = true; await garrison(anchorById(b.dataset.fortAnchor) || { id: b.dataset.fortAnchor }); closeModal(); };
 }
 async function openScout(uid) {
@@ -825,17 +825,17 @@ async function openScout(uid) {
   const lean = leanStat(members);
   const holds = rivalAnchors(uid);
   closeSheet();
-  modal(`<div class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'rare', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider })}</div><div><h2 style="margin:0">${esc(c.name)}</h2><div class="small mute">Kept by ${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><p>${esc(c.bio || '')}</p><div class="row"><span class="pill">Followers ${members.length}</span><span class="pill">Pavements ${holds.length}</span><span class="pill">Leans ${esc(STAT_LABELS[lean.best] || lean.best)}</span><span class="pill">${esc(hostilityLabel(c.hostility || 0))}</span></div></div></div>
-  <h3>Where they are stood</h3><div class="list">${holds.slice(0, 8).map(({ a, d }) => `<button class="hit" data-go="${esc(a.id)}"><span class="grow"><b>${esc(a.name)}</b><br><span class="tiny mute">${esc(spotLine(a))} · ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}</span></span><span class="tiny">Contest</span></button>`).join('') || '<p class="mute">No building with their coat on it.</p>'}</div>
-  <p class="tiny mute">You get the shape of the followers, not the names. The one on the step you will meet if you contest.</p>`);
+  modal(`<div class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'rare', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider })}</div><div><h2 style="margin:0">${esc(c.name)}</h2><div class="small mute">Kept by ${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><p>${esc(c.bio || '')}</p><div class="row"><span class="pill">Followers ${members.length}</span><span class="pill">Spots ${holds.length}</span><span class="pill">Leans ${esc(STAT_LABELS[lean.best] || lean.best)}</span><span class="pill">${esc(hostilityLabel(c.hostility || 0))}</span></div></div></div>
+  <h3>Where they are stood</h3><div class="list">${holds.slice(0, 8).map(({ a, d }) => `<button class="hit" data-go="${esc(a.id)}"><span class="grow"><b>${esc(a.name)}</b><br><span class="tiny mute">${esc(spotLine(a))} · ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}</span></span><span class="tiny">Contest</span></button>`).join('') || '<p class="mute">They do not hold any spots.</p>'}</div>
+  <p class="tiny mute">You can see how many followers they have, not their names. Contest a spot to meet the followers defending it.</p>`);
   $('modalBody').onclick = e => { const b = e.target.closest('[data-go]'); if (!b) return; const a = anchorById(b.dataset.go); if (!a) return; closeModal(); showRivalAnchor(a); };
 }
 function showRivalAnchor(a) { go('map'); requestAnimationFrame(() => { map.resize(); map.centerOn(a.E, a.N, Math.max(map.view?.s || 0.1, 0.1)); anchorSheet(a); }); }
 async function openContest(anchor, intent) {
   const hold = holdOf(anchor.id);
   const cult = hold && S.cults[hold.uid];
-  if (!cult?.ai) { toast('Nobody from a rival hall is stood there.'); return; }
-  if (!S.cult) { toast('Put a hall on the books first.'); return; }
+  if (!cult?.ai) { toast('No rival cult holds this spot.'); return; }
+  if (!S.cult) { toast('Create your cult first.'); return; }
   const defenders = (await G.membersOf(S.db, cult.uid)).filter(m => m.status !== 'deceased');
   const lean = leanStat(defenders);
   let chosen = TURF_INTENTS[intent] ? intent : 'flip';
@@ -848,20 +848,20 @@ async function openContest(anchor, intent) {
     setScene(encounterScene(anchor), { lock: true });
     modal(`${spotBanner(anchor)}<h2>${esc(spec.label)}</h2><p class="small">${esc(anchor.name)} · ${esc(spotLine(anchor))} · ${esc(cult.name)}. Their followers lean to <b>${esc(STAT_LABELS[lean.best])}</b>. ${esc(spec.hint)}</p>
       <div class="tabs2">${Object.values(TURF_INTENTS).map(it => `<button data-intent="${it.id}" aria-pressed="${chosen === it.id}">${it.label}</button>`).join('')}</div>
-      <p class="small">Send up to ${CONFIG.handSize > 3 ? 3 : CONFIG.handSize}. Weight on the step so far: <b>${preview.total}</b>. The weather still gets a vote.</p>
+      <p class="small">Send up to ${CONFIG.handSize > 3 ? 3 : CONFIG.handSize}. Your contest score so far: <b>${preview.total}</b>. A small random swing still applies.</p>
       ${elig.length ? `<div class="grid2">${elig.slice(0, 12).map(m => cardHTML(m, { sel: sel.includes(m.id) })).join('')}</div>` : '<p class="banner">Nobody among the active followers can stand.</p>'}
-      <div class="box" style="margin-top:12px"><button class="primary" id="contestGo" ${sel.length ? '' : 'disabled'}>Send ${sel.length || ''} </button> <span class="tiny mute">${sel.length} of 3 promised.</span></div>`);
+      <div class="box" style="margin-top:12px"><button class="primary" id="contestGo" ${sel.length ? '' : 'disabled'}>Send ${sel.length || ''} </button> <span class="tiny mute">${sel.length} of 3 selected.</span></div>`);
     $('modalBody').onclick = async e => {
       const intentBtn = e.target.closest('[data-intent]');
       if (intentBtn) { chosen = intentBtn.dataset.intent; draw(); return; }
       const card = e.target.closest('[data-mid]');
       if (card) { const i = sel.indexOf(card.dataset.mid); if (i >= 0) sel.splice(i, 1); else if (sel.length < 3) sel.push(card.dataset.mid); draw(); return; }
       if (e.target.id === 'contestGo') {
-        e.target.disabled = true; e.target.textContent = 'On the step…';
+        e.target.disabled = true; e.target.textContent = 'Contesting…';
         if (S.playMode !== 'gps') snapStroll(anchor);
         const r = await G.contestTurf(S.db, S.uid, { id: anchor.id, name: anchor.name, near: anchor.near, E: anchor.E, N: anchor.N }, chosen, sel.slice(), now());
         if (!r.ok) { toast(r.msg); e.target.disabled = false; e.target.textContent = 'Send them'; return; }
-        modal(`<h2>${r.win ? 'You had the step' : 'They kept it'}</h2><p>${esc(r.text)}</p><p class="small mute">Your weight ${r.atk?.total ?? '—'} · theirs ${r.def?.total ?? '—'} · ${esc(r.tier || '')}${r.poached ? ` · ${esc(r.poached.name)} came back with you` : ''}${r.nicked ? ` · tin ${r.nicked}` : ''}${r.flipped ? ' · the pavement changed hands' : ''}</p><button class="primary" id="contestDone">Back to the map</button>`);
+        modal(`<h2>${r.win ? 'You won the contest' : 'They kept the spot'}</h2><p>${esc(r.text)}</p><p class="small mute">Your score ${r.atk?.total ?? '—'} · theirs ${r.def?.total ?? '—'} · ${esc(r.tier || '')}${r.poached ? ` · ${esc(r.poached.name)} came back with you` : ''}${r.nicked ? ` · Resources taken ${r.nicked}` : ''}${r.flipped ? ' · the spot changed hands' : ''}</p><button class="primary" id="contestDone">Back to the map</button>`);
         $('contestDone').onclick = () => { closeModal(); go('map'); };
       }
     };
@@ -875,32 +875,32 @@ async function rivalProfile(uid) {
   const band = n < 8 ? 'small (under 8)' : n < 15 ? 'modest (8–14)' : n < 25 ? 'large (15–24)' : 'vast (25+)';
   closeSheet();
   modal(`<div class="row">${sigilSVG(c.sigil, c.color, 64)}<div><h2 style="margin:0">${esc(c.name)}</h2><div class="small mute">Kept by ${esc(c.leader.name)} · ${esc(settName(c.hq))}</div></div></div>
-  <p>${esc(c.bio || 'They have not said anything for the book.')}</p><div class="row small"><span class="pill">${today() - c.foundedDay} days on the books</span><span class="pill">Rank ${E.rankOf(c.xp)}</span><span class="pill">Rating ${c.rating}</span><span class="pill">${c.wins || 0}–${c.losses || 0}–${c.draws || 0}</span><span class="pill">Followers: ${band}</span><span class="pill">${(c.doctrines || []).map(id => DOCTRINES.find(d => d.id === id)?.name).join(', ')}</span></div>
-  <p class="tiny mute">You don't get their followers or their hand. This is the public bit.</p>
-  <div class="row" style="margin-top:10px"><button class="primary" id="pfCh" ${c.challengesOff ? 'disabled' : ''}>Offer a contest</button>${c.npc ? '' : '<button id="pfBlock">Have nothing to do with them</button><button id="pfReport">Tell the keeper</button>'}</div>`);
+  <p>${esc(c.bio || 'They have not written any public lore.')}</p><div class="row small"><span class="pill">${today() - c.foundedDay} days since founding</span><span class="pill">Rank ${E.rankOf(c.xp)}</span><span class="pill">Rating ${c.rating}</span><span class="pill">${c.wins || 0}–${c.losses || 0}–${c.draws || 0}</span><span class="pill">Followers: ${band}</span><span class="pill">${(c.doctrines || []).map(id => DOCTRINES.find(d => d.id === id)?.name).join(', ')}</span></div>
+  <p class="tiny mute">You cannot see their followers or their contest hand. This is the public profile.</p>
+  <div class="row" style="margin-top:10px"><button class="primary" id="pfCh" ${c.challengesOff ? 'disabled' : ''}>Challenge this cult</button>${c.npc ? '' : '<button id="pfBlock">Block this cult</button><button id="pfReport">Report this cult</button>'}</div>`);
   $('pfCh').onclick = () => challengeSetup(uid);
-  if ($('pfBlock')) $('pfBlock').onclick = async () => { await S.db.doc('cults/' + S.uid).update({ blocked: [...(S.cult.blocked || []), uid] }); toast('Done. Neither hall can call on the other.'); closeModal(); };
+  if ($('pfBlock')) $('pfBlock').onclick = async () => { await S.db.doc('cults/' + S.uid).update({ blocked: [...(S.cult.blocked || []), uid] }); toast('Done. Neither cult can challenge the other.'); closeModal(); };
   if ($('pfReport')) $('pfReport').onclick = () => {
-    modal(`<h3>A word about ${esc(c.name)}</h3><label for="rpWhy">What have they done?</label><textarea id="rpWhy" rows="4" maxlength="500"></textarea><div class="row" style="margin-top:8px"><button class="primary" id="rpGo">Send it to the keeper</button></div>`);
-    $('rpGo').onclick = async () => { await S.db.collection('reports').add({ by: S.uid, about: uid, text: $('rpWhy').value.slice(0, 500), at: now() }); toast('The keeper has it.'); closeModal(); };
+    modal(`<h3>A word about ${esc(c.name)}</h3><label for="rpWhy">What have they done?</label><textarea id="rpWhy" rows="4" maxlength="500"></textarea><div class="row" style="margin-top:8px"><button class="primary" id="rpGo">Send the report</button></div>`);
+    $('rpGo').onclick = async () => { await S.db.collection('reports').add({ by: S.uid, about: uid, text: $('rpWhy').value.slice(0, 500), at: now() }); toast('The report has been sent.'); closeModal(); };
   };
 }
 function challengeSetup(uid) {
   const c = S.cults[uid];
-  modal(`<h2>Call on ${esc(c.name)}</h2>
+  modal(`<h2>Challenge ${esc(c.name)}</h2>
   <div class="tabs2"><button id="mRanked" aria-pressed="true">Ranked</button><button id="mPractice" aria-pressed="false">Practice (nothing taken)</button></div>
-  <div id="stakeBox"><label for="stake">Souls who might change halls: <b id="stakeV">1</b></label><input type="range" id="stake" min="1" max="${CONFIG.maxStake}" value="1" style="padding:0">
+  <div id="stakeBox"><label for="stake">Followers who might change cults: <b id="stakeV">1</b></label><input type="range" id="stake" min="1" max="${CONFIG.maxStake}" value="1" style="padding:0">
   <p class="small" id="stakeTxt"></p></div>
-  <p class="tiny mute">Whoever changes halls is drawn, not picked. The winner does not choose. It comes from the loser's whole eligible followers, not just the hand. Leaders, founding souls and the struck-off are never taken, and no hall drops under ${CONFIG.rosterFloor}. ${CONFIG.rankedPerDay} ranked contest a day, and a day between the same two halls.</p>
+  <p class="tiny mute">Followers who change cults are drawn at random, not picked. The winner does not choose. The draw comes from the loser's whole eligible followers, not just the contest hand. Leaders, founding followers and the deceased are never taken, and no cult drops under ${CONFIG.rosterFloor}. ${CONFIG.rankedPerDay} ranked contest a day, and a day between the same two cults.</p>
   <button class="primary" id="toHand">Pick your ${CONFIG.handSize}</button>`);
-  let ranked = true; const upd = () => { const s = +$('stake').value; $('stakeV').textContent = s; $('stakeTxt').textContent = `A narrow win (under ${CONFIG.margin.narrow * 100}%): up to ${Math.min(1, s)} · a solid one: up to ${Math.min(2, s)} · a hiding (over ${CONFIG.margin.solid * 100}%): up to ${Math.min(3, s)}. The same if you lose.`; };
+  let ranked = true; const upd = () => { const s = +$('stake').value; $('stakeV').textContent = s; $('stakeTxt').textContent = `A narrow win (under ${CONFIG.margin.narrow * 100}%): up to ${Math.min(1, s)} · a solid one: up to ${Math.min(2, s)} · a decisive win (over ${CONFIG.margin.solid * 100}%): up to ${Math.min(3, s)}. The same if you lose.`; };
   upd(); $('stake').oninput = upd;
   $('mRanked').onclick = () => { ranked = true; $('mRanked').ariaPressed = 'true'; $('mPractice').ariaPressed = 'false'; $('stakeBox').hidden = false; };
   $('mPractice').onclick = () => { ranked = false; $('mRanked').ariaPressed = 'false'; $('mPractice').ariaPressed = 'true'; $('stakeBox').hidden = true; };
-  $('toHand').onclick = () => { const stake = +$('stake').value; handBuilder({ title: `Your hand against ${c.name}`, stakeText: ranked ? `Ranked. Up to ${stake} ${stake > 1 ? 'souls' : 'soul'} could change halls, either way.` : 'Practice. Nobody changes halls.', go: async hand => G.createChallenge(S.db, S.uid, uid, { ranked, stake, hand }, now()) }); };
+  $('toHand').onclick = () => { const stake = +$('stake').value; handBuilder({ title: `Your hand against ${c.name}`, stakeText: ranked ? `Ranked. Up to ${stake} ${stake > 1 ? 'followers' : 'follower'} could change cults, either way.` : 'Practice. Nobody changes cults.', go: async hand => G.createChallenge(S.db, S.uid, uid, { ranked, stake, hand }, now()) }); };
 }
 function acceptFlow(c) {
-  handBuilder({ title: `Answer ${cultName(c.from)}`, stakeText: c.ranked ? `By promising the hand you accept that up to ${c.stake} of your eligible followers may be drawn away if you lose. Founding souls, and a floor of ${CONFIG.rosterFloor}, stay.` : 'Practice. Nobody changes halls.', go: hand => G.respondChallenge(S.db, S.uid, c.id, true, hand, now()) });
+  handBuilder({ title: `Answer ${cultName(c.from)}`, stakeText: c.ranked ? `By confirming the hand you accept that up to ${c.stake} of your eligible followers may be drawn away if you lose. Founding followers, and a floor of ${CONFIG.rosterFloor}, stay.` : 'Practice. Nobody changes cults.', go: hand => G.respondChallenge(S.db, S.uid, c.id, true, hand, now()) });
 }
 function handBuilder({ title, stakeText, go }) {
   const elig = sortMembers(S.members.filter(m => G.eligibleForHand(m, S.uid, today())), 'power');
@@ -909,21 +909,21 @@ function handBuilder({ title, stakeText, go }) {
     const tot = sel.reduce((a, id) => a + E.power(elig.find(m => m.id === id)), 0);
     const presets = S.cult.presets || {};
     modal(`<h2>${esc(title)}</h2>
-    ${elig.length < CONFIG.handSize ? `<p class="banner">You need ${CONFIG.handSize} who can stand (still with us, not already promised, not waiting in the passage). You have ${elig.length}.</p>` : ''}
-    <div class="row" style="position:sticky;top:-16px;background:#0c0a08;padding:8px 0;z-index:2;gap:6px">${Array.from({ length: CONFIG.handSize }, (_, i) => { const m = elig.find(x => x.id === sel[i]); return `<span class="pill" style="min-width:90px">${m ? esc(m.name.split(' ')[0]) + ' ' + E.power(m) : 'Empty'}</span>`; }).join('')}<b class="grow" style="text-align:right">Weight ${tot}</b></div>
+    ${elig.length < CONFIG.handSize ? `<p class="banner">You need ${CONFIG.handSize} who can stand (still with us, not already locked for a contest, not waiting as overflow). You have ${elig.length}.</p>` : ''}
+    <div class="row" style="position:sticky;top:-16px;background:#0c0a08;padding:8px 0;z-index:2;gap:6px">${Array.from({ length: CONFIG.handSize }, (_, i) => { const m = elig.find(x => x.id === sel[i]); return `<span class="pill" style="min-width:90px">${m ? esc(m.name.split(' ')[0]) + ' ' + E.power(m) : 'Empty'}</span>`; }).join('')}<b class="grow" style="text-align:right">Total stats ${tot}</b></div>
     <div class="row small" style="margin:6px 0">${Object.keys(presets).map(n => `<button data-preset="${esc(n)}">Load “${esc(n)}”</button>`).join('')}<button id="savePreset" ${sel.length !== CONFIG.handSize ? 'disabled' : ''}>Save preset</button></div>
     <div class="grid2">${elig.map(m => cardHTML(m, { sel: sel.includes(m.id) })).join('')}</div>
-    <div class="box" style="margin-top:12px;position:sticky;bottom:-20px"><p class="small" style="margin-top:0">${esc(stakeText)}</p><button class="primary" id="commit" ${sel.length !== CONFIG.handSize ? 'disabled' : ''}>Promise this hand</button> <span class="tiny mute">Promised souls can't be drilled or sent to another contest until this one ends.</span></div>`);
+    <div class="box" style="margin-top:12px;position:sticky;bottom:-20px"><p class="small" style="margin-top:0">${esc(stakeText)}</p><button class="primary" id="commit" ${sel.length !== CONFIG.handSize ? 'disabled' : ''}>Confirm this hand</button> <span class="tiny mute">Selected followers can't be trained or sent to another contest until this one ends.</span></div>`);
     $('modalBody').onclick = async e => {
       const c = e.target.closest('[data-mid]'); if (c) { const i = sel.indexOf(c.dataset.mid); i >= 0 ? sel.splice(i, 1) : sel.length < CONFIG.handSize && sel.push(c.dataset.mid); draw(); return; }
       const p = e.target.closest('[data-preset]'); if (p) { sel.length = 0; for (const id of presets[p.dataset.preset]) if (elig.some(m => m.id === id) && sel.length < CONFIG.handSize) sel.push(id); draw(); return; }
       if (e.target.id === 'savePreset') { const n = 'Hand ' + (Object.keys(presets).length + 1); await S.db.doc('cults/' + S.uid).update({ presets: { ...presets, [n]: sel.slice() } }); toast('Kept as ' + n); }
       if (e.target.id === 'commit') {
-        e.target.disabled = true; e.target.textContent = 'Promising…';
+        e.target.disabled = true; e.target.textContent = 'Confirming…';
         const r = await go(sel.slice());
-        if (!r.ok) { toast(r.msg); e.target.disabled = false; e.target.textContent = 'Promise this hand'; return; }
+        if (!r.ok) { toast(r.msg); e.target.disabled = false; e.target.textContent = 'Confirm this hand'; return; }
         const cid = r.id || r.challenge?.id; const ch = (await S.db.doc('challenges/' + cid).get()).data();
-        if (ch.status === 'resolved') battleView(ch); else { closeModal(); toast('Sent. That hand stays promised until they answer, or it goes cold.'); }
+        if (ch.status === 'resolved') battleView(ch); else { closeModal(); toast('Sent. Those followers stay locked until they answer, or the challenge expires.'); }
       }
     };
   };
@@ -934,27 +934,27 @@ async function battleView(c) {
   const led = (await S.db.collection('ledger').where('match', '==', c.id).get()).docs.map(d => d.data());
   const col = (snap, sc, who) => `<div><h3>${esc(cultName(who))}</h3>${sc.rows.map((row, i) => { const m = snap.find(x => x.id === row.id) || row; return `<div class="mini" style="animation-delay:${i * 0.25}s">${portraitHTML({ ...m, name: m.name, rarity: m.rarity || 'common' })}<span class="grow small"><b>${esc(row.name)}</b><br>${esc(m.role || '')} · ${row.base} ${row.v >= 0 ? '+' : ''}${row.v}</span></div>`; }).join('')}${sc.syn.map(s => `<div class="pill">${esc(s)}</div>`).join(' ')}${sc.chaos ? `<div class="tiny liability">Chaos left behind +${sc.chaos}</div>` : ''}<h2 style="margin-top:8px">${sc.total}</h2></div>`;
   const won = R.winner === S.uid, lost = R.loser === S.uid;
-  modal(`<p class="banner">Scored on the temporary rite (${esc(c.resolver)}). The proper cards are still being copied up.</p>
-  <h2 style="text-align:center">${R.winner ? (won ? 'You had them' : lost ? 'They had you' : esc(cultName(R.winner)) + ' had it') : 'Neither hall would budge'}</h2>
+  modal(`<p class="banner">Scored with the temporary contest rules (${esc(c.resolver)}). The full card rules are not in this build yet.</p>
+  <h2 style="text-align:center">${R.winner ? (won ? 'You won' : lost ? 'You lost' : esc(cultName(R.winner)) + ' had it') : 'Draw'}</h2>
   <p style="text-align:center" class="small">Margin ${Math.round(R.margin * 100)}% · ${R.tier} · ${c.ranked ? 'ranked' : 'practice'}</p>
   <div class="vs">${col(c.snapFrom, R.A, c.from)}<div style="padding-top:40px;font-family:'IM Fell English',serif;font-size:26px">vs</div>${col(c.snapTo, R.B, c.to)}</div>
-  <div class="box" style="margin-top:12px"><h3>Changed halls</h3>${led.length ? led.map(l => `<div class="row small"><b>${esc(l.name)}</b> left ${esc(cultName(l.from))} for ${esc(cultName(l.to))} <button data-mid="${esc(l.member)}">See the plate</button></div>`).join('') : `<p class="small">Nobody went${c.ranked ? '' : ' (it was only practice)'}.</p>`}
-  ${R.limits?.length ? `<p class="tiny mute">Fewer than the margin allowed (${R.transferWanted}) because ${esc(R.limits.join(' and '))}.</p>` : ''}${R.pending?.length ? '<p class="tiny mute">Some are waiting in the winner\'s passage: the beds were full.</p>' : ''}
-  <p class="tiny mute">Same plates, same years. How tightly they're sworn resets to ${CONFIG.transferLoyalty}/10 and mends. Slip: contest ${esc(c.id)} · rules ${esc(c.rules)}.</p></div>`);
+  <div class="box" style="margin-top:12px"><h3>Followers who changed cults</h3>${led.length ? led.map(l => `<div class="row small"><b>${esc(l.name)}</b> left ${esc(cultName(l.from))} for ${esc(cultName(l.to))} <button data-mid="${esc(l.member)}">See their card</button></div>`).join('') : `<p class="small">Nobody went${c.ranked ? '' : ' (it was only practice)'}.</p>`}
+  ${R.limits?.length ? `<p class="tiny mute">Fewer than the margin allowed (${R.transferWanted}) because ${esc(R.limits.join(' and '))}.</p>` : ''}${R.pending?.length ? '<p class="tiny mute">Some are waiting as overflow: the winner\'s active and reserve places were full.</p>' : ''}
+  <p class="tiny mute">Same plates, same years. How tightly they're sworn resets to ${CONFIG.transferLoyalty}/10 and mends. Record: contest ${esc(c.id)} · rules ${esc(c.rules)}.</p></div>`);
   $('modalBody').onclick = e => { const b = e.target.closest('[data-mid]'); if (b) memberDetail(b.dataset.mid); };
 }
 
 // ---------- chronicle, achievements, settings ----------
 function achievements() {
   const c = S.cult, L = living(), byR = r => S.members.some(m => m.rarity === r);
-  return [['First look', 'Go and look, once', c.discoveries >= 1], ['Regular', 'Go and look, ten times', c.discoveries >= 10], ['A full back room', 'Twelve living souls on the books', L.length >= 12], ['Odd company', 'Have an Epic among the followers', byR('epic')], ['Someone walked in', 'Have a Legendary among the followers', byR('legendary')], ['The plate that shouldn\'t', 'Have a Mythic among the followers', byR('mythic')], ['First hiding', 'Win a ranked contest', c.wins >= 1], ['Builder\'s tea', 'Take any room to level 3', Object.values(c.rooms || {}).some(v => v >= 3)], ['Two things you hold to', 'Keep two doctrines', c.doctrines.length >= 2], ['Old hands', 'Reach rank 5', E.rankOf(c.xp) >= 5]];
+  return [['First look', 'Visit this spot, once', c.discoveries >= 1], ['Regular', 'Visit this spot, ten times', c.discoveries >= 10], ['A full back room', 'Twelve living followers', L.length >= 12], ['Odd company', 'Have an Epic among the followers', byR('epic')], ['Someone walked in', 'Have a Legendary among the followers', byR('legendary')], ['The plate that shouldn\'t', 'Have a Mythic among the followers', byR('mythic')], ['First ranked win', 'Win a ranked contest', c.wins >= 1], ['Builder\'s tea', 'Take any room to level 3', Object.values(c.rooms || {}).some(v => v >= 3)], ['Two things you hold to', 'Keep two doctrines', c.doctrines.length >= 2], ['Old hands', 'Reach rank 5', E.rankOf(c.xp) >= 5]];
 }
 function renderChron() {
   if (!S.cult) { $('chronBody').innerHTML = ''; return; }
   let body = '';
   if (S.chronTab === 'log') {
     const days = S.chron.slice().sort((a, b) => b.day - a.day);
-    body = days.map(d => `<h3 style="margin-top:14px">Day ${d.day - S.cult.foundedDay + 1} on the books <span class="tiny mute">${new Date(CONFIG.worldEpoch + d.day * E.DAY).toLocaleDateString('en-GB')}</span></h3><div class="list">${d.entries.slice().reverse().map(x => `<div class="small"><span class="pill">${esc(x.kind)}</span> ${esc(x.text)}</div>`).join('')}</div>`).join('') || '<p class="mute">The minute-book is still blank. Give it time. Or a pen.</p>';
+    body = days.map(d => `<h3 style="margin-top:14px">Day ${d.day - S.cult.foundedDay + 1} <span class="tiny mute">${new Date(CONFIG.worldEpoch + d.day * E.DAY).toLocaleDateString('en-GB')}</span></h3><div class="list">${d.entries.slice().reverse().map(x => `<div class="small"><span class="pill">${esc(x.kind)}</span> ${esc(x.text)}</div>`).join('')}</div>`).join('') || '<p class="mute">The chronicle is still blank.</p>';
   } else if (S.chronTab === 'ach') body = `<div class="list">${achievements().map(([n, t, ok]) => `<div class="row"><span style="font-size:22px">${ok ? '✦' : '·'}</span><span class="grow"><b>${n}</b><br><span class="small mute">${t}</span></span>${ok ? '<span class="pill">Earned</span>' : ''}</div>`).join('')}</div>`;
   else body = settingsHTML();
   $('chronBody').innerHTML = `${sceneBanner('woods')}<h1>Chronicle</h1><div class="tabs2">${[['log', 'Chronicle'], ['ach', 'Achievements'], ['set', 'Settings']].map(([k, l]) => `<button data-ct="${k}" aria-pressed="${S.chronTab === k}">${l}</button>`).join('')}</div>${body}`;
@@ -962,15 +962,15 @@ function renderChron() {
 }
 function settingsHTML() {
   const src = S.geo.meta.sources;
-  return `${S.owner ? '<div class="box" style="margin-bottom:12px"><b>You keep the map.</b> Clear pavements, check coverage, bring in landmark lists and whistle up a test rival. <button class="primary" id="openAdmin">Open the keeper\'s book</button></div>' : ''}
+  return `${S.owner ? '<div class="box" style="margin-bottom:12px"><b>You keep the map.</b> Review spots, check coverage, import landmark lists, and add a test rival. <button class="primary" id="openAdmin">Open admin</button></div>' : ''}
   <h2>Development tools</h2><p class="banner">For testing. They wear a DEV badge wherever they're on. A proper hosted build would leave them in the shed.</p>
   <label for="clockIn">Development clock (days ahead)</label><div class="row"><input id="clockIn" type="number" min="0" max="400" step="1" value="${S.clockDays}" style="width:120px"><button id="clockGo">Wind it</button></div>
-  <p class="tiny mute">Moves only your clock, so you can watch spots thicken, errands return, and people age. Everyone else keeps the real day.</p>
-  <p class="small">Tap the crosshair on the map to choose tap-to-stroll or the phone's GPS. The keeper's development pin is in that same sheet.</p>
-  <h2>What other halls can see</h2><p class="small">Your position is used only when you tap Go and look. It is not kept, and it is not shown. Other halls see your name, sigil, the words you put in the book, your chosen town, your age, rank and record. Not where you stood, and not the followers you haven't shown.</p>
+  <p class="tiny mute">Moves only your clock, so you can watch spot rarity rise, daily actions return, and people age. Everyone else keeps the real day.</p>
+  <p class="small">Tap the crosshair on the map to choose tap-to-stroll or the phone's GPS. The admin development pin is in that same sheet.</p>
+  <h2>What other cults can see</h2><p class="small">Your position is used only when you tap Visit this spot. It is not kept, and it is not shown. Other cults see your name, sigil, your public lore, your chosen town, your age, rank and record. Not where you stood, and not the followers you haven't shown.</p>
   <p class="small mute">Honest limit of this build: there is no separate server. The rules run on each player's own device against the shared store, so it suits people you trust. The followers stay hidden because the screens hide them, not because the store refuses to answer.</p>
-  <div class="row"><button id="exportMe">Copy my book (JSON)</button><button class="wine" id="deleteMe">Strike the hall off</button></div>
-  <h2>Credits and data</h2><ul class="small">${src.map(s => `<li>${esc(s.name)}, via ${esc(s.via)}: ${esc(s.licence)}. ${esc(s.attribution)}.</li>`).join('')}<li>The map is drawn from those sets. No one else's tiles.</li><li>The plates are the 1970s Polaroids in the portrait drawer. Sigils are the hall's own.</li></ul>
+  <div class="row"><button id="exportMe">Copy my save (JSON)</button><button class="wine" id="deleteMe">Delete this cult</button></div>
+  <h2>Credits and data</h2><ul class="small">${src.map(s => `<li>${esc(s.name)}, via ${esc(s.via)}: ${esc(s.licence)}. ${esc(s.attribution)}.</li>`).join('')}<li>The map is drawn from those sets. No one else's tiles.</li><li>The plates are the 1970s Polaroids in the portrait drawer. Sigils are original to the game.</li></ul>
   <p class="tiny mute">Rules ${CONFIG.rulesVersion} · region ${esc(S.geo.meta.regionVersion)} · data built ${esc(S.geo.meta.generated)}</p>
   <p class="tiny mute">The valley plates behind the screens are original 1970s-style Yorkshire photographs made for this game.</p>`;
 }
@@ -981,8 +981,8 @@ $('chronBody').addEventListener('click', async e => {
   if (b.id === 'clockGo') { S.clockDays = Math.max(0, Math.min(400, +$('clockIn').value | 0)); ls.set('clockDays', S.clockDays); toast(S.clockDays ? `Dev clock: +${S.clockDays} days.` : 'Real clock restored.'); await tick(); renderAll(); }
   if (b.id === 'exportMe') copyText(JSON.stringify({ cult: S.cult, members: S.members, chronicle: S.chron }, null, 1));
   if (b.id === 'deleteMe') {
-    modal(`<h2>Strike ${esc(S.cult.name)} off?</h2><p>This takes the hall, all ${S.members.length} followers, and the minute-book. It does not come back. Contest slips you were part of stay, unaltered.</p><button class="wine" id="delGo">Strike it off</button>`);
-    $('delGo').onclick = async () => { $('delGo').disabled = true; for (const m of S.members) await S.db.doc('members/' + m.id).delete(); for (const c of S.chron) await S.db.doc(`chron/${S.uid}-${c.day}`).delete(); await S.db.doc('cults/' + S.uid).delete(); closeModal(); toast('The hall is off the books.'); };
+    modal(`<h2>Delete ${esc(S.cult.name)}?</h2><p>This deletes the cult, all ${S.members.length} followers, and the chronicle. It does not come back. Contest records you were part of stay, unaltered.</p><button class="wine" id="delGo">Delete it</button>`);
+    $('delGo').onclick = async () => { $('delGo').disabled = true; for (const m of S.members) await S.db.doc('members/' + m.id).delete(); for (const c of S.chron) await S.db.doc(`chron/${S.uid}-${c.day}`).delete(); await S.db.doc('cults/' + S.uid).delete(); closeModal(); toast('The cult has been deleted.'); };
   }
 });
 
@@ -994,27 +994,27 @@ function onboarding() {
     const arch = ARCHETYPES.find(a => a.id === st.archetype);
     const rolls = E.rollLeader(S.uid, st.attempt, arch);
     const steps = [
-      `<h1>Cultivation</h1><p style="font-family:'IM Fell English',serif;font-size:21px">Rain on the setts. Mill chimneys against a sky the colour of a used tea towel. Calderdale and Huddersfield, about 1974, and a lot of people who will not quite say what they do on a Tuesday.</p>
-       <p>You'll keep a hall. You'll walk the public pavements, notice when a street has gone odd, take in the sort of person a committee would not minute, and contest other halls for the ones worth keeping. Four of those halls are already out there. They do not wait.</p>
-       <p class="small mute">You stand on the pavement. You do not go into buildings, yards, or the road. If you'd rather not go out, tap to stroll: the hall walks the street for you, from the sofa or from anywhere outside the valley. A card in the newsagent's window still works, on the Hall tab.</p>
-       ${S.mode === 'demo' ? '<p class="banner">This view keeps its own book. Nothing here is shared with another player.</p>' : ''}`,
-      `<h2>Who's keeping the hall</h2><div class="list">${ARCHETYPES.map(a => `<label class="row"><input type="radio" name="arch" value="${a.id}" ${st.archetype === a.id ? 'checked' : ''} style="width:auto;min-height:0"><span><b>${a.name}</b><br><span class="small mute">${a.text}</span></span></label>`).join('')}</div>
-       <label for="lName" style="display:block;margin-top:10px">The name on the rent book</label><input id="lName" maxlength="40" value="${esc(st.leaderName)}" placeholder="e.g. Trevor &quot;Wet-Pocket&quot; Clough">`,
-      `<h2>Shake the tin</h2><p class="small mute">Rolled from a seed on your account, so refreshing the page changes nothing. You get one shake of the whole tin.</p>
+      `<h1>Cultivation</h1><p style="font-family:'IM Fell English',serif;font-size:21px">Rain on the streets. Mill chimneys against a sky the colour of a used tea towel. Calderdale and Huddersfield, about 1974, and a lot of people who will not quite say what they do on a Tuesday.</p>
+       <p>You will lead a cult. You will visit historic spots, notice when a place has gone odd, recruit uneasy locals, and contest rival cults for the spots worth keeping. Four rival cults are already out there. They do not wait.</p>
+       <p class="small mute">You stand outside on the public pavement. You do not go into buildings, yards, or the road. If you'd rather not go out, tap to stroll: the game moves you to the spot, from the sofa or from anywhere outside the valley. Recruiting with a window notice still works, on the Hall tab.</p>
+       ${S.mode === 'demo' ? '<p class="banner">This is a single-device demo. Nothing here is shared with another player.</p>' : ''}`,
+      `<h2>Who leads the cult</h2><div class="list">${ARCHETYPES.map(a => `<label class="row"><input type="radio" name="arch" value="${a.id}" ${st.archetype === a.id ? 'checked' : ''} style="width:auto;min-height:0"><span><b>${a.name}</b><br><span class="small mute">${a.text}</span></span></label>`).join('')}</div>
+       <label for="lName" style="display:block;margin-top:10px">Leader's name</label><input id="lName" maxlength="40" value="${esc(st.leaderName)}" placeholder="e.g. Trevor &quot;Wet-Pocket&quot; Clough">`,
+      `<h2>Roll starting stats</h2><p class="small mute">Rolled from a seed on your account, so refreshing the page changes nothing. You get one reroll of all starting stats.</p>
        ${Object.entries(rolls).map(([k, v]) => `<div class="row"><span style="width:7.5em">${k[0].toUpperCase() + k.slice(1)} <span class="tiny mute">${v.expr}</span></span>${v.dice.map((d, i) => `<span class="die" style="animation-delay:${i * 0.12}s">${d}</span>`).join('')}<b>= ${v.total}</b></div>`).join('')}
-       <p class="tiny mute">The count includes the valley's +${CONFIG.yorkshireBonus}${arch.bonus ? ', and whatever your sort of keeper brings' : ''}.</p>
-       <button id="reroll" ${st.attempt >= CONFIG.starterRerolls ? 'disabled' : ''}>${st.attempt >= CONFIG.starterRerolls ? 'Already shaken' : 'Shake it all again (once)'}</button>`,
-      `<h2>Name the hall</h2><label for="cName">What it says on the door</label><input id="cName" maxlength="40" value="${esc(st.name)}" placeholder="e.g. The Tuesday Committee">
+       <p class="tiny mute">The count includes the valley's +${CONFIG.yorkshireBonus}${arch.bonus ? ', and whatever your leader type adds' : ''}.</p>
+       <button id="reroll" ${st.attempt >= CONFIG.starterRerolls ? 'disabled' : ''}>${st.attempt >= CONFIG.starterRerolls ? 'Already rerolled' : 'Reroll all stats (once)'}</button>`,
+      `<h2>Name the cult</h2><label for="cName">Cult name</label><input id="cName" maxlength="40" value="${esc(st.name)}" placeholder="e.g. The Tuesday Committee">
        <p>Sigil</p><div class="row">${Array.from({ length: SIGILS }, (_, i) => `<button data-sig="${i}" aria-pressed="${st.sigil === i}" style="${st.sigil === i ? 'border-color:var(--amber)' : ''}" aria-label="Sigil ${i + 1}">${sigilSVG(i, st.color, 34)}</button>`).join('')}</div>
        <p>Colour</p><div class="row">${COLORS.map(c => `<button data-col="${c}" aria-label="Colour ${c}" style="background:${c};width:44px;${st.color === c ? 'outline:3px solid #fff' : ''}"></button>`).join('')}</div>
        <label for="cBio" style="display:block;margin-top:10px">Public lore (rivals see this)</label><textarea id="cBio" maxlength="200" rows="2">${esc(st.bio)}</textarea>`,
-      `<h2>What you'll hold to</h2><p class="small mute">Start with one. More room opens as you rise.</p><div class="list">${DOCTRINES.map(d => `<label class="row"><input type="radio" name="doc" value="${d.id}" ${st.doctrine === d.id ? 'checked' : ''} style="width:auto;min-height:0"><span><b>${d.name}</b><br><span class="small mute">${d.text}</span></span></label>`).join('')}</div>
-       <label for="cLore" style="display:block;margin-top:8px">A line of your own (optional, said and not scored)</label><input id="cLore" maxlength="200" value="${esc(st.lore)}">
+      `<h2>What you'll hold to</h2><p class="small mute">Start with one. More doctrine slots open as your cult rises in rank.</p><div class="list">${DOCTRINES.map(d => `<label class="row"><input type="radio" name="doc" value="${d.id}" ${st.doctrine === d.id ? 'checked' : ''} style="width:auto;min-height:0"><span><b>${d.name}</b><br><span class="small mute">${d.text}</span></span></label>`).join('')}</div>
+       <label for="cLore" style="display:block;margin-top:8px">A private motto (optional, not scored)</label><input id="cLore" maxlength="200" value="${esc(st.lore)}">
        <label for="cHq" style="display:block;margin-top:10px">Home town</label><select id="cHq">${S.geo.settlements.slice().sort((a, b) => a.name.localeCompare(b.name)).map(s => `<option value="${s.id}" ${st.hq === s.id ? 'selected' : ''}>${esc(s.name)} (${s.district})</option>`).join('')}</select>
-       <p class="tiny mute">Other halls see the town and nothing finer. It need not be where you sleep.</p>`,
+       <p class="tiny mute">Other cults see the town and nothing finer. It need not be where you live.</p>`,
     ];
     setScene(st.step === 0 ? 'moor' : 'alley', { lock: true });
-    modal(`<div style="max-width:560px;margin:0 auto">${st.step === 0 ? sceneBanner('moor', 'Come in out of the rain') : ''}${steps[st.step]}<div class="row" style="margin-top:16px">${st.step ? '<button id="obBack">Back</button>' : ''}<span class="grow"></span><button class="primary" id="obNext">${st.step === steps.length - 1 ? 'Put the hall on the books' : st.step === 0 ? 'Come in' : 'Next'}</button></div><p class="tiny mute">Step ${st.step + 1} of ${steps.length}</p></div>`);
+    modal(`<div style="max-width:560px;margin:0 auto">${st.step === 0 ? sceneBanner('moor', 'Come in out of the rain') : ''}${steps[st.step]}<div class="row" style="margin-top:16px">${st.step ? '<button id="obBack">Back</button>' : ''}<span class="grow"></span><button class="primary" id="obNext">${st.step === steps.length - 1 ? 'Create the cult' : st.step === 0 ? 'Come in' : 'Next'}</button></div><p class="tiny mute">Step ${st.step + 1} of ${steps.length}</p></div>`);
     $('modalX').hidden = true;
     const grab = () => { st.leaderName = $('lName')?.value ?? st.leaderName; st.name = $('cName')?.value ?? st.name; st.bio = $('cBio')?.value ?? st.bio; st.lore = $('cLore')?.value ?? st.lore; st.hq = $('cHq')?.value ?? st.hq; const a = document.querySelector('[name=arch]:checked'); if (a) st.archetype = a.value; const d = document.querySelector('[name=doc]:checked'); if (d) st.doctrine = d.value; };
     $('modalBody').onclick = async e => {
@@ -1025,13 +1025,13 @@ function onboarding() {
       if (b.id === 'obBack') { grab(); st.step--; draw(); }
       if (b.id === 'obNext') {
         grab();
-        if (st.step === 1 && st.leaderName.trim().length < 2) return toast('The rent book needs a name.');
-        if (st.step === 3 && st.name.trim().length < 3) return toast('The door needs at least three letters.');
+        if (st.step === 1 && st.leaderName.trim().length < 2) return toast('The leader needs a name.');
+        if (st.step === 3 && st.name.trim().length < 3) return toast('The cult name needs at least three letters.');
         if (st.step < steps.length - 1) { st.step++; draw(); return; }
-        b.disabled = true; b.textContent = 'Putting it on the books…';
+        b.disabled = true; b.textContent = 'Creating the cult…';
         const r = await G.createCult(S.db, S.uid, st, now());
         if (!r.ok) { toast(r.msg); b.disabled = false; return; }
-        $('modalX').hidden = false; closeModal(); toast(`${st.name} is on the books, with ${r.followers} who had nowhere better.`); go('cult');
+        $('modalX').hidden = false; closeModal(); toast(`${st.name} is founded, with ${r.followers} starting followers.`); go('cult');
       }
     };
   };
@@ -1069,7 +1069,7 @@ export function renderTicker() {
   }
   if (notes.length) {
     const note = notes[Math.floor(Date.now() / 11000) % notes.length];
-    bits.push(`<button type="button" id="noteBtn"><b>${esc(note.by || 'Another hall')}.</b> ${esc(note.text)}</button>`);
+    bits.push(`<button type="button" id="noteBtn"><b>${esc(note.by || 'Another cult')}.</b> ${esc(note.text)}</button>`);
   }
   el.hidden = false;
   el.innerHTML = bits.join('');
@@ -1081,7 +1081,7 @@ function maybeDigest() {
   if ($('modal').classList.contains('on')) return;
   ls.set('digestSeen', meta.digestTick);
   setScene('moor', { lock: true });
-  modal(`${sceneBanner('moor', 'See the valley')}<h2>While you were away…</h2><div class="list">${meta.digest.map(d => `<div class="small">${esc(d.text)}</div>`).join('')}</div><p class="tiny mute">They are capped. One pavement, one waverer, and then the book gets bored.</p><button class="primary" id="digestOk">See the valley</button>`);
+  modal(`${sceneBanner('moor', 'See rival cults')}<h2>While you were away…</h2><div class="list">${meta.digest.map(d => `<div class="small">${esc(d.text)}</div>`).join('')}</div><p class="tiny mute">Rival actions while you were away are capped: they can take one spot and recruit one wavering follower, then they stop.</p><button class="primary" id="digestOk">See rival cults</button>`);
   $('digestOk').onclick = () => { closeModal(); go('rivals'); };
 }
 export function renderAll() {
@@ -1100,7 +1100,7 @@ $('adminBody').addEventListener('change', e => adminChange(e));
 
 async function tick() {
   if (!S.cult) return;
-  try { const r = await G.lifeTick(S.db, S.uid, now()); if (r?.died?.length) toast(`${r.died.map(m => m.name).join(', ')} struck from the followers.`); if (r?.away > 1) toast(`You're back. ${r.away} days, and the hall kept your chair.`); await G.sweepExpired(S.db, S.uid, now()); } catch (e) { console.warn(e); }
+  try { const r = await G.lifeTick(S.db, S.uid, now()); if (r?.died?.length) toast(`${r.died.map(m => m.name).join(', ')} have died.`); if (r?.away > 1) toast(`You're back. ${r.away} days, and the cult carried on without you.`); await G.sweepExpired(S.db, S.uid, now()); } catch (e) { console.warn(e); }
 }
 
 // ---------- boot ----------
@@ -1126,7 +1126,7 @@ function subscribe() {
   db.collection('members').where('owner', '==', S.uid).onSnapshot(q => { S.members = q.docs.map(d => d.data()); renderAll(); }, onErr);
   db.collection('anomalies').onSnapshot(q => { S.anomalies = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); renderAll(); }, onErr);
   db.collection('challenges').where('from', '==', S.uid).onSnapshot(q => { S.chFrom = q.docs.map(d => d.data()); renderAll(); }, onErr);
-  db.collection('challenges').where('to', '==', S.uid).onSnapshot(q => { const before = new Set(S.chTo.filter(c => c.status === 'pending').map(c => c.id)); S.chTo = q.docs.map(d => d.data()); const nw = S.chTo.filter(c => c.status === 'pending' && !before.has(c.id)); if (nw.length && S.cultsLoaded && before.size >= 0 && S._chToLoaded) toast(`${cultName(nw[0].from)} has called on you. See Rivals › Mat.`); S._chToLoaded = true; renderAll(); }, onErr);
+  db.collection('challenges').where('to', '==', S.uid).onSnapshot(q => { const before = new Set(S.chTo.filter(c => c.status === 'pending').map(c => c.id)); S.chTo = q.docs.map(d => d.data()); const nw = S.chTo.filter(c => c.status === 'pending' && !before.has(c.id)); if (nw.length && S.cultsLoaded && before.size >= 0 && S._chToLoaded) toast(`${cultName(nw[0].from)} has challenged you. See Rivals › Challenges.`); S._chToLoaded = true; renderAll(); }, onErr);
   db.collection('chron').where('uid', '==', S.uid).onSnapshot(q => { S.chron = q.docs.map(d => d.data()); renderAll(); }, onErr);
   db.doc('config/review').onSnapshot(s => { S.review = s.exists ? { anchors: {}, extra: {}, ...s.data() } : { anchors: {}, extra: {} }; renderAll(); }, onErr);
   db.collection('heritage').onSnapshot(q => { S.heritage = q.docs.flatMap(d => d.data().sites || []); renderAll(); }, onErr);
@@ -1141,14 +1141,14 @@ async function syncRivalsSafe() {
   finally { S._syncing = false; }
 }
 (async () => {
-  try { S.geo = await loadGeo(); } catch (e) { $('hSub').textContent = 'The map would not come. Reload and try the door again.'; return; }
-  try { await loadManifest(); } catch (e) { toast('The photograph drawer is stuck. Captions will have to do.'); }
+  try { S.geo = await loadGeo(); } catch (e) { $('hSub').textContent = 'The map failed to load. Reload and try again.'; return; }
+  try { await loadManifest(); } catch (e) { toast('Portraits failed to load. Names will have to do.'); }
   preloadBackdrops();
   setScene('moor');
   $('settlementList').innerHTML = S.geo.settlements.map(s => `<option value="${esc(s.name)}">`).join('');
   map = new MapView($('mapc'), S.geo, { state: mapState, onAnchor: anchorSheet, onHq: hqSheet, onEmpty: w => { if (S.devPosMode) { S.pos = { E: w.E, N: w.N, accuracy: 5, at: now(), dev: true, stroll: false }; S.devPosMode = false; toast('Development position set. Its accuracy is shown as 5 m.'); renderHeader(); map.dirty = true; } } });
   renderChips(); renderLegend();
-  $('hSub').textContent = 'Seeing who else is in…';
+  $('hSub').textContent = 'Loading other cults…';
   await connect();
   try { await migrateSavedAnchors(S.db, S.geo.anchors, S.uid); } catch (e) { console.warn(e); }
   subscribe();
@@ -1161,12 +1161,12 @@ async function syncRivalsSafe() {
   setInterval(() => { map.dirty = true; renderHeader(); }, 30000);
   setInterval(tick, 5 * 60000);
   setInterval(syncRivalsSafe, 60000);
-  setTimeout(() => { if (!S.cultsLoaded) toast('The book is slow to answer. What you can see may be behind.'); }, 10000);
+  setTimeout(() => { if (!S.cultsLoaded) toast('The shared game data is slow to load. What you can see may be out of date.'); }, 10000);
   document.getElementById('main').addEventListener('click', e => {
     if (e.target.closest('#noteBtn')) { go('rivals'); return; }
     if (e.target.closest('#hapBtn')) {
       const hs = currentHappenings();
-      sheet(`<h3>What's been odd</h3><p class="tiny mute">It keeps this up for a few hours, then it picks somewhere else. Going to look while it's still odd is how you meet the stranger ones. The other halls are racing you.</p><div class="list">${hs.map(h => { const a = anchorById(h.anchorId); const place = a ? spotPlace(a) : 'that building'; return `<button class="hit" data-anchor="${esc(h.anchorId)}"><span class="grow"><b>${esc(a?.name || 'A building')}</b><br><span class="small">${esc(E.happeningText(h, place))}</span></span></button>`; }).join('')}</div>`);
+      sheet(`<h3>What's been odd</h3><p class="tiny mute">It keeps this up for a few hours, then it picks somewhere else. Visiting while it is still odd is how you meet rarer recruits. Rival cults are racing you.</p><div class="list">${hs.map(h => { const a = anchorById(h.anchorId); const place = a ? spotPlace(a) : 'that building'; return `<button class="hit" data-anchor="${esc(h.anchorId)}"><span class="grow"><b>${esc(a?.name || 'A building')}</b><br><span class="small">${esc(E.happeningText(h, place))}</span></span></button>`; }).join('')}</div>`);
       $('sheetBody').onclick = ev => { const b = ev.target.closest('[data-anchor]'); if (!b) return; const a = playableAnchors().find(x => x.id === b.dataset.anchor) || allAnchors().find(x => x.id === b.dataset.anchor); if (!a) return; map.centerOn(a.E, a.N, Math.max(map.view.s, 0.12)); const live = playableAnchors().find(x => x.id === a.id); if (live) anchorSheet(live); };
     }
   });

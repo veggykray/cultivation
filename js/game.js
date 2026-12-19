@@ -24,7 +24,7 @@ export async function withLease(ref, who, fn, ttlMs = 10000) {
       if (l.acquired) return await fn();
       await sleep(500 + Math.random() * 700);
     }
-    return err('busy', 'Another hall has a hand on this. Give it a moment.');
+    return err('busy', 'Another cult is acting on this. Give it a moment.');
   } finally {
     try { await ref.release?.({ holder: who + ':' + PAGE }); } catch { /* lease expires on its own */ }
     done(); if (chains.get(ref.path) === link) chains.delete(ref.path);
@@ -67,9 +67,9 @@ async function maybeRemotePortrait(m, used) {
 
 // ---------- onboarding ----------
 export async function createCult(db, uid, draft, now) {
-  if (await getCult(db, uid)) return err('exists', 'You already keep a hall.');
+  if (await getCult(db, uid)) return err('exists', 'You already lead a cult.');
   const name = String(draft.name || '').trim().slice(0, 40), leaderName = String(draft.leaderName || '').trim().slice(0, 40);
-  if (name.length < 3 || leaderName.length < 2) return err('invalid', 'The hall and the person keeping it both need a name.');
+  if (name.length < 3 || leaderName.length < 2) return err('invalid', 'The cult and its leader both need a name.');
   const attempt = Math.min(Math.max(0, draft.attempt | 0), CONFIG.starterRerolls);
   const arch = ARCHETYPES.find(a => a.id === draft.archetype) || ARCHETYPES[0];
   const rolls = E.rollLeader(uid, attempt, arch); // server-style recompute: client-sent numbers are ignored
@@ -97,7 +97,7 @@ export async function createCult(db, uid, draft, now) {
     if (m.portrait) used.push(m.portrait);
     await db.doc(`members/${m.id}`).set({ ...m, owner: uid, originalOwner: uid, acquiredAt: now, status: 'active', slot: i < CONFIG.rosterBase ? 'active' : 'reserve', protected: i < CONFIG.protectedStarters, allegiance: 7, xp: 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: 'founding' }] });
   }
-  await chronicle(db, uid, now, `${leaderName} put ${name} on the books with ${n} souls who had nowhere better to be.`, 'founding');
+  await chronicle(db, uid, now, `${leaderName} founded ${name} with ${n} starting followers.`, 'founding');
   return { ok: true, cult, followers: n };
 }
 
@@ -121,7 +121,7 @@ async function rivalHoldError(db, uid, anchorId) {
   const prevTurf = ts.exists ? ts.data() : null;
   if (prevTurf?.holder && prevTurf.holder !== uid) {
     const holder = await getCult(db, prevTurf.holder);
-    if (holder?.ai) return err('held', `${holder.name} has a coat on this pavement. Contest it, or nick the tin off them.`);
+    if (holder?.ai) return err('held', `${holder.name} holds this spot. Contest it, or steal Resources from them.`);
   }
   return null;
 }
@@ -140,7 +140,7 @@ async function admitAnomalyMember(db, uid, cult, anchor, stranger, hap, now, ext
   const living = (await membersOf(db, uid)).filter(m => m.status !== 'deceased');
   const mid = stranger.id;
   const ex = await db.doc(`members/${mid}`).get();
-  if (ex.exists) return ex.data().owner === uid ? { ok: true, repeat: true, member: ex.data() } : err('taken', 'Another hall got there first.');
+  if (ex.exists) return ex.data().owner === uid ? { ok: true, repeat: true, member: ex.data() } : err('taken', 'Another cult got there first.');
   const allegiance = 6 + (extra.crit ? CONFIG.encounter.critAllegianceBonus : 0);
   const member = { ...stranger, owner: uid, originalOwner: uid, acquiredAt: now, status: 'active', slot: slotFor(cult, living), protected: false, allegiance, xp: extra.crit ? 4 : 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: extra.crit ? 'talked in on a double-six' : 'discovered' }] };
   await db.doc(`members/${mid}`).set(member);
@@ -193,7 +193,7 @@ async function settleFailedPitch(db, uid, cult, anchor, prev, cycle, now, line, 
 export async function openEncounter(db, uid, anchor, pos, now, anchorIds = null) {
   const pc = E.checkClaimPosition(pos, anchor, now);
   if (!pc.ok) return err(pc.code, pc.msg);
-  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Put a hall on the books first.');
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
   const held = await rivalHoldError(db, uid, anchor.id); if (held) return held;
   const aref = db.doc(`anomalies/${anchor.id}`);
   return withLease(aref, uid, async () => {
@@ -202,15 +202,15 @@ export async function openEncounter(db, uid, anchor, pos, now, anchorIds = null)
     const st = E.anomalyState(anchor.id, prev, now);
     if (!st.ready) {
       if (prev?.lastClaimBy === uid && prev.lastMember) { const m = await db.doc(`members/${prev.lastMember}`).get(); if (m.exists && m.data().owner === uid) return { ok: true, repeat: true, member: m.data() }; }
-      if (prev?.encounter?.uid === uid && prev.encounter.status === 'lost') return err('cooldown', `They have gone. The pavement will not put another soul out for ${CONFIG.encounter.failCooldownHours} hours.`, { readyAt: st.readySince });
-      return err('cooldown', prev?.lastClaimBy && prev.lastClaimBy !== uid ? 'Another hall got there first. It will go quiet, then it will not.' : 'This spot is quiet. It will stir again.', { readyAt: st.readySince });
+      if (prev?.encounter?.uid === uid && prev.encounter.status === 'lost') return err('cooldown', `They have gone. This spot will not offer another recruit for ${CONFIG.encounter.failCooldownHours} hours.`, { readyAt: st.readySince });
+      return err('cooldown', prev?.lastClaimBy && prev.lastClaimBy !== uid ? 'Another cult got there first. The spot will go quiet, then become active again.' : 'This spot is quiet. It will become active again.', { readyAt: st.readySince });
     }
     const mid = E.encounterMemberId(anchor.id, st.cycle);
     const ex = await db.doc(`members/${mid}`).get();
-    if (ex.exists) return ex.data().owner === uid ? { ok: true, repeat: true, member: ex.data() } : err('taken', 'Another hall got there first.');
+    if (ex.exists) return ex.data().owner === uid ? { ok: true, repeat: true, member: ex.data() } : err('taken', 'Another cult got there first.');
     const rivalPitch = Object.values(prev?.pitches || {}).find(p => p.uid !== uid && p.cycle === st.cycle && p.status === 'near');
     if (rivalPitch || (prev?.encounter && prev.encounter.cycle === st.cycle && prev.encounter.uid !== uid && prev.encounter.status === 'near')) {
-      return err('busy', 'Someone else already has them in conversation. Give the pavement a minute.');
+      return err('busy', 'Someone else already has them in conversation. Give the spot a minute.');
     }
     if (encounterOpenFor(prev, uid, st.cycle)) {
       const enc = pitchOf(prev, uid);
@@ -237,7 +237,7 @@ export async function openEncounter(db, uid, anchor, pos, now, anchorIds = null)
 }
 
 async function loadPitch(db, uid, anchor, now) {
-  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Put a hall on the books first.');
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
   const held = await rivalHoldError(db, uid, anchor.id); if (held) return held;
   const s = await db.doc(`anomalies/${anchor.id}`).get();
   const prev = s.exists ? s.data() : null;
@@ -249,7 +249,7 @@ async function loadPitch(db, uid, anchor, now) {
     if (m.exists) return { ok: true, repeat: true, member: m.data(), encounter: enc, cult, prev, st };
   }
   if (!st.ready && enc.status !== 'near') {
-    return err('cooldown', 'This spot is quiet. It will stir again.', { readyAt: st.readySince, encounter: enc });
+    return err('cooldown', 'This spot is quiet. It will become active again.', { readyAt: st.readySince, encounter: enc });
   }
   return { ok: true, cult, prev, st, encounter: enc };
 }
@@ -259,11 +259,11 @@ async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recr
   const living = (await membersOf(db, uid)).filter(m => m.status !== 'deceased');
   const pool = E.eligibleRecruiters(living, day);
   const recruiter = pool.find(m => m.id === recruiterId) || E.bestRecruiter(living, approach, day);
-  if (!recruiter) return err('nobody', 'Nobody among the followers can make the pitch. Fetch someone out of the passage first.');
+  if (!recruiter) return err('nobody', 'Nobody among the followers can make the pitch. Move someone out of overflow first.');
   if (!E.APPROACHES.some(a => a.id === approach)) return err('invalid', 'Pick a way of asking.');
   const wantSweet = !!sweetener && !reroll;
-  if (wantSweet && (cult.attrs.resources || 0) < CONFIG.encounter.sweetenerCost) return err('tin', 'The tin is too light to sweeten it.');
-  if (reroll && (cult.attrs.resources || 0) < CONFIG.encounter.rerollCost) return err('tin', 'The tin is too light to push your luck.');
+  if (wantSweet && (cult.attrs.resources || 0) < CONFIG.encounter.sweetenerCost) return err('tin', 'You do not have enough Resources to sweeten the pitch.');
+  if (reroll && (cult.attrs.resources || 0) < CONFIG.encounter.rerollCost) return err('tin', 'You do not have enough Resources to push your luck.');
   const attempt = (enc.attempts || []).length;
   const diceRoll = E.rollEncounterDice(E.encounterRollSeed(anchor.id, enc.cycle, uid, attempt));
   const odds = E.encounterOdds({ recruiter, cult, stranger: enc.stranger, approach, sweetener: wantSweet || (reroll && enc.sweetenerSpent) });
@@ -287,8 +287,8 @@ async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recr
     const admitted = await admitAnomalyMember(db, uid, cult, anchor, enc.stranger, hap, now, { crit: resolved.outcome === 'crit', encounter: next });
     if (!admitted.ok) return admitted;
     const odd = hap ? ` ${E.happeningText(hap, place)} ${admitted.member.name} was stood in the middle of it.` : '';
-    const crit = resolved.outcome === 'crit' ? ' The bones came up a pair of sixes. Even the drizzle looked impressed.' : '';
-    await chronicle(db, uid, now, `At ${anchor.name}${anchor.town ? ', ' + anchor.town : ''}, ${recruiter.name} ${approachByVerb(approach)} ${enc.stranger.name}. ${tier.name} ${enc.stranger.role}, they came and stood with us.${crit}${odd}${admitted.member.slot === 'pending' ? ' The spare beds are full, so they wait in the passage. Nobody is turned away.' : ''}`, resolved.outcome === 'crit' ? 'crit' : 'discovery');
+    const crit = resolved.outcome === 'crit' ? ' The dice came up a pair of sixes.' : '';
+    await chronicle(db, uid, now, `At ${anchor.name}${anchor.town ? ', ' + anchor.town : ''}, ${recruiter.name} ${approachByVerb(approach)} ${enc.stranger.name}. ${tier.name} ${enc.stranger.role}, they came and stood with us.${crit}${odd}${admitted.member.slot === 'pending' ? ' Reserve places are full, so they wait as overflow. Nobody is turned away.' : ''}`, resolved.outcome === 'crit' ? 'crit' : 'discovery');
     return { ok: true, success: true, outcome: resolved.outcome, roll: resolved, odds, recruiter, encounter: next, member: admitted.member, tier, happening: hap, spent: spend };
   }
   if (resolved.nearMiss && !next.rerollUsed) {
@@ -299,8 +299,8 @@ async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recr
   next.status = 'lost';
   const flop = resolved.outcome === 'flop';
   const line = flop
-    ? `At ${anchor.name}, the bones showed two ones. ${enc.stranger.name} was already halfway to the next lamp. ${recruiter.name} was left holding the weather. Chaos in the hall, and a story nobody asked for.`
-    : `At ${anchor.name}, ${enc.stranger.name} heard ${recruiter.name} out and then remembered an appointment with the rain. The step will sulk for ${CONFIG.encounter.failCooldownHours} hours.`;
+    ? `At ${anchor.name}, the dice showed two ones. ${enc.stranger.name} was already halfway to the next lamp. ${recruiter.name} was left holding the weather. Chaos in the cult, and a story nobody asked for.`
+    : `At ${anchor.name}, ${enc.stranger.name} heard ${recruiter.name} out and then remembered an appointment with the rain. This spot will stay quiet for ${CONFIG.encounter.failCooldownHours} hours.`;
   const settled = await settleFailedPitch(db, uid, cult, anchor, withPitch(prev, uid, next), enc.cycle, now, line, { flop, last: attemptRow, status: 'lost' });
   return { ok: true, success: false, nearMiss: false, outcome: resolved.outcome, roll: resolved, odds, recruiter, encounter: next, spent: spend, cooldown: settled };
 }
@@ -319,8 +319,8 @@ export async function rollEncounter(db, uid, anchor, pos, now, opts = {}) {
     if (loaded.repeat) return loaded;
     const enc = loaded.encounter;
     if (enc.status === 'near') return err('near', 'They nearly came. Push your luck, or let them go.');
-    if (enc.status !== 'open') return err('spent', 'That conversation is already in the book. You do not get the bones twice.');
-    if ((enc.attempts || []).length) return err('spent', 'The bones have already spoken. Closing the door does not unsay it.');
+    if (enc.status !== 'open') return err('spent', 'That conversation is already finished. You do not get a second dice roll.');
+    if ((enc.attempts || []).length) return err('spent', 'The dice have already been rolled. Closing the screen does not undo the result.');
     return applyPitchRoll(db, uid, anchor, loaded.cult, loaded.prev, enc, { approach: opts.approach, recruiterId: opts.recruiterId, sweetener: opts.sweetener, reroll: false }, now);
   });
 }
@@ -351,8 +351,8 @@ export async function walkAwayEncounter(db, uid, anchor, pos, now) {
     const place = anchor.name || anchor.near;
     const rolled = (enc.attempts || []).length > 0;
     const line = rolled
-      ? `At ${anchor.name}, you let ${enc.stranger.name} keep their evening. They slipped off into the drizzle. The step will sulk for ${CONFIG.encounter.failCooldownHours} hours.`
-      : `At ${anchor.name}, you left ${enc.stranger.name} to the weather. Some conversations are better not started. The step will sulk for ${CONFIG.encounter.failCooldownHours} hours.`;
+      ? `At ${anchor.name}, you let ${enc.stranger.name} keep their evening. They slipped off into the drizzle. This spot will stay quiet for ${CONFIG.encounter.failCooldownHours} hours.`
+      : `At ${anchor.name}, you left ${enc.stranger.name} to the weather. Some conversations are better not started. This spot will stay quiet for ${CONFIG.encounter.failCooldownHours} hours.`;
     const next = { ...enc, status: 'lost' };
     const settled = await settleFailedPitch(db, uid, loaded.cult, anchor, withPitch(loaded.prev, uid, next), enc.cycle, now, line, { last: enc.last || null, status: 'lost' });
     return { ok: true, walked: true, stranger: enc.stranger, cooldown: settled };
@@ -363,7 +363,7 @@ export async function walkAwayEncounter(db, uid, anchor, pos, now) {
 export async function claimAnomaly(db, uid, anchor, pos, now, anchorIds = null) {
   const opened = await openEncounter(db, uid, anchor, pos, now, anchorIds);
   if (!opened.ok || opened.repeat) return opened;
-  return err('encounter', 'They are waiting on the pavement. Hear them out before anyone joins the followers.', { encounter: opened.encounter, stranger: opened.stranger });
+  return err('encounter', 'They are waiting at this spot. Hear them out before anyone joins the followers.', { encounter: opened.encounter, stranger: opened.stranger });
 }
 
 // ---------- daily simulation ----------
@@ -372,8 +372,8 @@ export async function dailyAction(db, uid, kind, opts, now) {
   return withLease(cref, uid, async () => {
     const cult = await getCult(db, uid);
     const day = E.worldDay(now);
-    if (!cult) return err('no_cult', 'No hall on the books.');
-    if (cult.lastActionDay === day) return err('used', 'The day\'s one real errand is spent. Another comes at midnight.');
+    if (!cult) return err('no_cult', 'Create your cult first.');
+    if (cult.lastActionDay === day) return err('used', 'Today\'s daily action is spent. Another is available at midnight.');
     let member = null;
     const livingNow = (await membersOf(db, uid)).filter(m => m.status !== 'deceased');
     if (opts?.memberId) { member = livingNow.find(m => m.id === opts.memberId) || null; if (!member) { const s = await db.doc(`members/${opts.memberId}`).get(); member = s.exists ? s.data() : null; } if (!member || member.owner !== uid) return err('invalid', 'They are not among your followers.'); }
@@ -414,7 +414,7 @@ export async function lifeTick(db, uid, now) {
     if (m.status === 'deceased') continue;
     if (E.lifeState(m, day).dead && !m.lock) {
       await db.doc(`members/${m.id}`).update({ status: 'deceased', diedDay: m.bornDay + m.lifespan });
-      out.died.push(m); await chronicle(db, uid, now, `${m.name} has been struck from the followers after ${m.lifespan} days. The coat peg stays up for a week.`, 'death');
+      out.died.push(m); await chronicle(db, uid, now, `${m.name} has been struck from the followers after ${m.lifespan} days. Their place in the cult stays empty for a week.`, 'death');
     }
   }
   if (cult.lastSeenDay != null && cult.lastSeenDay < day) {
@@ -442,24 +442,24 @@ async function unlock(db, ids, cid) {
 }
 
 export async function createChallenge(db, uid, toUid, { ranked = true, stake = 1, hand = [] }, now) {
-  if (uid === toUid) return err('invalid', 'You cannot call on your own hall.');
+  if (uid === toUid) return err('invalid', 'You cannot challenge your own cult.');
   const me = await getCult(db, uid), them = await getCult(db, toUid);
-  if (!me || !them) return err('invalid', 'That hall is not on the books.');
-  if (them.challengesOff) return err('off', `${them.name} is not taking callers.`);
-  if ((me.blocked || []).includes(toUid) || (them.blocked || []).includes(uid)) return err('blocked', 'These two halls have nothing to do with each other.');
+  if (!me || !them) return err('invalid', 'That cult does not exist.');
+  if (them.challengesOff) return err('off', `${them.name} is not accepting challenges.`);
+  if ((me.blocked || []).includes(toUid) || (them.blocked || []).includes(uid)) return err('blocked', 'These two cults have blocked each other.');
   const day = E.worldDay(now);
   if (ranked) {
-    if (!them.npc && now - them.foundedAt < 2 * E.DAY) return err('grace', `${them.name} has only just put the kettle on. Ranked stakes wait 48 hours.`);
+    if (!them.npc && now - them.foundedAt < 2 * E.DAY) return err('grace', `${them.name} was only just founded. Ranked contests wait 48 hours.`);
     const mine = (await db.collection('challenges').where('from', '==', uid).get()).docs.map(d => d.data());
     if (mine.filter(c => c.ranked && E.worldDay(c.createdAt) === day && !['declined', 'cancelled'].includes(c.status)).length >= CONFIG.rankedPerDay) return err('limit', `Only ${CONFIG.rankedPerDay} ranked contest a day, for now.`);
     const pair = [...mine, ...(await db.collection('challenges').where('from', '==', toUid).get()).docs.map(d => d.data())].filter(c => c.ranked && [c.from, c.to].includes(toUid) && [c.from, c.to].includes(uid) && c.status === 'resolved' && now - c.resolvedAt < CONFIG.pairCooldownHours * 3600e3);
-    if (pair.length) return err('cooldown', 'You contested this hall less than a day ago.');
+    if (pair.length) return err('cooldown', 'You challenged this cult less than a day ago.');
   }
   stake = ranked ? Math.max(1, Math.min(CONFIG.maxStake, stake | 0)) : 0;
   const cid = 'c' + now.toString(36) + E.hash(uid + toUid + now + Math.random()).toString(36).slice(0, 6);
   const lk = await lockHand(db, hand, uid, cid, day); if (!lk.ok) return lk;
   await db.doc(`challenges/${cid}`).set({ id: cid, from: uid, to: toUid, ranked, stake, status: 'pending', createdAt: now, expiresAt: now + CONFIG.challengeExpiryHours * 3600e3, handFrom: hand, snapFrom: lk.cards.map(snapCard), handTo: [], snapTo: [], rules: CONFIG.rulesVersion, resolver: E.DemoResolver.id, seen: { [uid]: true } });
-  await chronicle(db, uid, now, `${me.name} called on ${them.name}${ranked ? ` (ranked, up to ${stake} souls who might change halls)` : ' (practice, nothing taken)'}.`, 'challenge');
+  await chronicle(db, uid, now, `${me.name} challenged ${them.name}${ranked ? ` (ranked, up to ${stake} followers who might change cults)` : ' (practice, nothing taken)'}.`, 'challenge');
   if (them.npc || them.ai) await npcRespond(db, cid, now);
   return { ok: true, id: cid };
 }
@@ -557,7 +557,7 @@ export async function resolveChallenge(db, uid, cid, now) {
     }
     await ref.update({ status: 'resolved', resolvedAt: now });
     const wn = R.winner ? (R.winner === c.from ? A.name : B.name) : null;
-    const line = `${A.name} ${R.A.total} – ${R.B.total} ${B.name}: ${wn ? `${wn} had it (${R.tier}, margin ${Math.round(R.margin * 100)}%)` : 'neither hall would budge'}.${R.transfers.length ? ` ${R.transfers.length} ${R.transfers.length > 1 ? 'souls' : 'soul'} changed halls.` : ''}`;
+    const line = `${A.name} ${R.A.total} – ${R.B.total} ${B.name}: ${wn ? `${wn} had it (${R.tier}, margin ${Math.round(R.margin * 100)}%)` : 'draw'}.${R.transfers.length ? ` ${R.transfers.length} ${R.transfers.length > 1 ? 'followers' : 'follower'} changed cults.` : ''}`;
     if (!A.npc && !A.ai) await chronicle(db, c.from, now, line, 'battle');
     if (!B.npc && !B.ai) await chronicle(db, c.to, now, line, 'battle');
     return { ok: true, challenge: (await ref.get()).data() };
@@ -572,7 +572,7 @@ export async function createNpcCult(db, now, n = 0) {
   const uid = 'npc-' + (n % 4) + '-' + now.toString(36);
   const day = E.worldDay(now);
   const plate = E.portraitForSeed('npc-leader:' + uid, 'rare', [], E.genderOfName(leaders[n % 4]));
-  await db.doc(`cults/${uid}`).set({ uid, npc: true, name: names[n % 4] + ' (test rival)', leader: { name: leaders[n % 4], archetype: 'mystic', rarity: 'rare', gender: plate.gender || E.genderOfName(leaders[n % 4]), portrait: plate.id, portraitPath: plate.path, portraitProvider: plate.provider }, sigil: (n + 3) % 8, color: ['#8fb0a0', '#c96b5a', '#b3a2d8', '#d6c27a'][n % 4], bio: 'A hall that answers its own door. It accepts a contest without being asked twice. Marked (test rival) so nobody confuses it for a neighbour.', hq: hqs[n % 4], doctrines: ['unity'], attrs: { faith: 10, resources: 8, mystery: 10, recruitment: 7, chaos: 0, doubt: 0 }, xp: 40, reputation: 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0, rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: day, lastSeenDay: day, challengesOff: false, blocked: [], presets: {} });
+  await db.doc(`cults/${uid}`).set({ uid, npc: true, name: names[n % 4] + ' (test rival)', leader: { name: leaders[n % 4], archetype: 'mystic', rarity: 'rare', gender: plate.gender || E.genderOfName(leaders[n % 4]), portrait: plate.id, portraitPath: plate.path, portraitProvider: plate.provider }, sigil: (n + 3) % 8, color: ['#8fb0a0', '#c96b5a', '#b3a2d8', '#d6c27a'][n % 4], bio: 'A cult run by the game for testing. It accepts a contest without being asked twice. Marked (test rival) so nobody confuses it for a neighbour.', hq: hqs[n % 4], doctrines: ['unity'], attrs: { faith: 10, resources: 8, mystery: 10, recruitment: 7, chaos: 0, doubt: 0 }, xp: 40, reputation: 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0, rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: day, lastSeenDay: day, challengesOff: false, blocked: [], presets: {} });
   const used = [];
   for (let i = 0; i < 10; i++) {
     const rar = ['common', 'common', 'common', 'uncommon', 'uncommon', 'rare', 'common', 'uncommon', 'common', 'rare'][i];

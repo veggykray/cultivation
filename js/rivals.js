@@ -11,20 +11,20 @@ export { RIVAL_CULTS };
 export const TURF_INTENTS = {
   flip: {
     id: 'flip',
-    label: 'Take the pavement',
-    hint: 'Menace and Devotion. You want their coat off the step.',
+    label: 'Take this spot',
+    hint: 'Uses Menace and Devotion. Win to take this spot from the rival cult.',
     weights: { devotion: 0.25, charm: 0.1, menace: 0.5, occult: 0.15 },
   },
   nick: {
     id: 'nick',
-    label: 'Nick the tin',
-    hint: 'Charm, with a bit of Menace. The pavement can stay. The tin should not.',
+    label: 'Steal resources',
+    hint: 'Uses Charm, with some Menace. The rival keeps the spot, but you take Resources.',
     weights: { devotion: 0.15, charm: 0.45, menace: 0.25, occult: 0.15 },
   },
   poach: {
     id: 'poach',
-    label: 'Talk one over',
-    hint: 'Charm and Occult. Someone among their followers is already looking at the door.',
+    label: 'Recruit a follower',
+    hint: 'Uses Charm and Occult. Win to bring one of their followers over to your cult.',
     weights: { devotion: 0.2, charm: 0.45, menace: 0.1, occult: 0.25 },
   },
 };
@@ -137,7 +137,7 @@ function makeRivalCult(def, now) {
       challengesOff: false, blocked: [], presets: {},
       world: 'yorkshire-1970s', rulesVersion: CONFIG.rulesVersion,
       hostility: def.hostility, notoriety: def.notoriety,
-      recent: [{ t: now, text: `${def.leaderName} put ${def.name} on the books at ${def.town}, and did not ask.` }],
+      recent: [{ t: now, text: `${def.leaderName} founded ${def.name} at ${def.town}.` }],
       weights: def.weights,
       roll: 0, anchorsHeld: 0,
     },
@@ -236,7 +236,7 @@ function giftHome(world, anchors, playerUid, now) {
 export function groupScore(members, weights, seed) {
   const r = E.rng('turf-score:' + seed);
   const list = members || [];
-  if (!list.length) return { total: 6, rows: [{ id: 'empty', name: 'A damp coat on a chair', base: 6, wobble: 0, total: 6 }] };
+  if (!list.length) return { total: 6, rows: [{ id: 'empty', name: 'An empty defence', base: 6, wobble: 0, total: 6 }] };
   let total = 0;
   const rows = [];
   for (const m of list) {
@@ -374,12 +374,12 @@ function claimHappening(world, rival, anchor, hap, now, used) {
 
 function summarise(def, bag) {
   const bits = [];
-  if (bag.happenings) bits.push('were first to a street that had gone odd, and the sack was heavier after');
-  if (bag.expanded) bits.push(bag.expanded === 1 ? 'put a coat on a pavement that was minding its own business' : `put coats on ${bag.expanded} pavements that were minding their own business`);
+  if (bag.happenings) bits.push('reached an odd landmark first and gained Resources');
+  if (bag.expanded) bits.push(bag.expanded === 1 ? 'took an unclaimed spot' : `took ${bag.expanded} unclaimed spots`);
   if (bag.recruited) bits.push('came back with someone who had not planned to join anything');
-  if (bag.attacksWon) bits.push('took one of your pavements while the kettle was off');
-  else if (bag.attacks) bits.push('tried your step, and the step held');
-  if (bag.poaches) bits.push('talked a waverer out of your passage and into theirs');
+  if (bag.attacksWon) bits.push('took one of your spots while you were away');
+  else if (bag.attacks) bits.push('challenged one of your spots, and it held');
+  if (bag.poaches) bits.push('recruited one of your wavering followers');
   if (!bits.length && bag.notices) bits.push('nailed a notice up and went home for their tea');
   if (!bits.length) return null;
   return `${def.leaderName} (${def.name}) ${bits.join(', and ')}.`;
@@ -410,7 +410,7 @@ function rivalAct(world, def, ctx) {
     cult.anchorsHeld = (cult.anchorsHeld || 0) + 1;
     cult.notoriety = Math.min(100, (cult.notoriety || 0) + 1);
     bag.expanded++;
-    pushRecent(cult, ctx.now, `Took the pavement at ${anchor.near || anchor.name}. Nobody had a coat on it.`);
+    pushRecent(cult, ctx.now, `Took the unclaimed spot at ${anchor.near || anchor.name}.`);
   };
 
   if (hap && wantHap && !hap.player && canExpand) {
@@ -492,15 +492,15 @@ function attackPlayer(world, def, cult, bag, ctx, anchor) {
     cult.hostility = E.clamp((cult.hostility || 0) + 6, 0, 100);
     cult.notoriety = Math.min(100, (cult.notoriety || 0) + 2);
     const place = anchor.near || anchor.name;
-    pushRecent(cult, ctx.now, `Took your pavement at ${place}. The step did not argue hard enough.`);
-    pushNotice(world, ctx.now, `${def.name} have a coat on ${place} now. Yours is in a bag.`, def.name);
+    pushRecent(cult, ctx.now, `Took your spot at ${place}.`);
+    pushNotice(world, ctx.now, `${def.name} now hold ${place}.`, def.name);
     if (player && (player.attrs?.resources || 0) > 0) {
       player.attrs = { ...player.attrs, resources: player.attrs.resources - 1 };
       cult.attrs = { ...cult.attrs, resources: E.clamp((cult.attrs.resources || 0) + 1, 0, 100) };
     }
   } else {
     cult.hostility = E.clamp((cult.hostility || 0) + 2, 0, 100);
-    pushRecent(cult, ctx.now, `Had a go at ${anchor.near || anchor.name}. Your lot were still on the step.`);
+    pushRecent(cult, ctx.now, `Challenged ${anchor.near || anchor.name}. Your followers held the spot.`);
     pushNotice(world, ctx.now, `${def.name} tried ${anchor.near || anchor.name} and went home with nothing but opinions.`, def.name);
   }
 }
@@ -510,7 +510,7 @@ function tryPoach(world, def, cult, bag, ctx, pool, r) {
   const target = pool.slice().sort((a, b) => (E.memberStats(a).devotion - E.memberStats(b).devotion) || (a.id < b.id ? -1 : 1))[0];
   const playerLiving = livingOf(world.members, ctx.playerUid);
   if (playerLiving.length - 1 < CONFIG.rosterFloor) {
-    pushRecent(cult, ctx.now, `Looked at your waverers and left them. The hall is already thin.`);
+    pushRecent(cult, ctx.now, `Looked at your wavering followers and left them. Your cult is already small.`);
     return true;
   }
   const talkers = topMembers(livingOf(world.members, def.id), { devotion: 0.1, charm: 0.6, menace: 0.1, occult: 0.2 }, 2, `poach:${def.id}:${ctx.step}`);
@@ -575,7 +575,7 @@ export function planRivalSync(world, opts) {
   }
   next.lastTick = tickNow;
   const lines = [];
-  if (truncated && steps) lines.push({ kind: 'preface', text: 'You were gone longer than the minute-book will itemise. This is the part that still matters.' });
+  if (truncated && steps) lines.push({ kind: 'preface', text: 'You were away longer than the chronicle can list in full. This is the part that still matters.' });
   for (const id of order) {
     const text = summarise(defOf(id), bags[id]);
     if (text) lines.push({ kind: 'rival', rivalId: id, text });
@@ -596,19 +596,19 @@ function eligibleAttacker(m, uid, day) {
 export function applyContest(world, opts) {
   const next = clone(world);
   const intent = TURF_INTENTS[opts.intent];
-  if (!intent) return { ok: false, code: 'intent', msg: 'Pick what you are there for: the pavement, the tin, or a person.', world: next };
+  if (!intent) return { ok: false, code: 'intent', msg: 'Choose what you want: the spot, their Resources, or one of their followers.', world: next };
   const anchor = opts.anchor;
-  if (!anchor?.id) return { ok: false, code: 'anchor', msg: 'That pavement is not on the map.', world: next };
+  if (!anchor?.id) return { ok: false, code: 'anchor', msg: 'That spot is not on the map.', world: next };
   const turf = next.turf.find(t => t.anchorId === anchor.id);
-  if (!turf?.holder) return { ok: false, code: 'neutral', msg: 'Nobody has a coat on this one. Go and look, if it is stirring.', world: next };
-  if (turf.holder === opts.playerUid) return { ok: false, code: 'yours', msg: 'This one is already yours. You can garrison it.', world: next };
+  if (!turf?.holder) return { ok: false, code: 'neutral', msg: 'Nobody holds this spot. Visit it if it is ready.', world: next };
+  if (turf.holder === opts.playerUid) return { ok: false, code: 'yours', msg: 'This spot is already yours. You can fortify it.', world: next };
   const rival = next.cults[turf.holder];
-  if (!rival?.ai) return { ok: false, code: 'not_ai', msg: 'That hall still answers its own door. Call on them from the mat.', world: next };
+  if (!rival?.ai) return { ok: false, code: 'not_ai', msg: 'That cult is run by another player. Challenge them from the Challenges tab.', world: next };
   const day = E.worldDay(opts.now);
   const ids = [...new Set(opts.handIds || [])];
   if (ids.length < 1 || ids.length > CONFIG.rivals.party) return { ok: false, code: 'hand', msg: `Send between 1 and ${CONFIG.rivals.party}.`, world: next };
   const attackers = ids.map(id => next.members.find(m => m.id === id));
-  if (attackers.some(m => !m || !eligibleAttacker(m, opts.playerUid, day))) return { ok: false, code: 'hand', msg: 'One of that hand cannot stand: struck off, already promised, or still in the passage.', world: next };
+  if (attackers.some(m => !m || !eligibleAttacker(m, opts.playerUid, day))) return { ok: false, code: 'hand', msg: 'One of those followers cannot go: deceased, already locked for a contest, or still in overflow.', world: next };
   const def = defOf(rival.uid) || { weights: rival.weights, notices: [], leaderName: rival.leader?.name, name: rival.name };
   const weights = def.weights || rival.weights;
   let defenders = (turf.defenderIds || []).map(id => next.members.find(m => m.id === id && m.owner === rival.uid && m.status !== 'deceased')).filter(Boolean);
@@ -620,7 +620,7 @@ export function applyContest(world, opts) {
   const margin = Math.abs(atk.total - defTotal) / Math.max(atk.total, defTotal, 1);
   const tier = E.marginTier(win ? margin : 0, !win);
   const player = next.cults[opts.playerUid];
-  const place = anchor.near || anchor.name || 'that pavement';
+  const place = anchor.near || anchor.name || 'that spot';
   let flipped = false, nicked = 0, poached = null;
   if (win && opts.intent === 'flip') {
     plantTurf(next, anchor, opts.playerUid, ids.slice(0, 2), opts.now);
@@ -666,27 +666,27 @@ function contestText({ win, intent, tier, place, rival, nicked, flipped, poached
     return `${who} kept ${place}. ${tier === 'draw' ? 'Nobody would budge, which they will call a win.' : 'Your lot came back lighter, and shorter of small talk.'}`;
   }
   if (intent === 'flip' && flipped) {
-    return `${place} is yours. ${who} has gone to be furious somewhere with a kettle.${nicked ? ` You also came away with ${nicked} from their tin.` : ''}`;
+    return `${place} is yours. ${who} has gone to be furious somewhere with a kettle.${nicked ? ` You also took ${nicked} Resources from them.` : ''}`;
   }
   if (intent === 'nick') {
-    return nicked ? `${who} still has the pavement at ${place}. The tin is lighter by ${nicked}, which was the errand.` : `${who} still has ${place}, and the tin was already a rumour.`;
+    return nicked ? `${who} still holds ${place}. You took ${nicked} Resources.` : `${who} still holds ${place}, and they had no Resources left to take.`;
   }
   if (poached) return `${poached.name} came back with you from ${place}. ${who} will pretend it was the weather.`;
-  return `${who} would not let anyone leave ${place}.${nicked ? ` You took ${nicked} from the tin for the walk home.` : ' You have their attention, which is not a comfort.'}`;
+  return `${who} would not let anyone leave ${place}.${nicked ? ` You took ${nicked} Resources.` : ' You have their attention, which is not a comfort.'}`;
 }
 
 export function applyFortify(world, opts) {
   const next = clone(world);
   const player = next.cults[opts.playerUid];
-  if (!player) return { ok: false, code: 'no_cult', msg: 'Put a hall on the books first.', world: next };
+  if (!player) return { ok: false, code: 'no_cult', msg: 'Create your cult first.', world: next };
   const turf = next.turf.find(t => t.anchorId === opts.anchor?.id);
-  if (!turf || turf.holder !== opts.playerUid) return { ok: false, code: 'not_yours', msg: 'You have not got a coat on that pavement.', world: next };
-  if ((player.attrs?.resources || 0) < 1) return { ok: false, code: 'tin', msg: 'The tin will not cover a garrison. Even a Thermos.', world: next };
+  if (!turf || turf.holder !== opts.playerUid) return { ok: false, code: 'not_yours', msg: 'You do not hold that spot.', world: next };
+  if ((player.attrs?.resources || 0) < 1) return { ok: false, code: 'tin', msg: 'You need 1 Resource to fortify a spot.', world: next };
   player.attrs = { ...player.attrs, resources: player.attrs.resources - 1 };
   player.fortifiedAnchor = turf.anchorId;
   player.fortifyUntil = opts.now + CONFIG.rivals.tickMs;
-  const place = opts.anchor.near || opts.anchor.name || 'the step';
-  return { ok: true, world: next, text: `Two of yours are on the step at ${place}. They will be difficult about it until the next stir.` };
+  const place = opts.anchor.near || opts.anchor.name || 'the spot';
+  return { ok: true, world: next, text: `Two of your followers are fortifying ${place}. It will be harder to take until the next rival turn.` };
 }
 
 export function leanStat(members) {
