@@ -66,7 +66,7 @@ export function renderAdmin() {
   <table><thead><tr><th>NHLE</th><th>Name</th><th>Grade</th><th>District</th><th>Neutral anchor</th><th></th></tr></thead><tbody>${S.geo.heritage.map(h => `<tr><td><a href="${h.url}">${h.nhle}</a></td><td>${esc(h.name)}</td><td>${h.grade}</td><td>${h.district}</td><td>${esc(h.nearestRoad)} (${h.nearestRoadDist} m)</td><td>${S.review.extra?.['h-' + h.nhle] ? '<span class="pill">added</span>' : `<button data-hanchor="${h.id}">Add anchor</button>`}</td></tr>`).join('')}</tbody></table>
   <h3 style="margin-top:12px">Import a full dataset</h3>
   <ol class="small"><li>Open <a href="https://overpass-turbo.eu/">overpass-turbo.eu</a>, paste the query below, and press Run. <button id="cpQ">Copy query</button></li><li>Choose Export, then GeoJSON, then download.</li><li>Choose the file here. NHLE GeoJSON from <a href="https://historicengland.org.uk/listing/the-list/data-downloads/">Historic England's downloads</a> works too.</li></ol>
-  <pre class="tiny" style="background:#0c0a08;padding:10px;border-radius:8px;white-space:pre-wrap">${esc(OVERPASS)}</pre>
+  <pre class="tiny" style="background:#f6f1e3;color:#17140f;padding:10px;border:2px solid #17140f;white-space:pre-wrap">${esc(OVERPASS)}</pre>
   <input type="file" id="impFile" accept=".geojson,.json,application/geo+json,application/json">
   <p class="tiny mute">The import clips every record to the pilot polygon. It drops duplicates (same source ID; the same place within 30 m; one Masonic hall however many lodges meet there) and saves the results to the shared catalogue. OpenStreetMap data is © OpenStreetMap contributors under ODbL. Don't import West Yorkshire HER data without written permission from WYAAS.</p>
   <div id="impReport"></div>
