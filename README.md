@@ -1,54 +1,57 @@
 # Cultivation
 
-A darkly funny folk-horror game set in grimy 1970s Calderdale and Huddersfield. You keep a shifty little hall, walk real pavements, collect 1970s Polaroid oddballs, take one daily job, and row with other halls over who gets to keep them.
+A deadpan 1970s West Yorkshire folk-horror game, played on the pavements of Calderdale and Huddersfield. You keep a hall, notice when a street has gone odd, take in shifty locals on 1970s Polaroid plates, run one errand a day, and contest other halls for the ones worth keeping.
 
-**Status:** a vertical slice (rules `rules-0.2-PROVISIONAL`). The battle resolver is still a parish draft: stats, knacks, a bit of weather, and role pairings.
+**Status:** a vertical slice (rules `rules-0.2-polaroids`). The contest scorer is a stand-in until the proper card rules are copied up.
 
 ## Layout
 | Path | What it is |
 |---|---|
 | `index.html` | App shell and styles |
-| `js/config.js` | **All balance numbers** (tiers, stat budgets and caps, cooldown, dice, hand size, lifespans) |
-| `js/engine.js` | Pure, deterministic rules: RNG, rarity, dice, member generation, daily jobs, `DemoResolver` (swap for final card rules), transfers, WGS84→BNG |
-| `js/portraits.js` | Polaroid provider. Local manifest by default; a documented remote hook for an on-demand library |
-| `js/game.js` | Rules that touch shared state: claims, daily jobs, ageing, challenges, transfers and the ledger |
-| `js/memdb.js` | In-memory store with the same API, used by tests and the offline copy |
+| `js/config.js` | **All balance numbers** (tiers, stat budgets and caps, cooldown, dice, hand size, happenings) |
+| `js/engine.js` | Pure, deterministic rules: RNG, rarity, dice, member generation, perks, daily errands, happenings, `DemoResolver`, transfers, WGS84→BNG |
+| `js/flavour.js` | Names, quirks, pasts, quotes, perks, liabilities, and the odd things that happen to streets |
+| `js/portraits.js` | Pluggable portrait provider. Local manifest by default; remote library + on-demand generation is a config hook |
+| `js/game.js` | Rules that touch shared state: claims, daily errands, ageing, contests, transfers |
+| `js/memdb.js` | In-memory store with the same API, used by tests and the offline demo |
 | `js/map.js` | Canvas map drawn from open data (no tile server) |
-| `js/art.js` | Sigils, tier marks, and a drawn plate used when a photograph will not load |
-| `js/admin.js` | Owner tools: site review, coverage audit, landmark import, test halls |
+| `js/art.js` | Sigils and tier marks |
+| `js/admin.js` | Keeper's book: site review, coverage, landmark import, test rivals |
 | `data/portraits.json` | 240-plate manifest (`id`, `tier`, `path`, `vibe`, `setting`, `props`) |
-| `assets/portraits/<tier>/` | The plates: 60 common, 50 uncommon, 45 rare, 35 epic, 30 legendary, 20 mythic |
+| `assets/portraits/` | The plates, `assets/portraits/<tier>/<tier>-NNN.webp` |
 | `data/geo.json` | Built region data (boundaries, settlements, road points, anchors, NHLE records) |
 | `tools/build.py`, `tools/region_config.json` | Reproducible geodata build |
 | `tests/run.mjs` | Automated tests (`node tests/run.mjs`) |
 
 ## Portraits
-Cards, the reveal, the hall and the battle row all ask `js/portraits.js` for a record and render `<img loading="lazy">`. New faces are taken from the matching rarity pool, skipping plates already on that hall while any remain.
+The hall draws plates from `data/portraits.json` (60 common, 50 uncommon, 45 rare, 35 epic, 30 legendary, 20 mythic). A cult does not reuse a plate of that tier while a spare one exists. Old saves that still carry a numeric `portrait` seed are mapped onto a plate of the right tier, so nothing arrives faceless.
 
-To grow past the shipped 240, point the same picker at a bigger manifest or a remote library. Nothing in the UI has to change:
+To grow past the drawer, set `CONFIG.portraitProvider` using `PORTRAIT_PROVIDER_HOOK` in `js/portraits.js`:
 
 ```js
-import { configurePortraits } from './js/portraits.js';
-configurePortraits({
-  provider: 'remote',
+portraitProvider: {
+  id: 'remote',
   remote: {
-    libraryUrl: 'https://example.test/api/portraits',   // GET ?tier=&exclude=
-    generateUrl: 'https://example.test/api/portraits/generate', // POST { tier, seed, exclude }
-    headers: { authorization: 'Bearer …' },
+    libraryUrl: 'https://your.host/v1/portraits',   // GET ?tier=&exclude= → { portraits: [{ id, tier, url }] }
+    generateUrl: 'https://your.host/v1/portraits/generate', // POST { tier, seed, exclude } → { id, tier, url }
+    headers: {}, // supply at runtime; do not commit secrets
   },
-});
+}
 ```
 
-A remote miss falls back to the local manifest, then to a path-less plate so a missing file or an offline test does not throw.
+A failed call falls back to the local plates. The cards, the reveal, and the contest strip only ever ask for an image path.
 
 ## Stats
-Four stats: **Devotion**, **Charm**, **Menace**, **Occult**. Old saves that still say loyalty / charisma / strength / cunning are read as those four. Each rarity rolls a total inside a band and respects a per-stat cap (legendary and mythic go past 10). Common faces have one small knack and about a 40% chance of a liability. Higher rarities get stronger knacks; legendary and mythic get two.
+Devotion, Charm, Menace, Occult. Each tier rolls a total inside a budget and respects a per-stat cap: Common 10–14 (max 5), Uncommon 14–18 (max 6), Rare 18–22 (max 8), Epic 23–27 (max 10), Legendary 28–33 (max 12), Mythic 34–40 (max 15). Rare and above lean hard into one or two stats. Records saved with `loyalty` / `charisma` / `strength` / `cunning` still read.
+
+## Happenings
+Every six hours a few map anchors misbehave. The pick is a pure function of the anchor ids and the clock. Going to look while a happening is up can raise the rarity floor (Rare, Epic, Legendary, or rarely Mythic) or leave a strange bonus in the tin.
 
 ## Running
-- **Hosted:** the live build can use a shared `db` and `user` when those are provided.
-- **Locally:** `python3 -m http.server` in this folder, then open `http://localhost:8000`. Without a shared store the app keeps its own kettle on this device.
+- **Hosted:** the live build is a claude.ai artifact using its shared `db` and `user` capabilities.
+- **Locally:** `python3 -m http.server` in this folder, then open `http://localhost:8000`. Without claude.ai the app falls back to a labelled single-device demo.
 - **Tests:** `node tests/run.mjs` (Node 22+).
-- **Rebuild map data:** `pip install pyproj shapely`, then `python3 tools/build.py`. It expects ONS `lad.json` (github.com/martinjc/UK-GeoJSON) and the npm package `uk-address-lookup@0.1.0`; fix the paths at the top of the script.
+- **Rebuild data:** `pip install pyproj shapely`, then `python3 tools/build.py`. It expects ONS `lad.json` (github.com/martinjc/UK-GeoJSON) and the npm package `uk-address-lookup@0.1.0`; fix the paths at the top of the script.
 
 ## Data and licences
 - ONS Local Authority Districts (Dec 2013, generalised), OGL v3. Contains National Statistics data © Crown copyright and database right 2013.
@@ -56,8 +59,15 @@ Four stats: **Devotion**, **Charm**, **Menace**, **Occult**. Old saves that stil
 - Historic England NHLE entries 1273056, 1133928, 1277385, 1420396, OGL. © Historic England 2026.
 - Imported OpenStreetMap data (via the admin importer) is © OpenStreetMap contributors, ODbL.
 - Do not import West Yorkshire HER data without written WYAAS permission.
+- Plates in `assets/portraits/` are original generated images made for this game, in a 1970s Polaroid style, and are keyed by `data/portraits.json`.
+
+## On a phone
+Open the page over https (or add it to the home screen). The crosshair on the map chooses **Tap to stroll** or the phone's GPS. Stroll plays from the sofa, or from outside Calderdale: tap a pavement and the hall walks it. GPS asks once, shows whether it was allowed, and only counts when you are actually stood there. Asset URLs are relative, so the same build works at `/` and at `https://veggykray.github.io/cultivation/`.
+
+## Other halls
+Four rival cults share the valley. They hold pavements, recruit, race you to anything odd, and now and then try a border or a waverer. Time away is caught up in a short digest and then capped: they cannot empty the roll while the phone is in a pocket. Contest a coloured ring to take the pavement, nick the tin, or talk one of them over. Devotion, Charm, Menace and Occult all count, and so do perks and liabilities.
 
 ## Known limits
-- Inside a frame that blocks GPS, claims use a labelled development pin until the app is hosted on its own.
-- There is no separate game server: rules run on the device against the shared store, so it suits people you trust.
-- Coverage: 92 settlements and 624 candidate road-point anchors. 18 audit names are unplaced (see Admin). Churches and Masonic venues are not imported yet; use the admin importer.
+- A page that is not https cannot read the phone's GPS. Tap to stroll still plays the whole valley.
+- There is no separate game server: rules run on each player's device against the shared store, so it suits people you trust.
+- Coverage: 92 settlements and 624 candidate road-point anchors. 18 audit names are unplaced (see the keeper's book). Churches and Masonic venues are not imported yet; use the importer there.

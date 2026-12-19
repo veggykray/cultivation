@@ -41,11 +41,11 @@ export function renderAdmin() {
   const uncovered = cov.filter(c => !c.ap).length;
   const sel = S.adminState.sett; const list = sel ? anchors.filter(a => a.settlement === sel) : [];
   $('adminBody').innerHTML = `<h1>Admin</h1>
-  <p class="small mute">Only the game's owner sees this. Changes apply for every player at once.</p>
+  <p class="small mute">Only the keeper of the map sees this. What you tick here, every hall sees.</p>
   <div class="row" style="gap:8px">${[['Settlements', S.geo.settlements.length], ['Candidate sites', anchors.length], ['Approved', ap], ['Disabled', dis], ['Settlements with no approved site', uncovered], ['Unplaced audit names', S.geo.auditGaps.length], ...cats.map(([k, v]) => ['Imported ' + k, v])].map(([k, v]) => `<div class="box" style="flex:1 1 140px"><div class="tiny mute">${k}</div><div style="font-size:28px;font-family:'IM Fell English',serif">${v}</div></div>`).join('')}</div>
 
   <h2 style="margin-top:20px">1 · Review safe anomaly sites</h2>
-  <p class="small">Candidates are OS Open Names road points: one per ~${S.geo.config.anchor_grid_m} m grid cell, plus one for every settlement. A road point sits on a public highway, so players stand on the pavement within ${CONFIG.claimRadiusM} m. Nothing is live until you approve it. Disable anything near a school, a private drive or a dangerous road.</p>
+  <p class="small">Candidates are OS Open Names road points: one per ~${S.geo.config.anchor_grid_m} m grid cell, plus one for every settlement. A road point sits on a public highway, so players stand on the pavement within ${CONFIG.claimRadiusM} m. They are live unless you disable them. Disable anything near a school, a private drive or a dangerous road. Approving one only clears the orange dot on your own map.</p>
   <label class="row"><input type="checkbox" id="showCand" style="width:auto;min-height:0" ${S.showCandidates ? 'checked' : ''}> Show unreviewed candidates on my map (orange dot)</label>
   <div class="row" style="margin-top:8px"><select id="admSett" style="max-width:340px"><option value="">Choose a settlement to review…</option>${S.geo.settlements.slice().sort((a, b) => a.name.localeCompare(b.name)).map(s => `<option value="${s.id}" ${sel === s.id ? 'selected' : ''}>${esc(s.name)} (${s.district})</option>`).join('')}</select>
   ${sel ? '<button id="apSett">Approve all in this settlement</button>' : ''}<button id="apAll">Approve every unreviewed candidate…</button></div>
@@ -61,7 +61,7 @@ export function renderAdmin() {
   <p class="tiny mute">In the open data reachable from this build, these are filed under a bigger post town (for example Mixenden under Halifax), and no tight cluster of roads carries their name. They need the full OS Open Names populated-place layer, or a manual anchor. Nearby anchors in the parent town still cover them for play.</p>
 
   <h2 style="margin-top:20px">3 · Landmark catalogue (churches, Masonic venues, listed buildings)</h2>
-  <p class="small">The catalogue lists real historic places so you can see what is nearby. A place in it is not itself a spot on the map. A spot goes live only as a pavement point you approve.</p>
+  <p class="small">The catalogue is a list of old buildings, kept for the keeper's eyes. Nothing in it is a place to stand until you clear a pavement point beside it. The hall does not send anyone indoors.</p>
   <h3>Verified smoke-test records (Historic England NHLE)</h3>
   <table><thead><tr><th>NHLE</th><th>Name</th><th>Grade</th><th>District</th><th>Neutral anchor</th><th></th></tr></thead><tbody>${S.geo.heritage.map(h => `<tr><td><a href="${h.url}">${h.nhle}</a></td><td>${esc(h.name)}</td><td>${h.grade}</td><td>${h.district}</td><td>${esc(h.nearestRoad)} (${h.nearestRoadDist} m)</td><td>${S.review.extra?.['h-' + h.nhle] ? '<span class="pill">added</span>' : `<button data-hanchor="${h.id}">Add anchor</button>`}</td></tr>`).join('')}</tbody></table>
   <h3 style="margin-top:12px">Import a full dataset</h3>
@@ -73,12 +73,12 @@ export function renderAdmin() {
   ${S.heritage.length ? `<details><summary>${S.heritage.length} catalogued sites</summary><div class="scroll"><table><tbody>${S.heritage.slice(0, 600).map(h => `<tr><td>${esc(h.category)}</td><td>${esc(h.name)}</td><td>${esc(h.sources.map(s => s.type + ':' + s.id).join(' '))}</td><td>${esc(S.geo.settlements.find(s => s.id === h.settlement)?.name || '')}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
 
   <h2 style="margin-top:20px">4 · Test rivals</h2>
-  <p class="small">For playing alone: a hall that answers by itself. Everyone can see it is marked <i>(test rival)</i>.</p>
+  <p class="small">For testing on your own: a hall that answers its own door. It is marked <i>(test rival)</i> so nobody takes it for a neighbour.</p>
   <button id="npc">Summon a test rival</button> <span class="tiny mute">${Object.values(S.cults).filter(c => c.npc).length} active</span>
 
   <h2 style="margin-top:20px">5 · Reports</h2><div id="reports" class="small mute">Loading…</div>
 
-  <h2 style="margin-top:20px">6 · Balance config</h2><p class="small">All rules read from one versioned file (<code>js/config.js</code>). Ask Claude to change a value. The provisional battle resolver is a separate module you can swap out.</p>
+  <h2 style="margin-top:20px">6 · The numbers</h2><p class="small">Every figure the rite uses sits in <code>js/config.js</code>. Change a number there and both the hall and this book follow. The contest scorer is the temporary one; it can be swapped when the proper cards are copied up.</p>
   <button id="cpCfg">Copy current config</button>`;
   S.db.collection('reports').get().then(q => { const el = $('reports'); if (el) el.innerHTML = q.docs.map(d => d.data()).map(r => `<div>${new Date(r.at).toLocaleString('en-GB')} · about ${esc(S.cults[r.about]?.name || r.about)}: ${esc(r.text)}</div>`).join('') || 'No reports.'; });
 }
@@ -109,7 +109,7 @@ export async function adminClick(e) {
   }
   else if (b.id === 'cpQ') copyText(OVERPASS);
   else if (b.id === 'covCsv') copyText(['settlement,district,confidence,roads,candidates,approved,nearest_live_km,churches,masonic,heritage', ...coverage().map(c => [c.s.name, c.s.district, c.s.confidence, c.s.streets, c.cand, c.ap, isFinite(c.near) ? (c.near / 1000).toFixed(2) : '', c.churches, c.masonic, c.heritage].join(','))].join('\n'));
-  else if (b.id === 'npc') { b.disabled = true; await G.createNpcCult(S.db, now(), Object.values(S.cults).filter(c => c.npc).length); toast('A test hall has put the kettle on.'); }
+  else if (b.id === 'npc') { b.disabled = true; await G.createNpcCult(S.db, now(), Object.values(S.cults).filter(c => c.npc).length); toast('A test rival has founded its hall.'); }
   else if (b.id === 'cpCfg') copyText(JSON.stringify(CONFIG, (k, v) => typeof v === 'function' ? String(v) : v, 1));
 }
 export async function adminChange(e) {

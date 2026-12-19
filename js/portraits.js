@@ -1,212 +1,194 @@
-// Pluggable Polaroid portraits.
+// Pluggable portrait provider.
 //
-// Default provider: the local manifest at data/portraits.json (240 plates shipped
-// with the game). The UI only ever asks this module for a portrait record
-// { id, tier, path, vibe, setting, props }. Swap the provider and the cards,
-// modals, roster and battle views do not change.
+// Default: the local manifest at data/portraits.json (240 Polaroid plates today).
+// Later: set CONFIG.portraitProvider to PORTRAIT_PROVIDER_HOOK.remote and fill in
+// a library URL plus an on-demand generate URL. The UI only ever asks for
+// { id, path } and never learns which provider answered.
 //
-// Remote hook (on-demand generation + a growing cloud library):
-//
-//   import { configurePortraits, acquirePortrait } from './portraits.js';
-//   configurePortraits({
-//     provider: 'remote',
-//     remote: {
-//       // GET ?tier=mythic&exclude=mythic-001,mythic-002
-//       // -> Portrait[]  or  { portraits: Portrait[] }
-//       libraryUrl: 'https://example.test/api/portraits',
-//       // POST { tier, seed, exclude } -> Portrait
-//       // Portrait.path may be a CDN url. Called when the library has nothing free.
-//       generateUrl: 'https://example.test/api/portraits/generate',
-//       headers: { authorization: 'Bearer …' }, // from your own secret store
-//     },
-//   });
-//   const plate = await acquirePortrait({ tier, seed, takenIds });
-//
-// If the remote library and the generator both fail, acquirePortrait falls
-// back to the local manifest, then to a path-less fallback record so Node
-// tests and a missing image never throw. Point manifestUrl at a larger JSON
-// file (thousands of plates) and the same picker works without a UI rewrite.
-//
-// A Portrait is { id, tier, path, vibe, setting, props }. `path` is either a
-// site-relative file ("assets/portraits/rare/rare-016.webp") or an absolute URL.
+// Remote contract (no secrets in the repo — pass headers at runtime):
+//   GET  libraryUrl?tier=rare&exclude=rare-001,rare-002
+//        -> { portraits: [{ id, tier, url }] }     // a growing cloud library
+//   POST generateUrl  { tier, seed, exclude }
+//        -> { id, tier, url }                      // one new plate, then keep it
+// If the network fails or nothing comes back, assignment falls through to the
+// local manifest so the hall still has a face.
 
-export const portraitConfig = {
-  provider: 'local',
-  manifestUrl: 'data/portraits.json',
-  remote: null,
-};
+let MANIFEST = null;
 
-let cache = null;
-
-function isNode() {
-  return typeof process !== 'undefined' && !!process.versions?.node && typeof process.getBuiltinModule === 'function';
+function index(list) {
+  MANIFEST = Array.isArray(list) ? list : [];
 }
 
-function mix(seed) {
-  let h = 2166136261;
-  const s = String(seed);
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
-
-function unitRand(seed) {
-  let a = mix(seed) || 1;
-  return () => {
-    a |= 0;
-    a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function readManifestSync() {
-  if (!isNode()) return [];
+function tryLoadSync() {
+  if (MANIFEST) return;
   try {
+    if (typeof process === 'undefined' || !process.versions?.node || !process.getBuiltinModule) return;
     const fs = process.getBuiltinModule('fs');
-    const path = process.getBuiltinModule('path');
-    const { fileURLToPath } = process.getBuiltinModule('url');
-    const file = path.join(path.dirname(fileURLToPath(import.meta.url)), '../data/portraits.json');
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return [];
-  }
-}
-
-export function setManifest(list) {
-  cache = Array.isArray(list) ? list.slice() : [];
-  return cache;
+    const url = process.getBuiltinModule('url');
+    const file = url.fileURLToPath(new URL('../data/portraits.json', import.meta.url));
+    index(JSON.parse(fs.readFileSync(file, 'utf8')));
+  } catch { /* browser, or the drawer is shut — callers use the plate-lost fallback */ }
 }
 
 export function getManifest() {
-  if (cache) return cache;
-  if (isNode()) {
-    cache = readManifestSync();
-    return cache;
-  }
-  return [];
+  if (!MANIFEST) tryLoadSync();
+  return MANIFEST;
 }
 
-export async function loadPortraits(url = portraitConfig.manifestUrl) {
-  if (cache && cache.length) return cache;
-  if (isNode()) {
-    cache = readManifestSync();
-    return cache;
-  }
-  try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('manifest ' + res.status);
-    const data = await res.json();
-    cache = Array.isArray(data) ? data : (data.portraits || []);
-  } catch {
-    cache = cache || [];
-  }
-  return cache;
+export function setManifest(list) { index(list || []); return MANIFEST; }
+
+export async function loadManifest() {
+  if (MANIFEST) return MANIFEST;
+  tryLoadSync();
+  if (MANIFEST) return MANIFEST;
+  const res = await fetch(new URL('../data/portraits.json', import.meta.url));
+  if (!res.ok) throw new Error('Portrait manifest answered ' + res.status);
+  index(await res.json());
+  return MANIFEST;
 }
 
-export function configurePortraits(cfg = {}) {
-  if (cfg.provider) portraitConfig.provider = cfg.provider;
-  if (cfg.manifestUrl) portraitConfig.manifestUrl = cfg.manifestUrl;
-  if ('remote' in cfg) portraitConfig.remote = cfg.remote;
-  if (cfg.manifest) setManifest(cfg.manifest);
-  return portraitConfig;
+function hashStr(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  return h >>> 0;
 }
 
-function normalise(p, tier, source) {
-  if (!p || typeof p !== 'object') return null;
-  const path = p.path || p.url || '';
+export function poolFor(tier) {
+  const man = getManifest() || [];
+  return man.filter(p => p.tier === tier);
+}
+
+// rand01 is a function returning [0, 1). One call, so the caller stays deterministic.
+// usedIds are skipped while any plate of this tier is still spare.
+export function pickLocal(tier, rand01, usedIds = []) {
+  const pool = poolFor(tier);
+  const u = typeof rand01 === 'function' ? rand01() : Number(rand01) || 0;
+  if (!pool.length) return { id: null, tier, path: null, provider: 'fallback', n: u };
+  const used = new Set(usedIds || []);
+  const free = pool.filter(p => !used.has(p.id));
+  const choices = free.length ? free : pool;
+  const rec = choices[Math.floor(u * choices.length) % choices.length];
+  return { id: rec.id, tier: rec.tier, path: rec.path, provider: 'local-manifest', vibe: rec.vibe, setting: rec.setting, props: rec.props };
+}
+
+export function resolvePortrait(member) {
+  const tier = member?.rarity || 'common';
+  const provider = member?.portraitProvider;
+  if (provider && provider !== 'local-manifest' && member?.portraitPath) {
+    const id = typeof member.portrait === 'string' ? member.portrait : member.portrait?.id || 'remote';
+    return { id, tier, path: member.portraitPath, provider };
+  }
+  const man = getManifest() || [];
+  const id = typeof member?.portrait === 'string' ? member.portrait : member?.portrait?.id;
+  if (id) {
+    const hit = man.find(p => p.id === id);
+    if (hit) return hit;
+  }
+  if (member?.portraitPath) return { id: id || 'custom', tier, path: member.portraitPath, provider: provider || 'custom' };
+  const pool = man.filter(p => p.tier === tier);
+  if (!pool.length) return { id: null, tier, path: null, provider: 'fallback' };
+  const n = typeof member?.portrait === 'number' ? member.portrait : hashStr(String(member?.seed || member?.id || member?.name || 'plate'));
+  return pool[Math.abs(n) % pool.length];
+}
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function initials(name) {
+  const parts = String(name || 'Unknown').replace(/["']/g, '').split(/\s+/).filter(w => /[A-Za-z]/.test(w[0] || ''));
+  const letters = parts.slice(0, 2).map(w => w[0]).join('');
+  return (letters || '?').toUpperCase();
+}
+
+// Markup for a tactile Polaroid. The plate-lost caption shows if the file 404s
+// or the manifest never arrived (offline tests, a stuck drawer).
+export function portraitHTML(member, opts = {}) {
+  const ref = resolvePortrait(member || {});
+  const tier = member?.rarity || ref?.tier || 'common';
+  const name = member?.name || 'Unnamed';
+  const alt = esc(`${name}, ${tier} portrait`);
+  const lost = `<span class="plate-lost"${ref?.path ? ' hidden' : ''}><b>${esc(initials(name))}</b><small>plate lost</small></span>`;
+  const label = `<span class="plab">${esc(tier)}</span>`;
+  if (!ref?.path) return `<span class="polaroid tier-${esc(tier)}">${lost}${label}</span>`;
+  const loading = opts.eager ? 'eager' : 'lazy';
+  return `<span class="polaroid tier-${esc(tier)}"><img src="${esc(ref.path)}" alt="${alt}" loading="${loading}" width="240" height="320" onerror="this.classList.add('gone');var f=this.nextElementSibling;if(f)f.hidden=false">${lost}${label}</span>`;
+}
+
+// Documented hook. Copy this shape into CONFIG.portraitProvider to leave the
+// local drawer and start a cloud library. UI and genMember stay put.
+export const PORTRAIT_PROVIDER_HOOK = {
+  modes: ['local-manifest', 'remote'],
+  local: { id: 'local-manifest', remote: null },
+  remote: {
+    id: 'remote',
+    remote: {
+      libraryUrl: 'https://example.invalid/v1/portraits',
+      generateUrl: 'https://example.invalid/v1/portraits/generate',
+      headers: {},
+    },
+  },
+  notes: [
+    'libraryUrl grows: every generated plate should appear in later GETs.',
+    'generateUrl is only called when the library has no spare plate of that tier.',
+    'Pass auth in remote.headers at runtime. Do not commit secrets.',
+    'A failed call falls back to data/portraits.json.',
+  ],
+};
+
+async function fetchJson(url, options, ms = 2500) {
+  const res = await fetch(url, { ...options, signal: AbortSignal.timeout(ms) });
+  if (!res.ok) throw new Error(String(res.status));
+  return res.json();
+}
+
+export function createRemoteProvider(remote = {}, localPick = pickLocal) {
+  const library = new Map();
   return {
-    id: String(p.id || `${source}-${tier}-${mix(path || tier).toString(36)}`),
-    tier: p.tier || tier,
-    path,
-    vibe: p.vibe || '',
-    setting: p.setting || '',
-    props: p.props || '',
-    fallback: !path,
-    source,
+    id: 'remote',
+    library,
+    async assign({ tier, seed, usedIds = [], rand01 = Math.random } = {}) {
+      const used = new Set(usedIds || []);
+      try {
+        if (remote.libraryUrl) {
+          const u = new URL(remote.libraryUrl);
+          u.searchParams.set('tier', tier || 'common');
+          if (used.size) u.searchParams.set('exclude', [...used].slice(0, 80).join(','));
+          const data = await fetchJson(u, { headers: remote.headers || {} });
+          for (const p of data.portraits || data || []) {
+            if (p?.id && (p.url || p.path)) library.set(p.id, p);
+          }
+        }
+        const free = [...library.values()].filter(p => (p.tier || tier) === tier && !used.has(p.id));
+        if (free.length) {
+          const rec = free[Math.floor((typeof rand01 === 'function' ? rand01() : 0) * free.length) % free.length];
+          return { id: rec.id, tier: rec.tier || tier, path: rec.url || rec.path, provider: 'remote-library' };
+        }
+        if (remote.generateUrl) {
+          const rec = await fetchJson(remote.generateUrl, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', ...(remote.headers || {}) },
+            body: JSON.stringify({ tier, seed: String(seed ?? ''), exclude: [...used] }),
+          });
+          if (rec?.id && (rec.url || rec.path)) {
+            library.set(rec.id, rec);
+            return { id: rec.id, tier: rec.tier || tier, path: rec.url || rec.path, provider: 'remote-generate' };
+          }
+        }
+      } catch { /* drawer in the cloud is shut; use the local plates */ }
+      return localPick(tier, typeof rand01 === 'function' ? rand01 : () => rand01, usedIds);
+    },
   };
 }
 
-function fallbackPortrait(tier, seed) {
-  return {
-    id: `fallback-${tier}-${mix(seed).toString(36)}`,
-    tier: tier || 'common',
-    path: '',
-    vibe: 'the plate never came back from the chemist',
-    setting: 'unphotographed',
-    props: '',
-    fallback: true,
-    source: 'fallback',
-  };
+let remoteSingleton = null;
+export function activeRemoteProvider(config) {
+  if (!config || config.id !== 'remote') return null;
+  if (!remoteSingleton) remoteSingleton = createRemoteProvider(config.remote || {});
+  return remoteSingleton;
 }
 
-// Pick from a tier pool. Skips ids in takenIds while any unused plate remains
-// in that tier; only then does it reuse. `manifest` overrides the loaded library
-// (pass [] to force the fallback, for tests).
-export function pickPortrait({ tier = 'common', seed = 'x', takenIds = [], manifest } = {}) {
-  const source = manifest ?? getManifest();
-  const all = (source || []).filter(p => p && p.tier === tier);
-  if (!all.length) return fallbackPortrait(tier, seed);
-  const taken = new Set(takenIds || []);
-  const free = all.filter(p => !taken.has(p.id));
-  const pool = free.length ? free : all;
-  const rand = unitRand(`plate:${tier}:${seed}:${free.length ? 'free' : 'reuse'}`);
-  const picked = pool[Math.floor(rand() * pool.length)];
-  return normalise(picked, tier, 'local');
-}
-
-async function remotePick({ tier, seed, takenIds }) {
-  const remote = portraitConfig.remote;
-  if (!remote || typeof fetch !== 'function') return null;
-  const exclude = (takenIds || []).filter(Boolean);
-  const headers = remote.headers || {};
-  if (remote.libraryUrl) {
-    const url = new URL(remote.libraryUrl);
-    url.searchParams.set('tier', tier);
-    if (exclude.length) url.searchParams.set('exclude', exclude.join(','));
-    const res = await fetch(url, { headers });
-    if (res.ok) {
-      const body = await res.json();
-      const list = Array.isArray(body) ? body : (body.portraits || []);
-      const free = list.filter(p => p && (p.path || p.url) && !exclude.includes(p.id));
-      if (free.length) {
-        const rand = unitRand(`remote:${tier}:${seed}`);
-        return normalise(free[Math.floor(rand() * free.length)], tier, 'remote');
-      }
-    }
-  }
-  if (remote.generateUrl) {
-    const res = await fetch(remote.generateUrl, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', ...headers },
-      body: JSON.stringify({ tier, seed, exclude }),
-    });
-    if (res.ok) {
-      const one = await res.json();
-      const plate = normalise(one.portrait || one, tier, 'remote');
-      if (plate?.path) return plate;
-    }
-  }
-  return null;
-}
-
-// Async entry the game uses when stamping a new member. Local by default.
-// Remote failures (offline tests included) drop through to the manifest.
-export async function acquirePortrait(opts = {}) {
-  if (!cache) {
-    try { await loadPortraits(); } catch { /* fallback below */ }
-  }
-  if (portraitConfig.provider === 'remote' && portraitConfig.remote) {
-    try {
-      const got = await remotePick(opts);
-      if (got?.path) return got;
-    } catch (err) {
-      if (typeof console !== 'undefined') console.warn('Portrait remote failed; using the local library.', err?.message || err);
-    }
-  }
-  return pickPortrait(opts);
-}
-
-export function portraitsForTier(tier) {
-  return getManifest().filter(p => p.tier === tier);
+export async function assignPortraitAsync({ tier, seed, usedIds, config }) {
+  const provider = activeRemoteProvider(config);
+  if (!provider) return null;
+  const ref = await provider.assign({ tier, seed, usedIds, rand01: () => (hashStr(String(seed) + ':' + (usedIds || []).length) % 10000) / 10000 });
+  return ref?.path ? ref : null;
 }

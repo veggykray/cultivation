@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { createMemoryDB } from '../js/memdb.js';
 import * as G from '../js/game.js';
 import * as E from '../js/engine.js';
-import { CONFIG } from '../js/config.js';
-import { loadPortraits, pickPortrait, acquirePortrait, configurePortraits, portraitConfig } from '../js/portraits.js';
+import { CONFIG, STAT_KEYS } from '../js/config.js';
+import { getManifest, portraitHTML, createRemoteProvider, PORTRAIT_PROVIDER_HOOK } from '../js/portraits.js';
+import { RIVAL_CULTS } from '../js/flavour.js';
+import { planRivalSync, applyContest, groupScore, TURF_INTENTS } from '../js/rivals.js';
 import fs from 'node:fs';
 const geo = JSON.parse(fs.readFileSync(new URL('../data/geo.json', import.meta.url)));
 let pass = 0, fail = 0; const results = [];
@@ -39,94 +41,91 @@ await t('rarity: tier grows with unclaimed weeks; no reroll on refresh', () => {
   assert.equal(E.anomalyState('x', { ...a, readySince: now - 40 * E.WEEK }, now).tier.id, 'mythic');
   assert.deepEqual(E.genMember('anomaly:x:2', { rarity: 'rare' }), E.genMember('anomaly:x:2', { rarity: 'rare' }));
 });
-await t('members: rarity budgets, caps, spikes, perks, tiered names, legacy stats', () => {
-  const gaps = { common: [], mythic: [] };
-  let liabilities = 0, nCommon = 0;
-  for (const rarity of Object.keys(CONFIG.statBudget)) {
+await t('members: tier budgets and caps, spiky at Rare+, lifespan bounded', () => {
+  for (const rarity of Object.keys(CONFIG.statBudget)) for (let i = 0; i < 40; i++) {
+    const m = E.genMember(rarity + ':' + i, { rarity });
+    const s = STAT_KEYS.map(k => m.stats[k]);
+    const sum = s.reduce((a, b) => a + b, 0);
     const [lo, hi] = CONFIG.statBudget[rarity];
-    const cap = CONFIG.statCap[rarity];
-    for (let i = 0; i < 40; i++) {
-      const m = E.genMember(rarity + ':' + i, { rarity });
-      const s = E.memberStats(m);
-      const vals = E.STAT_KEYS.map(k => s[k]);
-      const sum = vals.reduce((a, b) => a + b, 0);
-      assert.ok(sum >= lo && sum <= hi, `${rarity} sum ${sum}`);
-      assert.equal(sum, m.statTotal);
-      assert.ok(vals.every(v => v >= 0 && v <= cap), `${rarity} ${vals} cap ${cap}`);
-      assert.ok(E.nameInBand(m.name, rarity), `${rarity} name ${m.name}`);
-      assert.ok(m.quirk && m.quote && m.backstory.length > 24);
-      assert.ok(m.lifespan >= CONFIG.lifespan.min && m.lifespan <= CONFIG.lifespan.max);
-      if (rarity === 'common') {
-        nCommon++;
-        assert.equal(m.perks.length, 1);
-        assert.ok(m.perks[0].fx);
-        assert.ok(m.liabilities.length <= 1);
-        if (m.liabilities.length) { liabilities++; assert.ok(m.liabilities[0].fx); }
-      } else if (rarity === 'uncommon' || rarity === 'rare' || rarity === 'epic') {
-        assert.equal(m.perks.length, 1);
-        assert.equal(m.liabilities.length, 0);
-        assert.ok(m.perks[0].scale === 'solid' || m.perks[0].scale === 'strong');
-      } else {
-        assert.equal(m.perks.length, 2);
-        assert.equal(m.liabilities.length, 0);
-        assert.equal(m.perks[0].scale, 'major');
-        assert.ok(Math.max(...vals) > 10, rarity + ' should break 10');
-      }
-      if (rarity === 'epic') assert.ok(Math.max(...vals) <= 10);
-      if (rarity === 'common' || rarity === 'mythic') gaps[rarity].push(Math.max(...vals) - Math.min(...vals));
+    assert.ok(sum >= lo && sum <= hi, rarity + ' budget ' + sum);
+    assert.ok(s.every(v => v >= 0 && v <= CONFIG.statCap[rarity]), rarity + ' cap ' + s.join(','));
+    assert.equal(Object.keys(m.stats).length, 4);
+    assert.ok(m.lifespan >= CONFIG.lifespan.min && m.lifespan <= CONFIG.lifespan.max);
+    assert.ok(m.perks?.length >= 1 && m.perks.every(p => p.id && p.name && p.text && p.fx));
+    if (['rare', 'epic', 'legendary', 'mythic'].includes(rarity)) {
+      const max = Math.max(...s), min = Math.min(...s);
+      assert.equal(max, CONFIG.statCap[rarity], rarity + ' should hit its cap ' + s.join(','));
+      assert.ok(max - min >= 4, rarity + ' too flat ' + s.join(','));
     }
   }
-  const avg = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
-  assert.ok(avg(gaps.mythic) > avg(gaps.common) + 4, `mythic gap ${avg(gaps.mythic)} vs common ${avg(gaps.common)}`);
-  const rate = liabilities / nCommon;
-  assert.ok(rate > 0.15 && rate < 0.7, 'liability rate ' + rate);
-  const quirks = Array.from({ length: 240 }, (_, i) => E.genMember('quirk-' + i, { rarity: 'common' }).quirk);
-  assert.ok(quirks.some(q => /wet coins/i.test(q)));
-  assert.ok(quirks.some(q => /bin lorry/i.test(q)));
-  assert.ok(quirks.some(q => /raffle/i.test(q)));
-  const legacy = { stats: { loyalty: 3, charisma: 4, strength: 5, cunning: 6 } };
-  assert.deepEqual(E.memberStats(legacy), { devotion: 3, charm: 4, menace: 5, occult: 6 });
-  assert.equal(E.power(legacy), 18);
-  assert.equal(E.canonicalStat('loyalty'), 'devotion');
 });
-await t('portraits: 240 plates on disk, unique picks, fallback, remote hook', async () => {
-  const manifest = await loadPortraits();
-  assert.equal(manifest.length, 240);
-  const counts = {};
-  for (const p of manifest) {
-    counts[p.tier] = (counts[p.tier] || 0) + 1;
-    assert.equal(p.id, `${p.tier}-${p.id.split('-')[1]}`);
-    assert.ok(p.path.startsWith(`assets/portraits/${p.tier}/`));
-    assert.ok(fs.existsSync(new URL('../' + p.path, import.meta.url)), p.path);
+await t('members: old loyalty/charisma/strength/cunning still score', () => {
+  const old = { stats: { loyalty: 4, charisma: 3, strength: 2, cunning: 1 } };
+  assert.deepEqual(E.memberStats(old), { devotion: 4, charm: 3, menace: 2, occult: 1 });
+  assert.equal(E.power(old), 10);
+  const mixed = { stats: { loyalty: 9, devotion: 2, charisma: 3, strength: 4, cunning: 5 } };
+  assert.equal(E.memberStats(mixed).devotion, 2);
+  assert.equal(E.power(mixed), 2 + 3 + 4 + 5);
+  const hand = Array.from({ length: 5 }, (_, i) => ({ id: 'o' + i, name: 'Old', role: 'Acolyte', stats: { loyalty: 3, charisma: 3, strength: 3, cunning: 3 } }));
+  const scored = E.DemoResolver.score(hand, E.rng('old-stats'));
+  assert.equal(scored.rows[0].base, 12);
+});
+await t('members: tiered names, perks and liabilities', () => {
+  const person = /^(?:(?:Old|Father|Doctor|Aunty|Auntie|Sister|Brother|Deacon|Canon|Mother|Uncle|Reverend)\s+)?[A-Z][a-z']+(?:\s+"[^"]+")?\s+[A-Z][a-z']+$/;
+  const allNames = [];
+  for (const rarity of Object.keys(CONFIG.statBudget)) {
+    const pool = E.namePool(rarity);
+    assert.ok(pool.length >= 18, rarity + ' pool ' + pool.length);
+    for (const name of pool) {
+      assert.match(name, person, name + ' is not a real name');
+      allNames.push(name);
+    }
   }
-  assert.deepEqual(counts, { common: 60, uncommon: 50, rare: 45, epic: 35, legendary: 30, mythic: 20 });
-  const taken = [];
-  for (let i = 0; i < 60; i++) {
-    const plate = pickPortrait({ tier: 'common', seed: 'plate-' + i, takenIds: taken });
-    assert.equal(plate.fallback, false);
-    assert.ok(!taken.includes(plate.id), plate.id);
-    taken.push(plate.id);
+  assert.equal(new Set(allNames).size, allNames.length, 'duplicate display names');
+  for (const name of ['Trevor "Wet-Pocket" Clough', 'Wilf Boggis', 'Gerry "Boil" Sutcliffe', 'Mavis Grime', 'Doreen "Pickles" Ramsden', 'Cecil Naylor', 'Vernon "Sump" Kershaw', 'Enid Tallow', 'Father Len Scabbs', 'Moira "Nine-Teeth" Hirst', 'Archie "The Dredger" Lumb', 'Old Silas Greaves', 'Aunty Ruthie Marrow', 'Doctor Bernard Pox', 'Enoch "Meat-Hook" Bottomley', 'Sonia Vile']) {
+    assert.ok(allNames.includes(name), 'missing ' + name);
   }
-  assert.equal(new Set(taken).size, 60);
-  const reused = pickPortrait({ tier: 'common', seed: 'overflow', takenIds: taken });
-  assert.ok(taken.includes(reused.id));
-  const fallback = pickPortrait({ tier: 'mythic', seed: 'empty', manifest: [] });
-  assert.equal(fallback.fallback, true);
-  assert.equal(fallback.path, '');
-  const same = pickPortrait({ tier: 'rare', seed: 'stable', takenIds: [] });
-  assert.deepEqual(same, pickPortrait({ tier: 'rare', seed: 'stable', takenIds: [] }));
-  configurePortraits({ provider: 'remote', remote: { libraryUrl: 'https://portraits.invalid/library', generateUrl: 'https://portraits.invalid/generate' } });
-  const orig = globalThis.fetch;
-  globalThis.fetch = async () => { throw new Error('offline'); };
-  try {
-    const plate = await acquirePortrait({ tier: 'epic', seed: 'remote-fallback', takenIds: [] });
-    assert.equal(plate.tier, 'epic');
-    assert.ok(plate.path.endsWith('.webp'));
-    assert.equal(portraitConfig.provider, 'remote');
-  } finally {
-    globalThis.fetch = orig;
-    configurePortraits({ provider: 'local', remote: null });
+  const trevor = E.genMember('sig-trevor', { rarity: 'common' });
+  // signature lines stay with their person whichever seed lands on them
+  for (const rarity of ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']) {
+    for (let i = 0; i < 40; i++) {
+      const m = E.genMember('sig:' + rarity + ':' + i, { rarity });
+      if (m.name === 'Trevor "Wet-Pocket" Clough') assert.match(m.quirk, /gravy off a bus-stop bench/);
+      if (m.name === 'Old Silas Greaves') assert.match(m.quirk, /wet earth and TCP/);
+      if (m.name === 'Mavis Grime') assert.match(m.quirk, /unmarked tins of meat/);
+      assert.match(m.name, person, m.name);
+    }
   }
+  assert.ok(trevor.name);
+  for (const rarity of Object.keys(CONFIG.statBudget)) {
+    for (let i = 0; i < 15; i++) {
+      const m = E.genMember('nm:' + rarity + ':' + i, { rarity });
+      assert.ok(E.namePool(rarity).includes(m.name), m.name + ' not in ' + rarity);
+      assert.ok(m.quirk && m.quote && m.backstory.includes(m.name.split(' ')[0].replace(/"/g, '') || m.name));
+    }
+  }
+  let liabilities = 0;
+  for (let i = 0; i < 200; i++) if (E.genMember('lb' + i, { rarity: 'common' }).perks.some(p => p.kind === 'liability')) liabilities++;
+  assert.ok(liabilities > 50 && liabilities < 120, 'liability rate ' + liabilities + '/200');
+  assert.equal(E.genMember('u', { rarity: 'uncommon' }).perks.length, 1);
+  assert.equal(E.genMember('r', { rarity: 'rare' }).perks.length, 1);
+  const epic = E.genMember('e', { rarity: 'epic' });
+  assert.equal(epic.perks.length, 1);
+  assert.ok(epic.perks[0].fx.synergy >= 2);
+  const leg = E.genMember('l', { rarity: 'legendary' });
+  assert.equal(leg.perks.length, 2);
+  assert.ok(leg.perks.some(p => p.fx.aura || p.fx.resources || p.fx.mystery || p.fx.faith));
+  const myth = E.genMember('my', { rarity: 'mythic' });
+  assert.equal(myth.perks.length, 2);
+  assert.ok(myth.perks.some(p => p.fx.aura));
+  const perkHand = Array.from({ length: 5 }, (_, i) => ({ id: 'p' + i, name: 'P', role: 'Enforcer', stats: { devotion: 3, charm: 3, menace: 3, occult: 3 }, perks: i === 0 ? [{ fx: { power: 40, chaos: 2 } }] : [] }));
+  const plain = Array.from({ length: 5 }, (_, i) => ({ id: 'q' + i, name: 'Q', role: 'Enforcer', stats: { devotion: 3, charm: 3, menace: 3, occult: 3 } }));
+  const bout = E.DemoResolver.resolve(perkHand, plain, 'perk-bout');
+  assert.equal(bout.winner, 'A');
+  assert.equal(bout.A.chaos, 2);
+  const tight = Array.from({ length: 3 }, (_, i) => ({ id: 't' + i, name: 'T', role: 'Scribe', stats: { devotion: 2, charm: 2, menace: 2, occult: 2 }, perks: [{ kind: 'liability', fx: { variance: -2 } }] }));
+  const tightScore = E.DemoResolver.score(tight, E.rng('tight'));
+  assert.ok(tightScore.rows.every(row => row.v === 0));
 });
 await t('onboarding: dice recomputed from seed, reroll capped, cohort persisted', async () => {
   const db = createMemoryDB({ clock });
@@ -202,7 +201,7 @@ await t('multiplayer: challenge → accept → resolve → same-UUID transfer wi
   const beforeB = await G.membersOf(db, 'u2');
   const r = await G.respondChallenge(db, 'u2', c.id, true, await pick('u2'), now); assert.ok(r.ok, r.msg);
   const R = r.challenge.result; assert.equal(R.winner, 'u1'); assert.equal(R.tier, 'decisive'); assert.equal(R.transfers.length, 3);
-  for (const id of R.transfers) { const m = (await db.doc('members/' + id).get()).data(); const old = beforeB.find(x => x.id === id); assert.equal(m.owner, 'u1'); assert.equal(m.name, old.name); assert.equal(m.lifespan, old.lifespan); assert.equal(m.portrait, old.portrait); assert.equal(m.portraitId, old.portraitId); assert.equal(m.allegiance, CONFIG.transferAllegiance); }
+  for (const id of R.transfers) { const m = (await db.doc('members/' + id).get()).data(); const old = beforeB.find(x => x.id === id); assert.equal(m.owner, 'u1'); assert.equal(m.name, old.name); assert.equal(m.lifespan, old.lifespan); assert.equal(m.portrait, old.portrait); assert.equal(m.allegiance, CONFIG.transferLoyalty); }
   assert.equal((await db.collection('ledger').get()).size, 3);
   assert.ok((await db.collection('members').where('lock', '==', c.id).get()).empty);
   const again = await G.resolveChallenge(db, 'u2', c.id, now); assert.ok(again.ok); assert.equal((await db.collection('ledger').get()).size, 3);
@@ -230,5 +229,214 @@ await t('npc rival auto-accepts and resolves', async () => {
   const day = E.worldDay(now); const hand = (await G.membersOf(db, 'u1')).filter(m => G.eligibleForHand(m, 'u1', day)).slice(0, 5).map(m => m.id);
   const c = await G.createChallenge(db, 'u1', npc, { ranked: true, stake: 2, hand }, now); assert.ok(c.ok, c.msg);
   assert.equal((await db.doc('challenges/' + c.id).get()).data().status, 'resolved');
+});
+await t('portraits: 240 plates match the manifest, no duplicate on a roll while spares remain', () => {
+  const man = getManifest();
+  assert.equal(man.length, 240);
+  const counts = {};
+  for (const p of man) {
+    counts[p.tier] = (counts[p.tier] || 0) + 1;
+    assert.equal(p.path, `assets/portraits/${p.tier}/${p.id}.webp`);
+    assert.ok(p.vibe && p.setting && p.props, p.id);
+    assert.ok(fs.existsSync(new URL('../' + p.path, import.meta.url)), p.path);
+  }
+  assert.deepEqual(counts, { common: 60, uncommon: 50, rare: 45, epic: 35, legendary: 30, mythic: 20 });
+  const used = [];
+  for (let i = 0; i < 20; i++) {
+    const m = E.genMember('plate' + i, { rarity: 'mythic', usedPortraits: used });
+    assert.ok(m.portrait && m.portraitPath.endsWith('.webp'));
+    assert.equal(m.portraitProvider, 'local-manifest');
+    assert.ok(!used.includes(m.portrait), 'duplicate ' + m.portrait);
+    used.push(m.portrait);
+  }
+  assert.equal(new Set(used).size, 20);
+  const overflow = E.genMember('overflow', { rarity: 'mythic', usedPortraits: man.filter(p => p.tier === 'mythic').map(p => p.id) });
+  assert.ok(man.some(p => p.id === overflow.portrait));
+  const html = portraitHTML({ name: '"Damp" Trevor Clough', rarity: 'common', portrait: 'common-001', portraitPath: 'assets/portraits/common/common-001.webp' });
+  assert.match(html, /<img [^>]*src="assets\/portraits\/common\/common-001\.webp"/);
+  assert.match(html, /loading="lazy"/);
+  assert.match(html, /onerror=/);
+  assert.match(html, /plate-lost/);
+  const lost = portraitHTML({ name: 'No Plate', rarity: 'rare', portrait: 'remote-missing', portraitPath: 'assets/portraits/rare/missing.webp', portraitProvider: 'remote-generate' });
+  assert.match(lost, /src="assets\/portraits\/rare\/missing\.webp"/);
+  assert.match(lost, /plate-lost/);
+  assert.match(lost, /onerror=/);
+  const legacy = portraitHTML({ name: 'Agnes', rarity: 'common', portrait: 12345 });
+  assert.match(legacy, /assets\/portraits\/common\/common-\d+\.webp/);
+  assert.ok(PORTRAIT_PROVIDER_HOOK.modes.includes('remote'));
+  assert.equal(typeof createRemoteProvider, 'function');
+});
+await t('portraits: remote provider falls back to the local drawer', async () => {
+  const provider = createRemoteProvider({ libraryUrl: 'http://127.0.0.1:9/library', generateUrl: 'http://127.0.0.1:9/generate' });
+  const ref = await provider.assign({ tier: 'rare', seed: 'drawer', usedIds: [] });
+  assert.equal(ref.provider, 'local-manifest');
+  assert.match(ref.path, /^assets\/portraits\/rare\/rare-\d+\.webp$/);
+});
+await t('happenings: deterministic window, rarity floor, and a claim that bites', async () => {
+  const ids = geo.anchors.slice(0, 40).map(a => a.id);
+  const t0 = Date.UTC(2026, 11, 18, 12);
+  const a = E.activeHappenings(ids, t0);
+  assert.deepEqual(a, E.activeHappenings(ids, t0));
+  assert.ok(a.length >= 1 && a.length <= CONFIG.happening.max);
+  assert.ok(a.every(h => ids.includes(h.anchorId) && h.text.includes('{place}')));
+  assert.notDeepEqual(E.activeHappenings(ids, t0 + CONFIG.happening.windowMs * 5), a);
+  assert.equal(E.applyHappeningRarity('common', { effect: { kind: 'rarityFloor', floor: 'epic' } }), 'epic');
+  assert.equal(E.applyHappeningRarity('legendary', { effect: { kind: 'rarityFloor', floor: 'epic' } }), 'legendary');
+  assert.equal(E.applyHappeningRarity('rare', { effect: { kind: 'bonus', resources: 3 } }), 'rare');
+  assert.match(E.happeningText(a[0], 'Commercial Street'), /Commercial Street/);
+  assert.ok(!E.happeningText(a[0], 'Commercial Street').includes('{place}'));
+  const target = geo.anchors[10];
+  let found = null;
+  for (let w = 0; w < 800 && !found; w++) {
+    const at = t0 + w * CONFIG.happening.windowMs;
+    const hit = E.activeHappenings(ids, at).find(h => h.anchorId === target.id && h.effect.kind === 'rarityFloor');
+    if (hit) found = { at, hit };
+  }
+  assert.ok(found, 'expected a rarity-floor happening on the sample anchor');
+  const db = createMemoryDB({ clock: () => found.at });
+  await G.createCult(db, 'u1', { name: 'Order of the Odd Pavement', leaderName: 'Mavis' }, found.at);
+  const pos = { E: target.E, N: target.N, accuracy: 8, at: found.at };
+  const claim = await G.claimAnomaly(db, 'u1', target, pos, found.at, ids);
+  assert.ok(claim.ok, claim.msg);
+  const order = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
+  assert.ok(order.indexOf(claim.member.rarity) >= order.indexOf(found.hit.effect.floor), claim.member.rarity + ' vs ' + found.hit.effect.floor);
+  assert.equal(claim.happening.effect.kind, 'rarityFloor');
+});
+await t('rivals: four real halls, plates, and a save that keeps its people', async () => {
+  const person = /^(?:(?:Old|Father|Doctor|Aunty|Auntie|Sister|Brother|Deacon|Canon|Mother|Uncle|Reverend)\s+)?[A-Z][a-z']+(?:\s+"[^"]+")?\s+[A-Z][a-z']+$/;
+  assert.ok(RIVAL_CULTS.length >= 3 && RIVAL_CULTS.length <= 4);
+  assert.equal(new Set(RIVAL_CULTS.map(r => r.id)).size, RIVAL_CULTS.length);
+  assert.equal(new Set(RIVAL_CULTS.map(r => r.color)).size, RIVAL_CULTS.length);
+  assert.equal(new Set(RIVAL_CULTS.map(r => r.personality)).size, RIVAL_CULTS.length);
+  const man = new Set(getManifest().map(p => p.id));
+  for (const def of RIVAL_CULTS) {
+    assert.match(def.leaderName, person, def.leaderName);
+    assert.ok(def.bio && def.notices.length >= 2);
+    for (const k of STAT_KEYS) assert.equal(typeof def.weights[k], 'number');
+  }
+  const anchors = [];
+  for (const def of RIVAL_CULTS) for (let i = 0; i < 8; i++) anchors.push({ id: `${def.hq}-${i}`, E: 400000 + i * 90, N: 400000 + (def.sigil * 1000), name: `Lane ${i}`, near: `${def.town} Lane ${i}`, settlement: def.hq });
+  const keeper = { id: 'keep', name: 'Old Keeper', rarity: 'common', owner: 'u1', status: 'active', slot: 'active', protected: true, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 8, charm: 4, menace: 3, occult: 2 }, perks: [], history: [] };
+  const waver = { id: 'waver', name: 'Wavering Wilf', rarity: 'common', owner: 'u1', status: 'active', slot: 'active', protected: false, allegiance: 3, lifespan: 9000, bornDay: 0, stats: { devotion: 1, charm: 2, menace: 1, occult: 1 }, perks: [], history: [] };
+  const extras = Array.from({ length: 6 }, (_, i) => ({ id: 'x' + i, name: 'Extra ' + i, rarity: 'common', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 2, charm: 2, menace: 2, occult: 2 }, perks: [], history: [] }));
+  const beforeIds = [keeper.id, waver.id, ...extras.map(m => m.id)];
+  const world = {
+    cults: { u1: { uid: 'u1', name: 'Order of the Kept Mug', leader: { name: 'Mags' }, hq: 'halifax-calderdale', attrs: { faith: 8, resources: 10, mystery: 4, recruitment: 4, chaos: 0, doubt: 0 }, xp: 0, doctrines: ['knowledge'], rooms: {}, homeTurfGifted: true } },
+    members: [keeper, waver, ...extras],
+    turf: [{ anchorId: 'halifax-calderdale-6', holder: 'u1', since: now, defenderIds: ['keep'] }, { anchorId: 'halifax-calderdale-7', holder: 'u1', since: now, defenderIds: ['keep'] }],
+    anomalies: {}, lastTick: null, notices: [], digest: [], digestTick: 0, truncated: false,
+  };
+  const caught = planRivalSync(world, { anchors, happenings: [], now, playerUid: 'u1' });
+  assert.equal(caught.ticksRun, CONFIG.rivals.maxCatchup);
+  assert.equal(caught.world.lastTick, Math.floor(now / CONFIG.rivals.tickMs));
+  assert.ok(caught.digest.length >= 1);
+  for (const def of RIVAL_CULTS) {
+    const cult = caught.world.cults[def.id];
+    assert.ok(cult?.ai, def.id);
+    assert.equal(cult.leader.name, def.leaderName);
+    assert.ok(man.has(cult.leader.portrait), cult.leader.portrait);
+    assert.match(cult.leader.portraitPath, /^assets\/portraits\//);
+    assert.ok(!cult.leader.portraitPath.startsWith('/'));
+    const roll = caught.world.members.filter(m => m.owner === def.id && m.status !== 'deceased');
+    assert.ok(roll.length >= CONFIG.rivals.starterRoll - 1, def.id + ' roll ' + roll.length);
+    for (const m of roll) {
+      for (const k of STAT_KEYS) assert.equal(typeof m.stats[k], 'number');
+      if (m.portraitPath) assert.match(m.portraitPath, /^assets\//);
+    }
+    assert.ok(caught.world.turf.filter(t => t.holder === def.id).length >= 1);
+  }
+  const still = caught.world.members.filter(m => beforeIds.includes(m.id) && m.owner === 'u1');
+  assert.ok(still.length >= beforeIds.length - CONFIG.rivals.maxPoach, 'poached ' + (beforeIds.length - still.length));
+  assert.ok(still.length >= CONFIG.rosterFloor);
+  const turfLeft = caught.world.turf.filter(t => t.holder === 'u1').length;
+  assert.ok(turfLeft >= 2 - CONFIG.rivals.maxAnchorLoss);
+  assert.equal(caught.world.cults.u1.name, 'Order of the Kept Mug');
+  const again = planRivalSync(caught.world, { anchors, happenings: [], now, playerUid: 'u1' });
+  assert.equal(again.ticksRun, 0);
+  const stale = structuredClone(caught.world);
+  stale.lastTick = caught.world.lastTick - 100;
+  const far = planRivalSync(stale, { anchors, happenings: [], now: now + 5 * 86400000, playerUid: 'u1' });
+  assert.equal(far.ticksRun, CONFIG.rivals.maxCatchup);
+  assert.equal(far.truncated, true);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of the Kept Mug', leaderName: 'Mags', hq: 'halifax-calderdale' }, now);
+  const original = await G.membersOf(db, 'u1');
+  const synced = await G.syncRivals(db, 'u1', anchors, now);
+  assert.ok(synced.ok);
+  const kept = await G.getCult(db, 'u1');
+  assert.equal(kept.name, 'Order of the Kept Mug');
+  assert.equal(kept.leader.name, 'Mags');
+  for (const m of original) {
+    const row = await db.doc('members/' + m.id).get();
+    assert.equal(row.exists, true);
+    assert.equal(row.data().name, m.name);
+    assert.equal(row.data().portrait, m.portrait);
+  }
+  const owned = (await G.membersOf(db, 'u1')).filter(m => original.some(o => o.id === m.id));
+  assert.ok(owned.length >= original.length - CONFIG.rivals.maxPoach);
+  assert.equal((await db.collection('cults').get()).docs.filter(d => d.data().ai).length, RIVAL_CULTS.length);
+  const second = await G.syncRivals(db, 'u1', anchors, now);
+  assert.equal(second.ticksRun, 0);
+});
+await t('rivals: contest flips a pavement and a tin nick does not', () => {
+  const anchors = RIVAL_CULTS.flatMap(def => Array.from({ length: 8 }, (_, i) => ({ id: `${def.hq}-${i}`, E: 400000 + i * 90, N: 410000 + def.sigil * 800, name: `Lane ${i}`, near: `Near ${i}`, settlement: def.hq })));
+  const seeded = planRivalSync({ cults: {}, members: [], turf: [], anomalies: {}, lastTick: tickSafe(now), notices: [], digest: [], digestTick: 0 }, { anchors, happenings: [], now, playerUid: null });
+  const turf = seeded.world.turf.find(t => t.holder === 'ai-wardens');
+  assert.ok(turf, 'wardens hold a pavement');
+  const anchor = anchors.find(a => a.id === turf.anchorId);
+  const hand = [0, 1, 2].map(i => ({ id: 'h' + i, name: 'Heavy ' + i, owner: 'u1', status: 'active', slot: 'active', protected: false, lifespan: 9000, bornDay: 0, stats: { devotion: 4, charm: 2, menace: 15, occult: 3 }, perks: [{ name: 'Hook', kind: 'perk', fx: { menace: 1 } }, { name: 'Bad knee', kind: 'liability', fx: { variance: -1 } }] }));
+  const quiet = { id: 'q', name: 'Quiet', owner: 'u1', status: 'active', slot: 'active', lifespan: 9000, bornDay: 0, stats: { devotion: 1, charm: 12, menace: 1, occult: 2 }, perks: [] };
+  seeded.world.cults.u1 = { uid: 'u1', name: 'Order of the Kept Mug', attrs: { resources: 4, faith: 1, mystery: 1, recruitment: 1, chaos: 0, doubt: 0 }, homeTurfGifted: true };
+  seeded.world.members.push(...hand, quiet);
+  const menace = groupScore(hand, TURF_INTENTS.flip.weights, 'preview').total;
+  const charm = groupScore(hand, TURF_INTENTS.nick.weights, 'preview').total;
+  assert.ok(menace > charm, 'menace hand should weigh more when taking ground');
+  const flip = applyContest(seeded.world, { playerUid: 'u1', anchor, intent: 'flip', handIds: hand.map(m => m.id), now });
+  assert.equal(flip.ok, true, flip.msg);
+  assert.equal(flip.win, true);
+  assert.equal(flip.flipped, true);
+  assert.equal(flip.world.turf.find(t => t.anchorId === anchor.id).holder, 'u1');
+  const other = seeded.world.turf.find(t => t.holder === 'ai-soft');
+  const nick = applyContest(seeded.world, { playerUid: 'u1', anchor: anchors.find(a => a.id === other.anchorId), intent: 'nick', handIds: ['q'], now });
+  assert.equal(nick.ok, true, nick.msg);
+  assert.equal(nick.flipped, false);
+  assert.equal(nick.world.turf.find(t => t.anchorId === other.anchorId).holder, 'ai-soft');
+});
+function tickSafe(t) { return Math.floor(t / CONFIG.rivals.tickMs); }
+await t('hosting: relative asset paths, manifest, worker, and pages workflow', () => {
+  const rootRel = /(?:src|href|fetch\(|register\()\s*['"]\/(?!\/)/;
+  const files = ['index.html', 'manifest.webmanifest', 'sw.js', 'js/app.js', 'js/game.js', 'js/portraits.js', 'js/rivals.js'];
+  for (const f of files) {
+    const text = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+    assert.equal(rootRel.test(text), false, f + ' has a root-relative URL');
+    assert.equal(text.includes('"/assets') || text.includes("'/assets") || text.includes('"/data') || text.includes("'/data") || text.includes('"/sw.js') || text.includes('"/manifest'), false);
+  }
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /viewport-fit=cover/);
+  assert.match(html, /100dvh/);
+  assert.match(html, /safe-area-inset-top/);
+  assert.match(html, /safe-area-inset-bottom/);
+  assert.match(html, /apple-mobile-web-app-capable/);
+  assert.match(html, /href="manifest\.webmanifest"/);
+  assert.match(html, /href="assets\/icons\/icon-192\.png"/);
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /register\('sw\.js'\)/);
+  const manifest = JSON.parse(fs.readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
+  assert.equal(manifest.start_url, './');
+  assert.equal(manifest.scope, './');
+  assert.ok(manifest.icons.some(i => i.src === 'assets/icons/icon-192.png' && i.sizes === '192x192'));
+  assert.ok(manifest.icons.some(i => i.src === 'assets/icons/icon-512.png' && i.sizes === '512x512'));
+  for (const icon of ['assets/icons/icon-192.png', 'assets/icons/icon-512.png']) {
+    const buf = fs.readFileSync(new URL('../' + icon, import.meta.url));
+    assert.equal(buf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', icon);
+  }
+  const yml = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
+  for (const action of ['actions/checkout@v4', 'actions/configure-pages@v5', 'actions/upload-pages-artifact@v3', 'actions/deploy-pages@v4']) assert.ok(yml.includes(action), action);
+  assert.match(yml, /branches:\s*\[main\]/);
+  assert.match(yml, /workflow_dispatch/);
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /\.\/index\.html/);
+  assert.match(sw, /\.\/data\/portraits\.json/);
+  assert.doesNotMatch(sw, /['"]\/sw\.js['"]/);
 });
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
