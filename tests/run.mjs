@@ -8,7 +8,7 @@ import { RIVAL_CULTS } from '../js/flavour.js';
 import { planRivalSync, applyContest, groupScore, TURF_INTENTS } from '../js/rivals.js';
 import {
   createMatch, placeCard, startPlay, scoreOf, chooseAiMove, legalMoves, isLegalMove,
-  edgeValue, pickStrongHand, padRoster, buildHand, WEIRD_SPOTS,
+  edgeValue, pickStrongHand, padRoster, buildHand, cardFromMember, WEIRD_SPOTS,
 } from '../js/parish.js';
 import fs from 'node:fs';
 const geo = JSON.parse(fs.readFileSync(new URL('../data/geo.json', import.meta.url)));
@@ -743,6 +743,13 @@ await t('parish: a single flip does not start a Conversion Chain', () => {
   assert.equal(placed.flips.length, 1);
   assert.equal(placed.chain, false);
   assert.equal(m.board[5].card.owner, 'rival');
+});
+await t('parish: table cards keep perk text for the inspect strip', () => {
+  const m = E.genMember('parish-perk-card', { rarity: 'uncommon' });
+  const card = cardFromMember(m, 'player');
+  assert.ok(card.perks?.length >= 1);
+  assert.equal(card.perks[0].name, m.perks[0].name);
+  assert.ok(card.ability);
 });
 await t('parish: AI moves are legal and scoring counts board plus unplayed hands', () => {
   const members = Array.from({ length: 3 }, (_, i) => E.genMember('parish-pad:' + i, { rarity: 'common' }));
