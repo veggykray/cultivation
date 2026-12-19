@@ -2,7 +2,7 @@
 import { CONFIG } from './config.js';
 import * as E from './engine.js';
 import * as G from './game.js';
-import { portraitHTML } from './portraits.js';
+import { portraitHTML, resolvePortrait } from './portraits.js';
 import {
   EDGE_LEGEND, WEIRD_SPOTS,
   buildHand, swapIntoHand, createMatch, startPlay, placeCard, chooseAiMove,
@@ -73,12 +73,15 @@ function cardFace(card, cellIndex, opts = {}) {
   const extra = opts.button === false ? '' : ' type="button"';
   const tilt = cellIndex != null ? tiltOf(card.id) : '0';
   const rarity = card.rarity || 'common';
+  const plate = resolvePortrait(card);
+  const zoom = plate?.path ? `<span class="pb-zoom photo-zoom" data-photo-src="${esc(plate.path)}" data-photo-caption="${esc(card.name)}" data-photo-meta="${esc(RARITY_NAME[rarity] || rarity)}" role="button" tabindex="0" aria-label="Enlarge photograph of ${esc(card.name)}">⤢</span>` : '';
   return `<${tag}${extra} class="pb-card hall-${who} rarity-${esc(rarity)}${sel}${flip}${used}" data-card="${esc(card.id)}" data-wear="${wearOf(card.id)}" style="--hall:${esc(colour)};--tilt:${tilt}deg" aria-label="${esc(card.name)}, ${esc(RARITY_NAME[rarity] || rarity)}, Devotion ${nums.top}, Charm ${nums.right}, Menace ${nums.bottom}, Occult ${nums.left}${card.standIn ? ', stand-in' : ''}">
     <span class="pb-n pb-top${bonusEdge === 'top' ? ' boosted' : ''}" title="Devotion">${nums.top}</span>
     <span class="pb-n pb-left${bonusEdge === 'left' ? ' boosted' : ''}" title="Occult">${nums.left}</span>
     <span class="pb-polaroid" data-wear="${wearOf(card.id)}">
       <span class="pb-tape" aria-hidden="true"></span>
-      <span class="pb-window">${portraitHTML(card, { eager: true })}</span>
+      <span class="pb-window">${portraitHTML(card, { eager: true, zoom: false })}</span>
+      ${zoom}
       <span class="pb-chin"><span class="pb-nm">${esc(card.short)}${card.standIn ? ' · stand-in' : ''}</span><span class="pb-rarity" aria-hidden="true"></span></span>
     </span>
     <span class="pb-n pb-right${bonusEdge === 'right' ? ' boosted' : ''}" title="Charm">${nums.right}</span>

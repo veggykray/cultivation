@@ -4,14 +4,27 @@
 
 export const CLOSE_SCALE = 0.08;
 export const CLOSE_FADE_FROM = 0.055;
-export const SYMBOL_KINDS = ['church', 'masonic', 'graveyard', 'parish', 'town_hall', 'mill', 'canal', 'woods', 'stone'];
-export const BUILDING_KINDS = ['church', 'mill', 'town_hall', 'graveyard', 'masonic'];
+export const SYMBOL_KINDS = ['church', 'masonic', 'graveyard', 'parish', 'town_hall', 'mill', 'canal', 'woods', 'stone', 'castle', 'manor'];
+export const BUILDING_KINDS = ['church', 'mill', 'town_hall', 'graveyard', 'masonic', 'woods', 'castle', 'manor'];
 export const BUILDING_TYPE_LABELS = {
   church: 'Church',
   mill: 'Historic Mill',
   town_hall: 'Town Hall',
   graveyard: 'Victorian Graveyard',
   masonic: 'Masonic Hall',
+  woods: 'Woods',
+  castle: 'Castle & Tower',
+  manor: 'Historic Manor',
+};
+export const SPOT_BACKDROPS = {
+  church: 'assets/backdrops/yorkshire-church.jpg',
+  mill: 'assets/backdrops/yorkshire-mill.jpg',
+  town_hall: 'assets/backdrops/yorkshire-town-hall.jpg',
+  graveyard: 'assets/backdrops/yorkshire-graveyard.jpg',
+  masonic: 'assets/backdrops/yorkshire-masonic.jpg',
+  woods: 'assets/backdrops/yorkshire-woods.jpg',
+  castle: 'assets/backdrops/yorkshire-castle.jpg',
+  manor: 'assets/backdrops/yorkshire-manor.jpg',
 };
 
 export function closeZoomAlpha(s) {
@@ -29,6 +42,8 @@ const RULES = [
   ['mill', /\b(mill|loom|bobbin|spindle|weaving|dyehouse)\b/i],
   ['canal', /\b(canal|lock|sluice|towpath|navigation|wharf|cut)\b/i],
   ['woods', /\b(wood|woods|clough|moor|crag|scar|shaw|forest|glen)\b/i],
+  ['castle', /\b(castle|motte|folly)\b/i],
+  ['manor', /\b(manor)\b/i],
   ['stone', /\b(standing\s+stone|cairn|bridestone|pike|monolith)\b/i],
 ];
 
@@ -50,8 +65,19 @@ export function classifySurveySymbol(place) {
 export function surveyLabel(kind) {
   return ({
     church: 'Church', masonic: 'Masonic Hall', graveyard: 'Victorian Graveyard', parish: 'Town Hall',
-    town_hall: 'Town Hall', mill: 'Historic Mill', canal: 'Lock', woods: 'Wood', stone: 'Stone',
+    town_hall: 'Town Hall', mill: 'Historic Mill', canal: 'Lock', woods: 'Woods', stone: 'Stone',
+    castle: 'Castle & Tower', manor: 'Historic Manor',
   })[kind] || '';
+}
+
+export function spotBackdrop(place) {
+  const kind = classifySurveySymbol(place);
+  return SPOT_BACKDROPS[kind] || 'assets/backdrops/yorkshire-moor.jpg';
+}
+
+export function spotSceneKey(place) {
+  const kind = classifySurveySymbol(place);
+  return SPOT_BACKDROPS[kind] ? kind : 'moor';
 }
 
 export function buildingTypeLabel(place) {

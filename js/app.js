@@ -9,7 +9,7 @@ import { portraitHTML, loadManifest } from './portraits.js';
 import { renderAdmin, adminClick, adminChange } from './admin.js';
 import { TURF_INTENTS, groupScore, hostilityLabel, leanStat } from './rivals.js';
 import { bindParish, openParishBoard } from './parish-ui.js';
-import { buildingSubtitle, buildingTypeLabel, spotPlace } from './cartography.js';
+import { buildingSubtitle, buildingTypeLabel, spotPlace, spotSceneKey } from './cartography.js';
 import { migrateSavedAnchors } from './migrate.js';
 
 const $ = id => document.getElementById(id);
@@ -30,12 +30,18 @@ let map;
 
 // ---------- small UI kit ----------
 export function toast(msg, ms = 3800) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg; $('toasts').append(d); setTimeout(() => d.remove(), ms); }
-export function sheet(html) { $('sheetBody').innerHTML = html; $('sheet').classList.add('on'); $('sheetBack').classList.add('on'); }
-export function closeSheet() { $('sheet').classList.remove('on'); $('sheetBack').classList.remove('on'); S.focus = null; map && (map.dirty = true); }
+export function sheet(html) { $('sheetBody').innerHTML = html; bindSceneFades($('sheetBody')); $('sheet').classList.add('on'); $('sheetBack').classList.add('on'); }
+export function closeSheet() { $('sheet').classList.remove('on'); $('sheetBack').classList.remove('on'); S.focus = null; map && (map.dirty = true); if (!$('modal')?.classList.contains('on')) { document.body.dataset.sceneLock = ''; applyTabScene(); } }
 export function modal(html) { $('modalBody').innerHTML = html; bindSceneFades($('modalBody')); $('modal').classList.add('on'); $('modal').scrollTop = 0; }
 export function closeModal() { $('modal').classList.remove('on'); $('modalBody').innerHTML = ''; document.body.dataset.sceneLock = ''; applyTabScene(); }
 $('sheetBack').onclick = closeSheet; $('sheetX').onclick = closeSheet; $('modalX').onclick = () => { closeModal(); if (!S.cult && S.cultsLoaded && S.mode !== 'loading') onboarding(); };
-addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('modal').classList.contains('on') && S.cult) closeModal(); else closeSheet(); } });
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if ($('lightbox')?.classList.contains('on')) { closeLightbox(); return; }
+    if ($('modal').classList.contains('on') && S.cult) closeModal();
+    else closeSheet();
+  }
+});
 export async function copyText(t) { try { await navigator.clipboard.writeText(t); toast('Copied.'); } catch { modal(`<h3>Copy this</h3><textarea rows="14" readonly>${esc(t)}</textarea>`); } }
 const fmtDur = ms => { if (ms <= 0) return 'now'; const d = Math.floor(ms / E.DAY), h = Math.floor(ms % E.DAY / 3600e3), m = Math.floor(ms % 3600e3 / 60e3); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
 
@@ -47,9 +53,14 @@ const BACKDROPS = {
   graveyard: 'assets/backdrops/yorkshire-graveyard.jpg',
   woods: 'assets/backdrops/yorkshire-woods.jpg',
   canal: 'assets/backdrops/yorkshire-canal.jpg',
+  church: 'assets/backdrops/yorkshire-church.jpg',
+  mill: 'assets/backdrops/yorkshire-mill.jpg',
+  town_hall: 'assets/backdrops/yorkshire-town-hall.jpg',
+  masonic: 'assets/backdrops/yorkshire-masonic.jpg',
+  castle: 'assets/backdrops/yorkshire-castle.jpg',
+  manor: 'assets/backdrops/yorkshire-manor.jpg',
 };
 const TAB_SCENE = { map: 'moor', cult: 'hall', cards: 'graveyard', rivals: 'alley', chronicle: 'woods', admin: 'woods' };
-const ENCOUNTER_SCENES = ['alley', 'graveyard', 'woods', 'canal', 'moor'];
 const SCENE_CAPTION = {
   moor: 'The valley, about 1974',
   alley: 'Other halls on the setts',
@@ -57,13 +68,14 @@ const SCENE_CAPTION = {
   graveyard: 'The ones who stayed',
   woods: 'What the minute-book kept',
   canal: 'Fog on the cut',
+  church: 'A church on the hill',
+  mill: 'The mill, windows dark',
+  town_hall: 'The town hall steps',
+  masonic: 'The lodge, curtains drawn',
+  castle: 'Stone on the skyline',
+  manor: 'An old hall in the trees',
 };
-function hashSpot(id) {
-  let h = 2166136261;
-  for (const ch of String(id || 'spot')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
-  return Math.abs(h);
-}
-function encounterScene(anchor) { return ENCOUNTER_SCENES[hashSpot(anchor?.id || anchor?.near || 'spot') % ENCOUNTER_SCENES.length]; }
+function encounterScene(anchor) { return spotSceneKey(anchor); }
 function sceneSrc(key) { return BACKDROPS[key] || BACKDROPS.moor; }
 function bindSceneFades(root = document) {
   root.querySelectorAll('.scene-banner img, #sceneImg').forEach(img => {
@@ -88,10 +100,71 @@ function applyTabScene() {
   if (document.body.dataset.sceneLock === '1') return;
   setScene(TAB_SCENE[S.tab] || 'moor');
 }
-function sceneBanner(key, caption) {
+function sceneBanner(key, caption, meta = '') {
   const scene = BACKDROPS[key] ? key : 'moor';
-  return `<figure class="scene-banner"><img src="${sceneSrc(scene)}" alt="" decoding="async" loading="lazy"><figcaption>${esc(caption || SCENE_CAPTION[scene] || '')}</figcaption></figure>`;
+  const cap = caption || SCENE_CAPTION[scene] || '';
+  const src = sceneSrc(scene);
+  return `<figure class="scene-banner photo-zoom" data-photo-src="${esc(src)}" data-photo-caption="${esc(cap)}" data-photo-meta="${esc(meta)}" role="button" tabindex="0" aria-label="Enlarge photograph: ${esc(cap)}"><img src="${src}" alt="${esc(cap)}" decoding="async" loading="lazy"><figcaption>${esc(cap)}</figcaption></figure>`;
 }
+function spotBanner(anchor, caption) {
+  const key = encounterScene(anchor);
+  const cap = caption || anchor?.name || SCENE_CAPTION[key] || '';
+  const meta = [buildingTypeLabel(anchor), anchor?.built ? 'built ' + anchor.built : ''].filter(Boolean).join(' · ');
+  return sceneBanner(key, cap, meta);
+}
+function photoTrigger(el) {
+  return el?.closest?.('[data-photo-src]');
+}
+function openLightbox({ src, caption = '', meta = '', alt = '' } = {}) {
+  const box = $('lightbox'); if (!box || !src) return;
+  const img = $('lightboxImg');
+  img.src = src;
+  img.alt = alt || caption || 'Photograph';
+  $('lightboxCaption').textContent = caption || '';
+  $('lightboxMeta').textContent = meta || '';
+  $('lightboxMeta').hidden = !meta;
+  box.classList.add('on');
+  box.hidden = false;
+  $('lightboxX')?.focus();
+}
+function closeLightbox() {
+  const box = $('lightbox'); if (!box) return;
+  box.classList.remove('on');
+  box.hidden = true;
+  const img = $('lightboxImg');
+  if (img) { img.removeAttribute('src'); img.alt = ''; }
+}
+function openPhotoFrom(el) {
+  const node = photoTrigger(el); if (!node) return false;
+  openLightbox({
+    src: node.dataset.photoSrc,
+    caption: node.dataset.photoCaption || '',
+    meta: node.dataset.photoMeta || '',
+    alt: node.getAttribute('aria-label') || node.dataset.photoCaption || '',
+  });
+  return true;
+}
+function bindPhotoLightbox() {
+  document.addEventListener('click', e => {
+    if (e.target.closest('#lightboxX') || (e.target.id === 'lightbox' && $('lightbox')?.classList.contains('on'))) {
+      closeLightbox(); e.preventDefault(); e.stopPropagation(); return;
+    }
+    if (e.target.closest('#lightboxImg, .lightbox-card')) return;
+    if (!photoTrigger(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openPhotoFrom(e.target);
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const node = photoTrigger(e.target);
+    if (!node || e.target.closest('input, textarea, select, button.act, .pitch-act')) return;
+    if (e.target !== node && !node.contains(e.target)) return;
+    e.preventDefault();
+    openPhotoFrom(node);
+  });
+}
+bindPhotoLightbox();
 function preloadBackdrops() {
   for (const src of Object.values(BACKDROPS)) { const i = new Image(); i.decoding = 'async'; i.src = src; }
 }
@@ -232,7 +305,7 @@ $('resBar')?.addEventListener('click', e => {
 // ---------- map ----------
 function renderLegend() {
   const open = $('legend').querySelector('details')?.open ?? matchMedia('(min-width:700px)').matches;
-  $('legend').innerHTML = `<details ${open ? 'open' : ''}><summary>Key</summary><div class="row" style="gap:8px;padding-bottom:6px">${CONFIG.tiers.map(t => `<span class="row" style="gap:3px">${tierIconSVG(t, 14)}${t.name}</span>`).join('')}<span class="row" style="gap:3px"><svg width="14" height="14" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="none" stroke="#2a7a72" stroke-width="3"/></svg>A hall's building</span><span class="row" style="gap:3px"><svg width="12" height="14" viewBox="0 0 20 22"><path d="M10 20 1 8V1h18v7z" fill="#8e2a3a"/></svg>Hall</span><span class="tiny">Churches, mills, town halls, graveyards and lodges. Zoom or tap for the name.</span></div></details>`;
+  $('legend').innerHTML = `<details ${open ? 'open' : ''}><summary>Key</summary><div class="row" style="gap:8px;padding-bottom:6px">${CONFIG.tiers.map(t => `<span class="row" style="gap:3px">${tierIconSVG(t, 14)}${t.name}</span>`).join('')}<span class="row" style="gap:3px"><svg width="14" height="14" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="none" stroke="#2a7a72" stroke-width="3"/></svg>A hall's building</span><span class="row" style="gap:3px"><svg width="12" height="14" viewBox="0 0 20 22"><path d="M10 20 1 8V1h18v7z" fill="#8e2a3a"/></svg>Hall</span><span class="tiny">Churches, mills, town halls, graveyards, lodges, woods, castles and towers, and historic manors. Zoom or tap for the name.</span></div></details>`;
   const nA = playableAnchors().length;
   if (!nA) $('legend').innerHTML += `<div class="tiny" style="margin-top:4px;color:#ffd7c4">Every pavement has been shut.${S.owner ? ' The keeper\'s book can open them again.' : ''}</div>`;
 }
@@ -264,7 +337,8 @@ function anchorSheet(a) {
   const hold = holdOf(a.id);
   const rival = hold && !hold.mine && hold.ai ? S.cults[hold.uid] : null;
   const distLabel = d == null ? (sofa ? 'not stood there yet' : 'no fix yet') : (d < 1000 ? d + ' m' : (d / 1000).toFixed(1) + ' km') + ' off';
-  sheet(`<div class="row" style="align-items:flex-start;gap:14px"><div aria-hidden="true">${sigilSVG(E.hash(a.id) % 8, hold?.color || (st.ready ? t.color : '#6b5f4b'), 64)}</div><div class="grow">
+  setScene(encounterScene(a), { lock: true });
+  sheet(`${spotBanner(a)}<div class="row" style="align-items:flex-start;gap:14px"><div aria-hidden="true">${sigilSVG(E.hash(a.id) % 8, hold?.color || (st.ready ? t.color : '#6b5f4b'), 64)}</div><div class="grow">
     <h2 style="margin:0">${esc(a.name)}</h2><div class="mute small">${esc(buildingTypeLabel(a))} · ${esc(a.town || settName(a.settlement))} · built ${esc(a.built || 'before 1940')}</div>
     ${a.note ? `<p class="small" style="margin:6px 0 0">${esc(a.note)}</p>` : ''}
     <div class="row" style="margin-top:6px">${st.ready ? `<span class="pill">${tierIconSVG(t, 15)} ${t.name} if you go now</span>` : `<span class="pill">Quiet · back in ${fmtDur(st.cooldownLeft)}</span>`}<span class="pill">${esc(distLabel)}</span>${hold ? `<span class="pill" style="border-color:${esc(hold.color)}">${hold.mine ? 'Yours' : esc(hold.name)}</span>` : ''}</div></div></div>
@@ -357,7 +431,7 @@ function drawPitch() {
   const p = S.pitch; if (!p) return;
   const m = p.stranger, t = tier(m.rarity), s = E.memberStats(m);
   const enc = p.encounter || {};
-  const { rec, odds } = currentOdds(m);
+  const { rec } = currentOdds(m);
   const tin = S.cult?.attrs?.resources || 0;
   const canSweet = tin >= CONFIG.encounter.sweetenerCost;
   const near = enc.status === 'near';
@@ -366,11 +440,12 @@ function drawPitch() {
   const clue = E.temperamentClue(m);
   const hap = p.happening || (enc.hap ? { text: enc.hap.text } : null);
   const recs = pitchRecruiters();
-  const approachBtns = E.APPROACHES.map(a => `<button class="act pitch-act" data-approach="${a.id}" aria-pressed="${p.approach === a.id}" title="${esc(a.hint)}" ${near || rolled ? 'disabled' : ''}><b>${esc(a.label)}</b><span class="tiny">Resist ${STAT_LABELS[a.stat]} ${s[a.stat]}</span></button>`).join('');
+  const approachBtns = E.APPROACHES.map(a => {
+    const pct = E.encounterOdds({ recruiter: rec, cult: S.cult, stranger: m, approach: a.id, sweetener: p.sweetener }).chancePct;
+    return `<button class="act pitch-act" data-approach="${a.id}" aria-pressed="${p.approach === a.id}" title="${esc(a.hint)}" ${near || rolled ? 'disabled' : ''}><b>${esc(a.label)} (${pct}%)</b><span class="tiny">Resist ${STAT_LABELS[a.stat]} ${s[a.stat]}</span></button>`;
+  }).join('');
   const recCard = rec ? `<div class="row" style="align-items:flex-start;gap:10px"><div class="pitch-rec">${portraitHTML(rec)}</div><div class="grow"><b>${esc(rec.name)}</b><div class="tiny mute">${esc(rec.role)} · ${STAT_LABELS[p.approach]} ${E.recruiterStat(rec, p.approach)}</div><div class="stats">${statLine(rec)}</div></div>${near || rolled ? '' : '<button id="swapRec">Swap</button>'}</div>` : '<p class="banner">Nobody among the active followers or spare beds can make the pitch.</p>';
   const picker = p.picking ? `<div class="box" style="margin-top:8px"><p class="tiny mute">Best for this approach is already chosen. Tap another if you want a different mouth.</p><div class="list">${recs.slice().sort((a, b) => E.recruiterStat(b, p.approach) - E.recruiterStat(a, p.approach)).map(x => `<button class="hit" data-rec="${esc(x.id)}"><span class="grow"><b>${esc(x.name)}</b><br><span class="tiny mute">${esc(x.role)} · ${STAT_LABELS[p.approach]} ${E.recruiterStat(x, p.approach)}</span></span>${x.id === rec?.id ? '<span class="pill">Pitching</span>' : ''}</button>`).join('')}</div></div>` : '';
-  const oddsBox = `<div class="box" id="oddsBox"><p class="small" style="margin:0"><b>${esc(odds.needText)}</b> · ${odds.chancePct}%</p>
-    <p class="tiny mute" style="margin:6px 0 0">${STAT_LABELS[p.approach]} ${odds.stat} · Hall Recruitment +${odds.hall}${odds.sweet ? ` · Sweetener +${odds.sweet}` : ''} = ${odds.mods}. Target ${odds.dc} (${t.name} ${odds.dc - odds.resist} + their ${STAT_LABELS[p.approach]} ${odds.resist}). ${odds.needNote || ''}</p></div>`;
   let outcome = '';
   if (last && enc.status && enc.status !== 'open') {
     const won = last.outcome === 'success' || last.outcome === 'crit';
@@ -393,7 +468,7 @@ function drawPitch() {
   const spotScene = encounterScene(p.anchor);
   setScene(spotScene, { lock: true });
   modal(`<div class="pitch">
-    ${sceneBanner(spotScene, p.anchor.name || 'On the step')}
+    ${spotBanner(p.anchor, p.anchor.name || 'On the step')}
     <p class="mute tiny">${esc(buildingTypeLabel(p.anchor))} · ${esc(p.anchor.town || '')}${p.anchor.built ? ' · built ' + esc(p.anchor.built) : ''}</p>
     ${p.anchor.note ? `<p class="tiny mute">${esc(p.anchor.note)}</p>` : ''}
     <div class="pitch-head">
@@ -412,14 +487,13 @@ function drawPitch() {
     <h3 style="margin-top:12px">Who makes the pitch</h3>
     ${recCard}${picker}
     <label class="row sweet-row"><input type="checkbox" id="sweetTog" ${p.sweetener ? 'checked' : ''} ${near || rolled || !canSweet ? 'disabled' : ''}><span>Sweeten it · ${CONFIG.encounter.sweetenerCost} from the tin · +${CONFIG.encounter.sweetenerBonus} on the bones${!canSweet ? ' · the tin is too light' : ''}</span></label>
-    ${oddsBox}
     <div id="diceStage" class="dice-row" ${p.rolling ? '' : 'hidden'}>${dieHTML(1, true)}${dieHTML(1, true)}<span class="mute">The bones are deciding…</span></div>
     ${outcome}
     <div class="row pitch-actions">${actions.join('')}</div>
   </div>`);
   bindPitch();
   if (p.rolling || (enc.status && enc.status !== 'open')) {
-    requestAnimationFrame(() => ($('pitchOut') || $('diceStage') || $('oddsBox'))?.scrollIntoView({ block: 'nearest' }));
+    requestAnimationFrame(() => ($('pitchOut') || $('diceStage'))?.scrollIntoView({ block: 'nearest' }));
   }
 }
 function bindPitch() {
@@ -771,7 +845,8 @@ async function openContest(anchor, intent) {
     const spec = TURF_INTENTS[chosen];
     const picked = sel.map(id => elig.find(m => m.id === id)).filter(Boolean);
     const preview = picked.length ? groupScore(picked, spec.weights, 'preview:' + chosen + ':' + sel.join(',')) : { total: 0 };
-    modal(`<h2>${esc(spec.label)}</h2><p class="small">${esc(anchor.name)} · ${esc(spotLine(anchor))} · ${esc(cult.name)}. Their followers lean to <b>${esc(STAT_LABELS[lean.best])}</b>. ${esc(spec.hint)}</p>
+    setScene(encounterScene(anchor), { lock: true });
+    modal(`${spotBanner(anchor)}<h2>${esc(spec.label)}</h2><p class="small">${esc(anchor.name)} · ${esc(spotLine(anchor))} · ${esc(cult.name)}. Their followers lean to <b>${esc(STAT_LABELS[lean.best])}</b>. ${esc(spec.hint)}</p>
       <div class="tabs2">${Object.values(TURF_INTENTS).map(it => `<button data-intent="${it.id}" aria-pressed="${chosen === it.id}">${it.label}</button>`).join('')}</div>
       <p class="small">Send up to ${CONFIG.handSize > 3 ? 3 : CONFIG.handSize}. Weight on the step so far: <b>${preview.total}</b>. The weather still gets a vote.</p>
       ${elig.length ? `<div class="grid2">${elig.slice(0, 12).map(m => cardHTML(m, { sel: sel.includes(m.id) })).join('')}</div>` : '<p class="banner">Nobody among the active followers can stand.</p>'}

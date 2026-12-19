@@ -118,9 +118,13 @@ export function portraitHTML(member, opts = {}) {
   const alt = esc(`${name}, ${tier} portrait`);
   const lost = `<span class="plate-lost"${ref?.path ? ' hidden' : ''}><b>${esc(initials(name))}</b><small>plate lost</small></span>`;
   const label = `<span class="plab">${esc(tier)}</span>`;
+  const zoom = opts.zoom !== false;
+  const zoomAttrs = zoom && ref?.path
+    ? ` data-photo-src="${esc(ref.path)}" data-photo-caption="${esc(name)}" data-photo-meta="${esc(tier)}" role="button" tabindex="0" aria-label="Enlarge photograph of ${alt}"`
+    : '';
   if (!ref?.path) return `<span class="polaroid tier-${esc(tier)}">${lost}${label}</span>`;
   const loading = opts.eager ? 'eager' : 'lazy';
-  return `<span class="polaroid tier-${esc(tier)}"><img src="${esc(ref.path)}" alt="${alt}" loading="${loading}" width="240" height="320" onerror="this.classList.add('gone');var f=this.nextElementSibling;if(f)f.hidden=false">${lost}${label}</span>`;
+  return `<span class="polaroid photo-zoom tier-${esc(tier)}"${zoomAttrs}><img src="${esc(ref.path)}" alt="${alt}" loading="${loading}" width="240" height="320" onerror="this.classList.add('gone');var f=this.nextElementSibling;if(f)f.hidden=false">${lost}${label}</span>`;
 }
 
 // Documented hook. Copy this shape into CONFIG.portraitProvider to leave the

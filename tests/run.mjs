@@ -12,12 +12,13 @@ import {
 } from '../js/parish.js';
 import {
   classifySurveySymbol, closeZoomAlpha, isCloseZoom, AMBIENT_LANDMARKS, CLOSE_SCALE, surveyLabel,
-  buildingTypeLabel, buildingSubtitle,
+  buildingTypeLabel, buildingSubtitle, spotBackdrop, spotSceneKey, SPOT_BACKDROPS,
 } from '../js/cartography.js';
 import { resolveAnchorId, planAnchorMigration, migrateSavedAnchors } from '../js/migrate.js';
 import fs from 'node:fs';
 const geo = JSON.parse(fs.readFileSync(new URL('../data/geo.json', import.meta.url)));
 const realBuildings = JSON.parse(fs.readFileSync(new URL('../data/real-buildings.json', import.meta.url)));
+const realPois = JSON.parse(fs.readFileSync(new URL('../data/real-pois.json', import.meta.url)));
 let pass = 0, fail = 0; const results = [];
 async function t(name, fn) { try { await fn(); pass++; results.push('PASS ' + name); } catch (e) { fail++; results.push('FAIL ' + name + ' :: ' + e.message); } }
 let now = Date.UTC(2026, 11, 18, 12);
@@ -34,31 +35,33 @@ await t('geo: future expansion sites are inactive and absent from anchors', () =
   assert.ok(geo.futureTests.every(f => f.status === 'future-inactive'));
   assert.ok(!geo.anchors.some(a => /Riddlesden|Kirkstall|Pontefract/.test(a.near)));
 });
-await t('geo: all anchors are the 98 verified pre-1940 buildings inside the region', () => {
-  assert.equal(geo.anchors.length, 98);
+await t('geo: all anchors are the 133 verified historic spots inside the region', () => {
+  assert.equal(geo.anchors.length, 133);
   assert.equal(realBuildings.buildings.length, 98);
-  const cats = { church: 0, mill: 0, town_hall: 0, graveyard: 0, masonic: 0 };
+  assert.equal(realPois.pois.length, 35);
+  const cats = { church: 0, mill: 0, town_hall: 0, graveyard: 0, masonic: 0, woods: 0, castle: 0, manor: 0 };
   const ids = new Set();
   for (const a of geo.anchors) {
     assert.ok(E.pointInRings(a.E, a.N, regionRings), a.id);
     assert.equal(a.status, 'verified');
-    assert.equal(a.source, 'Historic England / verified pre-1940 landmark');
-    assert.ok(a.id.startsWith('b-'), a.id);
+    assert.ok(a.id.startsWith('b-') || a.id.startsWith('p-'), a.id);
+    if (a.id.startsWith('b-')) assert.equal(a.source, 'Historic England / verified pre-1940 landmark');
+    else assert.equal(a.source, 'Verified Calderdale and Huddersfield historic landmark');
     assert.ok(!ids.has(a.id), a.id); ids.add(a.id);
     assert.ok(cats[a.category] != null, a.category);
     cats[a.category]++;
     assert.equal(a.kind, a.category);
     assert.ok(a.name && a.town && a.built && a.note && a.near);
-    assert.ok(!/Near |Road|Street|Lane/.test(a.near) || /Church|Mill|Hall|Graveyard|Masonic/.test(a.near), a.near);
+    assert.ok(!/Near |Road|Street|Lane/.test(a.near) || /Church|Mill|Hall|Graveyard|Masonic|Woods|Castle|Manor/.test(a.near), a.near);
     assert.ok(a.district === 'Calderdale' || a.district === 'Kirklees');
     assert.equal(a.radius, 100);
     assert.ok(geo.settlements.some(s => s.id === a.settlement), a.settlement);
     assert.ok(!/^a-\d+-\d+$/.test(a.id));
     assert.notEqual(a.kind, 'road');
   }
-  assert.deepEqual(cats, { church: 54, mill: 21, town_hall: 13, graveyard: 6, masonic: 4 });
+  assert.deepEqual(cats, { church: 54, mill: 21, town_hall: 13, graveyard: 6, masonic: 4, woods: 13, castle: 7, manor: 15 });
 });
-await t('geo: building lat/lng convert to stored BNG and sit near their towns', () => {
+await t('geo: building and POI lat/lng convert to stored BNG and sit near their towns', () => {
   const by = Object.fromEntries(geo.anchors.map(a => [a.id, a]));
   for (const b of realBuildings.buildings) {
     const a = by['b-' + b.id];
@@ -69,6 +72,15 @@ await t('geo: building lat/lng convert to stored BNG and sit near their towns', 
     const townSett = geo.settlements.filter(s => s.name.toLowerCase() === b.town.toLowerCase());
     if (townSett.length) assert.ok(townSett.some(s => s.id === a.settlement) || Math.hypot(a.E - townSett[0].E, a.N - townSett[0].N) < 8000, b.id);
   }
+  for (const poi of realPois.pois) {
+    const a = by['p-' + poi.id];
+    assert.ok(a, poi.id);
+    const p = E.wgs84ToBng(poi.lat, poi.lng);
+    assert.ok(Math.hypot(p.E - a.E, p.N - a.N) < 10, poi.id + ' ' + JSON.stringify(p));
+    assert.equal(a.name, poi.name);
+    assert.equal(a.category, poi.category);
+    assert.ok(E.pointInRings(a.E, a.N, regionRings), poi.id);
+  }
 });
 await t('geo: close landmark pairs keep unique ids', () => {
   const pairs = [];
@@ -77,7 +89,7 @@ await t('geo: close landmark pairs keep unique ids', () => {
     if (d < 60) pairs.push([geo.anchors[i].id, geo.anchors[j].id, d]);
   }
   assert.ok(pairs.length >= 6, 'expected the close Todmorden / Heptonstall / Hebden / Lockwood pairs');
-  assert.equal(new Set(geo.anchors.map(a => a.id)).size, 98);
+  assert.equal(new Set(geo.anchors.map(a => a.id)).size, 133);
 });
 await t('geo: rival home towns have enough real buildings to seed turf', () => {
   for (const hq of ['halifax-calderdale', 'hebden-bridge-calderdale', 'huddersfield-kirklees', 'elland-calderdale']) {
@@ -556,16 +568,46 @@ await t('hosting: relative asset paths, manifest, worker, and pages workflow', (
   assert.match(sw, /\.\/index\.html/);
   assert.match(sw, /\.\/data\/portraits\.json/);
   assert.doesNotMatch(sw, /['"]\/sw\.js['"]/);
-  for (const plate of ['yorkshire-alley.jpg', 'yorkshire-graveyard.jpg', 'yorkshire-woods.jpg', 'yorkshire-canal.jpg', 'yorkshire-hall.jpg', 'yorkshire-moor.jpg']) {
+  for (const plate of ['yorkshire-alley.jpg', 'yorkshire-graveyard.jpg', 'yorkshire-woods.jpg', 'yorkshire-canal.jpg', 'yorkshire-hall.jpg', 'yorkshire-moor.jpg', 'yorkshire-church.jpg', 'yorkshire-mill.jpg', 'yorkshire-town-hall.jpg', 'yorkshire-masonic.jpg', 'yorkshire-castle.jpg', 'yorkshire-manor.jpg']) {
     const buf = fs.readFileSync(new URL('../assets/backdrops/' + plate, import.meta.url));
     assert.equal(buf.subarray(0, 3).toString('hex'), 'ffd8ff', plate);
     assert.ok(sw.includes('./assets/backdrops/' + plate), plate + ' missing from worker cache');
-    assert.ok(html.includes('assets/backdrops/' + plate) || app.includes('assets/backdrops/' + plate), plate + ' unused');
+    assert.ok(html.includes('assets/backdrops/' + plate) || app.includes('assets/backdrops/' + plate) || fs.readFileSync(new URL('../js/cartography.js', import.meta.url), 'utf8').includes('assets/backdrops/' + plate), plate + ' unused');
   }
   assert.match(html, /id="scene"/);
   assert.match(app, /encounterScene/);
   assert.match(app, /yorkshire-graveyard\.jpg/);
   assert.match(app, /yorkshire-hall\.jpg/);
+  assert.match(app, /yorkshire-church\.jpg/);
+  assert.equal(spotSceneKey({ category: 'church' }), 'church');
+  assert.equal(spotBackdrop({ category: 'church' }), 'assets/backdrops/yorkshire-church.jpg');
+  assert.equal(spotBackdrop({ category: 'mill' }), 'assets/backdrops/yorkshire-mill.jpg');
+  assert.equal(spotBackdrop({ category: 'town_hall' }), 'assets/backdrops/yorkshire-town-hall.jpg');
+  assert.equal(spotBackdrop({ category: 'graveyard' }), 'assets/backdrops/yorkshire-graveyard.jpg');
+  assert.equal(spotBackdrop({ category: 'masonic' }), 'assets/backdrops/yorkshire-masonic.jpg');
+  assert.equal(spotBackdrop({ category: 'woods' }), 'assets/backdrops/yorkshire-woods.jpg');
+  assert.equal(spotBackdrop({ category: 'castle' }), 'assets/backdrops/yorkshire-castle.jpg');
+  assert.equal(spotBackdrop({ category: 'manor' }), 'assets/backdrops/yorkshire-manor.jpg');
+  assert.equal(Object.keys(SPOT_BACKDROPS).length, 8);
+});
+await t('ui: recruitment odds sit on the approach boxes, and photos open a lightbox', () => {
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const portraits = fs.readFileSync(new URL('../js/portraits.js', import.meta.url), 'utf8');
+  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(app, /id="oddsBox"/);
+  assert.doesNotMatch(app, /oddsBox/);
+  assert.match(app, /\$\{esc\(a\.label\)\} \(\$\{pct\}%\)/);
+  assert.match(app, /approach: a\.id, sweetener: p\.sweetener/);
+  assert.match(html, /id="lightbox"/);
+  assert.match(html, /id="lightboxX"/);
+  assert.match(app, /openLightbox/);
+  assert.match(app, /closeLightbox/);
+  assert.match(app, /Escape/);
+  assert.match(portraits, /data-photo-src/);
+  assert.match(parish, /pb-zoom/);
+  assert.match(parish, /zoom: false/);
+  assert.match(app, /spotBanner/);
 });
 await t('portraits: every plate has a gender tag of m, f, or any', () => {
   const man = getManifest();
@@ -885,10 +927,26 @@ await t('cartography: names pick church, lodge, graveyard, mill and canal marks'
   assert.equal(classifySurveySymbol({ name: 'The Moth Stile', near: 'Lennox Road' }), null);
   assert.equal(classifySurveySymbol({ category: 'town_hall', name: 'Todmorden Town Hall' }), 'town_hall');
   assert.equal(classifySurveySymbol({ kind: 'mill', name: 'Gibson Mill, Hardcastle Crags' }), 'mill');
+  assert.equal(classifySurveySymbol({ category: 'woods', name: 'Hardcastle Crags' }), 'woods');
+  assert.equal(classifySurveySymbol({ category: 'castle', name: 'Stoodley Pike Monument' }), 'castle');
+  assert.equal(classifySurveySymbol({ category: 'manor', name: 'Shibden Hall' }), 'manor');
+  assert.equal(classifySurveySymbol({ name: 'Dobroyd Castle' }), 'castle');
   assert.equal(surveyLabel('church'), 'Church');
   assert.equal(surveyLabel('masonic'), 'Masonic Hall');
+  assert.equal(surveyLabel('woods'), 'Woods');
+  assert.equal(surveyLabel('castle'), 'Castle & Tower');
+  assert.equal(surveyLabel('manor'), 'Historic Manor');
   assert.equal(buildingTypeLabel({ category: 'graveyard' }), 'Victorian Graveyard');
+  assert.equal(buildingTypeLabel({ category: 'woods' }), 'Woods');
+  assert.equal(buildingTypeLabel({ category: 'castle' }), 'Castle & Tower');
+  assert.equal(buildingTypeLabel({ category: 'manor' }), 'Historic Manor');
   assert.equal(buildingSubtitle({ category: 'church', town: 'Todmorden', built: '1770' }), 'Church · Todmorden · 1770');
+});
+await t('map: woods, castle and manor glyphs are drawn for the new spot kinds', () => {
+  const map = fs.readFileSync(new URL('../js/map.js', import.meta.url), 'utf8');
+  assert.match(map, /kind === 'woods'/);
+  assert.match(map, /kind === 'castle'/);
+  assert.match(map, /kind === 'manor'/);
 });
 await t('save migration: old road ids map to nearest real buildings and empty rival turf is noted', async () => {
   const sample = geo.anchors[0];

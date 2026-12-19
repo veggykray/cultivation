@@ -1,0 +1,354 @@
+{
+  "pois": [
+    {
+      "id": "hardcastle-crags",
+      "name": "Hardcastle Crags",
+      "category": "woods",
+      "town": "Hebden Bridge",
+      "lat": 53.767411,
+      "lng": -2.045322,
+      "built": "Ancient woodland",
+      "note": "National Trust wooded Pennine valley of oak and beech above Hebden Water, with Gibson Mill at its heart."
+    },
+    {
+      "id": "north-dean-wood",
+      "name": "North Dean Wood",
+      "category": "woods",
+      "town": "West Vale",
+      "lat": 53.695653,
+      "lng": -1.872978,
+      "built": "Ancient woodland",
+      "note": "Ancient semi-natural oak woodland in a steep valley where the River Ryburn meets the Calder."
+    },
+    {
+      "id": "elland-park-wood",
+      "name": "Elland Park Wood",
+      "category": "woods",
+      "town": "Elland",
+      "lat": 53.6981,
+      "lng": -1.832795,
+      "built": "Ancient woodland",
+      "note": "Ancient wooded hillside above the Calder between Elland and Halifax."
+    },
+    {
+      "id": "sun-wood",
+      "name": "Sun Wood",
+      "category": "woods",
+      "town": "Shelf",
+      "lat": 53.746473,
+      "lng": -1.809203,
+      "built": "Historic woodland",
+      "note": "Old broadleaved wood on the Shelf hillside north-east of Halifax."
+    },
+    {
+      "id": "ogden-water-woods",
+      "name": "Ogden Water Woods",
+      "category": "woods",
+      "town": "Ogden",
+      "lat": 53.775821,
+      "lng": -1.914716,
+      "built": "1854-1858 (reservoir)",
+      "note": "Wooded cloughs around Ogden Reservoir, built by Halifax Corporation in 1854-1858, now a country park."
+    },
+    {
+      "id": "long-wood-halifax",
+      "name": "Long Wood",
+      "category": "woods",
+      "town": "Savile Park, Halifax",
+      "lat": 53.703937,
+      "lng": -1.87479,
+      "built": "Historic woodland",
+      "note": "Old wooded slope beside Scarr Wood on the south-west edge of Halifax."
+    },
+    {
+      "id": "scarr-wood",
+      "name": "Scarr Wood",
+      "category": "woods",
+      "town": "Savile Park, Halifax",
+      "lat": 53.707185,
+      "lng": -1.877056,
+      "built": "Historic woodland",
+      "note": "Steep wooded scarp above the Calder on the south-west edge of Halifax."
+    },
+    {
+      "id": "colden-clough",
+      "name": "Colden Clough",
+      "category": "woods",
+      "town": "Heptonstall",
+      "lat": 53.748689,
+      "lng": -2.034113,
+      "built": "Ancient woodland",
+      "note": "Deep, densely wooded clough of Colden Water, a local nature reserve below Heptonstall."
+    },
+    {
+      "id": "cromwell-wood",
+      "name": "Cromwell Wood",
+      "category": "woods",
+      "town": "Siddal, Halifax",
+      "lat": 53.704612,
+      "lng": -1.814023,
+      "built": "Historic woodland",
+      "note": "Wooded valley side above the Calder near Cromwell Bottom, south-east of Halifax."
+    },
+    {
+      "id": "jerusalem-farm-woods",
+      "name": "Jerusalem Farm Woods",
+      "category": "woods",
+      "town": "Midgley",
+      "lat": 53.747883,
+      "lng": -1.945035,
+      "built": "Historic woodland",
+      "note": "Wooded clough and local nature reserve around Jerusalem Farm on the Midgley hillside."
+    },
+    {
+      "id": "bradley-wood",
+      "name": "Bradley Wood",
+      "category": "woods",
+      "town": "Brighouse",
+      "lat": 53.687628,
+      "lng": -1.766194,
+      "built": "Ancient woodland",
+      "note": "Large ancient woodland on the hillside between Brighouse and Fixby."
+    },
+    {
+      "id": "beaumont-park",
+      "name": "Beaumont Park (Dungeon Wood)",
+      "category": "woods",
+      "town": "Huddersfield",
+      "lat": 53.625309,
+      "lng": -1.808502,
+      "built": "1883",
+      "note": "Victorian public park opened in 1883, laid out around the wooded slopes of Dungeon Wood."
+    },
+    {
+      "id": "grimescar-woods",
+      "name": "Grimescar Woods",
+      "category": "woods",
+      "town": "Huddersfield",
+      "lat": 53.667475,
+      "lng": -1.8038,
+      "built": "Historic woodland",
+      "note": "Old woodland in the Grimescar valley on the northern edge of Huddersfield."
+    },
+    {
+      "id": "castle-hill-victoria-tower-almondbury",
+      "name": "Castle Hill and Victoria Tower, Almondbury",
+      "category": "castle",
+      "town": "Almondbury",
+      "lat": 53.622247,
+      "lng": -1.772231,
+      "built": "Iron Age hillfort; tower 1897-1899",
+      "note": "Scheduled Iron Age hillfort and Norman motte-and-bailey crowned by Victoria Tower, built 1897-1899 for Queen Victoria's Diamond Jubilee."
+    },
+    {
+      "id": "stoodley-pike-monument",
+      "name": "Stoodley Pike Monument",
+      "category": "castle",
+      "town": "Todmorden",
+      "lat": 53.714279,
+      "lng": -2.042297,
+      "built": "1856",
+      "note": "Tall stone hilltop monument on Stoodley Pike, rebuilt in 1856 as a peace monument after the Crimean War."
+    },
+    {
+      "id": "wainhouse-tower",
+      "name": "Wainhouse Tower",
+      "category": "castle",
+      "town": "Halifax",
+      "lat": 53.712388,
+      "lng": -1.882737,
+      "built": "1871-1875",
+      "note": "Ornate 84 m stone folly tower at King Cross, the tallest folly in the world, completed in 1875."
+    },
+    {
+      "id": "dobroyd-castle",
+      "name": "Dobroyd Castle",
+      "category": "castle",
+      "town": "Todmorden",
+      "lat": 53.710671,
+      "lng": -2.108101,
+      "built": "1866-1869",
+      "note": "Gothic Revival castellated mansion built 1866-1869 by architect John Gibson for mill owner John Fielden."
+    },
+    {
+      "id": "castle-carr",
+      "name": "Castle Carr",
+      "category": "castle",
+      "town": "Luddenden Dean",
+      "lat": 53.767285,
+      "lng": -1.969396,
+      "built": "1859-1867; mostly demolished 1962",
+      "note": "Mock-medieval Victorian castle in Luddenden Dean, mostly demolished in 1962; the gatehouse, ruins and water garden survive."
+    },
+    {
+      "id": "castle-hill-motte-sowerby",
+      "name": "Castle Hill Motte, Sowerby",
+      "category": "castle",
+      "town": "Sowerby",
+      "lat": 53.7063,
+      "lng": -1.94084,
+      "built": "Medieval",
+      "note": "Scheduled medieval motte castle earthwork on Castle Hill above Sowerby."
+    },
+    {
+      "id": "hill-house-castle-huddersfield",
+      "name": "Hill House Castle",
+      "category": "castle",
+      "town": "Hillhouse, Huddersfield",
+      "lat": 53.65832,
+      "lng": -1.78661,
+      "built": "Medieval",
+      "note": "Earthwork remains of a medieval motte-and-bailey castle at Hillhouse, Huddersfield."
+    },
+    {
+      "id": "shibden-hall",
+      "name": "Shibden Hall",
+      "category": "manor",
+      "town": "Shibden, Halifax",
+      "lat": 53.728033,
+      "lng": -1.839895,
+      "built": "c. 1420",
+      "note": "Timber-framed and stone hall dating from about 1420, home of Anne Lister and a museum since 1934."
+    },
+    {
+      "id": "holdsworth-house",
+      "name": "Holdsworth House",
+      "category": "manor",
+      "town": "Holdsworth, Halifax",
+      "lat": 53.757777,
+      "lng": -1.87526,
+      "built": "1633",
+      "note": "Grade II* Jacobean sandstone mansion of 1633 with narrow leaded windows, north of Halifax."
+    },
+    {
+      "id": "clay-house",
+      "name": "Clay House",
+      "category": "manor",
+      "town": "Greetland",
+      "lat": 53.689381,
+      "lng": -1.853867,
+      "built": "c. 1650",
+      "note": "Grade II* gabled stone house built about 1650 for John Clay, now in Clay House Park."
+    },
+    {
+      "id": "barkisland-hall",
+      "name": "Barkisland Hall",
+      "category": "manor",
+      "town": "Barkisland",
+      "lat": 53.675853,
+      "lng": -1.909591,
+      "built": "1638",
+      "note": "Grade I three-storey stone country house built in 1638 for John Gledhill."
+    },
+    {
+      "id": "the-howroyde",
+      "name": "The Howroyde",
+      "category": "manor",
+      "town": "Barkisland",
+      "lat": 53.671687,
+      "lng": -1.913126,
+      "built": "1642",
+      "note": "Grade I hall-and-cross-wing house dated 1642, built for William Horton."
+    },
+    {
+      "id": "woodsome-hall",
+      "name": "Woodsome Hall",
+      "category": "manor",
+      "town": "Farnley Tyas",
+      "lat": 53.625968,
+      "lng": -1.728923,
+      "built": "16th century",
+      "note": "Grade I 16th-century country house of the Kaye family, later the Earls of Dartmouth, now a golf clubhouse."
+    },
+    {
+      "id": "fixby-hall",
+      "name": "Fixby Hall",
+      "category": "manor",
+      "town": "Fixby, Huddersfield",
+      "lat": 53.671598,
+      "lng": -1.800694,
+      "built": "Mid-late 18th century",
+      "note": "Georgian country house of the Thornhill family, home of factory reformer Richard Oastler's employer, now a golf clubhouse."
+    },
+    {
+      "id": "kershaw-house",
+      "name": "Kershaw House",
+      "category": "manor",
+      "town": "Luddenden",
+      "lat": 53.725561,
+      "lng": -1.941099,
+      "built": "1650",
+      "note": "Grade I mullioned house of the Murgatroyd family, largely rebuilt in 1650."
+    },
+    {
+      "id": "ravensknowle-hall",
+      "name": "Ravensknowle Hall",
+      "category": "manor",
+      "town": "Moldgreen, Huddersfield",
+      "lat": 53.644883,
+      "lng": -1.755606,
+      "built": "1859-1862",
+      "note": "Victorian mansion built 1859-1862 for textile baron John Beaumont, given to Huddersfield in 1919 and now the Tolson Museum."
+    },
+    {
+      "id": "coley-hall",
+      "name": "Coley Hall",
+      "category": "manor",
+      "town": "Coley",
+      "lat": 53.73872,
+      "lng": -1.80573,
+      "built": "Late 17th century",
+      "note": "Grade II* hall on the site of a medieval priory, refronted in the 18th century."
+    },
+    {
+      "id": "kirklees-hall",
+      "name": "Kirklees Hall",
+      "category": "manor",
+      "town": "Clifton, Brighouse",
+      "lat": 53.696315,
+      "lng": -1.743496,
+      "built": "16th century",
+      "note": "Grade I Jacobean hall of the Armytage family beside the Kirklees Priory site, linked with the legend of Robin Hood."
+    },
+    {
+      "id": "scout-hall-shibden",
+      "name": "Scout Hall",
+      "category": "manor",
+      "town": "Shibden, Halifax",
+      "lat": 53.745674,
+      "lng": -1.857455,
+      "built": "1680",
+      "note": "Grade II* stone hall built in 1680 for silk merchant John Mitchell beneath the Shibden cliff."
+    },
+    {
+      "id": "greenwood-lee",
+      "name": "Greenwood Lee",
+      "category": "manor",
+      "town": "Heptonstall",
+      "lat": 53.762417,
+      "lng": -2.046487,
+      "built": "Early 18th century (porch dated 1712)",
+      "note": "Grade II* yeoman clothier's house above Hardcastle Crags, with a porch dated 1712."
+    },
+    {
+      "id": "stansfield-hall-todmorden",
+      "name": "Stansfield Hall",
+      "category": "manor",
+      "town": "Todmorden",
+      "lat": 53.7185,
+      "lng": -2.09126,
+      "built": "1640",
+      "note": "Grade II* hall built in 1640 for James Stansfield, later extended in 1862 for MP Joshua Fielden."
+    },
+    {
+      "id": "spring-hall-halifax",
+      "name": "Spring Hall",
+      "category": "manor",
+      "town": "Halifax",
+      "lat": 53.711667,
+      "lng": -1.856944,
+      "built": "1871",
+      "note": "Gothic Revival mansion completed in 1871 on the site of a hall recorded in 1614, now Calderdale Register Office."
+    }
+  ]
+}

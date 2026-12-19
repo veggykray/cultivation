@@ -238,9 +238,28 @@ export class MapView {
       g.beginPath(); g.moveTo(-s * 0.5, -s * 0.18); g.lineTo(s * 0.5, -s * 0.18); g.moveTo(-s * 0.5, s * 0.22); g.lineTo(s * 0.5, s * 0.22); g.stroke();
       g.strokeRect(-s * 0.12, -s * 0.34, s * 0.24, s * 0.72);
     } else if (kind === 'woods') {
-      g.beginPath(); g.moveTo(0, -s * 0.5); g.lineTo(s * 0.28, s * 0.08); g.lineTo(-s * 0.28, s * 0.08); g.closePath(); g.stroke();
-      g.beginPath(); g.moveTo(-s * 0.22, -s * 0.18); g.lineTo(0, s * 0.28); g.lineTo(-s * 0.44, s * 0.28); g.closePath(); g.stroke();
-      g.beginPath(); g.moveTo(s * 0.22, -s * 0.12); g.lineTo(s * 0.46, s * 0.3); g.lineTo(-s * 0.02, s * 0.3); g.closePath(); g.stroke();
+      g.beginPath(); g.moveTo(0, -s * 0.52); g.lineTo(s * 0.26, s * 0.02); g.lineTo(-s * 0.26, s * 0.02); g.closePath(); g.stroke();
+      g.beginPath(); g.moveTo(0, s * 0.02); g.lineTo(0, s * 0.28); g.stroke();
+      g.beginPath(); g.moveTo(-s * 0.28, -s * 0.22); g.lineTo(-s * 0.06, s * 0.16); g.lineTo(-s * 0.5, s * 0.16); g.closePath(); g.stroke();
+      g.beginPath(); g.moveTo(-s * 0.28, s * 0.16); g.lineTo(-s * 0.28, s * 0.36); g.stroke();
+      g.beginPath(); g.moveTo(s * 0.28, -s * 0.16); g.lineTo(s * 0.5, s * 0.2); g.lineTo(s * 0.06, s * 0.2); g.closePath(); g.stroke();
+      g.beginPath(); g.moveTo(s * 0.28, s * 0.2); g.lineTo(s * 0.28, s * 0.38); g.stroke();
+    } else if (kind === 'castle') {
+      g.fillStyle = '#f0e2bc';
+      g.fillRect(-s * 0.3, -s * 0.18, s * 0.6, s * 0.58); g.strokeRect(-s * 0.3, -s * 0.18, s * 0.6, s * 0.58);
+      for (const dx of [-s * 0.3, -s * 0.08, s * 0.14]) {
+        g.fillRect(dx, -s * 0.4, s * 0.16, s * 0.24); g.strokeRect(dx, -s * 0.4, s * 0.16, s * 0.24);
+      }
+      g.strokeRect(-s * 0.08, s * 0.12, s * 0.16, s * 0.28);
+      g.beginPath(); g.moveTo(-s * 0.18, s * 0.02); g.lineTo(-s * 0.18, s * 0.12); g.moveTo(s * 0.18, s * 0.02); g.lineTo(s * 0.18, s * 0.12); g.stroke();
+    } else if (kind === 'manor') {
+      g.fillStyle = '#f0e2bc';
+      g.fillRect(-s * 0.42, -s * 0.02, s * 0.84, s * 0.46); g.strokeRect(-s * 0.42, -s * 0.02, s * 0.84, s * 0.46);
+      g.beginPath(); g.moveTo(-s * 0.48, -s * 0.02); g.lineTo(0, -s * 0.5); g.lineTo(s * 0.48, -s * 0.02); g.closePath(); g.stroke();
+      g.strokeRect(s * 0.16, -s * 0.42, s * 0.1, s * 0.22);
+      g.strokeRect(-s * 0.08, s * 0.16, s * 0.16, s * 0.28);
+      g.strokeRect(-s * 0.32, s * 0.08, s * 0.14, s * 0.12);
+      g.strokeRect(s * 0.18, s * 0.08, s * 0.14, s * 0.12);
     } else if (kind === 'stone') {
       g.beginPath(); g.moveTo(-s * 0.16, s * 0.4); g.lineTo(-s * 0.1, -s * 0.42); g.lineTo(s * 0.14, -s * 0.36); g.lineTo(s * 0.2, s * 0.4); g.closePath(); g.stroke();
     } else {
