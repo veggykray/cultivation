@@ -75,6 +75,7 @@ export function renderAdmin() {
   <h2 style="margin-top:20px">4 · Test rivals</h2>
   <p class="small">For testing on your own: a test cult run by the game. It is marked <i>(test rival)</i> so nobody takes it for a neighbour.</p>
   <button id="npc">Add a test rival</button> <span class="tiny mute">${Object.values(S.cults).filter(c => c.npc).length} active</span>
+  <p style="margin-top:10px"><button id="prepPriest">Prepare a test Priest</button> <span class="tiny mute">DEV fixture. Ordains a Priest so promotion and the First Convocation can be tried immediately.</span></p>
 
   <h2 style="margin-top:20px">5 · Reports</h2><div id="reports" class="small mute">Loading…</div>
 
@@ -110,6 +111,7 @@ export async function adminClick(e) {
   else if (b.id === 'cpQ') copyText(OVERPASS);
   else if (b.id === 'covCsv') copyText(['settlement,district,confidence,roads,candidates,approved,nearest_live_km,churches,masonic,heritage', ...coverage().map(c => [c.s.name, c.s.district, c.s.confidence, c.s.streets, c.cand, c.ap, isFinite(c.near) ? (c.near / 1000).toFixed(2) : '', c.churches, c.masonic, c.heritage].join(','))].join('\n'));
   else if (b.id === 'npc') { b.disabled = true; await G.createNpcCult(S.db, now(), Object.values(S.cults).filter(c => c.npc).length); toast('A test rival cult has been added.'); }
+  else if (b.id === 'prepPriest') { const r = await G.prepareTestPriest(S.db, S.uid, now()); toast(r.ok ? 'A test Priest is ready. Open the Hall tab for the First Convocation.' : r.msg); }
   else if (b.id === 'cpCfg') copyText(JSON.stringify(CONFIG, (k, v) => typeof v === 'function' ? String(v) : v, 1));
 }
 export async function adminChange(e) {

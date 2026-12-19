@@ -1,7 +1,7 @@
 // Central, versioned balance config. Every number the rules use lives here.
 // Change a value, republish, and both client logic and the admin screen follow.
 export const CONFIG = {
-  rulesVersion: 'rules-0.3-pavement-pitch',
+  rulesVersion: 'rules-0.4-halls-and-orders',
   worldEpoch: Date.UTC(2026, 0, 1),          // world day 0 (UTC)
   launchAt: Date.UTC(2026, 11, 18),           // anomaly ready timestamp at launch
   // launch variety: [cumulative share, min weeks, max weeks] already unclaimed at launch
@@ -36,6 +36,39 @@ export const CONFIG = {
   rosterBase: 12,
   reserveBase: 6,
   rosterFloor: 5,
+  // ONE HALL, FIFTY SOULS. Living cap starts at 12 and expands 12 → 20 → 35 → 50.
+  population: {
+    absoluteCap: 50,
+    tiers: [12, 20, 35, 50],
+    tierNames: ['Back Room', 'Side Rooms', 'The Long Hall', 'Fifty Souls'],
+    expandCost: [8, 14, 22],
+    warnAt: 45,
+    schemaVersion: 2,
+  },
+  career: {
+    xp: [0, 20, 60, 120, 220],
+    priestRank: 2,
+    assignXp: 4,
+    trainXp: 10,
+    recruitXp: 8,
+    ritualXp: 4,
+    holdSpotXp: 2,
+    promoteCost: 2,
+    appointCost: 1,
+    priestDevotion: 3,
+    priestOccult: 2,
+  },
+  landmarks: {
+    parishDc: 0,
+    strongholdDc: 2,
+    seatDc: 4,
+  },
+  towns: {
+    zone2: { spots: 2, followers: 6 },
+    zone3: { priest: true, stronghold: true },
+    zone4: { faith: true, spots: 5 },
+    zone5: { seat: true, hallTier: 2, followers: 15 },
+  },
   margin: { narrow: 0.15, solid: 0.35 },
   transfersByTier: { draw: 0, narrow: 1, solid: 2, decisive: 3 },
   maxStake: 3,

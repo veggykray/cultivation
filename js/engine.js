@@ -1,6 +1,7 @@
 // Pure game rules. No DOM, no database: everything here is deterministic from its inputs,
 // so it can be unit-tested in Node and every player's device computes the same answer.
 import { CONFIG, ROLES, ROLE_LEAN, SYNERGIES, STAT_KEYS, STAT_LABELS, LEADER_TIER, APPROACHES } from './config.js';
+import { bedsFor, livingCap } from './halls.js';
 import { NAMES, NAME_POOLS, QUIRKS, PASTS, QUOTES, SIGNATURES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS, namesForGender, genderOfName, nameFitsPortrait } from './flavour.js';
 import { pickLocal } from './portraits.js';
 
@@ -296,12 +297,16 @@ export function rollLeader(uid, attempt, archetype) {
 // ---------- cult rank & capacity ----------
 export function rankOf(xp) { let r = 0; CONFIG.rankXp.forEach((t, i) => { if (xp >= t) r = i; }); return r; }
 export function capacity(cult) {
-  const rooms = cult.rooms || {};
+  const beds = bedsFor(cult || {});
   return {
-    active: CONFIG.rosterBase + 2 * (rooms.meeting || 0),
-    reserve: CONFIG.reserveBase + 2 * (rooms.quarters || 0),
-    protectedSlots: CONFIG.protectedStarters + (rooms.reliquary || 0),
-    doctrineSlots: CONFIG.doctrineSlotsAtRank[rankOf(cult.xp || 0)],
+    active: beds.active,
+    reserve: beds.reserve,
+    living: beds.living,
+    livingCap: livingCap(cult || {}),
+    protectedSlots: beds.protectedSlots,
+    doctrineSlots: CONFIG.doctrineSlotsAtRank[rankOf(cult?.xp || 0)],
+    hallTier: beds.hallTier,
+    absoluteCap: beds.absoluteCap,
   };
 }
 
@@ -416,7 +421,7 @@ export { APPROACHES };
 export const approachById = id => APPROACHES.find(a => a.id === id) || APPROACHES[0];
 export const encounterSeed = (anchorId, cycle) => `anomaly:${anchorId}:${cycle}`;
 export const encounterMemberId = (anchorId, cycle) => `m-${anchorId}-c${cycle}`;
-export const encounterRollSeed = (anchorId, cycle, uid, attempt) => `enc:${anchorId}:${cycle}:${uid}:${attempt}`;
+export const encounterRollSeed = (anchorId, cycle, uid, attempt, openedAt = 0) => `enc:${anchorId}:${cycle}:${uid}:${attempt}:${openedAt || 0}`;
 
 export function perkStatBonus(m, stat) {
   let n = 0;
@@ -431,7 +436,7 @@ export function hallRecruitBonus(cult) {
   return Math.max(0, Math.floor(rec / (CONFIG.encounter.hallBonusDiv || 2)));
 }
 export function eligibleRecruiters(members, day) {
-  return (members || []).filter(m => m && m.status !== 'deceased' && !lifeState(m, day).dead && !m.lock && m.slot !== 'pending');
+  return (members || []).filter(m => m && m.status !== 'deceased' && m.status !== 'retired' && !lifeState(m, day).dead && !m.lock && m.slot !== 'pending');
 }
 export function bestRecruiter(members, approach, day) {
   const pool = eligibleRecruiters(members, day);
@@ -470,17 +475,19 @@ export function chanceOn2d6(need) {
   }
   return hits / 36;
 }
-export function encounterOdds({ recruiter, cult, stranger, approach, sweetener = false }) {
+export function encounterOdds({ recruiter, cult, stranger, approach, sweetener = false, dcBonus = 0, pitchBonus = 0 }) {
   const stat = recruiter ? recruiterStat(recruiter, approach) : 0;
   const hall = hallRecruitBonus(cult);
   const sweet = sweetener ? CONFIG.encounter.sweetenerBonus : 0;
-  const mods = stat + hall + sweet;
+  const faithPitch = Math.max(0, Math.min(1, pitchBonus || cult?.pitchBonus || 0));
+  const mods = stat + hall + sweet + faithPitch;
   const target = encounterTarget(stranger, approach);
-  const need = target.dc - mods;
+  const dc = target.dc + Math.max(0, dcBonus || 0);
+  const need = dc - mods;
   const label = twoD6NeedLabel(need);
   const chance = chanceOn2d6(need);
   return {
-    approach, stat, hall, sweet, mods, dc: target.dc, resist: target.resist, rarity: target.rarity,
+    approach, stat, hall, sweet, faithPitch, mods, dc, resist: target.resist, rarity: target.rarity,
     need, needText: label.text, needNote: label.note, chance, chancePct: Math.round(chance * 100),
   };
 }

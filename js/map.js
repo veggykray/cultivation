@@ -104,6 +104,7 @@ export class MapView {
     const hit = this.hit(e.offsetX, e.offsetY);
     if (hit?.cluster) { this.zoomAt(e.offsetX, e.offsetY, 2.6); return; }
     if (hit?.hq) { this.h.onHq?.(hit.hq); return; }
+    if (hit?.zone) { this.h.onZone?.(hit.zone); return; }
     if (hit) this.h.onAnchor(hit.a); else this.h.onEmpty?.(this.toWorld(e.offsetX, e.offsetY));
   }
   hit(x, y) {
@@ -309,13 +310,18 @@ export class MapView {
     this.drawRoads();
     this.drawWater();
     this.drawGrid();
+    this.drawZones(st.zones || []);
     g.textAlign = 'center'; g.textBaseline = 'middle'; const placed = [];
     this.markers = []; this.anim = false;
     const list = st.anchors; const cell = 54;
     const labelled = [];
     if (s < 0.022) {
       const buckets = new Map();
-      for (const a of list) { const [x, y] = this.toScreen(a.E, a.N); if (x < -20 || y < 160 || x > this.w + 20 || y > this.h2 - 100) continue; const k = Math.floor(x / cell) + ',' + Math.floor(y / cell); const b = buckets.get(k) || { n: 0, x: 0, y: 0, best: null, a, odd: false, hold: null }; b.n++; b.x += x; b.y += y; if (a.happening) b.odd = true; if (a.hold) b.hold = a.hold; if (a.st.ready && (!b.best || a.st.tierIndex > b.best.st.tierIndex)) b.best = a; buckets.set(k, b); }
+      for (const a of list) {
+        const [x, y] = this.toScreen(a.E, a.N); if (x < -20 || y < 160 || x > this.w + 20 || y > this.h2 - 100) continue;
+        if (a.landmarkTier === 'seat') { this.marker(a, x, y, closeA); labelled.push({ a, x, y }); continue; }
+        const k = Math.floor(x / cell) + ',' + Math.floor(y / cell); const b = buckets.get(k) || { n: 0, x: 0, y: 0, best: null, a, odd: false, hold: null }; b.n++; b.x += x; b.y += y; if (a.happening) b.odd = true; if (a.hold) b.hold = a.hold; if (a.st.ready && (!b.best || a.st.tierIndex > b.best.st.tierIndex)) b.best = a; buckets.set(k, b);
+      }
       for (const b of buckets.values()) {
         const x = b.x / b.n, y = b.y / b.n; const t = b.best?.st.tier;
         if (b.n === 1) { this.marker(b.a, x, y, closeA); labelled.push({ a: b.a, x, y }); continue; }
@@ -352,6 +358,11 @@ export class MapView {
       if (s > 0.05) { g.beginPath(); g.arc(x, y, 100 * s, 0, 7); g.setLineDash([4, 4]); g.strokeStyle = '#8a623088'; g.lineWidth = 1.2; g.stroke(); g.setLineDash([]); }
     }
     if (st.focus) { const [x, y] = this.toScreen(st.focus.E, st.focus.N); g.beginPath(); g.arc(x, y, 20, 0, 7); g.strokeStyle = OCHRE; g.lineWidth = 2; g.stroke(); }
+    for (const z of st.zones || []) {
+      if (!z.sealed || !z.bounds) continue;
+      const [x, y] = this.toScreen(z.bounds.E, z.bounds.N);
+      this.markers.push({ x, y, zone: z });
+    }
     this.drawCreases();
     this.drawVignette();
   }
@@ -402,9 +413,29 @@ export class MapView {
     }
     g.restore();
   }
+  drawZones(zones) {
+    const g = this.g;
+    for (const z of zones) {
+      if (!z.bounds) continue;
+      const [x0, y0] = this.toScreen(z.bounds.minE, z.bounds.maxN);
+      const [x1, y1] = this.toScreen(z.bounds.maxE, z.bounds.minN);
+      g.save();
+      if (z.sealed) {
+        g.fillStyle = '#8a735588';
+        g.fillRect(x0, y0, x1 - x0, y1 - y0);
+        g.strokeStyle = '#5a3a1c'; g.lineWidth = 1.6; g.setLineDash([7, 4]); g.strokeRect(x0, y0, x1 - x0, y1 - y0); g.setLineDash([]);
+        g.fillStyle = '#3a2a18'; g.font = 'italic 14px "IM Fell English", Georgia, serif'; g.textAlign = 'center';
+        g.fillText(z.name + ' · sealed', (x0 + x1) / 2, (y0 + y1) / 2);
+      } else if (z.bounds) {
+        g.strokeStyle = '#6a543855'; g.lineWidth = 1; g.setLineDash([3, 5]); g.strokeRect(x0, y0, x1 - x0, y1 - y0); g.setLineDash([]);
+      }
+      g.restore();
+    }
+  }
   marker(a, x, y, closeA = 0) {
     const g = this.g; const t = a.st.tier;
     const kind = classifySurveySymbol(a);
+    if (a.sealed) g.globalAlpha = 0.38;
     if (a.hold) {
       const wash = a.hold.mine ? TEAL_WASH : (a.hold.color || '#7a3040');
       g.beginPath(); g.arc(x, y, a.st.ready ? 22 : 18, 0, 7);
@@ -440,7 +471,16 @@ export class MapView {
       g.beginPath(); g.moveTo(0, -5); g.lineTo(1.6, -1.4); g.lineTo(5.2, -1.4); g.lineTo(2.3, 0.8); g.lineTo(3.4, 4.6); g.lineTo(0, 2.2); g.lineTo(-3.4, 4.6); g.lineTo(-2.3, 0.8); g.lineTo(-5.2, -1.4); g.lineTo(-1.6, -1.4); g.closePath();
       g.fillStyle = '#8a2a22'; g.fill(); g.restore();
     }
+    if (a.landmarkTier === 'seat') {
+      g.beginPath(); g.arc(x, y, size + 11, 0, 7); g.strokeStyle = '#8a6230'; g.lineWidth = 2.2; g.stroke();
+      g.beginPath(); g.arc(x, y, size + 15, 0, 7); g.strokeStyle = '#c4963a'; g.lineWidth = 1.4; g.stroke();
+      g.beginPath(); g.moveTo(x, y - size - 20); g.lineTo(x - 5, y - size - 13); g.lineTo(x + 5, y - size - 13); g.closePath();
+      g.fillStyle = '#c4963a'; g.fill(); g.strokeStyle = INK; g.lineWidth = 1; g.stroke();
+    } else if (a.landmarkTier === 'stronghold') {
+      g.beginPath(); g.arc(x, y, size + 10, 0, 7); g.strokeStyle = '#6a5438'; g.lineWidth = 1.6; g.stroke();
+    }
     if (a.unreviewed) { g.beginPath(); g.arc(x + 8, y - 8, 3, 0, 7); g.fillStyle = '#a34a28'; g.fill(); }
+    g.globalAlpha = 1;
     this.markers.push({ x, y, a });
   }
 }

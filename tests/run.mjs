@@ -15,6 +15,11 @@ import {
   buildingTypeLabel, buildingSubtitle, spotBackdrop, spotSceneKey, SPOT_BACKDROPS,
 } from '../js/cartography.js';
 import { resolveAnchorId, planAnchorMigration, migrateSavedAnchors } from '../js/migrate.js';
+import { occupancy, livingCap, canAdmit } from '../js/halls.js';
+import { TOWN_ZONES, zoneIdForAnchor, evaluateTownUnlocks } from '../js/towns.js';
+import { landmarkTier, SEAT_IDS, classifyAll, landmarkPerk } from '../js/landmarks.js';
+import { isPriest, qualifyPromotion } from '../js/orders.js';
+import { FAITHS, validateFaithCatalogue, faithEffects } from '../js/faiths.js';
 import fs from 'node:fs';
 const geo = JSON.parse(fs.readFileSync(new URL('../data/geo.json', import.meta.url)));
 const realBuildings = JSON.parse(fs.readFileSync(new URL('../data/real-buildings.json', import.meta.url)));
@@ -218,23 +223,28 @@ await t('onboarding: dice recomputed from seed, reroll capped, cohort persisted'
   assert.equal((await G.membersOf(db, 'u1')).length, r.followers);
   assert.equal((await G.createCult(db, 'u1', { name: 'Again', leaderName: 'X' }, now)).ok, false);
 });
-const anchor = geo.anchors[10];
+const anchor = geo.anchors.find(a => a.town === 'Halifax' && a.category === 'church') || geo.anchors.find(a => a.id === 'b-halifax-minster');
 const at = (dx = 0) => ({ E: anchor.E + dx, N: anchor.N, accuracy: 8, at: now });
 async function beefHall(db, uid) {
   const cult = await G.getCult(db, uid);
-  await db.doc('cults/' + uid).update({ attrs: { ...cult.attrs, recruitment: 20, resources: 20 } });
+  await db.doc('cults/' + uid).update({ attrs: { ...cult.attrs, recruitment: 20, resources: 20 }, hallTier: 3 });
   for (const m of await G.membersOf(db, uid)) await db.doc('members/' + m.id).update({ stats: { devotion: 12, charm: 12, menace: 12, occult: 12 }, perks: [] });
 }
-async function winPitch(db, uid, spot, pos, when, ids = null) {
+async function openHall(db, uid) {
+  await db.doc('cults/' + uid).update({ hallTier: 3 });
+}
+async function winPitch(db, uid, spot, pos, when, ids = null, depth = 0) {
   const opened = await G.openEncounter(db, uid, spot, pos, when, ids);
   if (opened.repeat) return opened;
   assert.ok(opened.ok, opened.msg);
   const rec = E.bestRecruiter(await G.membersOf(db, uid), 'charm', E.worldDay(when));
+  assert.ok(rec, 'no recruiter');
   let rolled = await G.rollEncounter(db, uid, spot, pos, when, { approach: 'charm', recruiterId: rec.id });
   if (rolled.nearMiss) rolled = await G.rerollEncounter(db, uid, spot, pos, when, { approach: 'charm', recruiterId: rec.id });
   if (rolled.ok && !rolled.success) {
+    if (depth >= 12) return rolled;
     const later = when + (CONFIG.encounter.failCooldownHours + 0.2) * 3600e3;
-    return winPitch(db, uid, spot, { ...pos, at: later }, later, ids);
+    return winPitch(db, uid, spot, { ...pos, at: later }, later, ids, depth + 1);
   }
   return rolled;
 }
@@ -310,6 +320,7 @@ await t('resolver: margin tiers and transfer counts 0/1/2/3', () => {
 await t('multiplayer: challenge → accept → resolve → same-UUID transfer with ledger, locks released, idempotent', async () => {
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now - 3 * E.DAY); await G.createCult(db, 'u2', { name: 'Order B', leaderName: 'Bea' }, now - 3 * E.DAY);
+  await openHall(db, 'u1'); await openHall(db, 'u2');
   for (const u of ['u1', 'u2']) for (let i = 0; i < 8; i++) { const m = E.genMember(`extra:${u}:${i}`, { rarity: u === 'u1' ? 'legendary' : 'common', day: E.worldDay(now) }); await db.doc('members/' + m.id).set({ ...m, owner: u, status: 'active', slot: 'reserve', protected: false, lock: null, history: [] }); }
   const day = E.worldDay(now);
   const pick = async u => (await G.membersOf(db, u)).filter(m => G.eligibleForHand(m, u, day)).sort((a, b) => E.power(b) - E.power(a)).slice(0, 5).map(m => m.id);
@@ -330,6 +341,7 @@ await t('multiplayer: challenge → accept → resolve → same-UUID transfer wi
 await t('multiplayer: practice never transfers; decline/expiry release locks; grace protects new cults', async () => {
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now - 3 * E.DAY); await G.createCult(db, 'u2', { name: 'Order B', leaderName: 'Bea' }, now - 3 * E.DAY); await G.createCult(db, 'u3', { name: 'Order C', leaderName: 'Cy' }, now);
+  await openHall(db, 'u1'); await openHall(db, 'u2');
   for (const u of ['u1', 'u2']) for (let i = 0; i < 6; i++) { const m = E.genMember(`x:${u}:${i}`, { rarity: 'rare', day: E.worldDay(now) }); await db.doc('members/' + m.id).set({ ...m, owner: u, status: 'active', slot: 'reserve', protected: false, lock: null, history: [] }); }
   const day = E.worldDay(now); const pick = async u => (await G.membersOf(db, u)).filter(m => G.eligibleForHand(m, u, day)).slice(0, 5).map(m => m.id);
   assert.equal((await G.createChallenge(db, 'u1', 'u3', { ranked: true, hand: await pick('u1') }, now)).code, 'grace');
@@ -343,6 +355,7 @@ await t('multiplayer: practice never transfers; decline/expiry release locks; gr
 });
 await t('npc rival auto-accepts and resolves', async () => {
   const db = createMemoryDB({ clock }); await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
+  await openHall(db, 'u1');
   for (let i = 0; i < 4; i++) { const m = E.genMember(`n:${i}`, { rarity: 'epic', day: E.worldDay(now) }); await db.doc('members/' + m.id).set({ ...m, owner: 'u1', status: 'active', slot: 'reserve', protected: false, lock: null, history: [] }); }
   const npc = await G.createNpcCult(db, now, 0);
   const day = E.worldDay(now); const hand = (await G.membersOf(db, 'u1')).filter(m => G.eligibleForHand(m, 'u1', day)).slice(0, 5).map(m => m.id);
@@ -404,7 +417,7 @@ await t('happenings: deterministic window, rarity floor, and a claim that bites'
   assert.equal(E.applyHappeningRarity('rare', { effect: { kind: 'bonus', resources: 3 } }), 'rare');
   assert.match(E.happeningText(a[0], 'Commercial Street'), /Commercial Street/);
   assert.ok(!E.happeningText(a[0], 'Commercial Street').includes('{place}'));
-  const target = geo.anchors[10];
+  const target = geo.anchors.find(a => a.id === 'b-all-souls-halifax') || geo.anchors.find(a => a.town === 'Halifax');
   let found = null;
   for (let w = 0; w < 800 && !found; w++) {
     const at = t0 + w * CONFIG.happening.windowMs;
@@ -777,7 +790,7 @@ await t('encounter: sweetener spend, persisted roll, near-miss reroll, fail cool
 await t('encounter: walk away before a roll still sets the short cooldown', async () => {
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
-  const spot = geo.anchors[11];
+  const spot = geo.anchors.find(a => a.id === 'b-halifax-town-hall') || geo.anchors.find(a => a.town === 'Halifax' && a.id !== anchor.id);
   const pos = { E: spot.E, N: spot.N, accuracy: 8, at: now };
   assert.ok((await G.openEncounter(db, 'u1', spot, pos, now)).ok);
   const left = await G.walkAwayEncounter(db, 'u1', spot, pos, now);
@@ -1003,6 +1016,135 @@ await t('rivals: unknown turf is dropped and empty rival coats are reseeded onto
     assert.ok(held.length >= 1, def.id);
     assert.ok(held.every(t => anchors.some(a => a.id === t.anchorId)), def.id);
   }
+});
+await t('capacity: hall tiers run 12 → 20 → 35 → 50 and count every living follower', async () => {
+  assert.deepEqual(CONFIG.population.tiers, [12, 20, 35, 50]);
+  assert.equal(CONFIG.population.absoluteCap, 50);
+  const db = createMemoryDB({ clock });
+  const made = await G.createCult(db, 'u1', { name: 'Order of Caps', leaderName: 'Ann', startingZone: 'halifax', hq: 'halifax-calderdale' }, now);
+  assert.ok(made.ok);
+  const cult = await G.getCult(db, 'u1');
+  assert.equal(cult.hallId, 'u1');
+  assert.equal(cult.controllerAccountId, 'u1');
+  assert.equal(livingCap(cult), 12);
+  const living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased');
+  assert.ok(living.length <= 12);
+  assert.equal(occupancy(cult, living).label, `${living.length} / 12`);
+  await db.doc('cults/u1').update({ hallTier: 1 });
+  assert.equal(livingCap(await G.getCult(db, 'u1')), 20);
+  await db.doc('cults/u1').update({ hallTier: 2 });
+  assert.equal(livingCap(await G.getCult(db, 'u1')), 35);
+  await db.doc('cults/u1').update({ hallTier: 3 });
+  assert.equal(livingCap(await G.getCult(db, 'u1')), 50);
+  const extras = [];
+  for (let i = 0; i < 50; i++) extras.push({ id: 'x' + i, status: i === 0 ? 'retired' : 'active', slot: i === 1 ? 'reserve' : 'active', lock: i === 2 ? 'c1' : null });
+  extras.push({ id: 'dead', status: 'deceased' });
+  const full = extras.filter(m => m.status !== 'retired' && m.status !== 'deceased');
+  assert.equal(full.length, 49);
+  assert.equal(canAdmit({ hallTier: 3 }, full).ok, true);
+  full.push({ id: 'fiftieth', status: 'active' });
+  assert.equal(canAdmit({ hallTier: 3 }, full).ok, false);
+});
+await t('capacity: a full hall refuses recruitment without spending the dice roll', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  const living = await G.membersOf(db, 'u1');
+  for (let i = living.length; i < 12; i++) {
+    const m = E.genMember('fill:' + i, { rarity: 'common', day: E.worldDay(now) });
+    await db.doc('members/' + m.id).set({ ...m, owner: 'u1', status: 'active', slot: 'reserve', lock: null });
+  }
+  const opened = await G.openEncounter(db, 'u1', anchor, at(), now);
+  assert.equal(opened.ok, false);
+  assert.equal(opened.code, 'full');
+  const retired = (await G.membersOf(db, 'u1')).find(m => !m.protected);
+  const gone = await G.retireMember(db, 'u1', retired.id, now);
+  assert.ok(gone.ok, gone.msg);
+  const again = await G.openEncounter(db, 'u1', anchor, at(), now);
+  assert.ok(again.ok, again.msg);
+});
+await t('careers: a common follower can be assigned, promoted, and ordained Priest', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  const m = (await G.membersOf(db, 'u1'))[0];
+  await db.doc('members/' + m.id).update({ stats: { devotion: 5, charm: 3, menace: 2, occult: 3 }, careerXp: 60, departmentId: null });
+  await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 20 } });
+  assert.equal((await G.adoptFaith(db, 'u1', 'ninth-loom', now)).ok, false);
+  const assigned = await G.assignDepartment(db, 'u1', m.id, 'priesthood', now);
+  assert.ok(assigned.ok, assigned.msg);
+  await db.doc('members/' + m.id).update({ careerXp: 60, careerRank: 1, departmentId: 'priesthood' });
+  const promo = await G.promoteMember(db, 'u1', m.id, now);
+  assert.ok(promo.ok, promo.msg);
+  assert.equal(promo.convocation, true);
+  const priest = (await db.doc('members/' + m.id).get()).data();
+  assert.equal(isPriest(priest), true);
+  assert.equal((await G.getCult(db, 'u1')).faithState, 'unaligned');
+  const stay = await G.adoptFaith(db, 'u1', 'independent', now);
+  assert.ok(stay.ok);
+  assert.equal((await G.getCult(db, 'u1')).faithId, null);
+});
+await t('faiths: all 30 catalogue entries are complete, bounded, and playable', () => {
+  const v = validateFaithCatalogue();
+  assert.equal(v.ok, true, v.errors.join('; '));
+  assert.equal(FAITHS.length, 30);
+  assert.equal(FAITHS.filter(f => f.group === 'yorkshire').length, 11);
+  for (const name of ['The Church of the Ninth Loom', 'The Order of the Drowned Bell', 'The Brethren of the Unnumbered Road', 'The Fraternity of the Last Bus']) {
+    assert.ok(FAITHS.some(f => f.name === name), name);
+  }
+  for (const f of FAITHS) {
+    const fx = faithEffects(f.id);
+    assert.ok(fx.recruitmentPitchBonus <= 1);
+    assert.ok((f.doctrines || []).length <= 3);
+    assert.ok(f.fictional);
+  }
+});
+await t('landmarks: all 133 spots keep their records and fall into three tiers', () => {
+  const rows = classifyAll(geo.anchors);
+  assert.equal(rows.length, 133);
+  assert.equal(new Set(rows.map(r => r.id)).size, 133);
+  for (const id of SEAT_IDS) {
+    const a = geo.anchors.find(x => x.id === id);
+    assert.ok(a, id);
+    assert.equal(landmarkTier(a), 'seat');
+    assert.ok(landmarkPerk(a).name);
+  }
+  assert.ok(rows.some(r => r.tier === 'parish'));
+  assert.ok(rows.some(r => r.tier === 'stronghold'));
+  assert.equal(rows.filter(r => r.tier === 'seat').length, 8);
+  for (const a of geo.anchors) {
+    assert.ok(a.E && a.N && a.name && a.town && a.category && a.built);
+  }
+});
+await t('towns: every spot belongs to one of six zones, and milestones unlock neighbours', async () => {
+  assert.equal(TOWN_ZONES.length, 6);
+  const zones = new Set(geo.anchors.map(zoneIdForAnchor));
+  assert.equal(zones.size, 6);
+  for (const a of geo.anchors) assert.ok(TOWN_ZONES.some(z => z.id === zoneIdForAnchor(a)), a.id + ' ' + a.town);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann', startingZone: 'halifax', hq: 'halifax-calderdale' }, now);
+  const cult = await G.getCult(db, 'u1');
+  assert.deepEqual(cult.unlockedZones, ['halifax']);
+  const sealed = geo.anchors.find(a => zoneIdForAnchor(a) === 'todmorden');
+  const blocked = await G.openEncounter(db, 'u1', sealed, { E: sealed.E, N: sealed.N, accuracy: 8, at: now }, now);
+  assert.equal(blocked.code, 'sealed');
+  const plan = evaluateTownUnlocks(cult, { livingCount: 6, heldAnchors: [], cfg: CONFIG.towns });
+  assert.ok(plan.unlocked.length >= 2);
+  await G.migrateHallSave(db, 'u1', now, geo.anchors);
+  const halifax = geo.anchors.find(a => a.id === 'b-halifax-minster');
+  await db.doc('turf/' + halifax.id).set({ anchorId: halifax.id, holder: 'u1', name: halifax.name, town: halifax.town, category: halifax.category });
+  const migrated = await G.migrateHallSave(db, 'legacy', now, geo.anchors);
+  assert.equal(migrated.ok, false);
+  await db.doc('cults/legacy').set({ uid: 'legacy', name: 'Old Hall', hq: 'halifax-calderdale', attrs: { resources: 4 }, rooms: {} });
+  await db.doc('members/old1').set({ id: 'old1', owner: 'legacy', status: 'active', slot: 'pending', stats: { devotion: 3, charm: 3, menace: 3, occult: 3 } });
+  const mig = await G.migrateHallSave(db, 'legacy', now, geo.anchors);
+  assert.ok(mig.ok);
+  assert.equal((await G.getCult(db, 'legacy')).hallId, 'legacy');
+  assert.ok((await G.getCult(db, 'legacy')).unlockedZones.includes('halifax'));
+});
+await t('balance: Priest is reachable from ordinary career XP without weeks of grind', () => {
+  const need = CONFIG.career.xp[CONFIG.career.priestRank];
+  const fromTrain = Math.ceil(need / CONFIG.career.trainXp);
+  assert.ok(fromTrain <= 8, 'priest train sessions ' + fromTrain);
+  assert.ok(CONFIG.career.xp[1] <= 20);
 });
 await t('cartography: ambient landmarks include churches and lodges inside the valley', () => {
   const kinds = new Set(AMBIENT_LANDMARKS.map(l => l.kind));
