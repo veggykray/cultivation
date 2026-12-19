@@ -92,6 +92,59 @@ function visibleAnchors() {
 }
 
 // ---------- header ----------
+const RES_ICON = {
+  tin: '<svg viewBox="0 0 24 24" stroke-width="2"><rect x="4" y="8" width="16" height="11" rx="2"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/></svg>',
+  roll: '<svg viewBox="0 0 24 24" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 19c0-3 2.5-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 19c.3-2.2 1.8-3.6 4-4"/></svg>',
+  pavements: '<svg viewBox="0 0 24 24" stroke-width="2"><path d="M4 20 10 4h4l6 16"/><path d="M8 12h8"/></svg>',
+  faith: '<svg viewBox="0 0 24 24" stroke-width="2"><path d="M12 3c2.5 3.2 4 5.2 4 8a4 4 0 0 1-8 0c0-2.8 1.5-4.8 4-8z"/><path d="M8 21h8"/></svg>',
+  mystery: '<svg viewBox="0 0 24 24" stroke-width="2"><circle cx="11" cy="11" r="6"/><path d="m20 20-3.5-3.5"/></svg>',
+  pull: '<svg viewBox="0 0 24 24" stroke-width="2"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8 9h8M8 13h5"/></svg>',
+  rank: '<svg viewBox="0 0 24 24" stroke-width="2"><path d="m12 3 2.4 5.4L20 9.2l-4 4.1.9 5.7L12 16.8 7.1 19l.9-5.7-4-4.1 5.6-.8z"/></svg>',
+  name: '<svg viewBox="0 0 24 24" stroke-width="2"><path d="M4 12v7h16v-7"/><path d="M4 12 12 5l8 7"/></svg>',
+  errand: '<svg viewBox="0 0 24 24" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg>',
+  chaos: '<svg viewBox="0 0 24 24" stroke-width="2"><path d="M4 16c3-8 5 4 8-4s5 6 8-2"/><path d="M4 20h16"/></svg>',
+  doubt: '<svg viewBox="0 0 24 24" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.8.4-1.4 1-1.4 2"/><path d="M12 17h.01"/></svg>',
+};
+const RES_HELP = {
+  tin: 'Tin is coin, string, and things from the shed. Gather to fill it; recruiting, drilling, and building spend it.',
+  roll: 'Roll is the living souls on your books. Going to look, and the card in the window, bring more.',
+  pavements: 'Pavements are the spots your hall holds. Take them on the map, and garrison the ones worth keeping.',
+  faith: 'Faith is how well the hall holds together. Keep the lamps low to raise it.',
+  mystery: 'Mystery is what the margin notes have admitted. Read the minutes to raise it.',
+  pull: 'Pull is how hard the card in the window recruits. A higher number makes someone more likely to answer.',
+  rank: 'Rank rises with hall XP from errands, looking, and contests. Higher rank opens more doctrine slots.',
+  name: 'Name is how far the hall is talked about in the valley. Contests and held pavements raise it.',
+  errand: 'Errand is the one proper job the hall can do today. Looking on the map does not spend it.',
+  chaos: 'Chaos is how many people have noticed. Lower is safer; secrecy keeps it down.',
+  doubt: 'Doubt is how many of your own are unconvinced. Lower is better; rites settle it.',
+};
+let lastRes = null;
+function resourceItems() {
+  const c = S.cult, a = c.attrs || {}, used = c.lastActionDay === today();
+  return [
+    { id: 'tin', label: 'Tin', value: a.resources ?? 0, low: (a.resources ?? 0) < CONFIG.recruit.cost },
+    { id: 'roll', label: 'Roll', value: living().length },
+    { id: 'pavements', label: 'Pavements', value: turfCount(S.uid) || c.anchorsHeld || 0 },
+    { id: 'faith', label: 'Faith', value: a.faith ?? 0 },
+    { id: 'mystery', label: 'Mystery', value: a.mystery ?? 0 },
+    { id: 'pull', label: 'Pull', value: a.recruitment ?? 0 },
+    { id: 'rank', label: 'Rank', value: E.rankOf(c.xp) },
+    { id: 'name', label: 'Name', value: c.notoriety ?? c.reputation ?? 0 },
+    { id: 'errand', label: 'Errand', value: used ? 'Spent' : 'Ready' },
+    { id: 'chaos', label: 'Chaos', value: a.chaos ?? 0 },
+    { id: 'doubt', label: 'Doubt', value: a.doubt ?? 0 },
+  ];
+}
+function renderResources() {
+  const bar = $('resBar'); if (!bar) return;
+  if (!S.cult) { bar.hidden = true; bar.innerHTML = ''; lastRes = null; return; }
+  const items = resourceItems();
+  const snap = Object.fromEntries(items.map(i => [i.id, String(i.value)]));
+  const changed = lastRes ? new Set(items.filter(i => lastRes[i.id] !== snap[i.id]).map(i => i.id)) : new Set();
+  lastRes = snap;
+  bar.hidden = false;
+  bar.innerHTML = items.map(i => `<button type="button" class="res${changed.has(i.id) ? ' chg' : ''}${i.low ? ' low' : ''}" data-res="${i.id}" data-help="${esc(RES_HELP[i.id])}" aria-label="${esc(i.label)} ${esc(i.value)}. ${esc(RES_HELP[i.id])}">${RES_ICON[i.id]}<span class="rl">${esc(i.label)}</span><b>${esc(i.value)}</b></button>`).join('');
+}
 function renderHeader() {
   const c = S.cult; const b = [];
   if (S.mode === 'demo') b.push('<span class="pill dev" title="Single-device demo: not shared with other players">Demo</span>');
@@ -102,12 +155,17 @@ function renderHeader() {
   else if (S.playMode === 'gps' && S.geoState === 'prompt') b.push('<span class="pill">Asking…</span>');
   else b.push('<span class="pill" title="Remote play. Distance will not stop you.">Strolling</span>');
   $('hBadges').innerHTML = b.join('');
+  renderResources();
   if (!c) { $('hSigil').innerHTML = sigilSVG(0, '#6b5f4b', 34); return; }
   $('hSigil').innerHTML = sigilSVG(c.sigil, c.color, 34); $('hName').textContent = c.name;
   const used = c.lastActionDay === today();
   const midnight = (today() + 1) * E.DAY + CONFIG.worldEpoch;
-  $('hSub').textContent = `Rank ${E.rankOf(c.xp)} · ${c.attrs.resources} in the tin · ${used ? 'Errand spent, back in ' + fmtDur(midnight - now()) : 'The day\'s errand is waiting'}`;
+  $('hSub').textContent = used ? 'Errand spent, back in ' + fmtDur(midnight - now()) : 'The day\'s errand is waiting';
 }
+$('resBar')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-help]'); if (!b) return;
+  toast(b.dataset.help);
+});
 
 // ---------- map ----------
 function renderLegend() {
