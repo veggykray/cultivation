@@ -6,6 +6,10 @@ import { CONFIG, STAT_KEYS } from '../js/config.js';
 import { getManifest, portraitHTML, createRemoteProvider, PORTRAIT_PROVIDER_HOOK } from '../js/portraits.js';
 import { RIVAL_CULTS } from '../js/flavour.js';
 import { planRivalSync, applyContest, groupScore, TURF_INTENTS } from '../js/rivals.js';
+import {
+  createMatch, placeCard, startPlay, scoreOf, chooseAiMove, legalMoves, isLegalMove,
+  edgeValue, pickStrongHand, padRoster, buildHand, WEIRD_SPOTS,
+} from '../js/parish.js';
 import fs from 'node:fs';
 const geo = JSON.parse(fs.readFileSync(new URL('../data/geo.json', import.meta.url)));
 let pass = 0, fail = 0; const results = [];
@@ -652,5 +656,126 @@ await t('encounter: walk away before a roll still sets the short cooldown', asyn
   assert.equal(quiet.ready, false);
   assert.ok(Math.abs(quiet.cooldownLeft - CONFIG.encounter.failCooldownHours * 3600e3) < 10);
   assert.equal((await db.collection('members').get()).docs.filter(d => d.id.startsWith('m-' + spot.id)).length, 0);
+});
+const pbCard = (id, stats, owner) => ({
+  id, name: id, short: id, rarity: 'common', owner, originalOwner: owner,
+  stats: { devotion: 1, charm: 1, menace: 1, occult: 1, ...stats },
+});
+const pbHands = (pStats, rStats) => ({
+  playerHand: pStats.map((s, i) => pbCard('p' + i, s, 'player')),
+  rivalHand: rStats.map((s, i) => pbCard('r' + i, s, 'rival')),
+});
+function pbReady(opts) {
+  const m = createMatch({ first: 'player', weird: { cell: 8, ...WEIRD_SPOTS[0], cell: 8 }, seed: 'pb', ...opts });
+  return startPlay(m);
+}
+
+await t('parish: 4-edge capture is strictly higher, top vs bottom and right vs left', () => {
+  const m = pbReady(pbHands(
+    [{ devotion: 6, charm: 6, menace: 6, occult: 6 }, { devotion: 2 }, { devotion: 2 }, { devotion: 2 }, { devotion: 2 }],
+    [{ menace: 3, occult: 3, devotion: 3, charm: 3 }, { devotion: 9, charm: 9, menace: 9, occult: 9 }, { devotion: 1 }, { devotion: 1 }, { devotion: 1 }],
+  ));
+  m.rivalHand[0].owner = 'rival';
+  m.board[1].card = { ...m.rivalHand[0], owner: 'rival' }; // above centre: bottom = menace 3
+  m.board[5].card = { ...pbCard('rSide', { occult: 3 }, 'rival') }; // right of centre: left = occult 3
+  m.board[7].card = { ...pbCard('rBelow', { devotion: 3 }, 'rival') }; // below: top = devotion 3
+  m.board[3].card = { ...pbCard('rLeft', { charm: 3 }, 'rival') }; // left: right = charm 3
+  const placed = placeCard(m, 'player', 'p0', 4);
+  assert.equal(placed.ok, true);
+  assert.equal(placed.flips.length, 4);
+  for (const i of [1, 3, 5, 7]) assert.equal(m.board[i].card.owner, 'player', 'cell ' + i);
+});
+await t('parish: equal or lower edges do not flip', () => {
+  const m = pbReady(pbHands(
+    [{ devotion: 4, charm: 4, menace: 4, occult: 4 }, {}, {}, {}, {}],
+    [{}, {}, {}, {}, {}],
+  ));
+  m.board[1].card = pbCard('eq', { menace: 4 }, 'rival');
+  m.board[5].card = pbCard('lo', { occult: 7 }, 'rival');
+  const placed = placeCard(m, 'player', 'p0', 4);
+  assert.equal(placed.flips.length, 0);
+  assert.equal(m.board[1].card.owner, 'rival');
+  assert.equal(m.board[5].card.owner, 'rival');
+});
+await t('parish: Weird Spot +2 applies on attack and defence', () => {
+  const pew = { cell: 4, ...WEIRD_SPOTS.find(s => s.id === 'damp-pew') };
+  const atk = pbReady({ ...pbHands([{ devotion: 4 }, {}, {}, {}, {}], [{}, {}, {}, {}, {}]), weird: pew });
+  atk.board[1].card = pbCard('hold', { menace: 5 }, 'rival');
+  assert.equal(edgeValue(atk.playerHand[0], 'top', 4, pew), 6);
+  const flipped = placeCard(atk, 'player', 'p0', 4);
+  assert.equal(flipped.flips.length, 1);
+  assert.equal(atk.board[1].card.owner, 'player');
+
+  const def = pbReady({ ...pbHands([{ menace: 5, devotion: 1, charm: 1, occult: 1 }, {}, {}, {}, {}], [{}, {}, {}, {}, {}]), weird: pew });
+  def.board[4].card = { ...pbCard('sit', { devotion: 4, menace: 1, charm: 1, occult: 1 }, 'rival'), owner: 'rival' };
+  const held = placeCard(def, 'player', 'p0', 1);
+  assert.equal(held.flips.length, 0);
+  assert.equal(def.board[4].card.owner, 'rival');
+  assert.equal(edgeValue(def.board[4].card, 'top', 4, pew), 6);
+});
+await t('parish: Conversion Chain cascades after two flips, and does not loop', () => {
+  const m = pbReady(pbHands(
+    [{ devotion: 7, occult: 7, charm: 2, menace: 2 }, {}, {}, {}, {}],
+    [{}, {}, {}, {}, {}],
+  ));
+  m.board[1].card = pbCard('above', { menace: 2, devotion: 1, charm: 1, occult: 1 }, 'rival');
+  m.board[3].card = pbCard('left', { charm: 2, devotion: 1, menace: 8, occult: 1 }, 'rival');
+  m.board[6].card = pbCard('below-left', { devotion: 3, charm: 1, menace: 1, occult: 1 }, 'rival');
+  const placed = placeCard(m, 'player', 'p0', 4);
+  assert.equal(placed.ok, true);
+  assert.ok(placed.chain);
+  assert.ok(placed.events.some(e => e.type === 'chain'));
+  assert.equal(m.board[1].card.owner, 'player');
+  assert.equal(m.board[3].card.owner, 'player');
+  assert.equal(m.board[6].card.owner, 'player', 'chain should take the Polaroid under the left-hand card');
+  assert.ok(placed.flips.length >= 3);
+  const owners = m.board.filter(c => c.card).map(c => c.card.owner);
+  assert.ok(owners.every(o => o === 'player'));
+});
+await t('parish: a single flip does not start a Conversion Chain', () => {
+  const m = pbReady(pbHands(
+    [{ devotion: 8, charm: 1, menace: 1, occult: 1 }, {}, {}, {}, {}],
+    [{}, {}, {}, {}, {}],
+  ));
+  m.board[1].card = pbCard('above', { menace: 2 }, 'rival');
+  m.board[5].card = pbCard('right', { occult: 9 }, 'rival');
+  const placed = placeCard(m, 'player', 'p0', 4);
+  assert.equal(placed.flips.length, 1);
+  assert.equal(placed.chain, false);
+  assert.equal(m.board[5].card.owner, 'rival');
+});
+await t('parish: AI moves are legal and scoring counts board plus unplayed hands', () => {
+  const members = Array.from({ length: 3 }, (_, i) => E.genMember('parish-pad:' + i, { rarity: 'common' }));
+  const padded = padRoster(members, 5, 'pad-test');
+  assert.equal(padded.length, 5);
+  assert.equal(padded.filter(m => m.standIn).length, 2);
+  const pack = buildHand(members, 'player', 'hand-test');
+  assert.equal(pack.hand.length, 5);
+  assert.equal(pickStrongHand(padded, 5).length, 5);
+
+  const playerHand = pack.hand;
+  const rivalHand = buildHand(Array.from({ length: 6 }, (_, i) => E.genMember('parish-riv:' + i, { rarity: 'uncommon' })), 'rival', 'riv-test').hand;
+  const m = pbReady({ playerHand, rivalHand, first: 'rival', weird: { cell: 0, ...WEIRD_SPOTS[1] } });
+  assert.deepEqual(scoreOf(m), { player: 5, rival: 5 });
+  let guard = 0;
+  while (m.phase === 'play' && guard++ < 12) {
+    const move = chooseAiMove(m, 'ai-step-' + guard);
+    assert.ok(move, 'AI should find a move');
+    assert.equal(isLegalMove(m, m.turn, move.cardId, move.cell), true);
+    assert.ok(legalMoves(m).some(x => x.cardId === move.cardId && x.cell === move.cell));
+    const res = placeCard(m, m.turn, move.cardId, move.cell);
+    assert.equal(res.ok, true);
+    const sc = scoreOf(m);
+    assert.equal(sc.player + sc.rival, 10);
+  }
+  assert.equal(m.phase, 'done');
+  assert.ok(['player', 'rival', 'draw'].includes(m.winner));
+  const filled = m.board.filter(c => c.card).length;
+  assert.equal(filled, 9);
+  const sc = scoreOf(m);
+  assert.equal(sc.player + sc.rival, 10);
+  if (sc.player > sc.rival) assert.equal(m.winner, 'player');
+  else if (sc.rival > sc.player) assert.equal(m.winner, 'rival');
+  else assert.equal(m.winner, 'draw');
 });
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

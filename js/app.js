@@ -8,6 +8,7 @@ import { sigilSVG, tierIconSVG, SIGILS } from './art.js';
 import { portraitHTML, loadManifest } from './portraits.js';
 import { renderAdmin, adminClick, adminChange } from './admin.js';
 import { TURF_INTENTS, groupScore, hostilityLabel, leanStat } from './rivals.js';
+import { bindParish, openParishBoard } from './parish-ui.js';
 
 const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -630,11 +631,12 @@ function renderRivals() {
     <h3>You sent</h3>${out.map(c => `<div class="row"><span class="grow">To ${esc(cultName(c.to))} · ${c.ranked ? 'ranked, up to ' + c.stake : 'practice'} · goes cold in ${fmtDur(c.expiresAt - now())}</span><button data-cancel="${c.id}">Withdraw</button></div>`).join('') || '<p class="mute">None out.</p>'}`;
   else if (S.rivalsTab === 'history') body = `<div class="list">${hist.map(c => { const R = c.result; const won = R?.winner === S.uid, lost = R?.loser === S.uid; return `<div class="row"><span class="grow"><b>${esc(cultName(c.from === S.uid ? c.to : c.from))}</b> · ${c.ranked ? 'ranked' : 'practice'}<br><span class="tiny mute">${new Date(c.createdAt).toLocaleString('en-GB')} · ${c.status}${R ? ` · ${won ? 'you had them' : lost ? 'they had you' : 'neither budged'} (${R.tier})${R.transfers.length ? ` · ${R.transfers.length} changed halls` : ''}` : ''}</span></span>${R ? `<button data-battle="${c.id}">The result</button>` : ''}</div>`; }).join('') || '<p class="mute">Nothing contested yet.</p>'}</div>`;
   else { const all = Object.values(S.cults); const by = S.lbSort || 'anchorsHeld'; const lbLabels = { anchorsHeld: 'pavements', roll: 'followers', notoriety: 'notoriety', rating: 'rating' }; body = `<div class="tabs2">${[['anchorsHeld', 'pavements'], ['roll', 'followers'], ['notoriety', 'notoriety'], ['rating', 'rating']].map(([k, l]) => `<button data-lb="${k}" aria-pressed="${by === k}">${l}</button>`).join('')}</div><div class="scroll"><table><thead><tr><th>#</th><th>Hall</th><th>Town</th><th>${esc(lbLabels[by] || by)}</th></tr></thead><tbody>${all.sort((a, b) => ((b.uid === S.uid ? turfCount(b.uid) : b[by]) || 0) - ((a.uid === S.uid ? turfCount(a.uid) : a[by]) || 0)).map((c, i) => `<tr><td>${i + 1}</td><td>${esc(c.name)}${c.uid === S.uid ? ' (you)' : ''}</td><td>${esc(settName(c.hq))}</td><td>${c.uid === S.uid && by === 'anchorsHeld' ? turfCount(c.uid) : (by === 'roll' && c.uid === S.uid ? living().length : (c[by] || 0))}</td></tr>`).join('')}</tbody></table></div><p class="tiny mute">The town is the one the hall declared. It is never where a person is standing.</p>`; }
-  $('rivalsBody').innerHTML = `<h1>Valley standings</h1><p class="small mute">Four other halls were already on the pavements. They recruit, they race you to anything odd, and they will have a go at a border if you leave it. A night in your pocket does not let them empty the followers.</p><div class="tabs2">${[['standings', 'Valley'], ['inbox', `Mat${inbox.length ? ' (' + inbox.length + ')' : ''}`], ['history', 'Already done'], ['board', 'The board']].map(([k, l]) => `<button data-rt="${k}" aria-pressed="${S.rivalsTab === k}">${l}</button>`).join('')}</div>${body}`;
+  $('rivalsBody').innerHTML = `<button type="button" class="primary pb-playbtn" data-parish="1">Play Parish Board (test)</button><h1>Valley standings</h1><p class="small mute">Four other halls were already on the pavements. They recruit, they race you to anything odd, and they will have a go at a border if you leave it. A night in your pocket does not let them empty the followers.</p><div class="tabs2">${[['standings', 'Valley'], ['inbox', `Mat${inbox.length ? ' (' + inbox.length + ')' : ''}`], ['history', 'Already done'], ['board', 'The board']].map(([k, l]) => `<button data-rt="${k}" aria-pressed="${S.rivalsTab === k}">${l}</button>`).join('')}</div>${body}`;
   const sm = $('standMap'); if (sm) sm.onclick = () => go('map');
 }
 $('rivalsBody').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.parish) { openParishBoard(); return; }
   if (d.rt) { S.rivalsTab = d.rt; renderRivals(); }
   else if (d.lb) { S.lbSort = d.lb; renderRivals(); }
   else if (d.profile) rivalProfile(d.profile);
@@ -1000,7 +1002,8 @@ async function syncRivalsSafe() {
   syncRivalsSafe();
   if (S.playMode === 'gps') startGps();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  if (S.mode === 'demo') window.__cv = { S, map, anchorSheet, playableAnchors, currentHappenings, openContest };
+  bindParish({ S, toast, now, liveAnchors: liveAnchorRecords });
+  if (S.mode === 'demo') window.__cv = { S, map, anchorSheet, playableAnchors, currentHappenings, openContest, openParishBoard };
   go(location.hash.slice(1) || 'map');
   setInterval(() => { map.dirty = true; renderHeader(); }, 30000);
   setInterval(tick, 5 * 60000);
