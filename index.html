@@ -26,7 +26,8 @@
 --paper-1:url(assets/textures/newsprint-filthy-1.jpg);
 --paper-2:url(assets/textures/newsprint-filthy-2.jpg);
 --desk-photo:url(assets/textures/desk-filthy-kraft.jpg);
---paper-tint:linear-gradient(rgba(235,224,198,.14),rgba(235,224,198,.14))}
+--paper-tint:linear-gradient(rgba(242,234,214,.42),rgba(242,234,214,.42));
+--paper-tint-inner:linear-gradient(rgba(245,238,220,.54),rgba(245,238,220,.54))}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;height:100dvh}
 body{margin:0;background-color:var(--kraft);background-image:var(--desk-photo);background-repeat:no-repeat;background-size:cover;background-position:center;color:var(--ink);font:16px/1.45 "Courier Prime","Courier New",monospace;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
@@ -601,7 +602,7 @@ pre{background:#f6f1e3;color:#17140f;border:2px solid #17140f}
 .newsprint,header,nav,.view:not(#v-map) .wrap,.sheet,.modal .inner,.box,.card,.stand,.mini,.banner,.act,.faith-card,.stats-pop,.chips,.legend,.dispatch-card,.toast,.mapbar input,.mapbar button,.fab button,#keyBtn,.res,.cap-meter,pre,.pb-shell:not(.play),.pb-rival,.pb-toss,.pb-inspect,.pb-result,.lightbox-card,.map-attr{
   color:#14100c;
   background-color:#d8cab0;
-  background-image:var(--paper-tint),var(--paper-1);
+  background-image:var(--paper-tint-inner),var(--paper-1);
   background-repeat:no-repeat;
   background-size:cover;
   background-position:center;
@@ -609,12 +610,12 @@ pre{background:#f6f1e3;color:#17140f;border:2px solid #17140f}
   box-shadow:inset 0 0 18px rgba(42,28,14,.16),inset 0 0 0 1px rgba(70,48,24,.18),3px 5px 12px rgba(0,0,0,.48);
 }
 header,.view:not(#v-map) .wrap,.modal .inner,.card:nth-child(4n+1),.stand:nth-child(odd),.box:nth-child(odd),.faith-card:nth-child(odd),.act:nth-child(odd),.mapbar input,.fab button,#keyBtn,.toast,.pb-toss,.lightbox-card{
-  background-image:var(--paper-tint),var(--paper-1);
+  background-image:var(--paper-tint-inner),var(--paper-1);
   background-repeat:no-repeat;
   background-size:cover;
 }
 nav,.sheet,.stats-pop,.chips,.legend,.dispatch-card,.card:nth-child(4n+2),.stand:nth-child(even),.box:nth-child(even),.faith-card:nth-child(even),.act:nth-child(even),.mapbar button,.banner,.mini,.cap-meter,pre,.pb-rival,.pb-inspect,.pb-result,.pb-shell:not(.play){
-  background-image:var(--paper-tint),var(--paper-2);
+  background-image:var(--paper-tint-inner),var(--paper-2);
   background-repeat:no-repeat;
   background-size:cover;
 }
@@ -623,8 +624,10 @@ nav,.card:nth-child(4n+2),.stand:nth-child(even),.legend,.dispatch-card{backgrou
 .view:not(#v-map) .wrap,.modal .inner,.card:nth-child(4n+3),.box:nth-child(odd),.chips{background-position:center}
 .sheet,.stats-pop,.card:nth-child(4n+4),.faith-card:nth-child(even),.mapbar button{background-position:top right}
 .banner,.mini,.fab button,#keyBtn,.lightbox-card,.pb-inspect{background-position:bottom left}
-.card:nth-child(4n+3){background-image:var(--paper-tint),var(--paper-1);background-repeat:no-repeat;background-size:cover;background-position:center}
-.card:nth-child(4n+4){background-image:var(--paper-tint),var(--paper-2);background-repeat:no-repeat;background-size:cover;background-position:top right}
+.card:nth-child(4n+3){background-image:var(--paper-tint-inner),var(--paper-1);background-repeat:no-repeat;background-size:cover;background-position:center}
+.card:nth-child(4n+4){background-image:var(--paper-tint-inner),var(--paper-2);background-repeat:no-repeat;background-size:cover;background-position:top right}
+.view:not(#v-map) .wrap{background-image:var(--paper-tint),var(--paper-1);background-repeat:no-repeat;background-size:cover}
+.sheet,.pb-shell:not(.play){background-image:var(--paper-tint),var(--paper-2);background-repeat:no-repeat;background-size:cover}
 .sheet,.modal .inner,.stats-pop,.chips,.legend,.dispatch-card,.toast,.box,.banner,.faith-card{
   clip-path:polygon(0.4% 1.2%,2.2% 0,18% 0.8%,41% 0,63% 1.1%,86% 0.3%,99.4% 1.4%,100% 8%,99.2% 27%,100% 51%,99.1% 74%,100% 93%,97.8% 100%,78% 99.1%,54% 100%,31% 98.8%,9% 100%,0.6% 98.6%,0 91%,0.8% 68%,0 44%,0.7% 19%);
 }
