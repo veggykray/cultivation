@@ -1,8 +1,9 @@
 // Canvas parish survey drawn from bundled open data (BNG metres). No tile server needed.
 import { tierPath } from './art.js';
 import {
-  WATERWAYS, LAND_WASHES, classifySurveySymbol, closeZoomAlpha, organicFogHull,
+  WATERWAYS, LAND_WASHES, classifySurveySymbol, closeZoomAlpha,
 } from './cartography.js';
+import { zoneIdForAnchor } from './towns.js';
 
 const INK = '#2a2118';
 const INK_SOFT = '#4a3b2a';
@@ -16,6 +17,7 @@ export class MapView {
     this.view = null; this.dirty = true; this.pointers = new Map(); this.markers = [];
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.paper = null; this.userMoved = false; this._fitBox = null; this.hover = null;
+    this.fogLayer = null; this._fogKey = null;
     const ro = new ResizeObserver(() => this.resize()); ro.observe(canvas);
     canvas.addEventListener('pointerdown', e => this.down(e));
     canvas.addEventListener('pointermove', e => this.move(e));
@@ -337,6 +339,8 @@ export class MapView {
       for (const a of list) { const [x, y] = this.toScreen(a.E, a.N); if (x > -20 && y > 56 && x < this.w + 20 && y < this.h2 - 48) raw.push({ a, x, y }); }
       for (const m of this.spreadMarks(raw, s > 0.08 ? 24 : 18)) { this.marker(m.a, m.x, m.y, closeA); labelled.push(m); }
     }
+    this.drawBuildingLabels(labelled, placed, st.focus);
+    this.drawSettlementLabels(placed);
     for (const hq of st.hqs) {
       const [x, y] = this.toScreen(hq.E, hq.N); if (y < 64 || y > this.h2 - 48) continue; g.save(); g.translate(x, y - 22);
       g.beginPath(); g.moveTo(0, 12); g.lineTo(-9, -2); g.lineTo(-9, -12); g.lineTo(9, -12); g.lineTo(9, -2); g.closePath();
@@ -355,15 +359,13 @@ export class MapView {
       if (s > 0.05) { g.beginPath(); g.arc(x, y, 100 * s, 0, 7); g.setLineDash([4, 4]); g.strokeStyle = '#8a623088'; g.lineWidth = 1.2; g.stroke(); g.setLineDash([]); }
     }
     if (st.focus) { const [x, y] = this.toScreen(st.focus.E, st.focus.N); g.beginPath(); g.arc(x, y, 20, 0, 7); g.strokeStyle = OCHRE; g.lineWidth = 2; g.stroke(); }
+    this.drawSealedFog(st.zones || []);
+    this.drawSealedLabels(st.zones || []);
     for (const z of st.zones || []) {
       if (!z.sealed || !z.bounds) continue;
       const [x, y] = this.toScreen(z.bounds.E, z.bounds.N);
       this.markers.push({ x, y, zone: z });
     }
-    this.drawZones(st.zones || []);
-    this.drawBuildingLabels(labelled, placed, st.focus);
-    this.drawSettlementLabels(placed);
-    this.drawSealedLabels(st.zones || [], placed);
     this.drawCreases();
     this.drawVignette();
   }
@@ -414,92 +416,220 @@ export class MapView {
     }
     g.restore();
   }
-  zoneFogPoints(z) {
-    if (z.spots?.length) return z.spots;
-    if (!z.bounds) return [];
-    return [
-      { E: z.bounds.minE, N: z.bounds.minN }, { E: z.bounds.maxE, N: z.bounds.minN },
-      { E: z.bounds.maxE, N: z.bounds.maxN }, { E: z.bounds.minE, N: z.bounds.maxN },
-      { E: z.bounds.E, N: z.bounds.N },
-    ];
+  fogHash(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
   }
-  traceFogHull(g, hull) {
-    hull.forEach((p, i) => { const [x, y] = this.toScreen(p.E, p.N); i ? g.lineTo(x, y) : g.moveTo(x, y); });
-    if (hull.length) g.closePath();
+  fogRand(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
   }
-  drawZones(zones) {
-    const sealed = (zones || []).filter(z => z.sealed && (z.spots?.length || z.bounds));
-    if (!sealed.length) return;
-    const open = (zones || []).filter(z => !z.sealed && (z.spots?.length || z.bounds));
-    if (!this._fog || this._fog.width !== this.c.width || this._fog.height !== this.c.height) {
-      this._fog = document.createElement('canvas');
-      this._fog.width = Math.max(2, this.c.width);
-      this._fog.height = Math.max(2, this.c.height);
+  traceOrganicBlob(g, cx, cy, rx, ry, seed, lobes = 18) {
+    const rnd = this.fogRand(seed);
+    const pts = [];
+    const rot = rnd() * Math.PI * 2;
+    for (let i = 0; i < lobes; i++) {
+      const a = rot + (i / lobes) * Math.PI * 2;
+      const wobble = 0.70 + rnd() * 0.48;
+      pts.push([cx + Math.cos(a) * rx * wobble, cy + Math.sin(a) * ry * wobble * (0.90 + rnd() * 0.18)]);
     }
-    const fog = this._fog, fg = fog.getContext('2d');
-    fg.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    fg.clearRect(0, 0, this.w, this.h2);
-    fg.save();
-    fg.filter = 'blur(16px)';
-    fg.fillStyle = 'rgba(235, 226, 206, 0.58)';
-    fg.beginPath();
-    for (const z of sealed) this.traceFogHull(fg, organicFogHull(this.zoneFogPoints(z), 'fog:' + z.id, 1080));
-    fg.fill();
-    fg.restore();
+    const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    g.beginPath();
+    let [mx, my] = mid(pts[pts.length - 1], pts[0]);
+    g.moveTo(mx, my);
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[(i + 1) % pts.length];
+      const n = mid(p, q);
+      g.quadraticCurveTo(p[0], p[1], n[0], n[1]);
+    }
+    g.closePath();
+  }
+  paintFogMass(g, z, scale = 1) {
+    const [cx, cy] = this.toScreen(z.bounds.E, z.bounds.N);
+    const [x0, y0] = this.toScreen(z.bounds.minE, z.bounds.maxN);
+    const [x1, y1] = this.toScreen(z.bounds.maxE, z.bounds.minN);
+    const rx = Math.max(18, Math.abs(x1 - x0) * 0.54 * scale);
+    const ry = Math.max(16, Math.abs(y1 - y0) * 0.54 * scale);
+    const seed = this.fogHash(z.id + ':fog');
+    this.traceOrganicBlob(g, cx, cy, rx, ry, seed, 20);
+    g.fill();
+    const rnd = this.fogRand(seed ^ 0x9e3779b9);
+    const lobes = 6 + Math.floor(rnd() * 3);
+    for (let i = 0; i < lobes; i++) {
+      const a = rnd() * Math.PI * 2;
+      const d = 0.28 + rnd() * 0.52;
+      const sx = rx * (0.26 + rnd() * 0.28);
+      const sy = ry * (0.26 + rnd() * 0.28);
+      this.traceOrganicBlob(g, cx + Math.cos(a) * rx * d, cy + Math.sin(a) * ry * d, sx, sy, seed + 41 * (i + 1), 14);
+      g.fill();
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = rnd() * Math.PI * 2;
+      const d = 0.62 + rnd() * 0.28;
+      this.traceOrganicBlob(
+        g,
+        cx + Math.cos(a) * rx * d,
+        cy + Math.sin(a) * ry * d,
+        rx * (0.16 + rnd() * 0.14),
+        ry * (0.16 + rnd() * 0.14),
+        seed + 97 * (i + 3),
+        12,
+      );
+      g.fill();
+    }
+  }
+  blurCanvas(src, radius) {
+    const out = document.createElement('canvas');
+    out.width = src.width; out.height = src.height;
+    const g = out.getContext('2d');
+    g.filter = `blur(${radius}px)`;
+    g.drawImage(src, 0, 0);
+    g.filter = 'none';
+    return out;
+  }
+  fogCacheKey(zones) {
+    const v = this.view;
+    const ids = zones.filter(z => z.bounds).map(z => `${z.id}:${z.sealed ? 1 : 0}`).join(',');
+    return [v.E.toFixed(2), v.N.toFixed(2), v.s.toFixed(5), this.w, this.h2, this.dpr, ids].join('|');
+  }
+  buildFogLayer(zones) {
+    const dpr = this.dpr || 1;
+    const w = Math.max(2, Math.round(this.w * dpr));
+    const h = Math.max(2, Math.round(this.h2 * dpr));
+    const sealed = zones.filter(z => z.sealed && z.bounds);
+    const open = zones.filter(z => !z.sealed && z.bounds);
+    const mask = document.createElement('canvas');
+    mask.width = w; mask.height = h;
+    const m = mask.getContext('2d');
+    m.setTransform(dpr, 0, 0, dpr, 0, 0);
+    m.fillStyle = '#fff';
+    for (const z of sealed) this.paintFogMass(m, z, 1.06);
+    const soft = this.blurCanvas(mask, Math.max(10, 16 * dpr));
     if (open.length) {
-      fg.save();
-      fg.globalCompositeOperation = 'destination-out';
-      fg.filter = 'blur(18px)';
-      fg.fillStyle = '#000';
-      fg.beginPath();
-      for (const z of open) this.traceFogHull(fg, organicFogHull(this.zoneFogPoints(z), 'open:' + z.id, 920));
-      fg.fill();
-      fg.restore();
+      const holes = document.createElement('canvas');
+      holes.width = w; holes.height = h;
+      const hg = holes.getContext('2d');
+      hg.setTransform(dpr, 0, 0, dpr, 0, 0);
+      hg.fillStyle = '#fff';
+      this.paintOpenClearing(hg, open);
+      const softHoles = this.blurCanvas(holes, Math.max(14, 20 * dpr));
+      const sg = soft.getContext('2d');
+      sg.globalCompositeOperation = 'destination-out';
+      sg.drawImage(softHoles, 0, 0);
+      sg.globalCompositeOperation = 'source-over';
     }
-    if (!this._veil || this._veil.width !== this.c.width || this._veil.height !== this.c.height) {
-      this._veil = document.createElement('canvas');
-      this._veil.width = Math.max(2, this.c.width);
-      this._veil.height = Math.max(2, this.c.height);
+    const fog = document.createElement('canvas');
+    fog.width = w; fog.height = h;
+    const f = fog.getContext('2d');
+    f.fillStyle = '#efe7d5';
+    f.fillRect(0, 0, w, h);
+    f.fillStyle = '#e8dec9';
+    f.globalAlpha = 0.42;
+    f.fillRect(0, 0, w, h);
+    f.globalAlpha = 1;
+    f.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const z of sealed) {
+      const [cx, cy] = this.toScreen(z.bounds.E, z.bounds.N);
+      const [x0, y0] = this.toScreen(z.bounds.minE, z.bounds.maxN);
+      const [x1, y1] = this.toScreen(z.bounds.maxE, z.bounds.minN);
+      const rad = Math.max(28, Math.hypot(x1 - x0, y1 - y0) * 0.42);
+      const grd = f.createRadialGradient(cx, cy, rad * 0.12, cx, cy, rad);
+      grd.addColorStop(0, '#e8dec9cc');
+      grd.addColorStop(0.55, '#efe7d566');
+      grd.addColorStop(1, '#efe7d500');
+      f.fillStyle = grd;
+      f.beginPath(); f.arc(cx, cy, rad, 0, 7); f.fill();
     }
-    const vg = this._veil.getContext('2d');
-    vg.setTransform(1, 0, 0, 1, 0, 0);
-    vg.clearRect(0, 0, this._veil.width, this._veil.height);
-    vg.filter = 'blur(6px)';
-    vg.drawImage(this.c, 0, 0);
-    vg.filter = 'none';
-    vg.globalCompositeOperation = 'destination-in';
-    vg.drawImage(fog, 0, 0);
-    vg.globalCompositeOperation = 'source-over';
-    this.g.save();
-    this.g.setTransform(1, 0, 0, 1, 0, 0);
-    this.g.drawImage(this._veil, 0, 0);
-    this.g.restore();
-    this.g.drawImage(fog, 0, 0, this.w, this.h2);
+    f.setTransform(1, 0, 0, 1, 0, 0);
+    const img = f.getImageData(0, 0, w, h); const d = img.data;
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
+      const n = Math.imul(x + 31, 374761393) ^ Math.imul(y + 17, 668265263);
+      const grain = ((n >>> 16) & 255) - 128;
+      d[i] = Math.max(0, Math.min(255, d[i] + grain * 0.045));
+      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + grain * 0.038));
+      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + grain * 0.03));
+    }
+    f.putImageData(img, 0, 0);
+    f.globalCompositeOperation = 'destination-in';
+    f.drawImage(soft, 0, 0);
+    f.globalCompositeOperation = 'source-atop';
+    f.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const z of sealed) {
+      const rnd = this.fogRand(this.fogHash(z.id + ':mist'));
+      const [cx, cy] = this.toScreen(z.bounds.E, z.bounds.N);
+      const [x0, y0] = this.toScreen(z.bounds.minE, z.bounds.maxN);
+      const [x1, y1] = this.toScreen(z.bounds.maxE, z.bounds.minN);
+      const rx = Math.max(24, Math.abs(x1 - x0) * 0.48);
+      const ry = Math.max(20, Math.abs(y1 - y0) * 0.48);
+      for (let i = 0; i < 7; i++) {
+        const x = cx + (rnd() - 0.5) * rx * 1.3;
+        const y = cy + (rnd() - 0.5) * ry * 1.3;
+        const rad = Math.max(16, (0.22 + rnd() * 0.28) * Math.max(rx, ry));
+        const grd = f.createRadialGradient(x, y, rad * 0.1, x, y, rad);
+        grd.addColorStop(0, i % 2 ? '#efe7d5aa' : '#e8dec9aa');
+        grd.addColorStop(1, '#efe7d500');
+        f.fillStyle = grd;
+        f.beginPath(); f.arc(x, y, rad, 0, 7); f.fill();
+      }
+    }
+    f.setTransform(1, 0, 0, 1, 0, 0);
+    f.globalCompositeOperation = 'source-over';
+    return fog;
   }
-  drawSealedLabels(zones, placed) {
+  paintOpenClearing(g, open) {
+    const openIds = new Set(open.map(z => z.id));
+    const spots = (this.geo.anchors || []).filter(a => openIds.has(zoneIdForAnchor(a)));
+    const r = Math.max(20, 820 * this.view.s);
+    for (const a of spots) {
+      const [x, y] = this.toScreen(a.E, a.N);
+      this.traceOrganicBlob(g, x, y, r, r * 0.92, this.fogHash(a.id + ':clear'), 14);
+      g.fill();
+    }
+    if (spots.length) {
+      const E = spots.reduce((s, a) => s + a.E, 0) / spots.length;
+      const N = spots.reduce((s, a) => s + a.N, 0) / spots.length;
+      const [cx, cy] = this.toScreen(E, N);
+      const dists = spots.map(a => Math.hypot(a.E - E, a.N - N)).sort((a, b) => a - b);
+      const core = dists[Math.floor(dists.length * 0.62)] || 1400;
+      const spread = Math.max(r * 1.45, Math.min(core * this.view.s * 0.92, 1900 * this.view.s));
+      this.traceOrganicBlob(g, cx, cy, spread, spread * 0.88, this.fogHash((open[0]?.id || 'open') + ':heart'), 18);
+      g.fill();
+    } else {
+      for (const z of open) this.paintFogMass(g, z, 0.48);
+    }
+  }
+  drawSealedFog(zones) {
+    if (!zones.some(z => z.sealed && z.bounds)) return;
+    const key = this.fogCacheKey(zones);
+    if (this._fogKey !== key || !this.fogLayer) {
+      this.fogLayer = this.buildFogLayer(zones);
+      this._fogKey = key;
+    }
     const g = this.g;
     g.save();
-    g.font = 'italic 14px "IM Fell English", Georgia, serif';
+    g.globalAlpha = 0.60;
+    g.drawImage(this.fogLayer, 0, 0, this.w, this.h2);
+    g.restore();
+  }
+  drawSealedLabels(zones) {
+    const g = this.g;
+    g.save();
+    g.font = 'italic 13px "IM Fell English", Georgia, serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    const hits = box => placed.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]));
     for (const z of zones) {
       if (!z.sealed || !z.bounds) continue;
+      const [x, y] = this.toScreen(z.bounds.E, z.bounds.N);
+      if (x < 12 || y < 48 || x > this.w - 12 || y > this.h2 - 36) continue;
       const label = z.name + ' · sealed';
-      const wd = g.measureText(label).width;
-      const [cx, cy] = this.toScreen(z.bounds.E, z.bounds.N);
-      const spots = (z.spots || []).map(p => this.toScreen(p.E, p.N));
-      const candidates = [[cx, cy], [cx, cy - 22], [cx, cy + 22], [cx - 28, cy], [cx + 28, cy], [cx, cy - 40], [cx, cy + 40]];
-      const pick = candidates.find(([x, y]) => {
-        if (x < 36 || y < 64 || x > this.w - 36 || y > this.h2 - 52) return false;
-        const box = [x - wd / 2 - 6, y - 12, x + wd / 2 + 6, y + 12];
-        if (hits(box)) return false;
-        return !spots.some(([sx, sy]) => Math.hypot(sx - x, sy - y) < 26);
-      }) || candidates[0];
-      const [x, y] = pick;
-      placed.push([x - wd / 2 - 6, y - 12, x + wd / 2 + 6, y + 12]);
-      g.lineWidth = 3.2; g.strokeStyle = 'rgba(240, 226, 188, 0.82)';
+      g.lineWidth = 3.2; g.strokeStyle = '#efe7d5cc';
       g.strokeText(label, x, y);
-      g.fillStyle = '#3a3228';
+      g.fillStyle = '#4a3b2ab8';
       g.fillText(label, x, y);
     }
     g.restore();

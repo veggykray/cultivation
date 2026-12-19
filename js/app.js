@@ -402,8 +402,7 @@ function mapState() {
   for (const c of Object.values(S.cults)) { const s = sett(c.hq); if (!s || (S.cult?.blocked || []).includes(c.uid)) continue; (hq[s.id] ||= { E: s.E, N: s.N, n: 0, ids: [], mine: false, color: c.color }); hq[s.id].n++; hq[s.id].ids.push(c.uid); if (c.uid === S.uid) { hq[s.id].mine = true; hq[s.id].color = c.color || '#d3a254'; } else if (!hq[s.id].mine && c.color) hq[s.id].color = c.color; }
   const odd = new Set(currentHappenings().map(h => h.anchorId));
   const open = new Set(openZoneIds());
-  const spots = allAnchors();
-  const zones = TOWN_ZONES.map(z => ({ ...z, sealed: S.cult ? !open.has(z.id) : false, bounds: zoneBounds(spots, z.id), spots: spots.filter(a => zoneIdForAnchor(a) === z.id).map(a => ({ E: a.E, N: a.N })), lock: S.cult ? lockReason(S.cult, z.id, { heldAnchors: heldMineAnchors() }) : '' }));
+  const zones = TOWN_ZONES.map(z => ({ ...z, sealed: S.cult ? !open.has(z.id) : false, bounds: zoneBounds(allAnchors(), z.id), lock: S.cult ? lockReason(S.cult, z.id, { heldAnchors: heldMineAnchors() }) : '' }));
   return { anchors: visibleAnchors().map(a => { const hold = holdOf(a.id); const row = odd.has(a.id) ? { ...a, happening: true } : { ...a }; if (hold) row.hold = hold; return row; }), hqs: Object.entries(hq).map(([id, h]) => ({ ...h, id })), pos: S.pos, focus: S.focus, zones };
 }
 function snapStroll(a) {
