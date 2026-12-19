@@ -28,6 +28,7 @@ export const S = {
   showCandidates: false, tab: 'map', cardFilter: 'active', cardSort: 'power', rivalsTab: 'standings', chronTab: 'log', favs: new Set(ls.get('favs', [])),
   playMode: ls.get('playMode', 'stroll'), geoState: 'stroll', geoWatch: null, turf: {}, rivalMeta: null,
   lastResult: null, adminState: { sett: '' },
+  filtersOpen: false, keyOpen: false, statsOpen: false, dispatchOpen: false, dispatchIndex: 0, dispatchDismissed: new Set(),
 };
 export const now = () => Date.now() + S.clockDays * E.DAY;
 export const today = () => E.worldDay(now());
@@ -43,6 +44,7 @@ $('sheetBack').onclick = closeSheet; $('sheetX').onclick = closeSheet; $('modalX
 addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if ($('lightbox')?.classList.contains('on')) { closeLightbox(); return; }
+    if (S.statsOpen) { S.statsOpen = false; renderResources(); return; }
     if ($('modal').classList.contains('on') && S.cult) closeModal();
     else closeSheet();
   }
@@ -292,15 +294,42 @@ function resourceItems() {
     { id: 'cap', label: 'Capacity', value: occupancy(c, living()).label, low: occupancy(c, living()).full },
   ];
 }
+function resButton(i, changed) {
+  const extra = i.id === 'errand' ? `<span class="dot" aria-hidden="true"></span>` : '';
+  return `<button type="button" class="res${changed.has(i.id) ? ' chg' : ''}${i.low ? ' low' : ''}${i.id === 'cap' ? ' cap' : ''}${i.id === 'errand' && i.value === 'Spent' ? ' spent' : ''}" data-res="${i.id}" data-help="${esc(RES_HELP[i.id] || '')}" aria-label="${esc(i.label)} ${esc(i.value)}. ${esc(RES_HELP[i.id] || '')}">${extra}<span class="rl">${esc(i.short || i.label)}</span><b>${esc(i.value)}</b></button>`;
+}
 function renderResources() {
   const bar = $('resBar'); if (!bar) return;
-  if (!S.cult) { bar.hidden = true; bar.innerHTML = ''; lastRes = null; return; }
+  const statsBtn = $('statsBtn');
+  const pop = $('statsPop');
+  if (!S.cult) {
+    bar.hidden = true; bar.innerHTML = ''; lastRes = null;
+    if (statsBtn) statsBtn.hidden = true;
+    if (pop) { pop.hidden = true; pop.innerHTML = ''; }
+    return;
+  }
   const items = resourceItems();
   const snap = Object.fromEntries(items.map(i => [i.id, String(i.value)]));
   const changed = lastRes ? new Set(items.filter(i => lastRes[i.id] !== snap[i.id]).map(i => i.id)) : new Set();
   lastRes = snap;
+  const byId = Object.fromEntries(items.map(i => [i.id, i]));
+  const occ = occupancy(S.cult, living());
+  const hud = [
+    { ...byId.tin, short: 'Res' },
+    { id: 'roll', label: 'Followers', short: 'Fol', value: occ.label, low: occ.full },
+    { ...byId.pavements, id: 'spots', short: 'Spots' },
+    { ...byId.errand, short: 'Daily' },
+  ];
   bar.hidden = false;
-  bar.innerHTML = items.map(i => `<button type="button" class="res${changed.has(i.id) ? ' chg' : ''}${i.low ? ' low' : ''}${i.id === 'cap' ? ' cap' : ''}" data-res="${i.id}" data-help="${esc(RES_HELP[i.id])}" aria-label="${esc(i.label)} ${esc(i.value)}. ${esc(RES_HELP[i.id])}">${RES_ICON[i.id]}<span class="rl">${esc(i.label)}</span><b>${esc(i.value)}</b></button>`).join('');
+  bar.innerHTML = hud.map(i => resButton(i, changed)).join('');
+  if (statsBtn) {
+    statsBtn.hidden = false;
+    statsBtn.setAttribute('aria-expanded', S.statsOpen ? 'true' : 'false');
+  }
+  if (pop) {
+    pop.hidden = !S.statsOpen;
+    pop.innerHTML = S.statsOpen ? items.map(i => resButton(i, changed)).join('') : '';
+  }
 }
 function renderHeader() {
   const c = S.cult; const b = [];
@@ -313,28 +342,61 @@ function renderHeader() {
   else b.push('<span class="pill" title="Remote play. Distance will not stop you.">Strolling</span>');
   $('hBadges').innerHTML = b.join('');
   renderResources();
-  if (!c) { $('hSigil').innerHTML = sigilSVG(0, '#6b5f4b', 34); return; }
-  $('hSigil').innerHTML = sigilSVG(c.sigil, c.color, 34); $('hName').textContent = c.name;
+  if (!c) { $('hSub').hidden = false; return; }
+  $('hName').textContent = c.name;
   const used = c.lastActionDay === today();
   const midnight = (today() + 1) * E.DAY + CONFIG.worldEpoch;
   $('hSub').textContent = used ? 'Daily action spent, back in ' + fmtDur(midnight - now()) : 'Today\'s daily action is ready';
+  $('hSub').hidden = true;
 }
 $('resBar')?.addEventListener('click', e => {
   const b = e.target.closest('[data-help]'); if (!b) return;
   toast(b.dataset.help);
 });
+$('statsPop')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-help]'); if (!b) return;
+  toast(b.dataset.help);
+});
+$('statsBtn')?.addEventListener('click', e => {
+  e.stopPropagation();
+  S.statsOpen = !S.statsOpen;
+  renderResources();
+});
+addEventListener('click', e => {
+  if (!S.statsOpen) return;
+  if (e.target.closest('#statsPop') || e.target.closest('#statsBtn')) return;
+  S.statsOpen = false;
+  renderResources();
+});
 
 // ---------- map ----------
 function renderLegend() {
-  const open = $('legend').querySelector('details')?.open ?? matchMedia('(min-width:700px)').matches;
-  $('legend').innerHTML = `<details ${open ? 'open' : ''}><summary>Key</summary><div class="row" style="gap:8px;padding-bottom:6px">${CONFIG.tiers.map(t => `<span class="row" style="gap:3px">${tierIconSVG(t, 14)}${t.name}</span>`).join('')}<span class="row" style="gap:3px"><svg width="14" height="14" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="none" stroke="#2a7a72" stroke-width="3"/></svg>A cult's spot</span><span class="row" style="gap:3px"><svg width="12" height="14" viewBox="0 0 20 22"><path d="M10 20 1 8V1h18v7z" fill="#8e2a3a"/></svg>Cult HQ</span><span class="tiny">Churches, mills, town halls, graveyards, lodges, woods, castles and towers, and historic manors. Zoom or tap for the name.</span></div></details>`;
+  const legend = $('legend'); if (!legend) return;
+  legend.hidden = !S.keyOpen;
+  legend.innerHTML = `<div class="row" style="gap:8px">${CONFIG.tiers.map(t => `<span class="row" style="gap:3px">${tierIconSVG(t, 14)}${t.name}</span>`).join('')}<span class="row" style="gap:3px"><svg width="14" height="14" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="none" stroke="#2a7a72" stroke-width="3"/></svg>A cult's spot</span><span class="row" style="gap:3px"><svg width="12" height="14" viewBox="0 0 20 22"><path d="M10 20 1 8V1h18v7z" fill="#8e2a3a"/></svg>Cult HQ</span><span class="tiny">Churches, mills, town halls, graveyards, lodges, woods, castles and towers, and historic manors. Zoom or tap for the name.</span></div>`;
   const nA = playableAnchors().length;
-  if (!nA) $('legend').innerHTML += `<div class="tiny" style="margin-top:4px;color:#ffd7c4">Every spot has been shut.${S.owner ? ' The admin screen can open them again.' : ''}</div>`;
+  if (!nA) legend.innerHTML += `<div class="tiny" style="margin-top:4px;color:#b3231c">Every spot has been shut.${S.owner ? ' The admin screen can open them again.' : ''}</div>`;
+  const keyBtn = $('keyBtn');
+  if (keyBtn) keyBtn.setAttribute('aria-expanded', S.keyOpen ? 'true' : 'false');
+}
+function activeFilterCount() {
+  return CONFIG.tiers.filter(t => !S.tiersOn.has(t.id)).length + (S.readyOnly ? 1 : 0);
 }
 function renderChips() {
-  $('chips').innerHTML = CONFIG.tiers.map(t => `<button class="chip" data-tier="${t.id}" aria-pressed="${S.tiersOn.has(t.id)}">${tierIconSVG(t, 13)}${t.name}</button>`).join('') + `<button class="chip" data-ready="1" aria-pressed="${S.readyOnly}">Ready spots only</button>`;
+  const chips = $('chips'); if (!chips) return;
+  chips.innerHTML = CONFIG.tiers.map(t => `<button class="chip" data-tier="${t.id}" aria-pressed="${S.tiersOn.has(t.id)}">${tierIconSVG(t, 13)}${t.name}</button>`).join('') + `<button class="chip" data-ready="1" aria-pressed="${S.readyOnly}">Ready spots only</button>`;
+  chips.hidden = !S.filtersOpen;
+  chips.classList.toggle('on', S.filtersOpen);
+  const btn = $('filtersBtn');
+  if (btn) {
+    const n = activeFilterCount();
+    btn.textContent = n ? `Filters (${n})` : 'Filters';
+    btn.setAttribute('aria-expanded', S.filtersOpen ? 'true' : 'false');
+  }
 }
 $('chips').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.tier) { S.tiersOn.has(b.dataset.tier) ? S.tiersOn.delete(b.dataset.tier) : S.tiersOn.add(b.dataset.tier); } else S.readyOnly = !S.readyOnly; renderChips(); map.dirty = true; };
+$('filtersBtn')?.addEventListener('click', () => { S.filtersOpen = !S.filtersOpen; renderChips(); });
+$('keyBtn')?.addEventListener('click', () => { S.keyOpen = !S.keyOpen; renderLegend(); });
 function mapState() {
   const hq = {};
   for (const c of Object.values(S.cults)) { const s = sett(c.hq); if (!s || (S.cult?.blocked || []).includes(c.uid)) continue; (hq[s.id] ||= { E: s.E, N: s.N, n: 0, ids: [], mine: false, color: c.color }); hq[s.id].n++; hq[s.id].ids.push(c.uid); if (c.uid === S.uid) { hq[s.id].mine = true; hq[s.id].color = c.color || '#d3a254'; } else if (!hq[s.id].mine && c.color) hq[s.id].color = c.color; }
@@ -1163,7 +1225,7 @@ export function showOnMap(a) { go('map'); requestAnimationFrame(() => { map.resi
 const TABS = ['map', 'cult', 'cards', 'rivals', 'chronicle', 'admin'];
 function go(tab) {
   if (!TABS.includes(tab) || (tab === 'admin' && !S.owner)) tab = 'map';
-  S.tab = tab; if (location.hash.slice(1) !== tab) history.replaceState(null, '', '#' + tab);
+  S.tab = tab; S.statsOpen = false; if (location.hash.slice(1) !== tab) history.replaceState(null, '', '#' + tab);
   document.body.dataset.tab = tab;
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + tab));
   document.querySelectorAll('#tabs button').forEach(b => b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -1173,26 +1235,46 @@ function go(tab) {
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.tab); };
 addEventListener('hashchange', () => go(location.hash.slice(1)));
 let rq = 0;
-export function renderTicker() {
-  const el = $('ticker'); if (!el) return;
+function dispatchItems() {
+  const items = [];
   const hs = currentHappenings();
-  const notes = (S.rivalMeta?.notices || []).filter(n => n?.text);
-  if ((!hs.length && !notes.length) || !S.cult) { el.hidden = true; el.innerHTML = ''; return; }
-  const bits = [];
   if (hs.length) {
     const h = hs[Math.floor(Date.now() / 9000) % hs.length];
     const a = anchorById(h.anchorId);
     const place = a ? spotPlace(a) : 'a building on the map';
-    bits.push(`<button type="button" id="hapBtn"><b>Something's off${hs.length > 1 ? ` (${hs.length})` : ''}.</b> ${esc(E.happeningText(h, place))}</button>`);
+    items.push({ id: 'hap:' + E.happeningWindow(now()), kind: 'hap', title: `Something's off${hs.length > 1 ? ` (${hs.length})` : ''}.`, text: E.happeningText(h, place), happening: h, place });
+  }
+  for (const note of (S.rivalMeta?.notices || []).filter(n => n?.text)) {
+    items.push({ id: 'note:' + (note.by || '') + ':' + note.text, kind: 'note', title: (note.by || 'Another cult') + '.', text: note.text });
+  }
+  return items.filter(item => !S.dispatchDismissed.has(item.id));
+}
+function shortMapChrome() {
+  const mapBox = $('v-map')?.getBoundingClientRect();
+  return (mapBox?.height || window.innerHeight) < 520 || window.innerHeight < 700;
+}
+export function renderTicker() {
+  const el = $('ticker'); if (!el) return;
+  const items = dispatchItems();
+  if (!items.length || !S.cult) { el.hidden = true; el.innerHTML = ''; return; }
+  const hap = items.find(i => i.kind === 'hap');
+  if (hap) {
     const w = E.happeningWindow(now());
-    if (hapSeen !== w) { hapSeen = w; toast(E.happeningText(h, place), 6400); }
+    if (hapSeen !== w) { hapSeen = w; }
   }
-  if (notes.length) {
-    const note = notes[Math.floor(Date.now() / 11000) % notes.length];
-    bits.push(`<button type="button" id="noteBtn"><b>${esc(note.by || 'Another cult')}.</b> ${esc(note.text)}</button>`);
-  }
+  if (S.dispatchIndex >= items.length) S.dispatchIndex = 0;
+  const item = items[S.dispatchIndex];
+  const collapsed = shortMapChrome() && !S.dispatchOpen;
   el.hidden = false;
-  el.innerHTML = bits.join('');
+  el.innerHTML = collapsed
+    ? `<button type="button" class="dispatch-badge" id="dispatchBadge">${items.length} dispatch${items.length === 1 ? '' : 'es'}</button>`
+    : `<div class="dispatch-card" id="dispatchCard">
+        <button type="button" class="dispatch-body" id="${item.kind === 'hap' ? 'hapBtn' : 'noteBtn'}"><b>${esc(item.title)}</b> ${esc(item.text)}</button>
+        <div class="dispatch-actions">
+          ${items.length > 1 ? '<button type="button" id="dispatchCycle" aria-label="Next dispatch">›</button>' : ''}
+          <button type="button" id="dispatchX" aria-label="Dismiss dispatch">×</button>
+        </div>
+      </div>`;
 }
 function maybeDigest() {
   const meta = S.rivalMeta;
@@ -1283,7 +1365,23 @@ async function syncRivalsSafe() {
   setInterval(tick, 5 * 60000);
   setInterval(syncRivalsSafe, 60000);
   setTimeout(() => { if (!S.cultsLoaded) toast('The shared game data is slow to load. What you can see may be out of date.'); }, 10000);
+  addEventListener('resize', () => { if (S.tab === 'map') renderTicker(); });
   document.getElementById('main').addEventListener('click', e => {
+    if (e.target.closest('#dispatchX')) {
+      const items = dispatchItems();
+      const item = items[S.dispatchIndex] || items[0];
+      if (item) S.dispatchDismissed.add(item.id);
+      S.dispatchIndex = 0;
+      renderTicker();
+      return;
+    }
+    if (e.target.closest('#dispatchCycle')) {
+      const items = dispatchItems();
+      if (items.length) S.dispatchIndex = (S.dispatchIndex + 1) % items.length;
+      renderTicker();
+      return;
+    }
+    if (e.target.closest('#dispatchBadge')) { S.dispatchOpen = true; renderTicker(); return; }
     if (e.target.closest('#noteBtn')) { go('rivals'); return; }
     if (e.target.closest('#hapBtn')) {
       const hs = currentHappenings();

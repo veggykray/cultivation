@@ -69,7 +69,7 @@ export class MapView {
     const pts = this.geo.regions.calderdale.flat().concat(this.geo.regions.hudFootprint.flat());
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    const inset = Math.min(Math.max(72, this.h2 * 0.22), Math.max(24, this.h2 - 48));
+    const inset = Math.min(56, Math.max(28, this.h2 * 0.08));
     const s = Math.min((this.w - 28) / (x1 - x0), Math.max(36, this.h2 - inset) / (y1 - y0));
     this.view = { E: (x0 + x1) / 2, N: (y0 + y1) / 2, s: Math.max(0.004, s) };
     this._fitBox = { w: this.w, h: this.h2 }; this.userMoved = false;
@@ -275,7 +275,7 @@ export class MapView {
     g.save(); g.globalAlpha = alpha;
     for (const lm of AMBIENT_LANDMARKS) {
       const [x, y] = this.toScreen(lm.E, lm.N);
-      if (x < 10 || y < 150 || x > this.w - 10 || y > this.h2 - 96) continue;
+      if (x < 10 || y < 64 || x > this.w - 10 || y > this.h2 - 48) continue;
       g.beginPath(); g.arc(x, y, s > 0.16 ? 11 : 9, 0, 7); g.fillStyle = '#f0e2bcc8'; g.fill();
       this.glyph(lm.kind, x, y, s > 0.16 ? 16 : 13);
       const nearTown = occupied.some(b => x > b[0] - 18 && x < b[2] + 18 && y > b[1] - 18 && y < b[3] + 22);
@@ -318,7 +318,7 @@ export class MapView {
     if (s < 0.022) {
       const buckets = new Map();
       for (const a of list) {
-        const [x, y] = this.toScreen(a.E, a.N); if (x < -20 || y < 160 || x > this.w + 20 || y > this.h2 - 100) continue;
+        const [x, y] = this.toScreen(a.E, a.N); if (x < -20 || y < 56 || x > this.w + 20 || y > this.h2 - 48) continue;
         if (a.landmarkTier === 'seat') { this.marker(a, x, y, closeA); labelled.push({ a, x, y }); continue; }
         const k = Math.floor(x / cell) + ',' + Math.floor(y / cell); const b = buckets.get(k) || { n: 0, x: 0, y: 0, best: null, a, odd: false, hold: null }; b.n++; b.x += x; b.y += y; if (a.happening) b.odd = true; if (a.hold) b.hold = a.hold; if (a.st.ready && (!b.best || a.st.tierIndex > b.best.st.tierIndex)) b.best = a; buckets.set(k, b);
       }
@@ -335,13 +335,13 @@ export class MapView {
       }
     } else {
       const raw = [];
-      for (const a of list) { const [x, y] = this.toScreen(a.E, a.N); if (x > -20 && y > 170 && x < this.w + 20 && y < this.h2 - 110) raw.push({ a, x, y }); }
+      for (const a of list) { const [x, y] = this.toScreen(a.E, a.N); if (x > -20 && y > 56 && x < this.w + 20 && y < this.h2 - 48) raw.push({ a, x, y }); }
       for (const m of this.spreadMarks(raw, s > 0.08 ? 24 : 18)) { this.marker(m.a, m.x, m.y, closeA); labelled.push(m); }
     }
     this.drawBuildingLabels(labelled, placed, st.focus);
     this.drawSettlementLabels(placed);
     for (const hq of st.hqs) {
-      const [x, y] = this.toScreen(hq.E, hq.N); if (y < 190 || y > this.h2 - 100) continue; g.save(); g.translate(x, y - 22);
+      const [x, y] = this.toScreen(hq.E, hq.N); if (y < 64 || y > this.h2 - 48) continue; g.save(); g.translate(x, y - 22);
       g.beginPath(); g.moveTo(0, 12); g.lineTo(-9, -2); g.lineTo(-9, -12); g.lineTo(9, -12); g.lineTo(9, -2); g.closePath();
       g.fillStyle = hq.mine ? '#c4963a' : (hq.color || '#7a3040'); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke();
       g.fillStyle = '#f4ead2'; g.font = '600 11px "IM Fell English",serif'; g.fillText(String(hq.n), 0, -5); g.restore();
@@ -374,7 +374,7 @@ export class MapView {
     g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const t of this.geo.settlements) {
       const minS = t.streets > 200 ? 0 : t.streets > 40 ? 0.012 : t.streets > 8 ? 0.03 : 0.07; if (s < minS) continue;
-      const [x, y] = this.toScreen(t.E, t.N); if (x < 8 || y < 176 || x > this.w - 8 || y > this.h2 - 120) continue;
+      const [x, y] = this.toScreen(t.E, t.N); if (x < 8 || y < 56 || x > this.w - 8 || y > this.h2 - 48) continue;
       const fs = t.streets > 200 ? 17 : t.streets > 40 ? 14 : 12;
       g.font = `${t.streets > 200 ? '' : 'italic '}${fs}px "IM Fell English", Georgia, serif`;
       const wd = g.measureText(t.name).width; const box = [x - wd / 2 - 4, y - fs, x + wd / 2 + 4, y + fs];
