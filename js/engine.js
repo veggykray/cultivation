@@ -62,7 +62,7 @@ export const tierById = id => CONFIG.tiers.find(t => t.id === id) || CONFIG.tier
 // ---------- geography ----------
 export const dist = (a, b) => Math.hypot(a.E - b.E, a.N - b.N);
 export function checkClaimPosition(pos, anchor, now) {
-  if (!pos) return { ok: false, code: 'no_position', msg: 'No fix yet. Allow location, or tap to stroll onto the pavement.' };
+  if (!pos) return { ok: false, code: 'no_position', msg: 'No fix yet. Allow location, or tap to stroll to the spot.' };
   if (now - pos.at > 2 * 60 * 1000) return { ok: false, code: 'stale', msg: 'That fix is more than two minutes old. Take it again and step up.' };
   if (pos.accuracy > CONFIG.maxAccuracyM) return { ok: false, code: 'inaccurate', msg: `The fix is wobbling (only good to ${Math.round(pos.accuracy)} m). Step out under open sky and try again.` };
   const d = dist(pos, anchor);
@@ -273,9 +273,9 @@ export function rosterPerkTotal(members, key) {
 export function lifeState(m, day) {
   const age = day - (m.bornDay ?? 0);
   const left = m.lifespan - age;
-  if (left <= 0) return { left: 0, label: 'Struck from the followers', dead: true };
+  if (left <= 0) return { left: 0, label: 'Deceased', dead: true };
   const f = left / m.lifespan;
-  return { left, dead: false, label: f > 0.5 ? 'Still clocking in' : f > 0.2 ? 'Been out in it' : f > 0.05 ? 'Held together with string' : 'More draught than person' };
+  return { left, dead: false, label: f > 0.5 ? 'Healthy' : f > 0.2 ? 'Worn down' : f > 0.05 ? 'Failing' : 'Near death' };
 }
 export function rollRarityForRecruit(r, bonus = 0) {
   const x = r() * 100 - bonus;
@@ -319,9 +319,9 @@ export function dailyAction(kind, cult, day, opts = {}) {
   if (kind === 'ritual') {
     add('faith', r.int(1, 4) + (has('unity') ? 1 : 0) + perkCap('faith', 3)); add('mystery', r.int(0, 2));
     add('doubt', -(r.int(1, 6) + (has('unity') ? 1 : 0))); add('chaos', chaosUp(r.int(0, 3)));
-    out.allegianceBoost = 1; out.text = 'The lamps were kept low in the back room and the old words were said, mostly in the right order. The hall feels closer, which is not always a comfort.';
+    out.allegianceBoost = 1; out.text = 'The lamps were kept low in the back room and the old words were said, mostly in the right order. The cult feels closer, which is not always a comfort.';
   } else if (kind === 'recruit') {
-    if ((a.resources || 0) < CONFIG.recruit.cost) return { error: 'The tin is short. Recruitment wants 2 Resources.' };
+    if ((a.resources || 0) < CONFIG.recruit.cost) return { error: 'Not enough Resources. Recruiting wants 2 Resources.' };
     add('resources', -CONFIG.recruit.cost);
     const pull = (a.recruitment || 0) + perkCap('recruit', 3);
     const chance = Math.min(CONFIG.recruit.cap, CONFIG.recruit.base + CONFIG.recruit.perPoint * pull);
@@ -330,20 +330,20 @@ export function dailyAction(kind, cult, day, opts = {}) {
     else { add('doubt', r.int(1, 3)); out.text = `Nobody came (the chance was ${Math.round(chance * 100)}%). The kettle still boiled. Doubt had a cup.`; }
   } else if (kind === 'research') {
     add('mystery', r.int(1, 4) + (has('knowledge') ? 1 : 0) + (rooms.archive || 0) + perkCap('mystery', 4)); add('doubt', r.int(0, 2)); add('chaos', chaosUp(r.int(0, 1)));
-    out.xp = 8; out.text = 'Hours with the minute-books. A margin note, in a different ink, points at a street you already walk.';
+    out.xp = 8; out.text = 'Hours of research. A note in a different ink points at a street you already walk.';
   } else if (kind === 'train') {
-    const m = opts.member; if (!m) return { error: 'Pick someone to drill.' };
-    if (m.lock) return { error: 'They are already promised to a contest.' };
+    const m = opts.member; if (!m) return { error: 'Pick someone to train.' };
+    if (m.lock) return { error: 'They are already locked for a contest.' };
     const stat = canonicalStat(opts.stat || m.worstStat || m.weakness || 'devotion');
-    if (!STAT_KEYS.includes(stat)) return { error: 'That is not a thing we drill.' };
+    if (!STAT_KEYS.includes(stat)) return { error: 'That is not a stat you can train.' };
     const cur = memberStats(m)[stat] || 0;
     if (cur >= statCapFor(m.rarity)) return { error: `${m.name} is already at the ${m.rarity} cap for that.` };
-    if ((a.resources || 0) < 1) return { error: 'Drilling wants 1 Resource. The shed is not free.' };
+    if ((a.resources || 0) < 1) return { error: 'Training wants 1 Resource.' };
     add('resources', -1); out.train = { id: m.id, stat, xpGain: 10 + 5 * (rooms.training || 0) };
-    out.text = `${m.name} drilled ${stat} until the lamps noticed.`;
+    out.text = `${m.name} trained ${stat}.`;
   } else if (kind === 'gather') {
     add('resources', r.int(1, 6) + (has('craft') ? 1 : 0) + (rooms.workshop || 0) + perkCap('resources', 4)); add('chaos', chaosUp(r.int(0, 1)));
-    out.text = 'Jumble sales, a sack of loom parts, and a widow who asked no questions. The tin is heavier.';
+    out.text = 'Jumble sales, a sack of loom parts, and a widow who asked no questions. Resources went up.';
   } else if (kind === 'upgrade') {
     const id = opts.room; const lvl = rooms[id] || 0;
     if (lvl >= CONFIG.roomMaxLevel) return { error: 'That room has gone as far as it will.' };
@@ -445,8 +445,8 @@ export function temperamentClue(stranger) {
     if (s[k] > s[best]) best = k;
     if (s[k] < s[worst]) worst = k;
   }
-  if (best === worst) return 'They give nothing away. Any approach is a coin toss in the rain.';
-  return `They hide behind ${STAT_LABELS[best]}. ${STAT_LABELS[worst]} is the gap in the coat.`;
+  if (best === worst) return 'They give nothing away. Any approach is equally uncertain.';
+  return `They hide behind ${STAT_LABELS[best]}. ${STAT_LABELS[worst]} is their weak point.`;
 }
 export function encounterTarget(stranger, approach) {
   const rarity = stranger?.rarity || 'common';
@@ -456,7 +456,7 @@ export function encounterTarget(stranger, approach) {
 }
 export function twoD6NeedLabel(need) {
   if (need <= 2) return { need: 3, text: 'Need 3+ on 2d6', note: 'A double-1 still bolts.' };
-  if (need >= 13) return { need: 12, text: 'Need a double-six', note: 'Only the bones at their kindest will do.' };
+  if (need >= 13) return { need: 12, text: 'Need a double-six', note: 'Only a double-six will do.' };
   if (need === 12) return { need: 12, text: 'Need 12 on 2d6', note: 'A double-six, or they walk.' };
   return { need, text: `Need ${need}+ on 2d6`, note: '' };
 }
@@ -511,7 +511,7 @@ export const DemoResolver = {
     if (new Set(hand.map(m => m.id)).size !== hand.length) return 'No duplicates.';
     for (const m of hand) {
       if (m.owner !== ownerId) return `${m.name} is no longer yours.`;
-      if (lifeState(m, day).dead) return `${m.name} has been struck from the followers.`;
+      if (lifeState(m, day).dead) return `${m.name} has been died.`;
       if (m.lock) return `${m.name} is committed to another match.`;
     }
     return null;

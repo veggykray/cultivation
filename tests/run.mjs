@@ -546,7 +546,7 @@ await t('hosting: relative asset paths, manifest, worker, and pages workflow', (
   assert.match(app, /register\('sw\.js'\)/);
   assert.match(html, /id="resBar"/);
   assert.match(html, /safe-area-inset-top/);
-  for (const label of ['Tin', 'Followers', 'Pavements', 'Faith', 'Mystery', 'Pull', 'Rank', 'Name', 'Errand', 'Chaos', 'Doubt']) {
+  for (const label of ['Resources', 'Followers', 'Spots', 'Faith', 'Mystery', 'Recruitment', 'Rank', 'Notoriety', 'Daily action', 'Chaos', 'Doubt']) {
     assert.match(app, new RegExp(`label: '${label}'`));
   }
   assert.match(app, /Public lore \(rivals see this\)/);
@@ -671,7 +671,17 @@ await t('copy: the members tab is Followers, and dice rolls stay rolls', () => {
   assert.doesNotMatch(app, /active roll/);
   assert.match(app, /label: 'Followers'/);
   assert.match(app, /among the followers/);
-  assert.match(app, /Nobody among the active followers or spare beds can make the pitch/);
+  assert.match(app, /Nobody among the active followers or reserve can make the pitch/);
+  assert.match(app, /Play Parish Board/);
+  assert.doesNotMatch(app, /Play Parish Board \(test\)/);
+  assert.match(app, /Rival Cults/);
+  assert.match(app, /Challenges/);
+  assert.match(app, /Past Battles/);
+  assert.match(app, /Sweeten the pitch/);
+  assert.doesNotMatch(app, /from the tin/);
+  assert.doesNotMatch(app, /on the bones/);
+  assert.doesNotMatch(app, /Already done/);
+  assert.doesNotMatch(app, /Valley standings/);
 });
 await t('encounter: odds, modifiers, crits, flops, and near misses', () => {
   const stranger = { rarity: 'rare', stats: { devotion: 6, charm: 3, menace: 7, occult: 4 } };

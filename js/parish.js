@@ -352,7 +352,7 @@ export function resultLabel(winner) {
 }
 
 export function biggestLine(biggest) {
-  if (!biggest || !biggest.count) return 'No Polaroid changed halls. A quiet night on the baize.';
+  if (!biggest || !biggest.count) return 'No follower changed sides. A quiet match.';
   const who = biggest.who === 'player' ? 'You' : 'They';
   const chain = biggest.chain ? ' Conversion Chain.' : '';
   const names = (biggest.flips || []).slice(0, 3).join(', ');

@@ -115,17 +115,17 @@ export const SYNERGIES = [
 export const DOCTRINES = [
   { id: 'knowledge', name: 'Doctrine of the Margin Note', text: 'Research yields +1 Mystery.' },
   { id: 'unity', name: 'Doctrine of the Shared Cup', text: 'Rites steady 1 extra Doubt and settle one wavering soul.' },
-  { id: 'secrecy', name: 'Doctrine of the Shut Gate', text: 'Chaos rises 1 less from every errand.' },
+  { id: 'secrecy', name: 'Doctrine of the Shut Gate', text: 'Chaos rises 1 less from every daily action.' },
   { id: 'craft', name: 'Doctrine of the Good Shed', text: 'Gathering yields +1 Resources.' },
-  { id: 'veil', name: 'Doctrine of the Thin Pavement', text: 'Going and looking grants +5 extra hall XP.' },
+  { id: 'veil', name: 'Doctrine of the Watched Road', text: 'Visiting a spot grants +5 extra cult XP.' },
 ];
 
 export const ROOMS = [
   { id: 'meeting', name: 'The back room', text: '+2 active followers per level' },
   { id: 'archive', name: 'The damp archive', text: '+1 Mystery from research per level' },
-  { id: 'training', name: 'The drill cellar', text: '+1 XP when someone is drilled per level' },
-  { id: 'quarters', name: 'The spare beds', text: '+2 reserve beds per level' },
-  { id: 'reliquary', name: 'The locked cupboard', text: '+1 soul who cannot be taken per level' },
+  { id: 'training', name: 'Training cellar', text: '+1 XP when someone is trained per level' },
+  { id: 'quarters', name: 'Reserve quarters', text: '+2 reserve followers per level' },
+  { id: 'reliquary', name: 'The locked cupboard', text: '+1 follower who cannot be taken per level' },
   { id: 'workshop', name: 'The shed', text: '+1 Resources from gathering per level' },
 ];
 
@@ -137,10 +137,10 @@ export const ARCHETYPES = [
 ];
 
 export const APPROACHES = [
-  { id: 'devotion', stat: 'devotion', label: 'Preach', hint: 'Put the rite in front of them and wait for the weather to change.' },
-  { id: 'charm', stat: 'charm', label: 'Sweet-talk', hint: 'A door, a joke, a biscuit that is not a threat.' },
-  { id: 'menace', stat: 'menace', label: 'Lean on them', hint: 'Stand close enough that leaving feels like work.' },
-  { id: 'occult', stat: 'occult', label: 'Show something uncanny', hint: 'Let them see a corner of the Veil and decide for themselves.' },
+  { id: 'devotion', stat: 'devotion', label: 'Preach', hint: 'Preach the cult\'s beliefs and hope they listen.' },
+  { id: 'charm', stat: 'charm', label: 'Sweet-talk', hint: 'Win them over with charm, a joke, or a harmless offer.' },
+  { id: 'menace', stat: 'menace', label: 'Lean on them', hint: 'Intimidate them until joining feels easier than leaving.' },
+  { id: 'occult', stat: 'occult', label: 'Show something uncanny', hint: 'Show them something occult and let them decide.' },
 ];
 export const STAT_KEYS = ['devotion', 'charm', 'menace', 'occult'];
 export const STAT_LABELS = { devotion: 'Devotion', charm: 'Charm', menace: 'Menace', occult: 'Occult' };

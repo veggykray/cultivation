@@ -721,7 +721,7 @@ export const RIVAL_CULTS = [
     bio: 'Elland, the cut, and a hook that has opinions. If a street goes odd they are already on the towpath. Whatever was interesting is in the sack, and the sack is damp.',
     notices: [
       'A wet glove is on your mat, fingers pointing at the canal. The Sluice Committee do not write when a glove will do.',
-      'They were first to the odd street and left you the dull half: a pie with the wrong bite, and the tin lighter.',
+      'They were first to the odd street and left you the dull half: a pie with the wrong bite, and your Resources lighter.',
       'Something from the cut is on the yard wall, still dripping, labelled found, ongoing, yours if you are quick.',
     ],
   },
