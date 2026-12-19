@@ -421,6 +421,13 @@ await t('hosting: relative asset paths, manifest, worker, and pages workflow', (
   assert.match(html, /href="assets\/icons\/icon-192\.png"/);
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(app, /register\('sw\.js'\)/);
+  assert.match(html, /id="resBar"/);
+  assert.match(html, /safe-area-inset-top/);
+  for (const label of ['Tin', 'Roll', 'Pavements', 'Faith', 'Mystery', 'Pull', 'Rank', 'Name', 'Errand', 'Chaos', 'Doubt']) {
+    assert.match(app, new RegExp(`label: '${label}'`));
+  }
+  assert.match(app, /Public lore \(rivals see this\)/);
+  assert.doesNotMatch(app, /What other halls are allowed to read/);
   const manifest = JSON.parse(fs.readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
   assert.equal(manifest.start_url, './');
   assert.equal(manifest.scope, './');
