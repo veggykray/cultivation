@@ -229,7 +229,7 @@ $('resBar')?.addEventListener('click', e => {
 // ---------- map ----------
 function renderLegend() {
   const open = $('legend').querySelector('details')?.open ?? matchMedia('(min-width:700px)').matches;
-  $('legend').innerHTML = `<details ${open ? 'open' : ''}><summary>Key</summary><div class="row" style="gap:8px;padding-bottom:6px">${CONFIG.tiers.map(t => `<span class="row" style="gap:3px">${tierIconSVG(t, 14)}${t.name}</span>`).join('')}<span class="row" style="gap:3px"><svg width="14" height="14" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="none" stroke="#d3a254" stroke-width="3"/></svg>A hall's pavement</span><span class="row" style="gap:3px"><svg width="12" height="14" viewBox="0 0 20 22"><path d="M10 20 1 8V1h18v7z" fill="#8e2a3a"/></svg>Hall</span></div></details>`;
+  $('legend').innerHTML = `<details ${open ? 'open' : ''}><summary>Key</summary><div class="row" style="gap:8px;padding-bottom:6px">${CONFIG.tiers.map(t => `<span class="row" style="gap:3px">${tierIconSVG(t, 14)}${t.name}</span>`).join('')}<span class="row" style="gap:3px"><svg width="14" height="14" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="none" stroke="#2a7a72" stroke-width="3"/></svg>A hall's pavement</span><span class="row" style="gap:3px"><svg width="12" height="14" viewBox="0 0 20 22"><path d="M10 20 1 8V1h18v7z" fill="#8e2a3a"/></svg>Hall</span><span class="tiny">Zoom in for churches, lodges, and parish marks.</span></div></details>`;
   const nA = playableAnchors().length;
   if (!nA) $('legend').innerHTML += `<div class="tiny" style="margin-top:4px;color:#ffd7c4">Every pavement has been shut.${S.owner ? ' The keeper\'s book can open them again.' : ''}</div>`;
 }
@@ -488,6 +488,8 @@ function reveal(m, repeat) {
 }
 $('search').addEventListener('change', e => { const s = S.geo.settlements.find(x => x.name.toLowerCase() === e.target.value.trim().toLowerCase()); if (s) { map.centerOn(s.E, s.N, 0.09); e.target.blur(); } else toast('Nobody round here calls it that.'); });
 $('fitBtn').onclick = () => map.fit();
+$('zoomInBtn').onclick = () => map.zoomBy(1.45);
+$('zoomOutBtn').onclick = () => map.zoomBy(1 / 1.45);
 $('locBtn').onclick = () => playSheet();
 function stopGps() {
   if (S.geoWatch != null && navigator.geolocation) navigator.geolocation.clearWatch(S.geoWatch);
