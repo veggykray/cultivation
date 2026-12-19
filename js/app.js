@@ -30,12 +30,70 @@ let map;
 export function toast(msg, ms = 3800) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg; $('toasts').append(d); setTimeout(() => d.remove(), ms); }
 export function sheet(html) { $('sheetBody').innerHTML = html; $('sheet').classList.add('on'); $('sheetBack').classList.add('on'); }
 export function closeSheet() { $('sheet').classList.remove('on'); $('sheetBack').classList.remove('on'); S.focus = null; map && (map.dirty = true); }
-export function modal(html) { $('modalBody').innerHTML = html; $('modal').classList.add('on'); $('modal').scrollTop = 0; }
-export function closeModal() { $('modal').classList.remove('on'); $('modalBody').innerHTML = ''; }
+export function modal(html) { $('modalBody').innerHTML = html; bindSceneFades($('modalBody')); $('modal').classList.add('on'); $('modal').scrollTop = 0; }
+export function closeModal() { $('modal').classList.remove('on'); $('modalBody').innerHTML = ''; document.body.dataset.sceneLock = ''; applyTabScene(); }
 $('sheetBack').onclick = closeSheet; $('sheetX').onclick = closeSheet; $('modalX').onclick = () => { closeModal(); if (!S.cult && S.cultsLoaded && S.mode !== 'loading') onboarding(); };
 addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('modal').classList.contains('on') && S.cult) closeModal(); else closeSheet(); } });
 export async function copyText(t) { try { await navigator.clipboard.writeText(t); toast('Copied.'); } catch { modal(`<h3>Copy this</h3><textarea rows="14" readonly>${esc(t)}</textarea>`); } }
 const fmtDur = ms => { if (ms <= 0) return 'now'; const d = Math.floor(ms / E.DAY), h = Math.floor(ms % E.DAY / 3600e3), m = Math.floor(ms % 3600e3 / 60e3); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
+
+// ---------- Yorkshire scene backdrops ----------
+const BACKDROPS = {
+  moor: 'assets/backdrops/yorkshire-moor.jpg',
+  alley: 'assets/backdrops/yorkshire-alley.jpg',
+  hall: 'assets/backdrops/yorkshire-hall.jpg',
+  graveyard: 'assets/backdrops/yorkshire-graveyard.jpg',
+  woods: 'assets/backdrops/yorkshire-woods.jpg',
+  canal: 'assets/backdrops/yorkshire-canal.jpg',
+};
+const TAB_SCENE = { map: 'moor', cult: 'hall', cards: 'graveyard', rivals: 'alley', chronicle: 'woods', admin: 'woods' };
+const ENCOUNTER_SCENES = ['alley', 'graveyard', 'woods', 'canal', 'moor'];
+const SCENE_CAPTION = {
+  moor: 'The valley, about 1974',
+  alley: 'Other halls on the setts',
+  hall: 'The hall, lamps low',
+  graveyard: 'The ones who stayed',
+  woods: 'What the minute-book kept',
+  canal: 'Fog on the cut',
+};
+function hashSpot(id) {
+  let h = 2166136261;
+  for (const ch of String(id || 'spot')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return Math.abs(h);
+}
+function encounterScene(anchor) { return ENCOUNTER_SCENES[hashSpot(anchor?.id || anchor?.near || 'spot') % ENCOUNTER_SCENES.length]; }
+function sceneSrc(key) { return BACKDROPS[key] || BACKDROPS.moor; }
+function bindSceneFades(root = document) {
+  root.querySelectorAll('.scene-banner img, #sceneImg').forEach(img => {
+    const show = () => img.classList.add('in');
+    if (img.complete && img.naturalWidth) show();
+    else img.addEventListener('load', show, { once: true });
+  });
+}
+function setScene(key, { lock = false } = {}) {
+  const scene = BACKDROPS[key] ? key : 'moor';
+  const img = $('sceneImg');
+  document.body.dataset.scene = scene;
+  document.body.dataset.sceneLock = lock ? '1' : '';
+  if (!img) return;
+  if (img.dataset.key === scene && img.getAttribute('src') === sceneSrc(scene)) { img.classList.add('in'); return; }
+  img.classList.remove('in');
+  img.dataset.key = scene;
+  img.src = sceneSrc(scene);
+  bindSceneFades(document);
+}
+function applyTabScene() {
+  if (document.body.dataset.sceneLock === '1') return;
+  setScene(TAB_SCENE[S.tab] || 'moor');
+}
+function sceneBanner(key, caption) {
+  const scene = BACKDROPS[key] ? key : 'moor';
+  return `<figure class="scene-banner"><img src="${sceneSrc(scene)}" alt="" decoding="async" loading="lazy"><figcaption>${esc(caption || SCENE_CAPTION[scene] || '')}</figcaption></figure>`;
+}
+function preloadBackdrops() {
+  for (const src of Object.values(BACKDROPS)) { const i = new Image(); i.decoding = 'async'; i.src = src; }
+}
+bindSceneFades(document);
 const sett = id => S.geo.settlements.find(s => s.id === id);
 const settName = id => sett(id)?.name || 'Unknown';
 const cultName = uid => S.cults[uid]?.name || (uid === S.uid ? S.cult?.name : 'Another hall');
@@ -328,7 +386,10 @@ function drawPitch() {
   } else {
     actions.push('<button class="primary" id="okBtn">Back to the pavement</button>');
   }
+  const spotScene = encounterScene(p.anchor);
+  setScene(spotScene, { lock: true });
   modal(`<div class="pitch">
+    ${sceneBanner(spotScene, p.anchor.near || p.anchor.name || 'On the pavement')}
     <p class="mute tiny">On the pavement · ${esc(p.anchor.near || p.anchor.name)}</p>
     <div class="pitch-head">
       <div class="pitch-plate">${portraitHTML(m)}</div>
@@ -517,7 +578,7 @@ function renderCards() {
   const counts = { active: L.filter(m => m.slot === 'active').length, reserve: L.filter(m => m.slot === 'reserve').length, pending: L.filter(m => m.slot === 'pending').length, fallen: S.members.length - L.length };
   const fl = { active: m => m.status !== 'deceased' && m.slot === 'active', reserve: m => m.status !== 'deceased' && m.slot === 'reserve', pending: m => m.status !== 'deceased' && m.slot === 'pending', fallen: m => m.status === 'deceased', all: () => true }[S.cardFilter];
   const list = sortMembers(S.members.filter(fl), S.cardSort);
-  $('cardsBody').innerHTML = `<h1>Followers</h1>
+  $('cardsBody').innerHTML = `${sceneBanner('graveyard')}<h1>Followers</h1>
   <div class="tabs2" role="group" aria-label="Filter">${[['active', `Active ${counts.active}/${cap.active}`], ['reserve', `Spare beds ${counts.reserve}/${cap.reserve}`], ['pending', `In the passage ${counts.pending}`], ['fallen', `Struck off ${counts.fallen}`], ['all', 'All']].map(([k, l]) => `<button data-cf="${k}" aria-pressed="${S.cardFilter === k}">${l}</button>`).join('')}
   <select id="cardSort" aria-label="Sort" style="width:auto">${[['power', 'weight'], ['rarity', 'strangeness'], ['role', 'job'], ['name', 'name'], ['life', 'years left'], ['newest', 'just in']].map(([k, l]) => `<option value="${k}" ${S.cardSort === k ? 'selected' : ''}>Sort: ${l}</option>`).join('')}</select></div>
   <div class="grid2">${list.map(m => cardHTML(m)).join('') || '<p class="mute">Nobody in this bit of the followers. Either the hall is new, or they\'ve gone for chips and not come back.</p>'}</div>`;
@@ -558,7 +619,7 @@ function renderCult() {
   const day = today(), used = c.lastActionDay === day, rank = E.rankOf(c.xp), cap = E.capacity(c);
   const nextXp = CONFIG.rankXp[rank + 1]; const ev = E.eventFor(c, day);
   const act = (k, title, text, dis) => `<button class="act" data-act="${k}" ${used || dis ? 'disabled' : ''}><b>${title}</b><span class="small mute">${text}</span></button>`;
-  $('cultBody').innerHTML = `
+  $('cultBody').innerHTML = `${sceneBanner('hall')}
   <div class="row" style="gap:16px;align-items:flex-start"><div style="width:132px">${portraitHTML({ name: c.leader.name, rarity: c.leader.rarity || 'uncommon', portrait: c.leader.portrait, portraitPath: c.leader.portraitPath, portraitProvider: c.leader.portraitProvider })}</div>
   <div class="grow"><div class="row">${sigilSVG(c.sigil, c.color, 44)}<h1 style="margin:0">${esc(c.name)}</h1></div>
   <p class="small" style="margin:4px 0">Kept by <b>${esc(c.leader.name)}</b>, ${esc(ARCHETYPES.find(a => a.id === c.leader.archetype)?.name || '')} · home town ${esc(settName(c.hq))} · on the books ${day - c.foundedDay} days</p>
@@ -631,7 +692,7 @@ function renderRivals() {
     <h3>You sent</h3>${out.map(c => `<div class="row"><span class="grow">To ${esc(cultName(c.to))} · ${c.ranked ? 'ranked, up to ' + c.stake : 'practice'} · goes cold in ${fmtDur(c.expiresAt - now())}</span><button data-cancel="${c.id}">Withdraw</button></div>`).join('') || '<p class="mute">None out.</p>'}`;
   else if (S.rivalsTab === 'history') body = `<div class="list">${hist.map(c => { const R = c.result; const won = R?.winner === S.uid, lost = R?.loser === S.uid; return `<div class="row"><span class="grow"><b>${esc(cultName(c.from === S.uid ? c.to : c.from))}</b> · ${c.ranked ? 'ranked' : 'practice'}<br><span class="tiny mute">${new Date(c.createdAt).toLocaleString('en-GB')} · ${c.status}${R ? ` · ${won ? 'you had them' : lost ? 'they had you' : 'neither budged'} (${R.tier})${R.transfers.length ? ` · ${R.transfers.length} changed halls` : ''}` : ''}</span></span>${R ? `<button data-battle="${c.id}">The result</button>` : ''}</div>`; }).join('') || '<p class="mute">Nothing contested yet.</p>'}</div>`;
   else { const all = Object.values(S.cults); const by = S.lbSort || 'anchorsHeld'; const lbLabels = { anchorsHeld: 'pavements', roll: 'followers', notoriety: 'notoriety', rating: 'rating' }; body = `<div class="tabs2">${[['anchorsHeld', 'pavements'], ['roll', 'followers'], ['notoriety', 'notoriety'], ['rating', 'rating']].map(([k, l]) => `<button data-lb="${k}" aria-pressed="${by === k}">${l}</button>`).join('')}</div><div class="scroll"><table><thead><tr><th>#</th><th>Hall</th><th>Town</th><th>${esc(lbLabels[by] || by)}</th></tr></thead><tbody>${all.sort((a, b) => ((b.uid === S.uid ? turfCount(b.uid) : b[by]) || 0) - ((a.uid === S.uid ? turfCount(a.uid) : a[by]) || 0)).map((c, i) => `<tr><td>${i + 1}</td><td>${esc(c.name)}${c.uid === S.uid ? ' (you)' : ''}</td><td>${esc(settName(c.hq))}</td><td>${c.uid === S.uid && by === 'anchorsHeld' ? turfCount(c.uid) : (by === 'roll' && c.uid === S.uid ? living().length : (c[by] || 0))}</td></tr>`).join('')}</tbody></table></div><p class="tiny mute">The town is the one the hall declared. It is never where a person is standing.</p>`; }
-  $('rivalsBody').innerHTML = `<button type="button" class="primary pb-playbtn" data-parish="1">Play Parish Board (test)</button><p class="tiny mute" style="margin:-6px 0 12px">Practice on the baize. No cooldown, and no follower changes halls.</p><h1>Valley standings</h1><p class="small mute">Four other halls were already on the pavements. They recruit, they race you to anything odd, and they will have a go at a border if you leave it. A night in your pocket does not let them empty the followers.</p><div class="tabs2">${[['standings', 'Valley'], ['inbox', `Mat${inbox.length ? ' (' + inbox.length + ')' : ''}`], ['history', 'Already done'], ['board', 'The board']].map(([k, l]) => `<button data-rt="${k}" aria-pressed="${S.rivalsTab === k}">${l}</button>`).join('')}</div>${body}`;
+  $('rivalsBody').innerHTML = `${sceneBanner('alley')}<button type="button" class="primary pb-playbtn" data-parish="1">Play Parish Board (test)</button><p class="tiny mute" style="margin:-6px 0 12px">Practice on the baize. No cooldown, and no follower changes halls.</p><h1>Valley standings</h1><p class="small mute">Four other halls were already on the pavements. They recruit, they race you to anything odd, and they will have a go at a border if you leave it. A night in your pocket does not let them empty the followers.</p><div class="tabs2">${[['standings', 'Valley'], ['inbox', `Mat${inbox.length ? ' (' + inbox.length + ')' : ''}`], ['history', 'Already done'], ['board', 'The board']].map(([k, l]) => `<button data-rt="${k}" aria-pressed="${S.rivalsTab === k}">${l}</button>`).join('')}</div>${body}`;
   const sm = $('standMap'); if (sm) sm.onclick = () => go('map');
 }
 $('rivalsBody').addEventListener('click', async e => {
@@ -814,7 +875,8 @@ function renderChron() {
     body = days.map(d => `<h3 style="margin-top:14px">Day ${d.day - S.cult.foundedDay + 1} on the books <span class="tiny mute">${new Date(CONFIG.worldEpoch + d.day * E.DAY).toLocaleDateString('en-GB')}</span></h3><div class="list">${d.entries.slice().reverse().map(x => `<div class="small"><span class="pill">${esc(x.kind)}</span> ${esc(x.text)}</div>`).join('')}</div>`).join('') || '<p class="mute">The minute-book is still blank. Give it time. Or a pen.</p>';
   } else if (S.chronTab === 'ach') body = `<div class="list">${achievements().map(([n, t, ok]) => `<div class="row"><span style="font-size:22px">${ok ? '✦' : '·'}</span><span class="grow"><b>${n}</b><br><span class="small mute">${t}</span></span>${ok ? '<span class="pill">Earned</span>' : ''}</div>`).join('')}</div>`;
   else body = settingsHTML();
-  $('chronBody').innerHTML = `<h1>Chronicle</h1><div class="tabs2">${[['log', 'Chronicle'], ['ach', 'Achievements'], ['set', 'Settings']].map(([k, l]) => `<button data-ct="${k}" aria-pressed="${S.chronTab === k}">${l}</button>`).join('')}</div>${body}`;
+  $('chronBody').innerHTML = `${sceneBanner('woods')}<h1>Chronicle</h1><div class="tabs2">${[['log', 'Chronicle'], ['ach', 'Achievements'], ['set', 'Settings']].map(([k, l]) => `<button data-ct="${k}" aria-pressed="${S.chronTab === k}">${l}</button>`).join('')}</div>${body}`;
+  bindSceneFades($('chronBody'));
 }
 function settingsHTML() {
   const src = S.geo.meta.sources;
@@ -827,7 +889,8 @@ function settingsHTML() {
   <p class="small mute">Honest limit of this build: there is no separate server. The rules run on each player's own device against the shared store, so it suits people you trust. The followers stay hidden because the screens hide them, not because the store refuses to answer.</p>
   <div class="row"><button id="exportMe">Copy my book (JSON)</button><button class="wine" id="deleteMe">Strike the hall off</button></div>
   <h2>Credits and data</h2><ul class="small">${src.map(s => `<li>${esc(s.name)}, via ${esc(s.via)}: ${esc(s.licence)}. ${esc(s.attribution)}.</li>`).join('')}<li>The map is drawn from those sets. No one else's tiles.</li><li>The plates are the 1970s Polaroids in the portrait drawer. Sigils are the hall's own.</li></ul>
-  <p class="tiny mute">Rules ${CONFIG.rulesVersion} · region ${esc(S.geo.meta.regionVersion)} · data built ${esc(S.geo.meta.generated)}</p>`;
+  <p class="tiny mute">Rules ${CONFIG.rulesVersion} · region ${esc(S.geo.meta.regionVersion)} · data built ${esc(S.geo.meta.generated)}</p>
+  <p class="tiny mute">The valley plates behind the screens are original 1970s-style Yorkshire photographs made for this game.</p>`;
 }
 $('chronBody').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -868,7 +931,8 @@ function onboarding() {
        <label for="cHq" style="display:block;margin-top:10px">Home town</label><select id="cHq">${S.geo.settlements.slice().sort((a, b) => a.name.localeCompare(b.name)).map(s => `<option value="${s.id}" ${st.hq === s.id ? 'selected' : ''}>${esc(s.name)} (${s.district})</option>`).join('')}</select>
        <p class="tiny mute">Other halls see the town and nothing finer. It need not be where you sleep.</p>`,
     ];
-    modal(`<div style="max-width:560px;margin:0 auto">${steps[st.step]}<div class="row" style="margin-top:16px">${st.step ? '<button id="obBack">Back</button>' : ''}<span class="grow"></span><button class="primary" id="obNext">${st.step === steps.length - 1 ? 'Put the hall on the books' : st.step === 0 ? 'Come in' : 'Next'}</button></div><p class="tiny mute">Step ${st.step + 1} of ${steps.length}</p></div>`);
+    setScene(st.step === 0 ? 'moor' : 'alley', { lock: true });
+    modal(`<div style="max-width:560px;margin:0 auto">${st.step === 0 ? sceneBanner('moor', 'Come in out of the rain') : ''}${steps[st.step]}<div class="row" style="margin-top:16px">${st.step ? '<button id="obBack">Back</button>' : ''}<span class="grow"></span><button class="primary" id="obNext">${st.step === steps.length - 1 ? 'Put the hall on the books' : st.step === 0 ? 'Come in' : 'Next'}</button></div><p class="tiny mute">Step ${st.step + 1} of ${steps.length}</p></div>`);
     $('modalX').hidden = true;
     const grab = () => { st.leaderName = $('lName')?.value ?? st.leaderName; st.name = $('cName')?.value ?? st.name; st.bio = $('cBio')?.value ?? st.bio; st.lore = $('cLore')?.value ?? st.lore; st.hq = $('cHq')?.value ?? st.hq; const a = document.querySelector('[name=arch]:checked'); if (a) st.archetype = a.value; const d = document.querySelector('[name=doc]:checked'); if (d) st.doctrine = d.value; };
     $('modalBody').onclick = async e => {
@@ -898,8 +962,10 @@ const TABS = ['map', 'cult', 'cards', 'rivals', 'chronicle', 'admin'];
 function go(tab) {
   if (!TABS.includes(tab) || (tab === 'admin' && !S.owner)) tab = 'map';
   S.tab = tab; if (location.hash.slice(1) !== tab) history.replaceState(null, '', '#' + tab);
+  document.body.dataset.tab = tab;
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + tab));
   document.querySelectorAll('#tabs button').forEach(b => b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  applyTabScene();
   renderAll(); if (tab === 'map') map?.resize();
 }
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.tab); };
@@ -932,7 +998,8 @@ function maybeDigest() {
   if (ls.get('digestSeen') === meta.digestTick) return;
   if ($('modal').classList.contains('on')) return;
   ls.set('digestSeen', meta.digestTick);
-  modal(`<h2>While you were away…</h2><div class="list">${meta.digest.map(d => `<div class="small">${esc(d.text)}</div>`).join('')}</div><p class="tiny mute">They are capped. One pavement, one waverer, and then the book gets bored.</p><button class="primary" id="digestOk">See the valley</button>`);
+  setScene('moor', { lock: true });
+  modal(`${sceneBanner('moor', 'See the valley')}<h2>While you were away…</h2><div class="list">${meta.digest.map(d => `<div class="small">${esc(d.text)}</div>`).join('')}</div><p class="tiny mute">They are capped. One pavement, one waverer, and then the book gets bored.</p><button class="primary" id="digestOk">See the valley</button>`);
   $('digestOk').onclick = () => { closeModal(); go('rivals'); };
 }
 export function renderAll() {
@@ -942,6 +1009,7 @@ export function renderAll() {
     const loc = $('locBtn'); if (loc) { loc.classList.toggle('on', S.playMode === 'gps'); loc.setAttribute('aria-pressed', S.playMode === 'gps' ? 'true' : 'false'); }
     maybeDigest();
     if (S.tab === 'cult') renderCult(); if (S.tab === 'cards') renderCards(); if (S.tab === 'rivals') renderRivals(); if (S.tab === 'chronicle') renderChron(); if (S.tab === 'admin') renderAdmin();
+    bindSceneFades($('main'));
     const n = S.chTo.filter(c => c.status === 'pending').length; const rb = document.querySelector('[data-tab=rivals]'); rb.lastChild.textContent = n ? `Rivals (${n})` : 'Rivals';
   });
 }
@@ -993,6 +1061,8 @@ async function syncRivalsSafe() {
 (async () => {
   try { S.geo = await loadGeo(); } catch (e) { $('hSub').textContent = 'The map would not come. Reload and try the door again.'; return; }
   try { await loadManifest(); } catch (e) { toast('The photograph drawer is stuck. Captions will have to do.'); }
+  preloadBackdrops();
+  setScene('moor');
   $('settlementList').innerHTML = S.geo.settlements.map(s => `<option value="${esc(s.name)}">`).join('');
   map = new MapView($('mapc'), S.geo, { state: mapState, onAnchor: anchorSheet, onHq: hqSheet, onEmpty: w => { if (S.devPosMode) { S.pos = { E: w.E, N: w.N, accuracy: 5, at: now(), dev: true, stroll: false }; S.devPosMode = false; toast('Development position set. Its accuracy is shown as 5 m.'); renderHeader(); map.dirty = true; } } });
   renderChips(); renderLegend();
