@@ -52,7 +52,7 @@ export const CONFIG = {
   roomCost: lvl => 4 + lvl * 4,
   recruit: { base: 0.25, perPoint: 0.03, cap: 0.7, cost: 2 },
   graceDaysWelcomeBack: 7,
-  // AI rival halls. Caps are the whole point: a night in your pocket must not empty the roll.
+  // AI rival halls. Caps are the whole point: a night in your pocket must not empty the followers.
   rivals: {
     tickMs: 30 * 60 * 1000,
     maxCatchup: 8,
@@ -99,7 +99,7 @@ export const DOCTRINES = [
 ];
 
 export const ROOMS = [
-  { id: 'meeting', name: 'The back room', text: '+2 on the active roll per level' },
+  { id: 'meeting', name: 'The back room', text: '+2 active followers per level' },
   { id: 'archive', name: 'The damp archive', text: '+1 Mystery from research per level' },
   { id: 'training', name: 'The drill cellar', text: '+1 XP when someone is drilled per level' },
   { id: 'quarters', name: 'The spare beds', text: '+2 reserve beds per level' },

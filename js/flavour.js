@@ -90,49 +90,161 @@ export const SIGNATURES = {
   },
 };
 
-export const NAMES = {
-  common: [
-    'Trevor "Wet-Pocket" Clough', 'Wilf Boggis', 'Gerry "Boil" Sutcliffe', 'Mavis Grime', 'Brenda "Gravy" Haigh', 'Ken "Drip" Ackroyd',
-    'Ida Sykes', 'Arthur "Lard" Batty', 'Nora "Bin-Bag" Clegg', 'Stan "TCP" Fielden', 'Beryl "Offal" Jagger', 'Colin "Phlegm" Dewhirst',
-    'Rita "Warm-Pie" Teale', 'Harold "Sump-Oil" Brook', 'Gladys "Scab" Pickles', 'Derek "Night-Soil" Wadsworth', 'Pauline "Vest" Firth', 'Les "Gristle" Bottomley',
-    'Hilda "Slop" Ingham', 'Brian "Wet-Coin" Greenwood', 'Ena "Marrowbone" Lister', 'Shirley "Nail" Barraclough', 'Frank "Grave-Dirt" Earnshaw', 'Dot "Tripe" Horsfall',
-    'Clive "Pocket-Ham" Sugden', 'June "Vinegar" Crabtree', 'Roy "Unmarked" Dyson', 'Terry "Bench" Uttley', 'Alan "Scraps" Mitchell', 'Thelma "Cold-Meat" Beaumont',
-    'Gordon "Slurry" Gaukroger', 'Pearl "Sawdust" Ibbotson', 'Bob "Grease" Kaye', 'Linda "Night-Bus" Priestley', 'Maurice "Flake" Waddington', 'Sonia Vile',
-  ],
-  uncommon: [
-    'Cecil Naylor', 'Doreen "Pickles" Ramsden', 'Enid Tallow', 'Vernon "Sump" Kershaw', 'Walter "Whist" Oddy', 'Ivy "Drip" Netherwood',
-    'Percy "Parcel" Rushworth', 'Dennis "Lock-Up" Fitton', 'Flo "Formica" Gledhill', 'Harold "Hymn" Jowett', 'Connie "Hat-Peg" Haley', 'Nigel "Net" Varley',
-    'Joan "Cold-Chip" Binns', 'Gordon "Gravy-Boat" Maude', 'Lillian "Last-Orders" Tetley', 'Ruby "Rent-Book" Quarmby', 'Malcolm "Complaint" Stansfield', 'Colin "Coal-House" Ollerenshaw',
-    'Pat "Parish" Yeadon', 'Vera "Curtain" Peel', 'Arnold "Vest" Shackleton', 'Theresa "Scum" Helliwell', 'Sandra "Knuckle" Illingworth', 'Steve "Tops" Rawnsley',
-    'Kenneth "Stub" Crowther', 'Nora "Night" Armitage', 'Beryl "Brass" Hinchcliffe', 'Stanley "Oil-Rag" Denton', 'Edna "Dripping" Askew', 'Raymond "Cellar" Pogson',
-    'Clive "Midden" Moorhouse', 'Ada "Scraps" Feather',
-  ],
-  rare: [
-    'Father Len Scabbs', 'Doctor Bernard Pox', 'Roy "Side-Door" Oldroyd', 'Ethel "Wick" Marsden', 'Deacon Alan "Damp-Course" Thornber', 'Sister Pauline "Paraffin" Whitaker',
-    'Sid "Sexton" Barratt', 'Constance "Chapel" Akroyd', 'Bill "Bell-Rope" Sunderland', 'Uncle Arthur "Unction" Briggs', 'Canon Dennis "No-Blink" Hargreaves', 'Mother Joyce "Midweek" Eastwood',
-    'Ada "Font" Murgatroyd', 'Norman "Vestry" Clay', 'Rita "Offertory" Spence', 'George "Cold-Aisle" Pickersgill', 'Maureen "Locked-Pew" Dacre', 'Kenneth "Shed" Shaw',
-    'Leslie "No-Lesson" Bramley', 'Tom "Bin-Night" Mellor', 'Edith "Psalm" Crossley', 'Harold "Organ" Bentley', 'Doris "Plate" Morley', 'Frank "Thursday" Nutton',
-    'Agnes "Side-Door" Popplewell', 'Walter "Candle" Rothery', 'Jean "Verger" Mallinson', 'Colin "Cassock" Dewsnap',
-  ],
-  epic: [
-    'Moira "Nine-Teeth" Hirst', 'Archie "The Dredger" Lumb', 'Enoch "Meat-Hook" Bottomley', 'Ian "Night-Shift" Holdsworth', 'Ida "Navigation" Beecroft', 'Derek "Spare-Key" Lockwood',
-    'Sister Ruth "Shut-Gate" Kenyon', 'Alan "One-Ring" Booth', 'Margaret "Threshold" Garside', 'Deacon Peter "Dry-Stone" Brearley', 'Norman "North-Light" Judson', 'Eric "Wet-Wool" Hainsworth',
-    'Mother Joyce "Voltage" Hepworth', 'Harry "Closing-Time" Platt', 'Samuel "Culvert" Rowe', 'Irene "Hymn-Board" Carter', 'Uncle Arthur "Offertory" Butterfield', 'Edna "Third-Verse" Capstick',
-    'Albert "Odd-Shovel" Farrar', 'Sister Mabel "Static" Hoyle', 'Geoffrey "Bell" Snowden', 'Canon Robert "Culvert" Ashworth', 'Phyllis "Fair-Copy" Dobson', 'Jack "Wrong-Field" Ambler',
-  ],
-  legendary: [
-    'Old Silas Greaves', 'Aunty Ruthie Marrow', 'Alfred "Nine-Finger" Hey', 'Aunty Nell Moxon', 'Walter "Moor-Edge" Grimshaw', 'Hilda "Reservoir" Townend',
-    'Eric "Borrowed" Casson', 'Frank "Viaduct" Pawson', 'Lionel "Ash-Tin" Gott', 'Sister Dora "Last-Bus" Micklethwaite', 'Harold "Back-Row" Stott', 'Uncle Arnold "Soot" Butterfield',
-    'Clara "Handbell" Roebuck', 'Mother Ellen "Lay-By" Hinchliffe', 'Brother Colin "Peat" Liversedge', 'Janet "Overflow" Sheard', 'Peter "Flood-Pew" Kitson', 'Raymond "Blackout" Ellison',
-    'John "Dripping" Heywood', 'Nellie "Wet-Earth" Thackray',
-  ],
-  mythic: [
-    'Agnes "Choir-Robe" Fell', 'Edith "Reservoir" Crosland', 'Thomas "Tenth-Rope" Brazier', 'Brother William "Twice-Over" Lodge', 'Mary "Locked-Sluice" Gelder', 'Hilda "Unnumbered" Speight',
-    'Aunty Flo "All-Keys" Potter', 'George "Culvert-Bed" Law', 'Ada "Second-Plate" Clapham', 'Mother Kathleen "No-Road" Ogden', 'John "After-Bell" Royston', 'Deacon Michael "Lintel" Habergham',
-    'Evelyn "Fair-Hand" Stockdale', 'Uncle Horace "Unbuilt" Sharp', 'Stanley "Glove-Bin" Mortimer', 'Sister Joyce "Missing-Street" Calvert', 'Albert "Dark-Vestry" Pepper', 'Maureen "Plate-Walk" Dunn',
-    'Rita "Empty-Pew" Lazenby', 'Stephen "Moor-Kept" Blackshaw',
-  ],
+// First names and titles sit in male, female, or neutral pools so a plate
+// never draws a name of the other sort. Pat and Leslie stay in `any`.
+export const NAME_POOLS = {
+  common: {
+    m: [
+      'Trevor "Wet-Pocket" Clough', 'Wilf Boggis', 'Gerry "Boil" Sutcliffe', 'Ken "Drip" Ackroyd',
+      'Arthur "Lard" Batty', 'Stan "TCP" Fielden', 'Colin "Phlegm" Dewhirst',
+      'Harold "Sump-Oil" Brook', 'Derek "Night-Soil" Wadsworth', 'Les "Gristle" Bottomley',
+      'Brian "Wet-Coin" Greenwood', 'Frank "Grave-Dirt" Earnshaw',
+      'Clive "Pocket-Ham" Sugden', 'Roy "Unmarked" Dyson', 'Terry "Bench" Uttley', 'Alan "Scraps" Mitchell',
+      'Gordon "Slurry" Gaukroger', 'Bob "Grease" Kaye', 'Maurice "Flake" Waddington',
+    ],
+    f: [
+      'Mavis Grime', 'Brenda "Gravy" Haigh',
+      'Ida Sykes', 'Nora "Bin-Bag" Clegg', 'Beryl "Offal" Jagger',
+      'Rita "Warm-Pie" Teale', 'Gladys "Scab" Pickles', 'Pauline "Vest" Firth',
+      'Hilda "Slop" Ingham', 'Ena "Marrowbone" Lister', 'Shirley "Nail" Barraclough', 'Dot "Tripe" Horsfall',
+      'June "Vinegar" Crabtree', 'Thelma "Cold-Meat" Beaumont',
+      'Pearl "Sawdust" Ibbotson', 'Linda "Night-Bus" Priestley', 'Sonia Vile',
+    ],
+    any: [],
+  },
+  uncommon: {
+    m: [
+      'Cecil Naylor', 'Vernon "Sump" Kershaw', 'Walter "Whist" Oddy',
+      'Percy "Parcel" Rushworth', 'Dennis "Lock-Up" Fitton', 'Harold "Hymn" Jowett', 'Nigel "Net" Varley',
+      'Gordon "Gravy-Boat" Maude', 'Malcolm "Complaint" Stansfield', 'Colin "Coal-House" Ollerenshaw',
+      'Arnold "Vest" Shackleton', 'Steve "Tops" Rawnsley',
+      'Kenneth "Stub" Crowther', 'Stanley "Oil-Rag" Denton', 'Raymond "Cellar" Pogson',
+      'Clive "Midden" Moorhouse',
+    ],
+    f: [
+      'Doreen "Pickles" Ramsden', 'Enid Tallow', 'Ivy "Drip" Netherwood',
+      'Flo "Formica" Gledhill', 'Connie "Hat-Peg" Haley',
+      'Joan "Cold-Chip" Binns', 'Lillian "Last-Orders" Tetley', 'Ruby "Rent-Book" Quarmby',
+      'Vera "Curtain" Peel', 'Theresa "Scum" Helliwell', 'Sandra "Knuckle" Illingworth',
+      'Nora "Night" Armitage', 'Beryl "Brass" Hinchcliffe', 'Edna "Dripping" Askew',
+      'Ada "Scraps" Feather',
+    ],
+    any: ['Pat "Parish" Yeadon'],
+  },
+  rare: {
+    m: [
+      'Father Len Scabbs', 'Doctor Bernard Pox', 'Roy "Side-Door" Oldroyd', 'Deacon Alan "Damp-Course" Thornber',
+      'Sid "Sexton" Barratt', 'Bill "Bell-Rope" Sunderland', 'Uncle Arthur "Unction" Briggs', 'Canon Dennis "No-Blink" Hargreaves',
+      'Norman "Vestry" Clay', 'George "Cold-Aisle" Pickersgill', 'Kenneth "Shed" Shaw',
+      'Tom "Bin-Night" Mellor', 'Harold "Organ" Bentley', 'Frank "Thursday" Nutton',
+      'Walter "Candle" Rothery', 'Colin "Cassock" Dewsnap',
+    ],
+    f: [
+      'Ethel "Wick" Marsden', 'Sister Pauline "Paraffin" Whitaker',
+      'Constance "Chapel" Akroyd', 'Mother Joyce "Midweek" Eastwood',
+      'Ada "Font" Murgatroyd', 'Rita "Offertory" Spence', 'Maureen "Locked-Pew" Dacre',
+      'Edith "Psalm" Crossley', 'Doris "Plate" Morley',
+      'Agnes "Side-Door" Popplewell', 'Jean "Verger" Mallinson',
+    ],
+    any: ['Leslie "No-Lesson" Bramley'],
+  },
+  epic: {
+    m: [
+      'Archie "The Dredger" Lumb', 'Enoch "Meat-Hook" Bottomley', 'Ian "Night-Shift" Holdsworth', 'Derek "Spare-Key" Lockwood',
+      'Alan "One-Ring" Booth', 'Deacon Peter "Dry-Stone" Brearley', 'Norman "North-Light" Judson', 'Eric "Wet-Wool" Hainsworth',
+      'Harry "Closing-Time" Platt', 'Samuel "Culvert" Rowe', 'Uncle Arthur "Offertory" Butterfield',
+      'Albert "Odd-Shovel" Farrar', 'Geoffrey "Bell" Snowden', 'Canon Robert "Culvert" Ashworth', 'Jack "Wrong-Field" Ambler',
+    ],
+    f: [
+      'Moira "Nine-Teeth" Hirst', 'Ida "Navigation" Beecroft',
+      'Sister Ruth "Shut-Gate" Kenyon', 'Margaret "Threshold" Garside',
+      'Mother Joyce "Voltage" Hepworth', 'Irene "Hymn-Board" Carter', 'Edna "Third-Verse" Capstick',
+      'Sister Mabel "Static" Hoyle', 'Phyllis "Fair-Copy" Dobson',
+    ],
+    any: [],
+  },
+  legendary: {
+    m: [
+      'Old Silas Greaves', 'Alfred "Nine-Finger" Hey', 'Walter "Moor-Edge" Grimshaw',
+      'Eric "Borrowed" Casson', 'Frank "Viaduct" Pawson', 'Lionel "Ash-Tin" Gott', 'Harold "Back-Row" Stott', 'Uncle Arnold "Soot" Butterfield',
+      'Brother Colin "Peat" Liversedge', 'Peter "Flood-Pew" Kitson', 'Raymond "Blackout" Ellison',
+      'John "Dripping" Heywood',
+    ],
+    f: [
+      'Aunty Ruthie Marrow', 'Aunty Nell Moxon', 'Hilda "Reservoir" Townend',
+      'Sister Dora "Last-Bus" Micklethwaite',
+      'Clara "Handbell" Roebuck', 'Mother Ellen "Lay-By" Hinchliffe', 'Janet "Overflow" Sheard',
+      'Nellie "Wet-Earth" Thackray',
+    ],
+    any: [],
+  },
+  mythic: {
+    m: [
+      'Thomas "Tenth-Rope" Brazier', 'Brother William "Twice-Over" Lodge',
+      'George "Culvert-Bed" Law', 'John "After-Bell" Royston', 'Deacon Michael "Lintel" Habergham',
+      'Uncle Horace "Unbuilt" Sharp', 'Stanley "Glove-Bin" Mortimer', 'Albert "Dark-Vestry" Pepper',
+      'Stephen "Moor-Kept" Blackshaw',
+    ],
+    f: [
+      'Agnes "Choir-Robe" Fell', 'Edith "Reservoir" Crosland', 'Mary "Locked-Sluice" Gelder', 'Hilda "Unnumbered" Speight',
+      'Aunty Flo "All-Keys" Potter', 'Ada "Second-Plate" Clapham', 'Mother Kathleen "No-Road" Ogden',
+      'Evelyn "Fair-Hand" Stockdale', 'Sister Joyce "Missing-Street" Calvert', 'Maureen "Plate-Walk" Dunn',
+      'Rita "Empty-Pew" Lazenby',
+    ],
+    any: [],
+  },
 };
+
+const flattenPools = pools => [...(pools?.m || []), ...(pools?.f || []), ...(pools?.any || [])];
+export const NAMES = Object.fromEntries(Object.entries(NAME_POOLS).map(([tier, pools]) => [tier, flattenPools(pools)]));
+
+export const TITLE_GENDER = {
+  Aunty: 'f', Auntie: 'f', Sister: 'f', Mother: 'f',
+  Father: 'm', Uncle: 'm', Brother: 'm', Deacon: 'm', Canon: 'm',
+  Old: 'any', Doctor: 'any', Reverend: 'any',
+};
+
+const NAME_GENDER = {};
+const FIRST_NAME_GENDER = {};
+for (const pools of Object.values(NAME_POOLS)) {
+  for (const g of ['m', 'f', 'any']) {
+    for (const name of pools[g] || []) {
+      NAME_GENDER[name] = g;
+      const cleaned = name.replace(/"[^"]*"/g, ' ').replace(/\s+/g, ' ').trim();
+      const parts = cleaned.split(' ').filter(Boolean);
+      const first = TITLE_GENDER[parts[0]] ? parts[1] : parts[0];
+      if (!first) continue;
+      if (FIRST_NAME_GENDER[first] && FIRST_NAME_GENDER[first] !== g) FIRST_NAME_GENDER[first] = 'any';
+      else FIRST_NAME_GENDER[first] = g;
+    }
+  }
+}
+
+export function namesForGender(tier, gender) {
+  const pools = NAME_POOLS[tier] || NAME_POOLS.common;
+  if (gender === 'm') return [...pools.m, ...(pools.any || [])];
+  if (gender === 'f') return [...pools.f, ...(pools.any || [])];
+  return flattenPools(pools);
+}
+
+export function genderOfName(full) {
+  const raw = String(full || '').trim();
+  if (!raw) return 'any';
+  if (NAME_GENDER[raw]) return NAME_GENDER[raw];
+  const cleaned = raw.replace(/"[^"]*"/g, ' ').replace(/\s+/g, ' ').trim();
+  const parts = cleaned.split(' ').filter(Boolean);
+  if (!parts.length) return 'any';
+  const title = TITLE_GENDER[parts[0]];
+  if (title === 'm' || title === 'f') return title;
+  const first = title ? parts[1] : parts[0];
+  return FIRST_NAME_GENDER[first] || 'any';
+}
+
+export function nameFitsPortrait(name, portraitGender) {
+  if (portraitGender !== 'm' && portraitGender !== 'f') return true;
+  const g = genderOfName(name);
+  return g === 'any' || g === portraitGender;
+}
 
 export const QUIRKS = {
   common: [
@@ -159,7 +271,7 @@ export const QUIRKS = {
   ],
   uncommon: [
     'has a cellar jar labelled "do not open on a Sunday". It has been Sunday in there for years',
-    'drinks the club\'s drip-tray and writes down what it shows him, in pencil, badly',
+    'drinks the club\'s drip-tray and writes down what it shows them, in pencil, badly',
     'the cushions on their settee are heavier than cushions ought to be',
     'stands in other people\'s gardens in a vest until somebody fetches a priest or a hose',
     'sells meat tins behind the chippy. One tin has no dent and nobody buys that one',
@@ -220,7 +332,7 @@ export const QUIRKS = {
     'their shadow clocks off early and goes home by the towpath',
   ],
   mythic: [
-    'listed on the roll twice and in the cemetery once, and attends all three',
+    'listed among the followers twice and in the cemetery once, and attends all three',
     'the lights go out in the order of people who have noticed the jars',
     'wears a face that fits last year\'s photograph better than the one in the room',
     'the milk turns if they say grace. The grace is mostly a cough and a date',
@@ -259,7 +371,7 @@ export const PASTS = {
   rare: [
     '{name} was defrocked in the sixties for a cellar the tribunal would only describe, and then only once.',
     '{name} stopped being a doctor and did not stop labelling jars. A few of the labels are in a patient\'s handwriting.',
-    '{name} stood in for a verger who went to Scarborough in 1961. The parish still sets his place. The plate comes back eaten.',
+    '{name} stood in for a verger who went to Scarborough in 1961. The parish still sets their place. The plate comes back eaten.',
     '{name} keeps the vestry tin. It is not biscuits. If you shake it, it knocks back.',
     '{name} tuned organs across the valley and will not tune the one that already knows the next funeral, including theirs.',
     '{name} took minutes for a lodge above a chippy. The chips were the honest part. The minutes mentioned a hook.',
@@ -271,7 +383,7 @@ export const PASTS = {
     '{name} works the canal with a meat hook and a notebook. The notebook\'s last column is "still breathing: yes / arguing".',
     '{name} was a dinner lady until the reservoir night shift. They came back with fewer teeth and a tin for the rest.',
     '{name} was hired to lock the gates and found the gates locking them, politely, from the inside.',
-    '{name} copied the minute-book and the book corrected a name that is not on the roll yet, then corrected the date of death.',
+    '{name} copied the minute-book and the book corrected a name that is not among the followers yet, then corrected the date of death.',
     '{name} answered a phone box that had been ringing since the night shift. The voice was wet and knew the pie in their pocket.',
     '{name} buried a council time capsule and dug it up the same afternoon because it had started to smell like TCP and ask for a chair.',
     '{name} ran the lantern on a night walk. The number that came back was the same. The dryness was not.',
@@ -371,7 +483,7 @@ export const QUOTES = {
     'I have the receipt for the hall. The hall has the receipt for you. Both are damp.',
     'When the lights go out, go out in order. I have already taken a number and a tooth.',
     'The moor kept a lad. The lad kept a key. The key is the part that still speaks.',
-    'You may leave. Leaving is how the roll gets your name, and your pie.',
+    'You may leave. Leaving is how the followers get your name, and your pie.',
   ],
 };
 
@@ -446,7 +558,7 @@ export const PERK_POOLS = {
   ],
   legendary: {
     major: [
-      perk('reservoir-tithe', 'Reservoir tithe', 'While they are on the roll the shed finds +2 Resources in unmarked tins, and every card in the hand counts +1 Occult.', { resources: 2, aura: { occult: 1 } }),
+      perk('reservoir-tithe', 'Reservoir tithe', 'While they are among the followers the shed finds +2 Resources in unmarked tins, and every card in the hand counts +1 Occult.', { resources: 2, aura: { occult: 1 } }),
       perk('nine-rings', 'Nine fingers', 'The bells do as they are told. The tenth finger is busy. +4 power, and every card counts +1 Menace.', { power: 4, aura: { menace: 1 } }),
       perk('old-road', 'The old road', 'They still walk the road under the water, smelling of TCP. Research yields +2 Mystery, and every card counts +1 Occult.', { mystery: 2, aura: { occult: 1 } }),
       perk('ash-ledger', 'Ledger of ash', 'What is burned is still filed, including the pie. +3 power, and gathering yields +2 Resources.', { power: 3, resources: 2 }),
@@ -618,12 +730,12 @@ export const RIVAL_CULTS = [
 export const EVENTS = [
   { title: 'A letter with no stamp', body: 'An envelope with no stamp is on the mat, sealed in green wax and addressed in your leader\'s handwriting.', choices: [{ label: 'Open it in the back room', fx: { mystery: 3, chaos: 2 }, result: 'Inside is a map of the tops with one field inked black, and a bus ticket from a route that stopped in 1969.' }, { label: 'Put it on the fire', fx: { doubt: -2, mystery: -1 }, result: 'The smoke smells of wet wool. Everyone feels safer, and slightly robbed.' }] },
   { title: 'The sexton\'s nephew', body: 'A young man with his uncle\'s eyebrows offers a crate of parish ledgers from a cellar that floods on purpose.', choices: [{ label: 'Pay him and take the crate', fx: { resources: -2, mystery: 4 }, result: 'The pages are foxed. One entry is in a hand you use when you are tired.' }, { label: 'Send him off with a biscuit', fx: { doubt: 1 }, result: 'He shrugs, which is worse. The biscuit comes back on the step, uneaten.' }] },
-  { title: 'A row about one line', body: 'Two of the roll are having a polite war over a single line in the minute-book. The line was not there yesterday.', choices: [{ label: 'Side with the elder', fx: { faith: 2, doubt: 2 }, result: 'Order holds. The younger one goes quiet in a way that will cost you later, politely.' }, { label: 'Let them have it out', fx: { mystery: 2, chaos: 3, doubt: -1 }, result: 'Voices are raised. Something new is understood. The biscuits suffer.' }] },
+  { title: 'A row about one line', body: 'Two of the followers are having a polite war over a single line in the minute-book. The line was not there yesterday.', choices: [{ label: 'Side with the elder', fx: { faith: 2, doubt: 2 }, result: 'Order holds. The younger one goes quiet in a way that will cost you later, politely.' }, { label: 'Let them have it out', fx: { mystery: 2, chaos: 3, doubt: -1 }, result: 'Voices are raised. Something new is understood. The biscuits suffer.' }] },
   { title: 'A woman with rubbings', body: 'A woman with a rucksack of brass rubbings asks, very mildly, where the old stones have got to.', choices: [{ label: 'Bring her in for tea', fx: { resources: -1, mystery: 1 }, recruit: 'uncommon', result: 'She stays the night, then the week, then she is on the rota.' }, { label: 'Point her at the moor', fx: { chaos: -1 }, result: 'She leaves a rubbing on the gate. It is of a door you have not got.' }] },
   { title: 'A tin of sovereigns', body: 'An old member\'s will leaves the hall a biscuit tin. Under the bourbons: sovereigns, and a note that says "for the roof, not the other thing".', choices: [{ label: 'Put it towards the roof', fx: { resources: 5 }, result: 'A builder is spoken to. He does not ask what the other thing was.' }, { label: 'Give it away with no name on it', fx: { faith: 3, doubt: -2 }, result: 'Word goes round of a kindness with no signature. The hall feels watched, kindly.' }] },
   { title: 'A quiet resignation', body: 'A long-serving soul says the work has started asking for weeknights as well.', choices: [{ label: 'Ask them to stay through winter', fx: { faith: -1, doubt: -1 }, result: 'They stay. They do not take their coat off.' }, { label: 'Let them go with the good biscuits', fx: { doubt: 2, chaos: -2 }, result: 'The back room is quieter. Someone has done the washing up without being asked, which is suspicious and welcome.' }] },
   { title: 'Rain in the archive', body: 'Rain has come through the archive roof and turned a month of notes into a single grey page.', choices: [{ label: 'Mend the roof before the kettle', fx: { resources: -3, chaos: -1 }, result: 'Slates, lead, and a dry shelf. The grey page, once dry, is blank on purpose.' }, { label: 'Copy what you can remember', fx: { mystery: -2, faith: 1 }, result: 'What you remember is not quite what you wrote. The elders call this a method.' }] },
-  { title: 'A light on Midgley', body: 'Three of the roll saw a slow green light crossing Midgley Moor at midnight. It stopped when they stopped.', choices: [{ label: 'Sit up and watch', fx: { faith: 2, mystery: 2, chaos: 1 }, result: 'Nothing comes down. Nobody sleeps, and nobody pretends they might have.' }, { label: 'Call it marsh gas', fx: { doubt: 3, chaos: -2 }, result: 'Very sensible. The light, if asked, would say the same about you.' }] },
+  { title: 'A light on Midgley', body: 'Three of the followers saw a slow green light crossing Midgley Moor at midnight. It stopped when they stopped.', choices: [{ label: 'Sit up and watch', fx: { faith: 2, mystery: 2, chaos: 1 }, result: 'Nothing comes down. Nobody sleeps, and nobody pretends they might have.' }, { label: 'Call it marsh gas', fx: { doubt: 3, chaos: -2 }, result: 'Very sensible. The light, if asked, would say the same about you.' }] },
   { title: 'The bin lorry, again', body: 'The bin lorry has been past four times. It is not bin day. The driver salutes the hall.', choices: [{ label: 'Salute back', fx: { chaos: 2, faith: 1 }, result: 'The lorry does not return. A perfectly clean bin is left, which you did not put out.' }, { label: 'Keep the curtains shut', fx: { doubt: 1, mystery: 1 }, result: 'It idles for nine minutes and leaves. The nine minutes go in the book.' }] },
   { title: 'Wrong change', body: 'The treasurer\'s tin is full of wet coins from a town you have not recruited in.', choices: [{ label: 'Spend them quickly', fx: { resources: 3, chaos: 2 }, result: 'The shop takes them. The shopkeeper does not touch them with his fingers.' }, { label: 'Bag them and wait', fx: { mystery: 2, doubt: -1 }, result: 'By morning they are dry, and they are not the same reign.' }] },
   { title: 'A practice that is not yours', body: 'Brass music is coming from the cellar. You do not own a tuba. You do own a cellar.', choices: [{ label: 'Go down with the good lamp', fx: { mystery: 3, faith: 1, chaos: 1 }, result: 'The cellar is empty, warm, and smells of valve oil. A chair has been turned to face the stairs.' }, { label: 'Turn the wireless up', fx: { doubt: 2, chaos: -1 }, result: 'The wireless plays along, which nobody ordered it to do.' }] },

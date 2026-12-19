@@ -1,7 +1,7 @@
 // Pure game rules. No DOM, no database: everything here is deterministic from its inputs,
 // so it can be unit-tested in Node and every player's device computes the same answer.
 import { CONFIG, ROLES, ROLE_LEAN, SYNERGIES, STAT_KEYS, LEADER_TIER } from './config.js';
-import { NAMES, QUIRKS, PASTS, QUOTES, SIGNATURES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS } from './flavour.js';
+import { NAMES, NAME_POOLS, QUIRKS, PASTS, QUOTES, SIGNATURES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS, namesForGender, genderOfName, nameFitsPortrait } from './flavour.js';
 import { pickLocal } from './portraits.js';
 
 // ---------- seeded randomness ----------
@@ -114,7 +114,7 @@ const PERSONALITY = {
 const OLD_STAT = { loyalty: 'devotion', charisma: 'charm', strength: 'menace', cunning: 'occult' };
 const RARITY_ORDER = CONFIG.tiers.map(t => t.id);
 export const rarityIndex = id => RARITY_ORDER.indexOf(id);
-export { STAT_KEYS, NAMES };
+export { STAT_KEYS, NAMES, NAME_POOLS, namesForGender, genderOfName, nameFitsPortrait };
 export const namePool = tier => NAMES[tier] || [];
 export function canonicalStat(k) { return OLD_STAT[k] || k; }
 export function statCapFor(rarity) { return CONFIG.statCap[rarity] ?? CONFIG.statCap.common; }
@@ -192,13 +192,7 @@ function rollPerks(r, rarity, role) {
   return [stamp(r.pick(pool.major)), stamp(r.pick(pool.minor))];
 }
 
-export function genMember(seed, opts = {}) {
-  const r = rng('member:' + seed);
-  const rarity = opts.rarity || 'common';
-  const role = opts.role || r.pick(ROLES);
-  const rolled = rollStats(r, rarity, role);
-  const name = r.pick(NAMES[rarity] || NAMES.common);
-  const pers = sampleWithoutReplacement(PERSONALITY[rarity] || PERSONALITY.common, 2, r);
+function flavourForName(name, rarity, r) {
   let quirk = r.pick(QUIRKS[rarity] || QUIRKS.common);
   let quote = r.pick(QUOTES[rarity] || QUOTES.common);
   let backstory = r.pick(PASTS[rarity] || PASTS.common).replaceAll('{name}', name);
@@ -209,20 +203,35 @@ export function genMember(seed, opts = {}) {
     if (sig.past) backstory = sig.past.replaceAll('{name}', name);
   }
   quirk = quirk ? quirk.charAt(0).toUpperCase() + quirk.slice(1) : quirk;
+  return { quirk, quote, backstory };
+}
+
+export function genMember(seed, opts = {}) {
+  const r = rng('member:' + seed);
+  const rarity = opts.rarity || 'common';
+  const role = opts.role || r.pick(ROLES);
+  const rolled = rollStats(r, rarity, role);
+  const plate = pickLocal(rarity, r, opts.usedPortraits || [], opts.gender || null);
+  const portraitGender = plate.gender || 'any';
+  const nameGender = opts.gender === 'm' || opts.gender === 'f' ? opts.gender : portraitGender;
+  const pool = namesForGender(rarity, nameGender);
+  const name = r.pick(pool.length ? pool : (NAMES[rarity] || NAMES.common));
+  const pers = sampleWithoutReplacement(PERSONALITY[rarity] || PERSONALITY.common, 2, r);
+  const flav = flavourForName(name, rarity, r);
   const perks = rollPerks(r, rarity, role);
   const L = CONFIG.lifespan;
   const lifespan = clamp(Math.round(Math.exp(Math.log(L.median) + r.normal() * L.spread)), L.min, L.max);
-  const plate = pickLocal(rarity, r, opts.usedPortraits || []);
   const ageYears = r.int(19, 86);
   return {
     id: opts.id || 'm-' + hash(seed).toString(36),
     seed: String(seed),
     name, role, rarity,
+    gender: portraitGender,
     stats: rolled.stats,
     ageYears, lifespan,
     bornDay: opts.day ?? 0,
     personality: pers,
-    quirk, quote, backstory, perks,
+    quirk: flav.quirk, quote: flav.quote, backstory: flav.backstory, perks,
     bestStat: rolled.bestStat,
     worstStat: rolled.worstStat,
     ability: perks.map(p => `${p.name}: ${p.text}`).join(' '),
@@ -230,13 +239,25 @@ export function genMember(seed, opts = {}) {
     portraitPath: plate.path,
     portraitProvider: plate.provider,
     origin: opts.origin || null,
-    loreSource: 'parish-roll',
+    loreSource: 'followers',
   };
 }
 
-export function portraitForSeed(seed, rarity = 'uncommon', usedIds = []) {
+export function rematchMemberName(member, portraitGender) {
+  const g = portraitGender === 'm' || portraitGender === 'f' || portraitGender === 'any' ? portraitGender : (member?.gender || 'any');
+  if (!member) return member;
+  if (nameFitsPortrait(member.name, g)) return { ...member, gender: g };
+  const rarity = member.rarity || 'common';
+  const r = rng('name-rematch:' + (member.seed || member.id || member.name) + ':' + g);
+  const pool = namesForGender(rarity, g);
+  const name = r.pick(pool.length ? pool : (NAMES[rarity] || NAMES.common));
+  const flav = flavourForName(name, rarity, r);
+  return { ...member, name, gender: g, quirk: flav.quirk, quote: flav.quote, backstory: flav.backstory };
+}
+
+export function portraitForSeed(seed, rarity = 'uncommon', usedIds = [], gender = null) {
   const r = rng('portrait:' + seed);
-  return pickLocal(rarity, r, usedIds);
+  return pickLocal(rarity, r, usedIds, gender);
 }
 export function leaderTierFor(archetypeId) { return LEADER_TIER[archetypeId] || 'uncommon'; }
 
@@ -252,7 +273,7 @@ export function rosterPerkTotal(members, key) {
 export function lifeState(m, day) {
   const age = day - (m.bornDay ?? 0);
   const left = m.lifespan - age;
-  if (left <= 0) return { left: 0, label: 'Struck from the roll', dead: true };
+  if (left <= 0) return { left: 0, label: 'Struck from the followers', dead: true };
   const f = left / m.lifespan;
   return { left, dead: false, label: f > 0.5 ? 'Still clocking in' : f > 0.2 ? 'Been out in it' : f > 0.05 ? 'Held together with string' : 'More draught than person' };
 }
@@ -399,7 +420,7 @@ export const DemoResolver = {
     if (new Set(hand.map(m => m.id)).size !== hand.length) return 'No duplicates.';
     for (const m of hand) {
       if (m.owner !== ownerId) return `${m.name} is no longer yours.`;
-      if (lifeState(m, day).dead) return `${m.name} has been struck from the roll.`;
+      if (lifeState(m, day).dead) return `${m.name} has been struck from the followers.`;
       if (m.lock) return `${m.name} is committed to another match.`;
     }
     return null;

@@ -17,14 +17,14 @@ A deadpan 1970s West Yorkshire folk-horror game, played on the pavements of Cald
 | `js/map.js` | Canvas map drawn from open data (no tile server) |
 | `js/art.js` | Sigils and tier marks |
 | `js/admin.js` | Keeper's book: site review, coverage, landmark import, test rivals |
-| `data/portraits.json` | 240-plate manifest (`id`, `tier`, `path`, `vibe`, `setting`, `props`) |
+| `data/portraits.json` | 240-plate manifest (`id`, `tier`, `path`, `gender`, `vibe`, `setting`, `props`) |
 | `assets/portraits/` | The plates, `assets/portraits/<tier>/<tier>-NNN.webp` |
 | `data/geo.json` | Built region data (boundaries, settlements, road points, anchors, NHLE records) |
 | `tools/build.py`, `tools/region_config.json` | Reproducible geodata build |
 | `tests/run.mjs` | Automated tests (`node tests/run.mjs`) |
 
 ## Portraits
-The hall draws plates from `data/portraits.json` (60 common, 50 uncommon, 45 rare, 35 epic, 30 legendary, 20 mythic). A cult does not reuse a plate of that tier while a spare one exists. Old saves that still carry a numeric `portrait` seed are mapped onto a plate of the right tier, so nothing arrives faceless.
+The hall draws plates from `data/portraits.json` (60 common, 50 uncommon, 45 rare, 35 epic, 30 legendary, 20 mythic). Each plate carries a gender tag (`m`, `f`, or `any` when the face is genuinely hidden), and the generated name and title follow that tag. A cult does not reuse a plate of that tier while a spare one exists. Old saves that still carry a numeric `portrait` seed are mapped onto a plate of the right tier, so nothing arrives faceless.
 
 To grow past the drawer, set `CONFIG.portraitProvider` using `PORTRAIT_PROVIDER_HOOK` in `js/portraits.js`:
 
@@ -65,7 +65,7 @@ Every six hours a few map anchors misbehave. The pick is a pure function of the 
 Open the page over https (or add it to the home screen). The crosshair on the map chooses **Tap to stroll** or the phone's GPS. Stroll plays from the sofa, or from outside Calderdale: tap a pavement and the hall walks it. GPS asks once, shows whether it was allowed, and only counts when you are actually stood there. Asset URLs are relative, so the same build works at `/` and at `https://veggykray.github.io/cultivation/`.
 
 ## Other halls
-Four rival cults share the valley. They hold pavements, recruit, race you to anything odd, and now and then try a border or a waverer. Time away is caught up in a short digest and then capped: they cannot empty the roll while the phone is in a pocket. Contest a coloured ring to take the pavement, nick the tin, or talk one of them over. Devotion, Charm, Menace and Occult all count, and so do perks and liabilities.
+Four rival cults share the valley. They hold pavements, recruit, race you to anything odd, and now and then try a border or a waverer. Time away is caught up in a short digest and then capped: they cannot empty the followers while the phone is in a pocket. Contest a coloured ring to take the pavement, nick the tin, or talk one of them over. Devotion, Charm, Menace and Occult all count, and so do perks and liabilities.
 
 ## Known limits
 - A page that is not https cannot read the phone's GPS. Tap to stroll still plays the whole valley.

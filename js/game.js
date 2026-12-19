@@ -53,8 +53,11 @@ export function usedPortraitIds(members) {
 async function maybeRemotePortrait(m, used) {
   if (CONFIG.portraitProvider?.id !== 'remote') return m;
   try {
-    const alt = await assignPortraitAsync({ tier: m.rarity, seed: m.seed, usedIds: used, config: CONFIG.portraitProvider });
-    if (alt?.path) return { ...m, portrait: alt.id, portraitPath: alt.path, portraitProvider: alt.provider };
+    const alt = await assignPortraitAsync({ tier: m.rarity, seed: m.seed, usedIds: used, config: CONFIG.portraitProvider, gender: m.gender });
+    if (alt?.path && (alt.gender === 'm' || alt.gender === 'f' || alt.gender === 'any')) {
+      return E.rematchMemberName({ ...m, portrait: alt.id, portraitPath: alt.path, portraitProvider: alt.provider, gender: alt.gender }, alt.gender);
+    }
+    // A remote plate with no gender tag keeps the local gendered face, so the name still fits.
   } catch { /* keep the local plate */ }
   return m;
 }
@@ -69,9 +72,10 @@ export async function createCult(db, uid, draft, now) {
   const rolls = E.rollLeader(uid, attempt, arch); // server-style recompute: client-sent numbers are ignored
   const day = E.worldDay(now);
   const leaderTier = E.leaderTierFor(arch.id);
-  const leaderPlate = E.portraitForSeed('leader:' + uid, leaderTier);
+  const leaderGender = E.genderOfName(leaderName);
+  const leaderPlate = E.portraitForSeed('leader:' + uid, leaderTier, [], leaderGender);
   const cult = {
-    uid, name, leader: { name: leaderName, archetype: arch.id, rarity: leaderTier, portrait: leaderPlate.id, portraitPath: leaderPlate.path, portraitProvider: leaderPlate.provider },
+    uid, name, leader: { name: leaderName, archetype: arch.id, rarity: leaderTier, gender: leaderPlate.gender || leaderGender, portrait: leaderPlate.id, portraitPath: leaderPlate.path, portraitProvider: leaderPlate.provider },
     sigil: (draft.sigil | 0) % 8, color: /^#[0-9a-f]{6}$/i.test(draft.color) ? draft.color : '#d8b46a',
     bio: String(draft.bio || '').slice(0, 200), lore: String(draft.lore || '').slice(0, 200),
     hq: String(draft.hq || ''), doctrines: [draft.doctrine || 'knowledge'],
@@ -167,7 +171,7 @@ export async function dailyAction(db, uid, kind, opts, now) {
     if (cult.lastActionDay === day) return err('used', 'The day\'s one real errand is spent. Another comes at midnight.');
     let member = null;
     const livingNow = (await membersOf(db, uid)).filter(m => m.status !== 'deceased');
-    if (opts?.memberId) { member = livingNow.find(m => m.id === opts.memberId) || null; if (!member) { const s = await db.doc(`members/${opts.memberId}`).get(); member = s.exists ? s.data() : null; } if (!member || member.owner !== uid) return err('invalid', 'They are not on your roll.'); }
+    if (opts?.memberId) { member = livingNow.find(m => m.id === opts.memberId) || null; if (!member) { const s = await db.doc(`members/${opts.memberId}`).get(); member = s.exists ? s.data() : null; } if (!member || member.owner !== uid) return err('invalid', 'They are not among your followers.'); }
     const res = E.dailyAction(kind, cult, day, { ...opts, member, members: livingNow });
     if (res.error) return err('invalid', res.error);
     const patch = { attrs: res.attrs, xp: (cult.xp || 0) + res.xp, lastActionDay: day };
@@ -205,7 +209,7 @@ export async function lifeTick(db, uid, now) {
     if (m.status === 'deceased') continue;
     if (E.lifeState(m, day).dead && !m.lock) {
       await db.doc(`members/${m.id}`).update({ status: 'deceased', diedDay: m.bornDay + m.lifespan });
-      out.died.push(m); await chronicle(db, uid, now, `${m.name} has been struck from the roll after ${m.lifespan} days. The coat peg stays up for a week.`, 'death');
+      out.died.push(m); await chronicle(db, uid, now, `${m.name} has been struck from the followers after ${m.lifespan} days. The coat peg stays up for a week.`, 'death');
     }
   }
   if (cult.lastSeenDay != null && cult.lastSeenDay < day) {
@@ -362,8 +366,8 @@ export async function createNpcCult(db, now, n = 0) {
   const hqs = ['hebden-bridge-calderdale', 'todmorden-calderdale', 'elland-calderdale', 'huddersfield-kirklees'];
   const uid = 'npc-' + (n % 4) + '-' + now.toString(36);
   const day = E.worldDay(now);
-  const plate = E.portraitForSeed('npc-leader:' + uid, 'rare');
-  await db.doc(`cults/${uid}`).set({ uid, npc: true, name: names[n % 4] + ' (test rival)', leader: { name: leaders[n % 4], archetype: 'mystic', rarity: 'rare', portrait: plate.id, portraitPath: plate.path, portraitProvider: plate.provider }, sigil: (n + 3) % 8, color: ['#8fb0a0', '#c96b5a', '#b3a2d8', '#d6c27a'][n % 4], bio: 'A hall that answers its own door. It accepts a contest without being asked twice. Marked (test rival) so nobody confuses it for a neighbour.', hq: hqs[n % 4], doctrines: ['unity'], attrs: { faith: 10, resources: 8, mystery: 10, recruitment: 7, chaos: 0, doubt: 0 }, xp: 40, reputation: 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0, rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: day, lastSeenDay: day, challengesOff: false, blocked: [], presets: {} });
+  const plate = E.portraitForSeed('npc-leader:' + uid, 'rare', [], E.genderOfName(leaders[n % 4]));
+  await db.doc(`cults/${uid}`).set({ uid, npc: true, name: names[n % 4] + ' (test rival)', leader: { name: leaders[n % 4], archetype: 'mystic', rarity: 'rare', gender: plate.gender || E.genderOfName(leaders[n % 4]), portrait: plate.id, portraitPath: plate.path, portraitProvider: plate.provider }, sigil: (n + 3) % 8, color: ['#8fb0a0', '#c96b5a', '#b3a2d8', '#d6c27a'][n % 4], bio: 'A hall that answers its own door. It accepts a contest without being asked twice. Marked (test rival) so nobody confuses it for a neighbour.', hq: hqs[n % 4], doctrines: ['unity'], attrs: { faith: 10, resources: 8, mystery: 10, recruitment: 7, chaos: 0, doubt: 0 }, xp: 40, reputation: 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0, rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: day, lastSeenDay: day, challengesOff: false, blocked: [], presets: {} });
   const used = [];
   for (let i = 0; i < 10; i++) {
     const rar = ['common', 'common', 'common', 'uncommon', 'uncommon', 'rare', 'common', 'uncommon', 'common', 'rare'][i];

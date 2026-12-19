@@ -439,4 +439,65 @@ await t('hosting: relative asset paths, manifest, worker, and pages workflow', (
   assert.match(sw, /\.\/data\/portraits\.json/);
   assert.doesNotMatch(sw, /['"]\/sw\.js['"]/);
 });
+await t('portraits: every plate has a gender tag of m, f, or any', () => {
+  const man = getManifest();
+  assert.equal(man.length, 240);
+  for (const p of man) assert.ok(['m', 'f', 'any'].includes(p.gender), p.id + ' gender ' + p.gender);
+  const any = man.filter(p => p.gender === 'any');
+  assert.ok(any.length >= 1, 'masked plates should be tagged any');
+  assert.ok(man.some(p => p.gender === 'm') && man.some(p => p.gender === 'f'));
+});
+await t('members: names and titles match portrait gender across all six tiers', () => {
+  const man = Object.fromEntries(getManifest().map(p => [p.id, p]));
+  for (const rarity of Object.keys(CONFIG.statBudget)) {
+    const pools = E.NAME_POOLS[rarity];
+    assert.ok(pools.m.length >= 8 && pools.f.length >= 8, rarity + ' gendered pools');
+    for (const name of pools.m) assert.equal(E.genderOfName(name), 'm', name);
+    for (const name of pools.f) assert.equal(E.genderOfName(name), 'f', name);
+    for (const name of pools.any) assert.equal(E.genderOfName(name), 'any', name);
+    for (let i = 0; i < 250; i++) {
+      const m = E.genMember('gender:' + rarity + ':' + i, { rarity });
+      const plate = man[m.portrait];
+      assert.ok(plate, m.portrait);
+      assert.equal(m.gender, plate.gender, m.name + ' gender vs ' + plate.id);
+      if (plate.gender === 'f') assert.notEqual(E.genderOfName(m.name), 'm', m.name + ' on female ' + plate.id);
+      if (plate.gender === 'm') assert.notEqual(E.genderOfName(m.name), 'f', m.name + ' on male ' + plate.id);
+      assert.ok(E.nameFitsPortrait(m.name, plate.gender), m.name + ' does not fit ' + plate.id);
+    }
+  }
+});
+await t('leaders: player, rival, and rematch portraits follow the name gender', async () => {
+  const man = Object.fromEntries(getManifest().map(p => [p.id, p]));
+  const db = createMemoryDB({ clock });
+  const made = await G.createCult(db, 'lead-f', { name: 'Order of Names', leaderName: 'Mavis Grime', archetype: 'scholar', hq: 'halifax-calderdale' }, now);
+  assert.ok(made.ok);
+  const femalePlate = man[made.cult.leader.portrait];
+  assert.ok(femalePlate.gender === 'f' || femalePlate.gender === 'any', made.cult.leader.portrait);
+  const male = await G.createCult(db, 'lead-m', { name: 'Order of Caps', leaderName: 'Trevor Clough', archetype: 'enforcer', hq: 'halifax-calderdale' }, now);
+  assert.ok(male.ok);
+  const malePlate = man[male.cult.leader.portrait];
+  assert.ok(malePlate.gender === 'm' || malePlate.gender === 'any', male.cult.leader.portrait);
+  for (const def of RIVAL_CULTS) {
+    const plate = E.portraitForSeed('rival-leader:' + def.id, def.leaderTier, [], E.genderOfName(def.leaderName));
+    const rec = man[plate.id];
+    const want = E.genderOfName(def.leaderName);
+    if (want === 'm' || want === 'f') assert.ok(rec.gender === want || rec.gender === 'any', def.leaderName + ' on ' + rec.id);
+  }
+  const mismatch = E.genMember('rematch-seed', { rarity: 'common' });
+  const swapped = E.rematchMemberName({ ...mismatch, name: 'Trevor "Wet-Pocket" Clough' }, 'f');
+  assert.equal(E.genderOfName(swapped.name) === 'm', false, swapped.name);
+  assert.ok(E.nameFitsPortrait(swapped.name, 'f'));
+});
+await t('copy: the members tab is Followers, and dice rolls stay rolls', () => {
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(html, />Followers</);
+  assert.doesNotMatch(html, />Roll</);
+  assert.match(app, /<h1>Followers<\/h1>/);
+  assert.match(app, /Active followers/);
+  assert.match(app, /Make active/);
+  assert.doesNotMatch(app, /The roll/);
+  assert.doesNotMatch(app, /the roll/);
+  assert.doesNotMatch(app, /active roll/);
+});
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
