@@ -279,7 +279,7 @@ async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recr
     rerollUsed: enc.rerollUsed || !!reroll, attempts: [...(enc.attempts || []), attemptRow], last: attemptRow,
   };
   const hap = hapFromSnap(enc.hap);
-  const place = anchor.near || anchor.name;
+  const place = anchor.name || anchor.near;
   const tier = E.tierById(enc.stranger.rarity);
   if (resolved.success) {
     next.status = 'won';
@@ -288,7 +288,7 @@ async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recr
     if (!admitted.ok) return admitted;
     const odd = hap ? ` ${E.happeningText(hap, place)} ${admitted.member.name} was stood in the middle of it.` : '';
     const crit = resolved.outcome === 'crit' ? ' The bones came up a pair of sixes. Even the drizzle looked impressed.' : '';
-    await chronicle(db, uid, now, `At ${anchor.name}, near ${place}, ${recruiter.name} ${approachByVerb(approach)} ${enc.stranger.name}. ${tier.name} ${enc.stranger.role}, they came and stood with us.${crit}${odd}${admitted.member.slot === 'pending' ? ' The spare beds are full, so they wait in the passage. Nobody is turned away.' : ''}`, resolved.outcome === 'crit' ? 'crit' : 'discovery');
+    await chronicle(db, uid, now, `At ${anchor.name}${anchor.town ? ', ' + anchor.town : ''}, ${recruiter.name} ${approachByVerb(approach)} ${enc.stranger.name}. ${tier.name} ${enc.stranger.role}, they came and stood with us.${crit}${odd}${admitted.member.slot === 'pending' ? ' The spare beds are full, so they wait in the passage. Nobody is turned away.' : ''}`, resolved.outcome === 'crit' ? 'crit' : 'discovery');
     return { ok: true, success: true, outcome: resolved.outcome, roll: resolved, odds, recruiter, encounter: next, member: admitted.member, tier, happening: hap, spent: spend };
   }
   if (resolved.nearMiss && !next.rerollUsed) {
@@ -299,8 +299,8 @@ async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recr
   next.status = 'lost';
   const flop = resolved.outcome === 'flop';
   const line = flop
-    ? `At ${anchor.name}, near ${place}, the bones showed two ones. ${enc.stranger.name} was already halfway to the next lamp. ${recruiter.name} was left holding the weather. Chaos in the hall, and a story nobody asked for.`
-    : `At ${anchor.name}, near ${place}, ${enc.stranger.name} heard ${recruiter.name} out and then remembered an appointment with the rain. The pavement will sulk for ${CONFIG.encounter.failCooldownHours} hours.`;
+    ? `At ${anchor.name}, the bones showed two ones. ${enc.stranger.name} was already halfway to the next lamp. ${recruiter.name} was left holding the weather. Chaos in the hall, and a story nobody asked for.`
+    : `At ${anchor.name}, ${enc.stranger.name} heard ${recruiter.name} out and then remembered an appointment with the rain. The step will sulk for ${CONFIG.encounter.failCooldownHours} hours.`;
   const settled = await settleFailedPitch(db, uid, cult, anchor, withPitch(prev, uid, next), enc.cycle, now, line, { flop, last: attemptRow, status: 'lost' });
   return { ok: true, success: false, nearMiss: false, outcome: resolved.outcome, roll: resolved, odds, recruiter, encounter: next, spent: spend, cooldown: settled };
 }
@@ -348,11 +348,11 @@ export async function walkAwayEncounter(db, uid, anchor, pos, now) {
     if (loaded.repeat) return loaded;
     const enc = loaded.encounter;
     if (!['open', 'near'].includes(enc.status)) return err('spent', 'They have already gone.');
-    const place = anchor.near || anchor.name;
+    const place = anchor.name || anchor.near;
     const rolled = (enc.attempts || []).length > 0;
     const line = rolled
-      ? `At ${anchor.name}, near ${place}, you let ${enc.stranger.name} keep their evening. They slipped off into the drizzle. The pavement will sulk for ${CONFIG.encounter.failCooldownHours} hours.`
-      : `At ${anchor.name}, near ${place}, you left ${enc.stranger.name} to the weather. Some conversations are better not started. The pavement will sulk for ${CONFIG.encounter.failCooldownHours} hours.`;
+      ? `At ${anchor.name}, you let ${enc.stranger.name} keep their evening. They slipped off into the drizzle. The step will sulk for ${CONFIG.encounter.failCooldownHours} hours.`
+      : `At ${anchor.name}, you left ${enc.stranger.name} to the weather. Some conversations are better not started. The step will sulk for ${CONFIG.encounter.failCooldownHours} hours.`;
     const next = { ...enc, status: 'lost' };
     const settled = await settleFailedPitch(db, uid, loaded.cult, anchor, withPitch(loaded.prev, uid, next), enc.cycle, now, line, { last: enc.last || null, status: 'lost' });
     return { ok: true, walked: true, stranger: enc.stranger, cooldown: settled };
@@ -640,6 +640,8 @@ async function persistRivalWorld(db, before, after, now, playerUid) {
     if (JSON.stringify(beforeM.get(m.id)) !== JSON.stringify(m)) await db.doc('members/' + m.id).set(m);
   }
   const beforeT = new Map((before.turf || []).map(t => [t.anchorId, t]));
+  const afterIds = new Set((after.turf || []).map(t => t.anchorId));
+  for (const id of beforeT.keys()) if (!afterIds.has(id)) await db.doc('turf/' + id).delete();
   for (const t of after.turf || []) {
     if (JSON.stringify(beforeT.get(t.anchorId)) !== JSON.stringify(t)) await db.doc('turf/' + t.anchorId).set({ ...t, anchorId: t.anchorId });
   }

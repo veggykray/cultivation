@@ -45,7 +45,7 @@ export function renderAdmin() {
   <div class="row" style="gap:8px">${[['Settlements', S.geo.settlements.length], ['Candidate sites', anchors.length], ['Approved', ap], ['Disabled', dis], ['Settlements with no approved site', uncovered], ['Unplaced audit names', S.geo.auditGaps.length], ...cats.map(([k, v]) => ['Imported ' + k, v])].map(([k, v]) => `<div class="box" style="flex:1 1 140px"><div class="tiny mute">${k}</div><div style="font-size:28px;font-family:'IM Fell English',serif">${v}</div></div>`).join('')}</div>
 
   <h2 style="margin-top:20px">1 · Review safe anomaly sites</h2>
-  <p class="small">Candidates are OS Open Names road points: one per ~${S.geo.config.anchor_grid_m} m grid cell, plus one for every settlement. A road point sits on a public highway, so players stand on the pavement within ${CONFIG.claimRadiusM} m. They are live unless you disable them. Disable anything near a school, a private drive or a dangerous road. Approving one only clears the orange dot on your own map.</p>
+  <p class="small">The map now uses ${S.geo.anchors.length} verified pre-1940 buildings: churches, mills, town halls, graveyards and Masonic halls. Players stand on the public pavement outside, within ${CONFIG.claimRadiusM} m. They are live unless you disable them. Approving one only clears the orange dot on your own map.</p>
   <label class="row"><input type="checkbox" id="showCand" style="width:auto;min-height:0" ${S.showCandidates ? 'checked' : ''}> Show unreviewed candidates on my map (orange dot)</label>
   <div class="row" style="margin-top:8px"><select id="admSett" style="max-width:340px"><option value="">Choose a settlement to review…</option>${S.geo.settlements.slice().sort((a, b) => a.name.localeCompare(b.name)).map(s => `<option value="${s.id}" ${sel === s.id ? 'selected' : ''}>${esc(s.name)} (${s.district})</option>`).join('')}</select>
   ${sel ? '<button id="apSett">Approve all in this settlement</button>' : ''}<button id="apAll">Approve every unreviewed candidate…</button></div>
@@ -95,11 +95,11 @@ export async function adminClick(e) {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.ap) { await mark([d.ap], 'approved'); toast('Approved.'); }
   else if (d.dis) { await mark([d.dis], 'disabled'); toast('Disabled.'); }
-  else if (d.show) { const a = allAnchors().find(x => x.id === d.show); showOnMap(a); toast(`${a.name}: near ${a.near}`); }
+  else if (d.show) { const a = allAnchors().find(x => x.id === d.show); showOnMap(a); toast(`${a.name}: ${a.town || ''} · built ${a.built || 'before 1940'}`); }
   else if (b.id === 'apSett') { const ids = allAnchors().filter(a => a.settlement === S.adminState.sett && !a.review).map(a => a.id); await mark(ids, 'approved'); toast(`Approved ${ids.length}.`); }
   else if (b.id === 'apAll') {
     const ids = allAnchors().filter(a => !a.review).map(a => a.id);
-    modal(`<h2>Approve ${ids.length} candidate sites?</h2><p>Each one is an OS Open Names road point, which is a public highway position. Approving means you accept them as safe places to stand nearby on the pavement. You can disable any site later, and players are always told to stay public and outdoors.</p><p class="small mute">The automated checks only excluded motorways, unnamed numbered roads and points near the district boundary. Nobody has walked these sites.</p><button class="primary" id="apAllGo">Approve all ${ids.length}</button>`);
+    modal(`<h2>Approve ${ids.length} historic buildings?</h2><p>Each one is a verified pre-1940 landmark. Approving means you accept the public pavement outside as a safe place to stand. You can disable any site later, and players are always told to stay public and outdoors.</p><button class="primary" id="apAllGo">Approve all ${ids.length}</button>`);
     $('apAllGo').onclick = async () => { $('apAllGo').disabled = true; await mark(ids, 'approved'); closeModal(); toast(`Approved ${ids.length} sites.`); };
   }
   else if (d.hanchor) {

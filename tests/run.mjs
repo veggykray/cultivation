@@ -12,9 +12,12 @@ import {
 } from '../js/parish.js';
 import {
   classifySurveySymbol, closeZoomAlpha, isCloseZoom, AMBIENT_LANDMARKS, CLOSE_SCALE, surveyLabel,
+  buildingTypeLabel, buildingSubtitle,
 } from '../js/cartography.js';
+import { resolveAnchorId, planAnchorMigration, migrateSavedAnchors } from '../js/migrate.js';
 import fs from 'node:fs';
 const geo = JSON.parse(fs.readFileSync(new URL('../data/geo.json', import.meta.url)));
+const realBuildings = JSON.parse(fs.readFileSync(new URL('../data/real-buildings.json', import.meta.url)));
 let pass = 0, fail = 0; const results = [];
 async function t(name, fn) { try { await fn(); pass++; results.push('PASS ' + name); } catch (e) { fail++; results.push('FAIL ' + name + ' :: ' + e.message); } }
 let now = Date.UTC(2026, 11, 18, 12);
@@ -31,12 +34,73 @@ await t('geo: future expansion sites are inactive and absent from anchors', () =
   assert.ok(geo.futureTests.every(f => f.status === 'future-inactive'));
   assert.ok(!geo.anchors.some(a => /Riddlesden|Kirkstall|Pontefract/.test(a.near)));
 });
-await t('geo: all anchors inside region polygon; none on motorway/A-road-only names', () => {
-  for (const a of geo.anchors) { assert.ok(E.pointInRings(a.E, a.N, regionRings), a.id); assert.ok(!/^(M\d|A\d+$)/.test(a.near), a.near); }
+await t('geo: all anchors are the 98 verified pre-1940 buildings inside the region', () => {
+  assert.equal(geo.anchors.length, 98);
+  assert.equal(realBuildings.buildings.length, 98);
+  const cats = { church: 0, mill: 0, town_hall: 0, graveyard: 0, masonic: 0 };
+  const ids = new Set();
+  for (const a of geo.anchors) {
+    assert.ok(E.pointInRings(a.E, a.N, regionRings), a.id);
+    assert.equal(a.status, 'verified');
+    assert.equal(a.source, 'Historic England / verified pre-1940 landmark');
+    assert.ok(a.id.startsWith('b-'), a.id);
+    assert.ok(!ids.has(a.id), a.id); ids.add(a.id);
+    assert.ok(cats[a.category] != null, a.category);
+    cats[a.category]++;
+    assert.equal(a.kind, a.category);
+    assert.ok(a.name && a.town && a.built && a.note && a.near);
+    assert.ok(!/Near |Road|Street|Lane/.test(a.near) || /Church|Mill|Hall|Graveyard|Masonic/.test(a.near), a.near);
+    assert.ok(a.district === 'Calderdale' || a.district === 'Kirklees');
+    assert.equal(a.radius, 100);
+    assert.ok(geo.settlements.some(s => s.id === a.settlement), a.settlement);
+    assert.ok(!/^a-\d+-\d+$/.test(a.id));
+    assert.notEqual(a.kind, 'road');
+  }
+  assert.deepEqual(cats, { church: 54, mill: 21, town_hall: 13, graveyard: 6, masonic: 4 });
+});
+await t('geo: building lat/lng convert to stored BNG and sit near their towns', () => {
+  const by = Object.fromEntries(geo.anchors.map(a => [a.id, a]));
+  for (const b of realBuildings.buildings) {
+    const a = by['b-' + b.id];
+    assert.ok(a, b.id);
+    const p = E.wgs84ToBng(b.lat, b.lng);
+    assert.ok(Math.hypot(p.E - a.E, p.N - a.N) < 10, b.id + ' ' + JSON.stringify(p));
+    assert.equal(a.name, b.name);
+    const townSett = geo.settlements.filter(s => s.name.toLowerCase() === b.town.toLowerCase());
+    if (townSett.length) assert.ok(townSett.some(s => s.id === a.settlement) || Math.hypot(a.E - townSett[0].E, a.N - townSett[0].N) < 8000, b.id);
+  }
+});
+await t('geo: close landmark pairs keep unique ids', () => {
+  const pairs = [];
+  for (let i = 0; i < geo.anchors.length; i++) for (let j = i + 1; j < geo.anchors.length; j++) {
+    const d = Math.hypot(geo.anchors[i].E - geo.anchors[j].E, geo.anchors[i].N - geo.anchors[j].N);
+    if (d < 60) pairs.push([geo.anchors[i].id, geo.anchors[j].id, d]);
+  }
+  assert.ok(pairs.length >= 6, 'expected the close Todmorden / Heptonstall / Hebden / Lockwood pairs');
+  assert.equal(new Set(geo.anchors.map(a => a.id)).size, 98);
+});
+await t('geo: rival home towns have enough real buildings to seed turf', () => {
+  for (const hq of ['halifax-calderdale', 'hebden-bridge-calderdale', 'huddersfield-kirklees', 'elland-calderdale']) {
+    assert.ok(geo.anchors.filter(a => a.settlement === hq).length >= 3, hq);
+  }
+});
+await t('geo: waterways and roads are present as light background lines', () => {
+  assert.ok(geo.waterways?.length >= 20);
+  assert.ok(geo.roads?.length >= 20);
+  const names = geo.waterways.map(w => w.name).join(' ');
+  for (const n of ['River Calder', 'River Colne', 'River Holme', 'Rochdale Canal', 'Huddersfield Narrow Canal']) assert.match(names, new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.ok(geo.waterways.some(w => /Hebble/.test(w.name)));
+  for (const w of geo.waterways) { assert.ok(w.pts.length >= 2); assert.ok(w.kind === 'river' || w.kind === 'canal'); }
+  assert.ok(geo.roads.some(r => r.class === 'main'));
+  assert.ok(geo.roads.some(r => r.class === 'minor'));
 });
 await t('geo: point outside region (Bradford city centre-ish grid) is rejected', () => { assert.ok(!E.pointInRings(416500, 433000, regionRings)); });
-await t('geo: every settlement has an anchor within 1.5 km', () => {
-  for (const s of geo.settlements) assert.ok(geo.anchors.some(a => Math.hypot(a.E - s.E, a.N - s.N) < 1500), s.name);
+await t('geo: every building town with a matching settlement sits near that settlement or a neighbour', () => {
+  for (const a of geo.anchors) {
+    const s = geo.settlements.find(x => x.id === a.settlement);
+    assert.ok(s, a.id);
+    assert.ok(Math.hypot(a.E - s.E, a.N - s.N) < 5000, a.id + ' far from ' + s.name);
+  }
 });
 await t('geo: WGS84→BNG matches PROJ (pyproj EPSG:27700) within 10 m', () => {
   for (const [lat, lon, e, n] of REFS) { const p = E.wgs84ToBng(lat, lon); assert.ok(Math.hypot(p.E - e, p.N - n) < 10, JSON.stringify(p)); }
@@ -654,7 +718,8 @@ await t('encounter: sweetener spend, persisted roll, near-miss reroll, fail cool
     const later = now + (CONFIG.encounter.failCooldownHours + 0.1) * 3600e3;
     const back = await G.openEncounter(db, 'u1', anchor, { ...at(), at: later }, later);
     assert.ok(back.ok, back.msg);
-    assert.equal(back.stranger.name, opened.stranger.name);
+    assert.ok(back.stranger?.name);
+    assert.equal(back.stranger.id, E.encounterMemberId(anchor.id, 0));
   }
 });
 await t('encounter: walk away before a roll still sets the short cooldown', async () => {
@@ -818,8 +883,58 @@ await t('cartography: names pick church, lodge, graveyard, mill and canal marks'
   assert.equal(classifySurveySymbol({ settlement: 'ovenden wood' }), 'woods');
   assert.equal(classifySurveySymbol({ name: 'The Whispering Cairn' }), 'stone');
   assert.equal(classifySurveySymbol({ name: 'The Moth Stile', near: 'Lennox Road' }), null);
+  assert.equal(classifySurveySymbol({ category: 'town_hall', name: 'Todmorden Town Hall' }), 'town_hall');
+  assert.equal(classifySurveySymbol({ kind: 'mill', name: 'Gibson Mill, Hardcastle Crags' }), 'mill');
   assert.equal(surveyLabel('church'), 'Church');
-  assert.equal(surveyLabel('masonic'), 'Lodge');
+  assert.equal(surveyLabel('masonic'), 'Masonic Hall');
+  assert.equal(buildingTypeLabel({ category: 'graveyard' }), 'Victorian Graveyard');
+  assert.equal(buildingSubtitle({ category: 'church', town: 'Todmorden', built: '1770' }), 'Church · Todmorden · 1770');
+});
+await t('save migration: old road ids map to nearest real buildings and empty rival turf is noted', async () => {
+  const sample = geo.anchors[0];
+  const oldId = `a-${sample.E + 12}-${sample.N - 8}`;
+  assert.equal(resolveAnchorId(sample.id, geo.anchors), sample.id);
+  assert.equal(resolveAnchorId(oldId, geo.anchors), sample.id);
+  assert.equal(resolveAnchorId('not-an-anchor', geo.anchors), null);
+  const plan = planAnchorMigration({
+    anchors: geo.anchors,
+    turf: [
+      { anchorId: oldId, holder: 'demo-player', name: 'The Moth Stile', near: 'Lennox Road' },
+      { anchorId: 'gone-spot', holder: 'ai-wardens', name: 'Gone', near: 'Nowhere' },
+    ],
+    anomalies: { [oldId]: { cycle: 2, readySince: now }, 'zzz': { cycle: 1 } },
+    review: { anchors: { [oldId]: { s: 'approved' } }, extra: { 'h-1': { id: 'h-1' } } },
+    cults: { 'demo-player': { homeTurfGifted: true }, 'ai-wardens': { ai: true, fortifiedAnchor: oldId } },
+    playerUid: 'demo-player',
+  });
+  assert.equal(plan.turf.length, 1);
+  assert.ok(plan.turfDelete.includes('gone-spot'));
+  assert.equal(plan.turf[0].anchorId, sample.id);
+  assert.equal(plan.turf[0].name, sample.name);
+  assert.ok(plan.anomalies[sample.id]);
+  assert.ok(plan.anomaliesDelete.includes('zzz'));
+  assert.equal(plan.review.extra && Object.keys(plan.review.extra).length, 0);
+  const db = createMemoryDB({ clock });
+  await db.doc('turf/' + oldId).set({ anchorId: oldId, holder: 'demo-player', name: 'Old', near: 'Road' });
+  await db.doc('anomalies/' + oldId).set({ cycle: 3 });
+  await db.doc('cults/demo-player').set({ uid: 'demo-player', homeTurfGifted: true, fortifiedAnchor: oldId, name: 'Keep' });
+  const mig = await migrateSavedAnchors(db, geo.anchors, 'demo-player');
+  assert.equal(mig.ok, true);
+  assert.equal((await db.doc('turf/' + oldId).get()).exists, false);
+  assert.equal((await db.doc('turf/' + sample.id).get()).exists, true);
+  assert.equal((await db.doc('anomalies/' + sample.id).get()).data().cycle, 3);
+  assert.equal((await db.doc('cults/demo-player').get()).data().name, 'Keep');
+});
+await t('rivals: unknown turf is dropped and empty rival coats are reseeded onto real buildings', () => {
+  const anchors = geo.anchors.map(a => ({ id: a.id, E: a.E, N: a.N, name: a.name, near: a.near, settlement: a.settlement }));
+  const seeded = planRivalSync({ cults: {}, members: [], turf: [], anomalies: {}, lastTick: now, notices: [], digest: [], digestTick: 0 }, { anchors, happenings: [], now, playerUid: null });
+  const stripped = { ...seeded.world, turf: seeded.world.turf.map(t => ({ ...t, anchorId: 'a-400000-420000' })) };
+  const again = planRivalSync(stripped, { anchors, happenings: [], now, playerUid: null });
+  for (const def of RIVAL_CULTS) {
+    const held = again.world.turf.filter(t => t.holder === def.id);
+    assert.ok(held.length >= 1, def.id);
+    assert.ok(held.every(t => anchors.some(a => a.id === t.anchorId)), def.id);
+  }
 });
 await t('cartography: ambient landmarks include churches and lodges inside the valley', () => {
   const kinds = new Set(AMBIENT_LANDMARKS.map(l => l.kind));
