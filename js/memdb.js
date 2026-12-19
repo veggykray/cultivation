@@ -24,6 +24,11 @@ export function createMemoryDB({ persistKey = null, clock = () => Date.now() } =
         leases.set(path, { holder, exp: now + Math.max(1000, ttlMs) });
         return { acquired: true, holder, version: store.get(path)?.version || 0 };
       },
+      async release({ holder } = {}) {
+        await tick();
+        const l = leases.get(path);
+        if (!holder || !l || l.holder === holder) leases.delete(path);
+      },
       onSnapshot(next) { const f = () => next(snap(path, store.get(path))); listeners.add(f); setTimeout(f, 0); return () => listeners.delete(f); },
       collection(sub) { return collection(path + '/' + sub); },
     };

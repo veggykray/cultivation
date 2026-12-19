@@ -25,7 +25,10 @@ export async function withLease(ref, who, fn, ttlMs = 10000) {
       await sleep(500 + Math.random() * 700);
     }
     return err('busy', 'Another hall has a hand on this. Give it a moment.');
-  } finally { done(); if (chains.get(ref.path) === link) chains.delete(ref.path); }
+  } finally {
+    try { await ref.release?.({ holder: who + ':' + PAGE }); } catch { /* lease expires on its own */ }
+    done(); if (chains.get(ref.path) === link) chains.delete(ref.path);
+  }
 }
 
 // ---------- chronicle ----------
@@ -102,59 +105,261 @@ export function slotFor(cult, living) {
 }
 
 // ---------- exploration claims ----------
-export async function claimAnomaly(db, uid, anchor, pos, now, anchorIds = null) {
+function happeningSnap(hap) {
+  return hap ? { id: hap.id, templateId: hap.templateId, text: hap.text, effect: hap.effect.kind, floor: hap.effect.floor || null, resources: hap.effect.resources || 0, mystery: hap.effect.mystery || 0, faith: hap.effect.faith || 0, xp: hap.effect.xp || 0 } : null;
+}
+function hapFromSnap(snap) {
+  if (!snap) return null;
+  return { id: snap.id, templateId: snap.templateId, text: snap.text, effect: { kind: snap.effect, floor: snap.floor, resources: snap.resources, mystery: snap.mystery, faith: snap.faith, xp: snap.xp } };
+}
+async function rivalHoldError(db, uid, anchorId) {
+  const ts = await db.doc(`turf/${anchorId}`).get();
+  const prevTurf = ts.exists ? ts.data() : null;
+  if (prevTurf?.holder && prevTurf.holder !== uid) {
+    const holder = await getCult(db, prevTurf.holder);
+    if (holder?.ai) return err('held', `${holder.name} has a coat on this pavement. Contest it, or nick the tin off them.`);
+  }
+  return null;
+}
+function pitchOf(prev, uid) {
+  return prev?.pitches?.[uid] || (prev?.encounter?.uid === uid ? prev.encounter : null);
+}
+function encounterOpenFor(prev, uid, cycle) {
+  const enc = pitchOf(prev, uid);
+  return enc && enc.uid === uid && enc.cycle === cycle && ['open', 'near'].includes(enc.status);
+}
+function withPitch(prev, uid, encounter) {
+  return { ...(prev || {}), pitches: { ...(prev?.pitches || {}), [uid]: encounter }, encounter };
+}
+async function admitAnomalyMember(db, uid, cult, anchor, stranger, hap, now, extra = {}) {
+  const wonPitch = extra.encounter || { uid, cycle: stranger.origin?.cycle ?? 0, status: 'won', at: now, stranger };
+  const living = (await membersOf(db, uid)).filter(m => m.status !== 'deceased');
+  const mid = stranger.id;
+  const ex = await db.doc(`members/${mid}`).get();
+  if (ex.exists) return ex.data().owner === uid ? { ok: true, repeat: true, member: ex.data() } : err('taken', 'Another hall got there first.');
+  const allegiance = 6 + (extra.crit ? CONFIG.encounter.critAllegianceBonus : 0);
+  const member = { ...stranger, owner: uid, originalOwner: uid, acquiredAt: now, status: 'active', slot: slotFor(cult, living), protected: false, allegiance, xp: extra.crit ? 4 : 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: extra.crit ? 'talked in on a double-six' : 'discovered' }] };
+  await db.doc(`members/${mid}`).set(member);
+  const tref = db.doc(`turf/${anchor.id}`);
+  const ts = await tref.get();
+  const prevTurf = ts.exists ? ts.data() : null;
+  await db.doc(`anomalies/${anchor.id}`).set({
+    cycle: (stranger.origin?.cycle ?? 0) + 1,
+    readySince: now + CONFIG.cooldownDays * E.DAY,
+    lastClaimBy: uid, lastClaimAt: now, lastMember: mid, lastTier: stranger.rarity,
+    pitches: { [uid]: { ...wonPitch, status: 'won', at: now } },
+    encounter: { ...wonPitch, status: 'won', at: now },
+  });
+  const attrs = { ...cult.attrs };
+  const fx = hap?.effect || {};
+  for (const k of ['resources', 'mystery', 'faith']) if (fx[k]) attrs[k] = E.clamp((attrs[k] || 0) + fx[k], 0, 100);
+  const xp = 6 + (cult.doctrines.includes('veil') ? 5 : 0) + E.rarityIndex(stranger.rarity) * 2 + (fx.xp || 0) + (extra.crit ? CONFIG.encounter.critXp : 0);
+  const patch = { discoveries: (cult.discoveries || 0) + 1, xp: (cult.xp || 0) + xp };
+  if (fx.resources || fx.mystery || fx.faith) patch.attrs = attrs;
+  await db.doc(`cults/${uid}`).update(patch);
+  await tref.set({
+    anchorId: anchor.id, holder: uid,
+    since: prevTurf?.holder === uid ? prevTurf.since : now,
+    defenderIds: prevTurf?.holder === uid && prevTurf.defenderIds?.length ? prevTurf.defenderIds : [],
+    name: anchor.name, near: anchor.near,
+  });
+  return { ok: true, member, xp, happening: hap };
+}
+async function settleFailedPitch(db, uid, cult, anchor, prev, cycle, now, line, extra = {}) {
+  const hours = CONFIG.encounter.failCooldownHours;
+  await db.doc(`anomalies/${anchor.id}`).set({
+    ...(prev || {}),
+    cycle,
+    readySince: now + hours * 3600e3,
+    lastClaimBy: uid, lastClaimAt: now, lastMember: prev?.lastMember || null, lastTier: prev?.lastTier || null,
+    pitches: { ...(prev?.pitches || {}), [uid]: { ...(prev?.pitches?.[uid] || prev?.encounter || {}), uid, cycle, status: extra.status || 'lost', at: now, last: extra.last || null } },
+    encounter: { uid, cycle, status: extra.status || 'lost', at: now, last: extra.last || null },
+  });
+  const chaosUp = n => Math.max(0, n - ((cult.doctrines || []).includes('secrecy') ? 1 : 0));
+  const patch = { xp: (cult.xp || 0) + CONFIG.encounter.consolationXp };
+  if (extra.flop) {
+    const attrs = { ...cult.attrs, chaos: E.clamp((cult.attrs.chaos || 0) + chaosUp(CONFIG.encounter.flopChaos), 0, 100) };
+    patch.attrs = attrs;
+  }
+  await db.doc(`cults/${uid}`).update(patch);
+  await chronicle(db, uid, now, line, extra.flop ? 'flop' : 'pitch');
+  return { readyAt: now + hours * 3600e3, hours };
+}
+
+export async function openEncounter(db, uid, anchor, pos, now, anchorIds = null) {
   const pc = E.checkClaimPosition(pos, anchor, now);
   if (!pc.ok) return err(pc.code, pc.msg);
-    const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Put a hall on the books first.');
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Put a hall on the books first.');
+  const held = await rivalHoldError(db, uid, anchor.id); if (held) return held;
   const aref = db.doc(`anomalies/${anchor.id}`);
   return withLease(aref, uid, async () => {
     const s = await aref.get();
-    const st = E.anomalyState(anchor.id, s.exists ? s.data() : null, now);
     const prev = s.exists ? s.data() : null;
-    const tref = db.doc(`turf/${anchor.id}`);
-    const ts = await tref.get();
-    const prevTurf = ts.exists ? ts.data() : null;
-    if (prevTurf?.holder && prevTurf.holder !== uid) {
-      const holder = await getCult(db, prevTurf.holder);
-      if (holder?.ai) return err('held', `${holder.name} has a coat on this pavement. Contest it, or nick the tin off them.`);
-    }
+    const st = E.anomalyState(anchor.id, prev, now);
     if (!st.ready) {
       if (prev?.lastClaimBy === uid && prev.lastMember) { const m = await db.doc(`members/${prev.lastMember}`).get(); if (m.exists && m.data().owner === uid) return { ok: true, repeat: true, member: m.data() }; }
+      if (prev?.encounter?.uid === uid && prev.encounter.status === 'lost') return err('cooldown', `They have gone. The pavement will not put another soul out for ${CONFIG.encounter.failCooldownHours} hours.`, { readyAt: st.readySince });
       return err('cooldown', prev?.lastClaimBy && prev.lastClaimBy !== uid ? 'Another hall got there first. It will go quiet, then it will not.' : 'This spot is quiet. It will stir again.', { readyAt: st.readySince });
     }
-    const mid = `m-${anchor.id}-c${st.cycle}`;
+    const mid = E.encounterMemberId(anchor.id, st.cycle);
     const ex = await db.doc(`members/${mid}`).get();
     if (ex.exists) return ex.data().owner === uid ? { ok: true, repeat: true, member: ex.data() } : err('taken', 'Another hall got there first.');
+    const rivalPitch = Object.values(prev?.pitches || {}).find(p => p.uid !== uid && p.cycle === st.cycle && p.status === 'near');
+    if (rivalPitch || (prev?.encounter && prev.encounter.cycle === st.cycle && prev.encounter.uid !== uid && prev.encounter.status === 'near')) {
+      return err('busy', 'Someone else already has them in conversation. Give the pavement a minute.');
+    }
+    if (encounterOpenFor(prev, uid, st.cycle)) {
+      const enc = pitchOf(prev, uid);
+      return { ok: true, encounter: enc, stranger: enc.stranger, cult, resumed: true };
+    }
     const day = E.worldDay(now);
     const living = (await membersOf(db, uid)).filter(m => m.status !== 'deceased');
     const used = usedPortraitIds(living);
     let hap = null;
     if (Array.isArray(anchorIds) && anchorIds.length) hap = E.activeHappenings(anchorIds, now).find(h => h.anchorId === anchor.id) || null;
     const rarity = E.applyHappeningRarity(st.tier.id, hap);
-    const tier = E.tierById(rarity);
-    let m = E.genMember(`anomaly:${anchor.id}:${st.cycle}`, { id: mid, rarity, day, usedPortraits: used, origin: { kind: 'anomaly', anchor: anchor.id, portal: anchor.name, settlement: anchor.settlement, cycle: st.cycle, at: now, happening: hap ? { id: hap.id, templateId: hap.templateId, text: hap.text, effect: hap.effect.kind, floor: hap.effect.floor || null } : null } });
-    m = await maybeRemotePortrait(m, used);
-    const member = { ...m, owner: uid, originalOwner: uid, acquiredAt: now, status: 'active', slot: slotFor(cult, living), protected: false, allegiance: 6, xp: 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: 'discovered' }] };
-    await db.doc(`members/${mid}`).set(member);
-    await aref.set({ cycle: st.cycle + 1, readySince: now + CONFIG.cooldownDays * E.DAY, lastClaimBy: uid, lastClaimAt: now, lastMember: mid, lastTier: rarity });
-    const attrs = { ...cult.attrs };
-    const fx = hap?.effect || {};
-    for (const k of ['resources', 'mystery', 'faith']) if (fx[k]) attrs[k] = E.clamp((attrs[k] || 0) + fx[k], 0, 100);
-    const xp = 6 + (cult.doctrines.includes('veil') ? 5 : 0) + E.rarityIndex(rarity) * 2 + (fx.xp || 0);
-    const patch = { discoveries: (cult.discoveries || 0) + 1, xp: (cult.xp || 0) + xp };
-    if (fx.resources || fx.mystery || fx.faith) patch.attrs = attrs;
-    await db.doc(`cults/${uid}`).update(patch);
-    const place = anchor.near || anchor.name;
-    const odd = hap ? ` ${E.happeningText(hap, place)} ${member.name} was stood in the middle of it.` : '';
-    await chronicle(db, uid, now, `At ${anchor.name}, near ${place}, the pavement did something it does not put on the rates: ${member.name}, ${tier.name} ${member.role}, came and stood with us.${odd}${member.slot === 'pending' ? ' The spare beds are full, so they wait in the passage. Nobody is turned away.' : ''}`, 'discovery');
-    await tref.set({
-      anchorId: anchor.id, holder: uid,
-      since: prevTurf?.holder === uid ? prevTurf.since : now,
-      defenderIds: prevTurf?.holder === uid && prevTurf.defenderIds?.length ? prevTurf.defenderIds : [],
-      name: anchor.name, near: anchor.near,
+    let stranger = E.genMember(E.encounterSeed(anchor.id, st.cycle), {
+      id: mid, rarity, day, usedPortraits: used,
+      origin: { kind: 'anomaly', anchor: anchor.id, portal: anchor.name, settlement: anchor.settlement, cycle: st.cycle, at: now, happening: happeningSnap(hap) },
     });
-    return { ok: true, member, tier, happening: hap };
+    stranger = await maybeRemotePortrait(stranger, used);
+    const encounter = {
+      uid, cycle: st.cycle, status: 'open', openedAt: now, stranger, hap: happeningSnap(hap),
+      attempts: [], sweetenerSpent: false, rerollUsed: false,
+    };
+    await aref.set({ ...withPitch(prev, uid, encounter), cycle: st.cycle, readySince: prev?.readySince ?? st.readySince });
+    return { ok: true, encounter, stranger, cult, happening: hap, clue: E.temperamentClue(stranger) };
   });
+}
+
+async function loadPitch(db, uid, anchor, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Put a hall on the books first.');
+  const held = await rivalHoldError(db, uid, anchor.id); if (held) return held;
+  const s = await db.doc(`anomalies/${anchor.id}`).get();
+  const prev = s.exists ? s.data() : null;
+  const st = E.anomalyState(anchor.id, prev, now);
+  const enc = pitchOf(prev, uid);
+  if (!enc || enc.uid !== uid) return err('none', 'Nobody is waiting for that conversation.');
+  if (enc.status === 'won') {
+    const m = prev.lastMember ? await db.doc(`members/${prev.lastMember}`).get() : { exists: false };
+    if (m.exists) return { ok: true, repeat: true, member: m.data(), encounter: enc, cult, prev, st };
+  }
+  if (!st.ready && enc.status !== 'near') {
+    return err('cooldown', 'This spot is quiet. It will stir again.', { readyAt: st.readySince, encounter: enc });
+  }
+  return { ok: true, cult, prev, st, encounter: enc };
+}
+
+async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recruiterId, sweetener, reroll }, now) {
+  const day = E.worldDay(now);
+  const living = (await membersOf(db, uid)).filter(m => m.status !== 'deceased');
+  const pool = E.eligibleRecruiters(living, day);
+  const recruiter = pool.find(m => m.id === recruiterId) || E.bestRecruiter(living, approach, day);
+  if (!recruiter) return err('nobody', 'Nobody on the roll can make the pitch. Fetch someone out of the passage first.');
+  if (!E.APPROACHES.some(a => a.id === approach)) return err('invalid', 'Pick a way of asking.');
+  const wantSweet = !!sweetener && !reroll;
+  if (wantSweet && (cult.attrs.resources || 0) < CONFIG.encounter.sweetenerCost) return err('tin', 'The tin is too light to sweeten it.');
+  if (reroll && (cult.attrs.resources || 0) < CONFIG.encounter.rerollCost) return err('tin', 'The tin is too light to push your luck.');
+  const attempt = (enc.attempts || []).length;
+  const diceRoll = E.rollEncounterDice(E.encounterRollSeed(anchor.id, enc.cycle, uid, attempt));
+  const odds = E.encounterOdds({ recruiter, cult, stranger: enc.stranger, approach, sweetener: wantSweet || (reroll && enc.sweetenerSpent) });
+  const resolved = E.resolveEncounterRoll({ dice: diceRoll.dice, mods: odds.mods, dc: odds.dc });
+  const spend = (wantSweet ? CONFIG.encounter.sweetenerCost : 0) + (reroll ? CONFIG.encounter.rerollCost : 0);
+  if (spend) {
+    cult = { ...cult, attrs: { ...cult.attrs, resources: (cult.attrs.resources || 0) - spend } };
+    await db.doc(`cults/${uid}`).update({ attrs: cult.attrs });
+  }
+  const attemptRow = { at: now, approach, recruiterId: recruiter.id, recruiterName: recruiter.name, sweetener: wantSweet, reroll: !!reroll, dice: resolved.dice, sum: resolved.sum, mods: odds.mods, dc: odds.dc, total: resolved.total, outcome: resolved.outcome, missBy: resolved.missBy };
+  const next = {
+    ...enc, approach, recruiterId: recruiter.id, sweetenerSpent: enc.sweetenerSpent || wantSweet,
+    rerollUsed: enc.rerollUsed || !!reroll, attempts: [...(enc.attempts || []), attemptRow], last: attemptRow,
+  };
+  const hap = hapFromSnap(enc.hap);
+  const place = anchor.near || anchor.name;
+  const tier = E.tierById(enc.stranger.rarity);
+  if (resolved.success) {
+    next.status = 'won';
+    await db.doc(`anomalies/${anchor.id}`).set(withPitch(prev, uid, next));
+    const admitted = await admitAnomalyMember(db, uid, cult, anchor, enc.stranger, hap, now, { crit: resolved.outcome === 'crit', encounter: next });
+    if (!admitted.ok) return admitted;
+    const odd = hap ? ` ${E.happeningText(hap, place)} ${admitted.member.name} was stood in the middle of it.` : '';
+    const crit = resolved.outcome === 'crit' ? ' The bones came up a pair of sixes. Even the drizzle looked impressed.' : '';
+    await chronicle(db, uid, now, `At ${anchor.name}, near ${place}, ${recruiter.name} ${approachByVerb(approach)} ${enc.stranger.name}. ${tier.name} ${enc.stranger.role}, they came and stood with us.${crit}${odd}${admitted.member.slot === 'pending' ? ' The spare beds are full, so they wait in the passage. Nobody is turned away.' : ''}`, resolved.outcome === 'crit' ? 'crit' : 'discovery');
+    return { ok: true, success: true, outcome: resolved.outcome, roll: resolved, odds, recruiter, encounter: next, member: admitted.member, tier, happening: hap, spent: spend };
+  }
+  if (resolved.nearMiss && !next.rerollUsed) {
+    next.status = 'near';
+    await db.doc(`anomalies/${anchor.id}`).set({ ...withPitch(prev, uid, next), cycle: enc.cycle, readySince: prev?.readySince });
+    return { ok: true, success: false, nearMiss: true, outcome: 'near', roll: resolved, odds, recruiter, encounter: next, spent: spend, canReroll: (cult.attrs.resources || 0) >= CONFIG.encounter.rerollCost };
+  }
+  next.status = 'lost';
+  const flop = resolved.outcome === 'flop';
+  const line = flop
+    ? `At ${anchor.name}, near ${place}, the bones showed two ones. ${enc.stranger.name} was already halfway to the next lamp. ${recruiter.name} was left holding the weather. Chaos in the hall, and a story nobody asked for.`
+    : `At ${anchor.name}, near ${place}, ${enc.stranger.name} heard ${recruiter.name} out and then remembered an appointment with the rain. The pavement will sulk for ${CONFIG.encounter.failCooldownHours} hours.`;
+  const settled = await settleFailedPitch(db, uid, cult, anchor, withPitch(prev, uid, next), enc.cycle, now, line, { flop, last: attemptRow, status: 'lost' });
+  return { ok: true, success: false, nearMiss: false, outcome: resolved.outcome, roll: resolved, odds, recruiter, encounter: next, spent: spend, cooldown: settled };
+}
+
+function approachByVerb(approach) {
+  return { devotion: 'preached at', charm: 'sweet-talked', menace: 'leaned on', occult: 'showed something uncanny to' }[approach] || 'spoke to';
+}
+
+export async function rollEncounter(db, uid, anchor, pos, now, opts = {}) {
+  const pc = E.checkClaimPosition(pos, anchor, now);
+  if (!pc.ok) return err(pc.code, pc.msg);
+  const aref = db.doc(`anomalies/${anchor.id}`);
+  return withLease(aref, uid, async () => {
+    const loaded = await loadPitch(db, uid, anchor, now);
+    if (!loaded.ok) return loaded;
+    if (loaded.repeat) return loaded;
+    const enc = loaded.encounter;
+    if (enc.status === 'near') return err('near', 'They nearly came. Push your luck, or let them go.');
+    if (enc.status !== 'open') return err('spent', 'That conversation is already in the book. You do not get the bones twice.');
+    if ((enc.attempts || []).length) return err('spent', 'The bones have already spoken. Closing the door does not unsay it.');
+    return applyPitchRoll(db, uid, anchor, loaded.cult, loaded.prev, enc, { approach: opts.approach, recruiterId: opts.recruiterId, sweetener: opts.sweetener, reroll: false }, now);
+  });
+}
+
+export async function rerollEncounter(db, uid, anchor, pos, now, opts = {}) {
+  const pc = E.checkClaimPosition(pos, anchor, now);
+  if (!pc.ok) return err(pc.code, pc.msg);
+  const aref = db.doc(`anomalies/${anchor.id}`);
+  return withLease(aref, uid, async () => {
+    const loaded = await loadPitch(db, uid, anchor, now);
+    if (!loaded.ok) return loaded;
+    const enc = loaded.encounter;
+    if (enc.status !== 'near' || enc.rerollUsed) return err('spent', 'That chance has gone. They will not hear it twice for free.');
+    return applyPitchRoll(db, uid, anchor, loaded.cult, loaded.prev, enc, { approach: opts.approach || enc.approach, recruiterId: opts.recruiterId || enc.recruiterId, sweetener: false, reroll: true }, now);
+  });
+}
+
+export async function walkAwayEncounter(db, uid, anchor, pos, now) {
+  const pc = E.checkClaimPosition(pos, anchor, now);
+  if (!pc.ok) return err(pc.code, pc.msg);
+  const aref = db.doc(`anomalies/${anchor.id}`);
+  return withLease(aref, uid, async () => {
+    const loaded = await loadPitch(db, uid, anchor, now);
+    if (!loaded.ok) return loaded;
+    if (loaded.repeat) return loaded;
+    const enc = loaded.encounter;
+    if (!['open', 'near'].includes(enc.status)) return err('spent', 'They have already gone.');
+    const place = anchor.near || anchor.name;
+    const rolled = (enc.attempts || []).length > 0;
+    const line = rolled
+      ? `At ${anchor.name}, near ${place}, you let ${enc.stranger.name} keep their evening. They slipped off into the drizzle. The pavement will sulk for ${CONFIG.encounter.failCooldownHours} hours.`
+      : `At ${anchor.name}, near ${place}, you left ${enc.stranger.name} to the weather. Some conversations are better not started. The pavement will sulk for ${CONFIG.encounter.failCooldownHours} hours.`;
+    const next = { ...enc, status: 'lost' };
+    const settled = await settleFailedPitch(db, uid, loaded.cult, anchor, withPitch(loaded.prev, uid, next), enc.cycle, now, line, { last: enc.last || null, status: 'lost' });
+    return { ok: true, walked: true, stranger: enc.stranger, cooldown: settled };
+  });
+}
+
+// Kept so older callers fail loudly rather than auto-recruiting.
+export async function claimAnomaly(db, uid, anchor, pos, now, anchorIds = null) {
+  const opened = await openEncounter(db, uid, anchor, pos, now, anchorIds);
+  if (!opened.ok || opened.repeat) return opened;
+  return err('encounter', 'They are waiting on the pavement. Hear them out before anyone joins the roll.', { encounter: opened.encounter, stranger: opened.stranger });
 }
 
 // ---------- daily simulation ----------

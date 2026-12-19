@@ -151,7 +151,7 @@ function anchorSheet(a) {
     ${hap ? `<div class="banner" style="margin-top:10px"><b>Something is off.</b> ${esc(E.happeningText(hap, place))}<br><span class="tiny">Folk who go and look while it's still odd tend to come back with stranger company, or with the tin heavier than it should be. The other halls know this too.</span></div>` : ''}
     ${st.ready ? `<p class="small">Left alone for ${st.weeks.toFixed(1)} weeks. ${st.nextTier ? `It'll thicken to <b>${st.nextTier.name}</b> in ${fmtDur(st.nextIn)} if nobody goes.` : 'It does not get stranger than this. That is not a comfort.'}</p>` : `<p class="small">${prev?.lastClaimBy ? `Last looked at by ${esc(prev.lastClaimBy === S.uid ? 'your hall' : cultName(prev.lastClaimBy))}.` : ''} Every hall sees the same wait.</p>`}
     <p class="small mute">${sofa ? 'Tap to stroll is on, so the hall will walk this pavement for you.' : `On foot: stand on the public pavement, within ${a.radius || 100} m.`} Don't step into buildings, yards, or the road.</p>
-    ${rival ? `<div class="actions">${Object.values(TURF_INTENTS).map(intent => `<button class="act" data-contest="${intent.id}" ${sofa || inRange ? '' : 'disabled'}><b>${intent.label}</b><span class="small mute">${intent.hint}</span></button>`).join('')}</div><div class="row" style="margin-top:8px">${sofa || inRange ? '' : '<button class="primary" id="sofaBtn">Too far for the fix. Stroll over anyway</button>'}<button id="centerBtn">Centre map</button><button id="scoutHere">Scout the hall</button></div>` : `<div class="row">${st.ready ? `<button class="primary grow" id="discBtn">${sofa && !inRange ? 'Stroll over and look' : 'Go and look'}</button>` : ''}${hold?.mine ? '<button id="fortBtn">Garrison the step</button>' : ''}<button id="centerBtn">Centre map</button></div>`}`);
+    ${rival ? `<div class="actions">${Object.values(TURF_INTENTS).map(intent => `<button class="act" data-contest="${intent.id}" ${sofa || inRange ? '' : 'disabled'}><b>${intent.label}</b><span class="small mute">${intent.hint}</span></button>`).join('')}</div><div class="row" style="margin-top:8px">${sofa || inRange ? '' : '<button class="primary" id="sofaBtn">Too far for the fix. Stroll over anyway</button>'}<button id="centerBtn">Centre map</button><button id="scoutHere">Scout the hall</button></div>` : `<div class="row">${st.ready ? `<button class="primary grow" id="discBtn">${prev?.encounter?.uid === S.uid && ['open', 'near'].includes(prev.encounter.status) ? 'They are still waiting' : sofa && !inRange ? 'Stroll over and look' : 'Go and look'}</button>` : ''}${hold?.mine ? '<button id="fortBtn">Garrison the step</button>' : ''}<button id="centerBtn">Centre map</button></div>`}`);
   $('centerBtn') && ($('centerBtn').onclick = () => { map.centerOn(a.E, a.N, Math.max(map.view.s, 0.12)); });
   if ($('sofaBtn')) $('sofaBtn').onclick = () => { snapStroll(a); anchorSheet(a); };
   if ($('fortBtn')) $('fortBtn').onclick = () => garrison(a);
@@ -159,9 +159,11 @@ function anchorSheet(a) {
   if ($('discBtn')) $('discBtn').onclick = async e => {
     e.target.disabled = true; e.target.textContent = 'Looking…';
     if (!(await ensureStanding(a))) { anchorSheet(a); return; }
-    const r = await G.claimAnomaly(S.db, S.uid, a, S.pos, now(), happeningIds());
+    const r = await G.openEncounter(S.db, S.uid, a, S.pos, now(), happeningIds());
     if (!r.ok) { toast(r.msg); anchorSheet(a); return; }
-    closeSheet(); reveal(r.member, r.repeat);
+    closeSheet();
+    if (r.repeat) reveal(r.member, true);
+    else openPitch(a, r);
   };
   $('sheetBody').onclick = async e => {
     const b = e.target.closest('[data-contest]');
@@ -192,6 +194,166 @@ function freshGps() {
       resolve(null);
     }, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
   });
+}
+const PIPS = {
+  1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8],
+};
+function dieHTML(face, tumbling) {
+  const n = Math.max(1, Math.min(6, face | 0));
+  const cells = Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n].includes(i) ? 'pip' : ''}"></i>`).join('');
+  return `<span class="die6${tumbling ? ' tumble' : ''}" data-face="${n}" aria-label="Die showing ${n}">${cells}</span>`;
+}
+function pitchRecruiters() {
+  return E.eligibleRecruiters(living(), today());
+}
+function pitchState() {
+  if (!S.pitch) S.pitch = { approach: 'charm', recruiterId: null, sweetener: false, rolling: false };
+  return S.pitch;
+}
+function currentOdds(stranger) {
+  const st = pitchState();
+  const rec = living().find(m => m.id === st.recruiterId) || E.bestRecruiter(living(), st.approach, today());
+  return { rec, odds: E.encounterOdds({ recruiter: rec, cult: S.cult, stranger, approach: st.approach, sweetener: st.sweetener }) };
+}
+function openPitch(anchor, opened) {
+  const stranger = opened.stranger || opened.encounter?.stranger;
+  if (!stranger) return toast('The pavement would not give a name.');
+  const enc = opened.encounter || {};
+  S.pitch = {
+    anchor, stranger, encounter: enc, happening: opened.happening || null,
+    approach: enc.approach || 'charm',
+    recruiterId: enc.recruiterId || E.bestRecruiter(living(), enc.approach || 'charm', today())?.id || null,
+    sweetener: !!enc.sweetenerSpent,
+    rolling: false, picking: false, result: enc.last || null,
+  };
+  if (!enc.approach) {
+    const best = E.bestRecruiter(living(), 'charm', today());
+    S.pitch.recruiterId = best?.id || null;
+  }
+  drawPitch();
+}
+function drawPitch() {
+  const p = S.pitch; if (!p) return;
+  const m = p.stranger, t = tier(m.rarity), s = E.memberStats(m);
+  const enc = p.encounter || {};
+  const { rec, odds } = currentOdds(m);
+  const tin = S.cult?.attrs?.resources || 0;
+  const canSweet = tin >= CONFIG.encounter.sweetenerCost;
+  const near = enc.status === 'near';
+  const rolled = (enc.attempts || []).length > 0 && enc.status !== 'open';
+  const last = enc.last || p.result;
+  const clue = E.temperamentClue(m);
+  const hap = p.happening || (enc.hap ? { text: enc.hap.text } : null);
+  const recs = pitchRecruiters();
+  const approachBtns = E.APPROACHES.map(a => `<button class="act pitch-act" data-approach="${a.id}" aria-pressed="${p.approach === a.id}" title="${esc(a.hint)}" ${near || rolled ? 'disabled' : ''}><b>${esc(a.label)}</b><span class="tiny">Resist ${STAT_LABELS[a.stat]} ${s[a.stat]}</span></button>`).join('');
+  const recCard = rec ? `<div class="row" style="align-items:flex-start;gap:10px"><div class="pitch-rec">${portraitHTML(rec)}</div><div class="grow"><b>${esc(rec.name)}</b><div class="tiny mute">${esc(rec.role)} · ${STAT_LABELS[p.approach]} ${E.recruiterStat(rec, p.approach)}</div><div class="stats">${statLine(rec)}</div></div>${near || rolled ? '' : '<button id="swapRec">Swap</button>'}</div>` : '<p class="banner">Nobody on the active roll or spare beds can make the pitch.</p>';
+  const picker = p.picking ? `<div class="box" style="margin-top:8px"><p class="tiny mute">Best for this approach is already chosen. Tap another if you want a different mouth.</p><div class="list">${recs.slice().sort((a, b) => E.recruiterStat(b, p.approach) - E.recruiterStat(a, p.approach)).map(x => `<button class="hit" data-rec="${esc(x.id)}"><span class="grow"><b>${esc(x.name)}</b><br><span class="tiny mute">${esc(x.role)} · ${STAT_LABELS[p.approach]} ${E.recruiterStat(x, p.approach)}</span></span>${x.id === rec?.id ? '<span class="pill">Pitching</span>' : ''}</button>`).join('')}</div></div>` : '';
+  const oddsBox = `<div class="box" id="oddsBox"><p class="small" style="margin:0"><b>${esc(odds.needText)}</b> · ${odds.chancePct}%</p>
+    <p class="tiny mute" style="margin:6px 0 0">${STAT_LABELS[p.approach]} ${odds.stat} · Hall Recruitment +${odds.hall}${odds.sweet ? ` · Sweetener +${odds.sweet}` : ''} = ${odds.mods}. Target ${odds.dc} (${t.name} ${odds.dc - odds.resist} + their ${STAT_LABELS[p.approach]} ${odds.resist}). ${odds.needNote || ''}</p></div>`;
+  let outcome = '';
+  if (last && enc.status && enc.status !== 'open') {
+    const won = last.outcome === 'success' || last.outcome === 'crit';
+    outcome = `<div class="box pitch-out ${won ? 'win' : last.outcome === 'near' ? 'near' : 'loss'}" id="pitchOut">
+      <div class="dice-row" aria-live="polite">${dieHTML(last.dice[0])}${dieHTML(last.dice[1])}<b>${last.sum} + ${last.mods} = ${last.total}</b></div>
+      <p class="small" style="margin:8px 0 0">${last.outcome === 'crit' ? 'Double-six. They are already putting the kettle on.' : last.outcome === 'flop' ? 'Double-one. They have remembered the last bus, which is not due for an hour, and they are taking it anyway.' : last.outcome === 'near' ? `Nearly. Missed by ${last.missBy}. You can push your luck once, for ${CONFIG.encounter.rerollCost} from the tin.` : won ? 'They nod, as if this was their idea.' : 'Not enough. They look at the rain as if it had a better offer.'}</p></div>`;
+  }
+  const actions = [];
+  if (enc.status === 'open' || !enc.status) {
+    actions.push(`<button class="primary grow" id="rollBtn" ${!rec || p.rolling ? 'disabled' : ''}>Roll the dice</button>`);
+    actions.push('<button id="leaveBtn">Leave them be</button>');
+  } else if (near) {
+    actions.push(`<button class="primary grow" id="rerollBtn" ${tin < CONFIG.encounter.rerollCost || p.rolling ? 'disabled' : ''}>Push your luck · ${CONFIG.encounter.rerollCost} from the tin</button>`);
+    actions.push('<button id="leaveBtn">Let them go</button>');
+  } else if (enc.status === 'won' && p.member) {
+    actions.push('<button class="primary" id="seeJoined">See the plate</button><button id="okBtn">Carry on</button>');
+  } else {
+    actions.push('<button class="primary" id="okBtn">Back to the pavement</button>');
+  }
+  modal(`<div class="pitch">
+    <p class="mute tiny">On the pavement · ${esc(p.anchor.near || p.anchor.name)}</p>
+    <div class="pitch-head">
+      <div class="pitch-plate">${portraitHTML(m)}</div>
+      <div class="grow">
+        <h2 style="margin:0">${esc(m.name)}</h2>
+        <div class="row small">${tierIconSVG(t, 16)} ${t.name} ${esc(m.role)}</div>
+        <p class="pitch-quote">“${esc(m.quote)}”</p>
+      </div>
+    </div>
+    ${hap ? `<p class="banner">${esc(E.happeningText(hap, p.anchor.near || p.anchor.name))}</p>` : ''}
+    <div class="stats pitch-stats">${STAT_KEYS.map(k => `<span title="${esc(STAT_TIPS[k])}">${STAT_LABELS[k]} <b>${s[k]}</b></span>`).join('')}</div>
+    <p class="small">${esc(clue)}</p>
+    <h3>How you ask</h3>
+    <div class="actions">${approachBtns}</div>
+    <h3 style="margin-top:12px">Who makes the pitch</h3>
+    ${recCard}${picker}
+    <label class="row sweet-row"><input type="checkbox" id="sweetTog" ${p.sweetener ? 'checked' : ''} ${near || rolled || !canSweet ? 'disabled' : ''}><span>Sweeten it · ${CONFIG.encounter.sweetenerCost} from the tin · +${CONFIG.encounter.sweetenerBonus} on the bones${!canSweet ? ' · the tin is too light' : ''}</span></label>
+    ${oddsBox}
+    <div id="diceStage" class="dice-row" ${p.rolling ? '' : 'hidden'}>${dieHTML(1, true)}${dieHTML(1, true)}<span class="mute">The bones are deciding…</span></div>
+    ${outcome}
+    <div class="row pitch-actions">${actions.join('')}</div>
+  </div>`);
+  bindPitch();
+  if (p.rolling || (enc.status && enc.status !== 'open')) {
+    requestAnimationFrame(() => ($('pitchOut') || $('diceStage') || $('oddsBox'))?.scrollIntoView({ block: 'nearest' }));
+  }
+}
+function bindPitch() {
+  const p = S.pitch; if (!p) return;
+  $('modalBody').onclick = async e => {
+    const ap = e.target.closest('[data-approach]');
+    if (ap && !ap.disabled) {
+      p.approach = ap.dataset.approach; p.picking = false;
+      const best = E.bestRecruiter(living(), p.approach, today());
+      p.recruiterId = best?.id || p.recruiterId;
+      drawPitch(); return;
+    }
+    const rec = e.target.closest('[data-rec]');
+    if (rec) { p.recruiterId = rec.dataset.rec; p.picking = false; drawPitch(); return; }
+    if (e.target.id === 'swapRec') { p.picking = !p.picking; drawPitch(); return; }
+    if (e.target.id === 'rollBtn') return doPitchRoll(false);
+    if (e.target.id === 'rerollBtn') return doPitchRoll(true);
+    if (e.target.id === 'leaveBtn') return doPitchLeave();
+    if (e.target.id === 'okBtn') { closeModal(); S.pitch = null; return; }
+    if (e.target.id === 'seeJoined' && p.member) return memberDetail(p.member.id);
+  };
+  if ($('sweetTog')) $('sweetTog').onchange = () => { p.sweetener = $('sweetTog').checked; drawPitch(); };
+}
+async function playDice(dice) {
+  const stage = $('diceStage');
+  if (!stage) return;
+  const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  stage.hidden = false;
+  if (reduce) { stage.innerHTML = `${dieHTML(dice[0])}${dieHTML(dice[1])}`; return; }
+  const started = Date.now();
+  while (Date.now() - started < 780) {
+    stage.innerHTML = `${dieHTML(1 + Math.floor(Math.random() * 6), true)}${dieHTML(1 + Math.floor(Math.random() * 6), true)}<span class="mute">The bones are deciding…</span>`;
+    await new Promise(r => setTimeout(r, 70));
+  }
+  stage.innerHTML = `${dieHTML(dice[0])}${dieHTML(dice[1])}<span class="mute">Settled.</span>`;
+  await new Promise(r => setTimeout(r, 280));
+}
+async function doPitchRoll(reroll) {
+  const p = S.pitch; if (!p || p.rolling) return;
+  p.rolling = true; drawPitch();
+  const opts = { approach: p.approach, recruiterId: p.recruiterId, sweetener: p.sweetener };
+  const r = reroll ? await G.rerollEncounter(S.db, S.uid, p.anchor, S.pos, now(), opts) : await G.rollEncounter(S.db, S.uid, p.anchor, S.pos, now(), opts);
+  if (!r.ok) { p.rolling = false; toast(r.msg); drawPitch(); return; }
+  await playDice(r.roll.dice);
+  p.rolling = false;
+  p.encounter = r.encounter;
+  p.result = r.encounter?.last || r.roll;
+  p.member = r.member || null;
+  if (r.success) toast(r.outcome === 'crit' ? 'Double-six. They are coming in out of the rain.' : `${r.member.name} is on the roll.`);
+  else if (r.nearMiss) toast('Nearly. You can push your luck, or let them go.');
+  else toast(r.outcome === 'flop' ? 'Double-one. They have gone, and so has the quiet.' : 'They slipped off into the drizzle.');
+  drawPitch();
+}
+async function doPitchLeave() {
+  const p = S.pitch; if (!p) return;
+  const r = await G.walkAwayEncounter(S.db, S.uid, p.anchor, S.pos, now());
+  if (!r.ok) { toast(r.msg); return; }
+  toast('They keep the evening. The pavement will sulk for a few hours.');
+  closeModal(); S.pitch = null;
 }
 function reveal(m, repeat) {
   const t = tier(m.rarity);

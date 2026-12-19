@@ -1,6 +1,6 @@
 // Pure game rules. No DOM, no database: everything here is deterministic from its inputs,
 // so it can be unit-tested in Node and every player's device computes the same answer.
-import { CONFIG, ROLES, ROLE_LEAN, SYNERGIES, STAT_KEYS, LEADER_TIER } from './config.js';
+import { CONFIG, ROLES, ROLE_LEAN, SYNERGIES, STAT_KEYS, STAT_LABELS, LEADER_TIER, APPROACHES } from './config.js';
 import { NAMES, QUIRKS, PASTS, QUOTES, SIGNATURES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS } from './flavour.js';
 import { pickLocal } from './portraits.js';
 
@@ -388,6 +388,97 @@ export function applyHappeningRarity(baseTier, hap) {
 
 export function happeningText(hap, place) {
   return String(hap?.text || '').replaceAll('{place}', place || 'that spot');
+}
+
+// ---------- pavement recruitment encounter ----------
+export { APPROACHES };
+export const approachById = id => APPROACHES.find(a => a.id === id) || APPROACHES[0];
+export const encounterSeed = (anchorId, cycle) => `anomaly:${anchorId}:${cycle}`;
+export const encounterMemberId = (anchorId, cycle) => `m-${anchorId}-c${cycle}`;
+export const encounterRollSeed = (anchorId, cycle, uid, attempt) => `enc:${anchorId}:${cycle}:${uid}:${attempt}`;
+
+export function perkStatBonus(m, stat) {
+  let n = 0;
+  for (const p of m?.perks || []) n += Number(p.fx?.[stat]) || 0;
+  return n;
+}
+export function recruiterStat(m, stat) {
+  return Math.max(0, (Number(memberStats(m)[stat]) || 0) + perkStatBonus(m, stat));
+}
+export function hallRecruitBonus(cult) {
+  const rec = Number(cult?.attrs?.recruitment) || 0;
+  return Math.max(0, Math.floor(rec / (CONFIG.encounter.hallBonusDiv || 2)));
+}
+export function eligibleRecruiters(members, day) {
+  return (members || []).filter(m => m && m.status !== 'deceased' && !lifeState(m, day).dead && !m.lock && m.slot !== 'pending');
+}
+export function bestRecruiter(members, approach, day) {
+  const pool = eligibleRecruiters(members, day);
+  if (!pool.length) return null;
+  return pool.slice().sort((a, b) => recruiterStat(b, approach) - recruiterStat(a, approach) || (a.id < b.id ? -1 : 1))[0];
+}
+export function temperamentClue(stranger) {
+  const s = memberStats(stranger);
+  let best = STAT_KEYS[0], worst = STAT_KEYS[0];
+  for (const k of STAT_KEYS) {
+    if (s[k] > s[best]) best = k;
+    if (s[k] < s[worst]) worst = k;
+  }
+  if (best === worst) return 'They give nothing away. Any approach is a coin toss in the rain.';
+  return `They hide behind ${STAT_LABELS[best]}. ${STAT_LABELS[worst]} is the gap in the coat.`;
+}
+export function encounterTarget(stranger, approach) {
+  const rarity = stranger?.rarity || 'common';
+  const resist = Number(memberStats(stranger)[approach]) || 0;
+  const base = CONFIG.encounter.dcBase[rarity] ?? CONFIG.encounter.dcBase.common;
+  return { dc: base + resist, resist, rarity, base };
+}
+export function twoD6NeedLabel(need) {
+  if (need <= 2) return { need: 3, text: 'Need 3+ on 2d6', note: 'A double-1 still bolts.' };
+  if (need >= 13) return { need: 12, text: 'Need a double-six', note: 'Only the bones at their kindest will do.' };
+  if (need === 12) return { need: 12, text: 'Need 12 on 2d6', note: 'A double-six, or they walk.' };
+  return { need, text: `Need ${need}+ on 2d6`, note: '' };
+}
+export function chanceOn2d6(need) {
+  let hits = 0;
+  for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) {
+    const sum = a + b;
+    if (sum === 12) hits++;
+    else if (sum === 2) continue;
+    else if (sum >= need) hits++;
+  }
+  return hits / 36;
+}
+export function encounterOdds({ recruiter, cult, stranger, approach, sweetener = false }) {
+  const stat = recruiter ? recruiterStat(recruiter, approach) : 0;
+  const hall = hallRecruitBonus(cult);
+  const sweet = sweetener ? CONFIG.encounter.sweetenerBonus : 0;
+  const mods = stat + hall + sweet;
+  const target = encounterTarget(stranger, approach);
+  const need = target.dc - mods;
+  const label = twoD6NeedLabel(need);
+  const chance = chanceOn2d6(need);
+  return {
+    approach, stat, hall, sweet, mods, dc: target.dc, resist: target.resist, rarity: target.rarity,
+    need, needText: label.text, needNote: label.note, chance, chancePct: Math.round(chance * 100),
+  };
+}
+export function resolveEncounterRoll({ dice, mods, dc }) {
+  const faces = [dice[0] | 0, dice[1] | 0];
+  const sum = faces[0] + faces[1];
+  const total = sum + mods;
+  if (sum === 12) return { dice: faces, sum, total, mods, dc, outcome: 'crit', success: true, nearMiss: false, missBy: 0 };
+  if (sum === 2) return { dice: faces, sum, total, mods, dc, outcome: 'flop', success: false, nearMiss: false, missBy: Math.max(0, dc - total) };
+  if (total >= dc) return { dice: faces, sum, total, mods, dc, outcome: 'success', success: true, nearMiss: false, missBy: 0 };
+  const missBy = dc - total;
+  if (missBy > 0 && missBy <= CONFIG.encounter.nearMissBy) return { dice: faces, sum, total, mods, dc, outcome: 'near', success: false, nearMiss: true, missBy };
+  return { dice: faces, sum, total, mods, dc, outcome: 'fail', success: false, nearMiss: false, missBy };
+}
+export function rollEncounterDice(seed) {
+  return roll('2d6', rng(seed));
+}
+export function failCooldownMs() {
+  return (CONFIG.encounter.failCooldownHours || 5) * 3600e3;
 }
 
 // ---------- battle (PROVISIONAL DEMO RESOLVER) ----------
