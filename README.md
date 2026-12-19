@@ -2,7 +2,7 @@
 
 A deadpan 1970s West Yorkshire folk-horror game, played on the pavements of Calderdale and Huddersfield. You keep a hall, notice when a street has gone odd, take in shifty locals on 1970s Polaroid plates, run one errand a day, and contest other halls for the ones worth keeping.
 
-**Status:** a vertical slice (rules `rules-0.3-pavement-pitch`). The contest scorer is a stand-in until the proper card rules are copied up.
+**Status:** Part 1 of the Halls, Faiths & Orders expansion (rules `rules-0.4-halls-and-orders`). The contest scorer is a stand-in until the proper card rules are copied up. Daughter halls come in Part 2.
 
 ## Layout
 | Path | What it is |
@@ -20,6 +20,11 @@ A deadpan 1970s West Yorkshire folk-horror game, played on the pavements of Cald
 | `js/admin.js` | Keeper's book: site review, coverage, landmark import, test rivals |
 | `js/parish.js` | The Parish Board: 3×3 Polaroid-flip rules, Weird Spots, Conversion Chains |
 | `js/parish-ui.js` | Practice table for The Parish Board (test matches, nothing taken) |
+| `js/halls.js` | Living-follower count, hall identity, and the 12 → 20 → 35 → 50 capacity ladder |
+| `js/orders.js` | Departments, career ranks, promotions, and office appointments |
+| `js/faiths.js` | Thirty playable faiths, with fictional paths and bounded effects |
+| `js/landmarks.js` | Parish Spot, Stronghold, and Seat of Power tiers for all 133 real spots |
+| `js/towns.js` | Six starting towns and the milestone locks on neighbouring towns |
 | `data/portraits.json` | 240-plate manifest (`id`, `tier`, `path`, `gender`, `vibe`, `setting`, `props`) |
 | `assets/portraits/` | The plates, `assets/portraits/<tier>/<tier>-NNN.webp` |
 | `assets/backdrops/` | Yorkshire scene plates used as screen backdrops and banners |
@@ -52,6 +57,15 @@ Devotion, Charm, Menace, Occult. Each tier rolls a total inside a budget and res
 
 ## Happenings
 Every six hours a few map anchors misbehave. The pick is a pure function of the anchor ids and the clock. Going to look while a happening is up can raise the rarity floor (Rare, Epic, Legendary, or rarely Mythic) or leave a strange bonus in Resources.
+
+## Halls, followers, faiths and towns
+One hall holds at most fifty living followers. A new hall starts at 12, then expands through 20 and 35 to 50. Every living follower counts, including reserve, recovering, and those locked for a contest. The leader is separate. If the hall is full, retire someone or expand the hall before recruiting.
+
+Followers keep their occupation, stats, rarity, plate and backstory. They can be assigned to a department, earn career XP, and be promoted. Ordaining the first Priest opens the First Convocation, where the hall may adopt one of thirty fictional faiths or remain Independent. New halls start as **Unaligned — no ordained priest yet**.
+
+The 133 real spots are Parish Spots, Strongholds, or Seats of Power. Seats of Power use a double-ringed crowned mark on the map. At founding you choose a starting town: Halifax, Huddersfield, Hebden Bridge & Heptonstall, Todmorden, Brighouse & Rastrick, or Sowerby Bridge & Elland. Other towns stay sealed until milestones open them. Existing saves keep their home town, and any town where they already hold a spot.
+
+A development fixture, **Prepare a test Priest**, is on the Settings and Admin screens so the First Convocation can be tried at once.
 
 ## Pavement recruitment
 Going to look at a ready unclaimed spot no longer drops a stranger straight among the followers. The hall meets them first: Polaroid, name, role, rarity, quote, and Devotion, Charm, Menace and Occult, plus a clue about what they hide behind. You pick Preach, Sweet-talk, Lean on them, or Show something uncanny, send the best available cultist (or swap), and may spend 2 Resources for +2 to the dice roll. The pitch is 2d6 plus that cultist's chosen stat, perk, and the hall's Recruitment bonus, against a DC from their rarity and the matching resisting stat. A double-six brings them in regardless; a double-one sends them into the drizzle. A miss by 1 or 2 can be pushed once for another 2 Resources. Failure or walking away puts the spot on a five-hour cooldown rather than the usual seven days. The dice result is saved as soon as it is rolled, so closing the screen does not buy another throw.

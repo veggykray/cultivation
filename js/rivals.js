@@ -330,10 +330,12 @@ function transferMember(world, member, toUid, now, how) {
   if (!m) return null;
   const from = m.owner;
   const living = livingOf(world.members, toUid).filter(x => x.slot !== 'pending');
+  const cap = Math.min(CONFIG.population?.absoluteCap || 50, CONFIG.rivals.rollCap || 16);
+  if (living.length >= cap) return null;
   m.owner = toUid;
   m.allegiance = 4;
   m.lock = null;
-  m.slot = living.length < CONFIG.rosterBase ? 'reserve' : 'pending';
+  m.slot = living.length < CONFIG.rosterBase ? 'reserve' : 'reserve';
   m.acquiredAt = now;
   m.history = [...(m.history || []), { owner: toUid, from, at: now, how }];
   return m;
@@ -399,7 +401,7 @@ function rivalAct(world, def, ctx) {
     return { h, a, player: holder === ctx.playerUid };
   }).find(Boolean);
   const canExpand = bag.expanded + bag.happenings < CONFIG.rivals.maxExpand && cult.anchorsHeld < CONFIG.rivals.holdCap;
-  const canRecruit = bag.recruited < CONFIG.rivals.maxRecruit && livingOf(world.members, def.id).length < CONFIG.rivals.rollCap;
+    const canRecruit = bag.recruited < CONFIG.rivals.maxRecruit && livingOf(world.members, def.id).length < Math.min(CONFIG.rivals.rollCap, CONFIG.population?.absoluteCap || 50);
   const border = ctx.playerUid ? nearestPlayerAnchor(world, ctx.anchors, ctx.playerUid, from) : null;
   const inReach = border && border.d <= CONFIG.rivals.reachM;
   const wantHap = def.personality === 'scavenge' || r() < 0.35;
@@ -517,7 +519,10 @@ function tryPoach(world, def, cult, bag, ctx, pool, r) {
   const charm = groupScore(talkers, { devotion: 0.1, charm: 0.6, menace: 0.1, occult: 0.2 }, `poach-score:${def.id}:${target.id}:${ctx.step}`);
   const resist = E.memberStats(target).devotion * 6 + (target.allegiance ?? 7) * 2;
   if (charm.total > resist) {
-    transferMember(world, target, def.id, ctx.now, 'talked off the followers');
+    if (!transferMember(world, target, def.id, ctx.now, 'talked off the followers')) {
+      pushRecent(cult, ctx.now, `Tried to talk ${target.name} over. Their hall is already full.`);
+      return true;
+    }
     bag.poaches++;
     cult.hostility = E.clamp((cult.hostility || 0) + 4, 0, 100);
     cult.notoriety = Math.min(100, (cult.notoriety || 0) + 1);
@@ -590,7 +595,7 @@ export function planRivalSync(world, opts) {
 }
 
 function eligibleAttacker(m, uid, day) {
-  return m.owner === uid && m.status !== 'deceased' && !E.lifeState(m, day).dead && !m.lock && m.slot !== 'pending';
+  return m.owner === uid && m.status !== 'deceased' && m.status !== 'retired' && !E.lifeState(m, day).dead && !m.lock && m.slot !== 'pending';
 }
 
 export function applyContest(world, opts) {

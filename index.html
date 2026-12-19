@@ -483,6 +483,11 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .lightbox-card figcaption{text-align:center;color:#f4ecdc;font-family:"IM Fell English",Georgia,serif}
 .lightbox-card figcaption b{display:block;font-size:22px;font-weight:400}
 .lightbox-card figcaption span{display:block;margin-top:4px;color:#c9b48a;font-family:"Work Sans",system-ui,sans-serif;text-transform:capitalize}
+.cap-meter{margin:12px 0;padding:10px 12px;border:1px solid rgba(201,180,138,.28);border-radius:12px;background:rgba(28,22,17,.82)}
+.faith-grid{display:grid;gap:10px;margin-top:10px}
+.faith-card{text-align:left;display:grid;gap:6px;padding:12px;min-height:0}
+.faith-card.sel{outline:3px solid var(--amber);outline-offset:-3px}
+@media(min-width:700px){.faith-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <div class="sheet-back" id="sheetBack"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="grab"></div><button class="x" id="sheetX" aria-label="Close">×</button><div id="sheetBody"></div></div>

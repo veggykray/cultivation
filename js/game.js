@@ -4,6 +4,11 @@ import { CONFIG, ARCHETYPES } from './config.js';
 import * as E from './engine.js';
 import { assignPortraitAsync } from './portraits.js';
 import { planRivalSync, applyContest, applyFortify } from './rivals.js';
+import { occupancy, canAdmit, slotForLiving, defaultHallFields, accountDoc, livingMembers, nextHallTier, hallIdOf, isLiving } from './halls.js';
+import { zoneIdForHq, zoneIdForAnchor, zoneOpen, evaluateTownUnlocks, zoneById } from './towns.js';
+import { landmarkTier, claimDcBonus, heldLandmarkEffects } from './landmarks.js';
+import { DEPARTMENTS, departmentById, defaultCareerFields, qualifyPromotion, qualifyAppoint, careerRankIndex, careerTitle, isPriest, priestsOf, awardCareerXp, departmentUnlocked } from './orders.js';
+import { faithById, faithEffects, unalignedLabel } from './faiths.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const err = (code, msg, extra = {}) => ({ ok: false, code, msg, ...extra });
@@ -44,6 +49,32 @@ export async function chronicle(db, uid, now, text, kind = 'note') {
 // ---------- reads ----------
 export async function getCult(db, uid) { const s = await db.doc(`cults/${uid}`).get(); return s.exists ? s.data() : null; }
 export async function membersOf(db, uid) { const q = await db.collection('members').where('owner', '==', uid).get(); return q.docs.map(d => d.data()); }
+export async function livingOfHall(db, uid) { return livingMembers(await membersOf(db, uid)); }
+
+async function heldAnchorsFor(db, uid, anchors = []) {
+  const turf = (await db.collection('turf').get()).docs.map(d => d.data()).filter(t => t.holder === uid);
+  const byId = new Map((anchors || []).map(a => [a.id, a]));
+  return turf.map(t => byId.get(t.anchorId) || { id: t.anchorId, name: t.name, town: t.town, category: t.category }).filter(Boolean);
+}
+
+function hallPitchBonus(cult, members, held) {
+  const priest = priestsOf(members).length > 0;
+  const faith = faithEffects(cult?.faithId, { priestPresent: priest });
+  const land = heldLandmarkEffects(held);
+  return Math.max(0, Math.min(1, (faith.recruitmentPitchBonus || 0) + (land.pitchBonus || 0)));
+}
+
+function applyHallBonuses(res, cult, members, held) {
+  if (!res?.attrs) return;
+  const priest = priestsOf(members).length > 0;
+  const faith = faithEffects(cult?.faithId, { priestPresent: priest });
+  const land = heldLandmarkEffects(held);
+  const add = (k, v) => { if (!v) return; res.attrs[k] = E.clamp((res.attrs[k] || 0) + v, 0, 100); res.effects = [...(res.effects || []), [k, v]]; };
+  if (res.kind === 'ritual') add('faith', (faith.dailyFaithBonus || 0) + (land.dailyFaith || 0));
+  if (res.kind === 'research') add('mystery', (faith.researchMysteryBonus || 0) + (land.researchMystery || 0));
+  if (res.kind === 'gather') add('resources', (faith.resourceGatherBonus || 0) + (land.gatherResources || 0));
+  if (faith.chaosDelta) add('chaos', faith.chaosDelta);
+}
 
 export function usedPortraitIds(members) {
   const ids = [];
@@ -77,35 +108,37 @@ export async function createCult(db, uid, draft, now) {
   const leaderTier = E.leaderTierFor(arch.id);
   const leaderGender = E.genderOfName(leaderName);
   const leaderPlate = E.portraitForSeed('leader:' + uid, leaderTier, [], leaderGender);
+  const startingZone = draft.startingZone || zoneIdForHq(draft.hq) || 'halifax';
+  const zone = zoneById(startingZone);
   const cult = {
     uid, name, leader: { name: leaderName, archetype: arch.id, rarity: leaderTier, gender: leaderPlate.gender || leaderGender, portrait: leaderPlate.id, portraitPath: leaderPlate.path, portraitProvider: leaderPlate.provider },
     sigil: (draft.sigil | 0) % 8, color: /^#[0-9a-f]{6}$/i.test(draft.color) ? draft.color : '#d8b46a',
     bio: String(draft.bio || '').slice(0, 200), lore: String(draft.lore || '').slice(0, 200),
-    hq: String(draft.hq || ''), doctrines: [draft.doctrine || 'knowledge'],
+    hq: String(draft.hq || zone.hq), doctrines: [draft.doctrine || 'knowledge'],
     attrs: { faith: rolls.faith.total, resources: rolls.resources.total, mystery: rolls.mystery.total, recruitment: rolls.recruitment.total, chaos: 0, doubt: 0 },
     rolls: Object.fromEntries(Object.entries(rolls).map(([k, v]) => [k, { dice: v.dice, total: v.total, expr: v.expr }])), rollAttempt: attempt,
     xp: 0, reputation: 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0,
     rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: null, lastSeenDay: day,
     challengesOff: false, blocked: [], presets: {}, world: 'yorkshire-1970s', rulesVersion: CONFIG.rulesVersion,
+    ...defaultHallFields(uid, { startingZone, unlockedZones: [startingZone] }),
   };
   await db.doc(`cults/${uid}`).set(cult);
-  const n = rolls.followers.total;
+  await db.doc(`accounts/${uid}`).set(accountDoc(uid, uid));
+  const n = Math.min(rolls.followers.total, occupancy(cult, []).living);
   const used = leaderPlate.id ? [leaderPlate.id] : [];
   for (let i = 0; i < n; i++) {
     let m = E.genMember(`starter:${uid}:${i}`, { rarity: i === 0 ? 'uncommon' : 'common', day, usedPortraits: used, origin: { kind: 'founding', at: now } });
     m = await maybeRemotePortrait(m, used);
     if (m.portrait) used.push(m.portrait);
-    await db.doc(`members/${m.id}`).set({ ...m, owner: uid, originalOwner: uid, acquiredAt: now, status: 'active', slot: i < CONFIG.rosterBase ? 'active' : 'reserve', protected: i < CONFIG.protectedStarters, allegiance: 7, xp: 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: 'founding' }] });
+    await db.doc(`members/${m.id}`).set({ ...m, ...defaultCareerFields(m), owner: uid, hallId: uid, originalOwner: uid, acquiredAt: now, status: 'active', slot: i < CONFIG.rosterBase ? 'active' : 'reserve', protected: i < CONFIG.protectedStarters, allegiance: 7, xp: 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: 'founding' }] });
   }
-  await chronicle(db, uid, now, `${leaderName} founded ${name} with ${n} starting followers.`, 'founding');
+  await chronicle(db, uid, now, `${leaderName} founded ${name} in ${zone.name} with ${n} starting followers. The hall is ${unalignedLabel()}.`, 'founding');
   return { ok: true, cult, followers: n };
 }
 
 // ---------- capacity ----------
 export function slotFor(cult, living) {
-  const cap = E.capacity(cult);
-  const active = living.filter(m => m.slot === 'active').length, reserve = living.filter(m => m.slot === 'reserve').length;
-  return active < cap.active ? 'active' : reserve < cap.reserve ? 'reserve' : 'pending';
+  return slotForLiving(cult, living) || 'reserve';
 }
 
 // ---------- exploration claims ----------
@@ -137,12 +170,14 @@ function withPitch(prev, uid, encounter) {
 }
 async function admitAnomalyMember(db, uid, cult, anchor, stranger, hap, now, extra = {}) {
   const wonPitch = extra.encounter || { uid, cycle: stranger.origin?.cycle ?? 0, status: 'won', at: now, stranger };
-  const living = (await membersOf(db, uid)).filter(m => m.status !== 'deceased');
+  const living = await livingOfHall(db, uid);
+  const admit = canAdmit(cult, living);
+  if (!admit.ok) return err(admit.code, admit.msg);
   const mid = stranger.id;
   const ex = await db.doc(`members/${mid}`).get();
   if (ex.exists) return ex.data().owner === uid ? { ok: true, repeat: true, member: ex.data() } : err('taken', 'Another cult got there first.');
   const allegiance = 6 + (extra.crit ? CONFIG.encounter.critAllegianceBonus : 0);
-  const member = { ...stranger, owner: uid, originalOwner: uid, acquiredAt: now, status: 'active', slot: slotFor(cult, living), protected: false, allegiance, xp: extra.crit ? 4 : 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: extra.crit ? 'talked in on a double-six' : 'discovered' }] };
+  const member = { ...stranger, ...defaultCareerFields(stranger), owner: uid, hallId: hallIdOf(cult, uid), originalOwner: uid, acquiredAt: now, status: 'active', slot: slotFor(cult, living), protected: false, allegiance, xp: extra.crit ? 4 : 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: extra.crit ? 'talked in on a double-six' : 'discovered' }] };
   await db.doc(`members/${mid}`).set(member);
   const tref = db.doc(`turf/${anchor.id}`);
   const ts = await tref.get();
@@ -165,7 +200,7 @@ async function admitAnomalyMember(db, uid, cult, anchor, stranger, hap, now, ext
     anchorId: anchor.id, holder: uid,
     since: prevTurf?.holder === uid ? prevTurf.since : now,
     defenderIds: prevTurf?.holder === uid && prevTurf.defenderIds?.length ? prevTurf.defenderIds : [],
-    name: anchor.name, near: anchor.near,
+    name: anchor.name, near: anchor.near, town: anchor.town, category: anchor.category,
   });
   return { ok: true, member, xp, happening: hap };
 }
@@ -194,6 +229,10 @@ export async function openEncounter(db, uid, anchor, pos, now, anchorIds = null)
   const pc = E.checkClaimPosition(pos, anchor, now);
   if (!pc.ok) return err(pc.code, pc.msg);
   const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  if (!zoneOpen(cult, anchor)) return err('sealed', `${anchor.town || 'That town'} is still sealed. Open the neighbouring town before visiting this spot.`);
+  const livingCheck = await livingOfHall(db, uid);
+  const room = canAdmit(cult, livingCheck);
+  if (!room.ok) return err(room.code, room.msg);
   const held = await rivalHoldError(db, uid, anchor.id); if (held) return held;
   const aref = db.doc(`anomalies/${anchor.id}`);
   return withLease(aref, uid, async () => {
@@ -217,7 +256,7 @@ export async function openEncounter(db, uid, anchor, pos, now, anchorIds = null)
       return { ok: true, encounter: enc, stranger: enc.stranger, cult, resumed: true };
     }
     const day = E.worldDay(now);
-    const living = (await membersOf(db, uid)).filter(m => m.status !== 'deceased');
+    const living = await livingOfHall(db, uid);
     const used = usedPortraitIds(living);
     let hap = null;
     if (Array.isArray(anchorIds) && anchorIds.length) hap = E.activeHappenings(anchorIds, now).find(h => h.anchorId === anchor.id) || null;
@@ -256,17 +295,20 @@ async function loadPitch(db, uid, anchor, now) {
 
 async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recruiterId, sweetener, reroll }, now) {
   const day = E.worldDay(now);
-  const living = (await membersOf(db, uid)).filter(m => m.status !== 'deceased');
+  const living = await livingOfHall(db, uid);
+  const room = canAdmit(cult, living);
+  if (!room.ok) return err(room.code, room.msg);
   const pool = E.eligibleRecruiters(living, day);
   const recruiter = pool.find(m => m.id === recruiterId) || E.bestRecruiter(living, approach, day);
-  if (!recruiter) return err('nobody', 'Nobody among the followers can make the pitch. Move someone out of overflow first.');
+  if (!recruiter) return err('nobody', 'Nobody among the active followers or reserve can make the pitch.');
   if (!E.APPROACHES.some(a => a.id === approach)) return err('invalid', 'Pick a way of asking.');
   const wantSweet = !!sweetener && !reroll;
   if (wantSweet && (cult.attrs.resources || 0) < CONFIG.encounter.sweetenerCost) return err('tin', 'You do not have enough Resources to sweeten the pitch.');
   if (reroll && (cult.attrs.resources || 0) < CONFIG.encounter.rerollCost) return err('tin', 'You do not have enough Resources to push your luck.');
   const attempt = (enc.attempts || []).length;
-  const diceRoll = E.rollEncounterDice(E.encounterRollSeed(anchor.id, enc.cycle, uid, attempt));
-  const odds = E.encounterOdds({ recruiter, cult, stranger: enc.stranger, approach, sweetener: wantSweet || (reroll && enc.sweetenerSpent) });
+  const diceRoll = E.rollEncounterDice(E.encounterRollSeed(anchor.id, enc.cycle, uid, attempt, enc.openedAt));
+  const held = await heldAnchorsFor(db, uid, [anchor]);
+  const odds = E.encounterOdds({ recruiter, cult, stranger: enc.stranger, approach, sweetener: wantSweet || (reroll && enc.sweetenerSpent), dcBonus: claimDcBonus(anchor, CONFIG.landmarks), pitchBonus: hallPitchBonus(cult, living, held) });
   const resolved = E.resolveEncounterRoll({ dice: diceRoll.dice, mods: odds.mods, dc: odds.dc });
   const spend = (wantSweet ? CONFIG.encounter.sweetenerCost : 0) + (reroll ? CONFIG.encounter.rerollCost : 0);
   if (spend) {
@@ -288,7 +330,8 @@ async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recr
     if (!admitted.ok) return admitted;
     const odd = hap ? ` ${E.happeningText(hap, place)} ${admitted.member.name} was stood in the middle of it.` : '';
     const crit = resolved.outcome === 'crit' ? ' The dice came up a pair of sixes.' : '';
-    await chronicle(db, uid, now, `At ${anchor.name}${anchor.town ? ', ' + anchor.town : ''}, ${recruiter.name} ${approachByVerb(approach)} ${enc.stranger.name}. ${tier.name} ${enc.stranger.role}, they came and stood with us.${crit}${odd}${admitted.member.slot === 'pending' ? ' Reserve places are full, so they wait as overflow. Nobody is turned away.' : ''}`, resolved.outcome === 'crit' ? 'crit' : 'discovery');
+    await chronicle(db, uid, now, `At ${anchor.name}${anchor.town ? ', ' + anchor.town : ''}, ${recruiter.name} ${approachByVerb(approach)} ${enc.stranger.name}. ${tier.name} ${enc.stranger.role}, they came and stood with us.${crit}${odd}`, resolved.outcome === 'crit' ? 'crit' : 'discovery');
+    if (recruiter) await db.doc(`members/${recruiter.id}`).update({ careerXp: (recruiter.careerXp || 0) + (CONFIG.career?.recruitXp || 8) });
     return { ok: true, success: true, outcome: resolved.outcome, roll: resolved, odds, recruiter, encounter: next, member: admitted.member, tier, happening: hap, spent: spend };
   }
   if (resolved.nearMiss && !next.rerollUsed) {
@@ -375,26 +418,43 @@ export async function dailyAction(db, uid, kind, opts, now) {
     if (!cult) return err('no_cult', 'Create your cult first.');
     if (cult.lastActionDay === day) return err('used', 'Today\'s daily action is spent. Another is available at midnight.');
     let member = null;
-    const livingNow = (await membersOf(db, uid)).filter(m => m.status !== 'deceased');
+    const livingNow = await livingOfHall(db, uid);
+    if (kind === 'recruit' || kind === 'event') {
+      const room = canAdmit(cult, livingNow);
+      if (!room.ok && kind === 'recruit') return err(room.code, room.msg);
+    }
     if (opts?.memberId) { member = livingNow.find(m => m.id === opts.memberId) || null; if (!member) { const s = await db.doc(`members/${opts.memberId}`).get(); member = s.exists ? s.data() : null; } if (!member || member.owner !== uid) return err('invalid', 'They are not among your followers.'); }
     const res = E.dailyAction(kind, cult, day, { ...opts, member, members: livingNow });
     if (res.error) return err('invalid', res.error);
+    const held = await heldAnchorsFor(db, uid);
+    applyHallBonuses(res, cult, livingNow, held);
     const patch = { attrs: res.attrs, xp: (cult.xp || 0) + res.xp, lastActionDay: day };
     if (res.upgrade) patch.rooms = { ...(cult.rooms || {}), [res.upgrade]: ((cult.rooms || {})[res.upgrade] || 0) + 1 };
     let recruited = null;
     if (res.recruit) {
       const living = livingNow;
-      const used = usedPortraitIds(living);
-      let m = E.genMember(res.recruit.seed, { rarity: res.recruit.rarity, day, usedPortraits: used, origin: { kind: kind === 'event' ? 'event' : 'notice in the window', at: now } });
-      m = await maybeRemotePortrait(m, used);
-      recruited = { ...m, owner: uid, originalOwner: uid, acquiredAt: now, status: 'active', slot: slotFor(cult, living), protected: false, allegiance: 6, xp: 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: 'recruited' }] };
-      const ex = await db.doc(`members/${m.id}`).get();
-      if (!ex.exists) await db.doc(`members/${m.id}`).set(recruited);
+      const room = canAdmit(cult, living);
+      if (room.ok) {
+        const used = usedPortraitIds(living);
+        let m = E.genMember(res.recruit.seed, { rarity: res.recruit.rarity, day, usedPortraits: used, origin: { kind: kind === 'event' ? 'event' : 'notice in the window', at: now } });
+        m = await maybeRemotePortrait(m, used);
+        recruited = { ...m, ...defaultCareerFields(m), owner: uid, hallId: hallIdOf(cult, uid), originalOwner: uid, acquiredAt: now, status: 'active', slot: slotFor(cult, living), protected: false, allegiance: 6, xp: 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: 'recruited' }] };
+        const ex = await db.doc(`members/${m.id}`).get();
+        if (!ex.exists) await db.doc(`members/${m.id}`).set(recruited);
+      } else {
+        res.text += ' The hall is full, so they did not come in. Make room first.';
+      }
     }
     if (res.train) {
       const st = E.memberStats(member);
       st[res.train.stat] = Math.min(E.statCapFor(member.rarity), (st[res.train.stat] || 0) + 1);
-      await db.doc(`members/${member.id}`).update({ stats: st, xp: (member.xp || 0) + res.train.xpGain, rank: Math.floor(((member.xp || 0) + res.train.xpGain) / 30) });
+      const faith = faithEffects(cult.faithId, { priestPresent: priestsOf(livingNow).length > 0 });
+      await db.doc(`members/${member.id}`).update({ stats: st, xp: (member.xp || 0) + res.train.xpGain, rank: Math.floor(((member.xp || 0) + res.train.xpGain) / 30), careerXp: (member.careerXp || 0) + (CONFIG.career?.trainXp || 10) + (faith.trainingCareerXpBonus || 0) });
+    }
+    if (kind === 'ritual') {
+      for (const m of livingNow.filter(x => x.departmentId === 'priesthood')) {
+        await db.doc(`members/${m.id}`).update({ careerXp: (m.careerXp || 0) + (CONFIG.career?.ritualXp || 4) });
+      }
     }
     if (res.allegianceBoost || res.loyaltyBoost) {
       const mine = (await membersOf(db, uid)).filter(m => m.status !== 'deceased' && (m.allegiance ?? 7) < 10);
@@ -423,11 +483,12 @@ export async function lifeTick(db, uid, now) {
     if (out.away > CONFIG.graceDaysWelcomeBack) patch.attrs = { ...cult.attrs, doubt: Math.min(100, (cult.attrs.doubt || 0) + 2) };
     await db.doc(`cults/${uid}`).update(patch);
   }
+  await refreshTownUnlocks(db, uid, now);
   return out;
 }
 
 // ---------- multiplayer ----------
-export const eligibleForHand = (m, uid, day) => m.owner === uid && m.status !== 'deceased' && !E.lifeState(m, day).dead && !m.lock && m.slot !== 'pending';
+export const eligibleForHand = (m, uid, day) => m.owner === uid && isLiving(m) && !E.lifeState(m, day).dead && !m.lock && m.slot !== 'pending';
 const snapCard = m => ({ id: m.id, name: m.name, role: m.role, rarity: m.rarity, stats: { ...m.stats }, owner: m.owner, portrait: m.portrait, ability: m.ability });
 
 async function lockHand(db, ids, uid, cid, day) {
@@ -532,9 +593,11 @@ export async function resolveChallenge(db, uid, cid, now) {
       let tr = { want: 0, picked: [], pending: [], reasons: [] };
       if (c.ranked && winner) {
         const wc = await getCult(db, winner);
-        const wl = (await membersOf(db, winner)).filter(m => m.status !== 'deceased');
-        const cap = E.capacity(wc); const free = Math.max(0, cap.active + cap.reserve - wl.filter(m => m.slot !== 'pending').length);
+        const wl = await livingOfHall(db, winner);
+        const occ = occupancy(wc, wl);
+        const free = occ.grandfathered ? 0 : occ.free;
         tr = E.chooseTransfers({ tier: out.tier, stake: c.stake, loserMembers: await membersOf(db, loser), loserId: loser, winnerFree: free, day, seed: cid });
+        tr.pending = [];
       }
       await ref.update({ status: 'resolving', result: { ...out, winner, loser, transfers: tr.picked, pending: tr.pending, transferWanted: tr.want, limits: tr.reasons, at: now } });
       c = (await ref.get()).data();
@@ -543,7 +606,7 @@ export async function resolveChallenge(db, uid, cid, now) {
     for (const id of R.transfers) {
       const s = await db.doc(`members/${id}`).get(); if (!s.exists) continue; const m = s.data();
       if (m.owner === R.loser && m.status !== 'deceased') {
-        await db.doc(`members/${id}`).update({ owner: R.winner, lock: null, allegiance: CONFIG.transferLoyalty, slot: R.pending.includes(id) ? 'pending' : 'reserve', acquiredAt: now, history: [...(m.history || []), { owner: R.winner, from: R.loser, at: now, how: 'changed allegiance', match: cid }] });
+        await db.doc(`members/${id}`).update({ owner: R.winner, hallId: R.winner, lock: null, allegiance: CONFIG.transferLoyalty, slot: 'reserve', officeId: null, acquiredAt: now, history: [...(m.history || []), { owner: R.winner, from: R.loser, at: now, how: 'changed allegiance', match: cid }] });
         await db.doc(`ledger/${cid}-${id}`).set({ match: cid, member: id, name: m.name, from: R.loser, to: R.winner, at: now, tier: R.tier, margin: R.margin });
       }
     }
@@ -692,3 +755,175 @@ export async function fortifyTurf(db, playerUid, anchor, now) {
     return { ok: true, text: res.text };
   });
 }
+
+// ---------- hall expansion, careers, faith, towns ----------
+export async function expandHall(db, uid, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const next = nextHallTier(cult);
+  if (!next) return err('max', 'The hall already holds fifty souls. That is the ceiling.');
+  if ((cult.attrs?.resources || 0) < next.cost) return err('tin', `Expanding the hall wants ${next.cost} Resources.`);
+  await db.doc(`cults/${uid}`).update({
+    hallTier: next.tier,
+    attrs: { ...cult.attrs, resources: (cult.attrs.resources || 0) - next.cost },
+  });
+  await chronicle(db, uid, now, `The hall was expanded to ${next.name}: ${next.to} living followers may now stay.`, 'hall');
+  await refreshTownUnlocks(db, uid, now);
+  return { ok: true, next };
+}
+
+export async function retireMember(db, uid, memberId, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const s = await db.doc(`members/${memberId}`).get();
+  if (!s.exists) return err('invalid', 'No such follower.');
+  const m = s.data();
+  if (m.owner !== uid) return err('invalid', 'They are not among your followers.');
+  if (!isLiving(m)) return err('invalid', 'They are already gone.');
+  if (m.lock) return err('locked', 'They are locked for a contest.');
+  await db.doc(`members/${memberId}`).update({ status: 'retired', retiredAt: now, officeId: null, slot: 'retired' });
+  await chronicle(db, uid, now, `${m.name} was retired from the hall. Their card stays in the chronicle, and a place is free.`, 'retire');
+  return { ok: true, member: { ...m, status: 'retired' } };
+}
+
+export async function assignDepartment(db, uid, memberId, departmentId, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const dept = departmentById(departmentId);
+  if (!dept) return err('invalid', 'Unknown department.');
+  const living = await livingOfHall(db, uid);
+  if (!departmentUnlocked(dept, living.length)) return err('locked', `${dept.name} opens at ${dept.unlockFollowers} followers.`);
+  const m = living.find(x => x.id === memberId);
+  if (!m) return err('invalid', 'They are not among your followers.');
+  if (m.lock) return err('locked', 'They are locked for a contest.');
+  await db.doc(`members/${memberId}`).update({
+    departmentId, officeId: m.departmentId === departmentId ? m.officeId : null,
+    careerXp: (m.careerXp || 0) + (m.departmentId ? 0 : (CONFIG.career?.assignXp || 4)),
+    careerTitle: careerTitle({ ...m, departmentId }),
+  });
+  await chronicle(db, uid, now, `${m.name} was assigned to ${dept.name}.`, 'career');
+  return { ok: true };
+}
+
+export async function promoteMember(db, uid, memberId, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const living = await livingOfHall(db, uid);
+  const held = await heldAnchorsFor(db, uid);
+  const land = heldLandmarkEffects(held);
+  const m = living.find(x => x.id === memberId);
+  const q = qualifyPromotion(m, { ...cult, landmarkPriestEase: land.priestEase }, living);
+  if (!q.ok) return err('invalid', q.msg);
+  const next = { ...m, careerRank: q.nextRank, careerTitle: q.title, careerXp: m.careerXp || 0 };
+  await db.doc(`members/${memberId}`).update({ careerRank: q.nextRank, careerTitle: q.title });
+  await db.doc(`cults/${uid}`).update({ attrs: { ...cult.attrs, resources: (cult.attrs.resources || 0) - q.cost } });
+  await chronicle(db, uid, now, `${m.name} was promoted to ${q.title}.`, 'promotion');
+  let convocation = false;
+  if (q.priest && !cult.firstPriestId) {
+    await db.doc(`cults/${uid}`).update({ firstPriestId: memberId, ordinationState: 'ordained', convocationPending: true });
+    await chronicle(db, uid, now, `${m.name} was ordained as the hall's first Priest. The First Convocation may now be held.`, 'ordination');
+    convocation = true;
+  }
+  await refreshTownUnlocks(db, uid, now);
+  return { ok: true, member: next, convocation, title: q.title };
+}
+
+export async function appointHead(db, uid, memberId, officeId, now) {
+  const living = await livingOfHall(db, uid);
+  const m = living.find(x => x.id === memberId);
+  const q = qualifyAppoint(m, officeId, await getCult(db, uid), living);
+  if (!q.ok) return err('invalid', q.msg);
+  for (const x of living.filter(x => x.officeId === officeId)) await db.doc(`members/${x.id}`).update({ officeId: null });
+  await db.doc(`members/${memberId}`).update({ officeId });
+  await chronicle(db, uid, now, `${m.name} was appointed ${q.title}.`, 'office');
+  return { ok: true };
+}
+
+export async function adoptFaith(db, uid, faithId, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const living = await livingOfHall(db, uid);
+  if (!priestsOf(living).length) return err('priest', 'A faith can only be adopted after a Priest is ordained.');
+  if (faithId && faithId !== 'independent' && !faithById(faithId)) return err('invalid', 'Unknown faith.');
+  const nextId = !faithId || faithId === 'independent' ? null : faithId;
+  const history = [...(cult.faithHistory || []), { faithId: nextId, at: now }];
+  await db.doc(`cults/${uid}`).update({
+    faithId: nextId,
+    faithState: nextId ? 'adopted' : 'independent',
+    faithHistory: history,
+    convocationPending: false,
+  });
+  const label = nextId ? faithById(nextId).name : 'Independent';
+  await chronicle(db, uid, now, nextId ? `The First Convocation adopted ${label}.` : 'The hall remained Independent.', 'faith');
+  await refreshTownUnlocks(db, uid, now);
+  return { ok: true, faithId: nextId };
+}
+
+export async function refreshTownUnlocks(db, uid, now, anchors = []) {
+  const cult = await getCult(db, uid); if (!cult || cult.ai || cult.npc) return null;
+  const living = await livingOfHall(db, uid);
+  const held = anchors.length ? anchors.filter(a => true) : await heldAnchorsFor(db, uid);
+  const heldMine = [];
+  const turf = (await db.collection('turf').get()).docs.map(d => d.data()).filter(t => t.holder === uid);
+  for (const t of turf) {
+    const a = (anchors || []).find(x => x.id === t.anchorId) || t;
+    heldMine.push({ ...a, landmarkTier: landmarkTier(a) });
+  }
+  const plan = evaluateTownUnlocks(cult, {
+    heldAnchors: heldMine,
+    livingCount: living.length,
+    hasPriest: priestsOf(living).length > 0,
+    tierOf: landmarkTier,
+    cfg: CONFIG.towns,
+  });
+  if (plan.newly.length || JSON.stringify(plan.unlocked) !== JSON.stringify(cult.unlockedZones || [])) {
+    await db.doc(`cults/${uid}`).update({ unlockedZones: plan.unlocked, startingZone: plan.start });
+    for (const z of plan.newly) {
+      await chronicle(db, uid, now, `${zoneById(z).name} is now open. The neighbouring town has come onto the map.`, 'town');
+    }
+  }
+  return plan;
+}
+
+export async function migrateHallSave(db, uid, now, anchors = []) {
+  const cult = await getCult(db, uid); if (!cult) return { ok: false };
+  const members = await membersOf(db, uid);
+  const living = livingMembers(members);
+  const start = cult.startingZone || zoneIdForHq(cult.hq) || 'halifax';
+  const held = [];
+  const turf = (await db.collection('turf').get()).docs.map(d => d.data()).filter(t => t.holder === uid);
+  for (const t of turf) held.push((anchors || []).find(a => a.id === t.anchorId) || t);
+  const unlocked = new Set([start, ...(cult.unlockedZones || [])]);
+  for (const a of held) if (a.town || a.id) unlocked.add(zoneIdForAnchor(a));
+  const patch = {
+    ...defaultHallFields(uid, { startingZone: start, unlockedZones: [...unlocked] }),
+    hallId: cult.hallId || uid,
+    controllerAccountId: cult.controllerAccountId || uid,
+    hallTier: cult.hallTier ?? 0,
+    faithId: cult.faithId ?? null,
+    faithState: cult.faithState || (cult.faithId ? 'adopted' : 'unaligned'),
+    schemaVersion: 2,
+  };
+  const cap = occupancy({ ...cult, ...patch }, living);
+  if (cap.overCap) patch.overCapGrandfathered = true;
+  if (cult.schemaVersion !== 2 || !cult.hallId) await db.doc(`cults/${uid}`).update(patch);
+  await db.doc(`accounts/${uid}`).set(accountDoc(uid, uid));
+  for (const m of members) {
+    const next = { ...defaultCareerFields(m), hallId: m.hallId || uid };
+    if (m.slot === 'pending' && living.length <= occupancy({ ...cult, ...patch }, living).living) next.slot = 'reserve';
+    if (!m.hallId || m.departmentId === undefined || m.careerXp == null) await db.doc(`members/${m.id}`).update(next);
+  }
+  await refreshTownUnlocks(db, uid, now, anchors);
+  return { ok: true, overCap: !!patch.overCapGrandfathered, living: living.length };
+}
+
+export async function prepareTestPriest(db, uid, now) {
+  const living = await livingOfHall(db, uid);
+  if (!living.length) return err('invalid', 'No followers to ordain.');
+  let m = living.find(x => x.departmentId === 'priesthood') || living[0];
+  await db.doc(`members/${m.id}`).update({
+    departmentId: 'priesthood', careerXp: 60, careerRank: 2, careerTitle: 'Priest',
+    stats: { ...m.stats, devotion: Math.max(m.stats?.devotion || 0, 4), occult: Math.max(m.stats?.occult || 0, 3) },
+  });
+  const cult = await getCult(db, uid);
+  await db.doc(`cults/${uid}`).update({ firstPriestId: m.id, ordinationState: 'ordained', convocationPending: true, attrs: { ...cult.attrs, resources: Math.max(cult.attrs.resources || 0, 8) } });
+  await chronicle(db, uid, now, `${m.name} was prepared as a test Priest so the First Convocation can be tried.`, 'dev');
+  return { ok: true, memberId: m.id };
+}
+
+export { occupancy, canAdmit, DEPARTMENTS, faithById };

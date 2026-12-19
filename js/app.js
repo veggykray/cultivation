@@ -11,6 +11,11 @@ import { TURF_INTENTS, groupScore, hostilityLabel, leanStat } from './rivals.js'
 import { bindParish, openParishBoard } from './parish-ui.js';
 import { buildingSubtitle, buildingTypeLabel, spotPlace, spotSceneKey } from './cartography.js';
 import { migrateSavedAnchors } from './migrate.js';
+import { occupancy, nextHallTier } from './halls.js';
+import { TOWN_ZONES, zoneById, zoneIdForAnchor, zoneBounds, unlockedZonesOf, lockReason, startingZoneOf } from './towns.js';
+import { landmarkTier, landmarkLabel, landmarkPerk } from './landmarks.js';
+import { DEPARTMENTS, careerTitle, careerRankIndex, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked } from './orders.js';
+import { FAITHS, FAITH_GROUPS, faithById, faithEffects, faithSigilSVG, unalignedLabel } from './faiths.js';
 
 const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -173,7 +178,7 @@ const sett = id => S.geo.settlements.find(s => s.id === id);
 const settName = id => sett(id)?.name || 'Unknown';
 const cultName = uid => S.cults[uid]?.name || (uid === S.uid ? S.cult?.name : 'Another cult');
 const tier = id => E.tierById(id);
-const living = () => S.members.filter(m => m.status !== 'deceased');
+const living = () => S.members.filter(m => m.status !== 'deceased' && m.status !== 'retired');
 const STAT_SHORT = { devotion: 'Dev', charm: 'Cha', menace: 'Men', occult: 'Occ' };
 function statClass(v) { return v > 12 ? 'stat-broken' : v > 10 ? 'stat-high' : ''; }
 function statLine(m) {
@@ -195,7 +200,7 @@ function perkLine(m) {
 function bestName(m) { return STAT_LABELS[m.bestStat] || STAT_LABELS[E.canonicalStat(typeof m.strength === 'string' ? m.strength : '')] || '—'; }
 function worstName(m) { return STAT_LABELS[m.worstStat] || STAT_LABELS[E.canonicalStat(m.weakness)] || '—'; }
 let hapSeen = null;
-function happeningIds() { return playableAnchors().map(a => a.id); }
+function happeningIds() { return playableAnchors().filter(a => !a.sealed).map(a => a.id); }
 function currentHappenings() {
   if (!S.geo) return [];
   return E.activeHappenings(happeningIds(), now());
@@ -208,9 +213,23 @@ export function allAnchors() {
   return base.map(a => { const rv = S.review.anchors[a.id]; return rv?.dE || rv?.dN ? { ...a, E: a.E + (rv.dE || 0), N: a.N + (rv.dN || 0), review: rv } : { ...a, review: rv }; });
 }
 function spotLine(a) { return buildingSubtitle(a) || a?.near || ''; }
+function heldMineAnchors() {
+  return Object.entries(S.turf || {}).filter(([, t]) => t.holder === S.uid).map(([id]) => allAnchors().find(a => a.id === id)).filter(Boolean);
+}
+function openZoneIds() {
+  if (!S.cult) return TOWN_ZONES.map(z => z.id);
+  return unlockedZonesOf(S.cult, heldMineAnchors());
+}
 function playableAnchors() {
   const t = now();
-  return allAnchors().filter(a => a.review?.s !== 'disabled').map(a => ({ ...a, unreviewed: !!(S.owner && S.showCandidates && a.review?.s !== 'approved'), st: E.anomalyState(a.id, S.anomalies[a.id], t) }));
+  const open = new Set(openZoneIds());
+  return allAnchors().filter(a => a.review?.s !== 'disabled').map(a => ({
+    ...a,
+    landmarkTier: landmarkTier(a),
+    sealed: S.cult ? !open.has(zoneIdForAnchor(a)) : false,
+    unreviewed: !!(S.owner && S.showCandidates && a.review?.s !== 'approved'),
+    st: E.anomalyState(a.id, S.anomalies[a.id], t),
+  }));
 }
 function holdOf(id) {
   const t = S.turf?.[id];
@@ -317,16 +336,24 @@ function mapState() {
   const hq = {};
   for (const c of Object.values(S.cults)) { const s = sett(c.hq); if (!s || (S.cult?.blocked || []).includes(c.uid)) continue; (hq[s.id] ||= { E: s.E, N: s.N, n: 0, ids: [], mine: false, color: c.color }); hq[s.id].n++; hq[s.id].ids.push(c.uid); if (c.uid === S.uid) { hq[s.id].mine = true; hq[s.id].color = c.color || '#d3a254'; } else if (!hq[s.id].mine && c.color) hq[s.id].color = c.color; }
   const odd = new Set(currentHappenings().map(h => h.anchorId));
-  return { anchors: visibleAnchors().map(a => { const hold = holdOf(a.id); const row = odd.has(a.id) ? { ...a, happening: true } : { ...a }; if (hold) row.hold = hold; return row; }), hqs: Object.entries(hq).map(([id, h]) => ({ ...h, id })), pos: S.pos, focus: S.focus };
+  const open = new Set(openZoneIds());
+  const zones = TOWN_ZONES.map(z => ({ ...z, sealed: S.cult ? !open.has(z.id) : false, bounds: zoneBounds(allAnchors(), z.id), lock: S.cult ? lockReason(S.cult, z.id, { heldAnchors: heldMineAnchors() }) : '' }));
+  return { anchors: visibleAnchors().map(a => { const hold = holdOf(a.id); const row = odd.has(a.id) ? { ...a, happening: true } : { ...a }; if (hold) row.hold = hold; return row; }), hqs: Object.entries(hq).map(([id, h]) => ({ ...h, id })), pos: S.pos, focus: S.focus, zones };
 }
 function snapStroll(a) {
   S.pos = { E: a.E, N: a.N, accuracy: 5, at: now(), dev: false, stroll: true };
   S.playMode = 'stroll'; S.geoState = 'stroll'; ls.set('playMode', 'stroll'); stopGps();
   renderHeader(); map && (map.dirty = true);
 }
+function zoneSheet(z) {
+  const zone = typeof z === 'string' ? zoneById(z) : z;
+  const reason = S.cult ? lockReason(S.cult, zone.id, { heldAnchors: heldMineAnchors() }) : 'Found a cult to open a starting town.';
+  sheet(`<h2>${esc(zone.name)}</h2><p>${esc(zone.blurb || '')}</p><p class="banner">${esc(reason)}</p><p class="small mute">Sealed towns stay on the map so you can see what is still to come. They open when the milestone is met.</p>`);
+}
 function anchorSheet(a) {
   a = playableAnchors().find(x => x.id === a.id) || a;
-  if (!a.st) a = { ...a, st: E.anomalyState(a.id, S.anomalies?.[a.id], now()) };
+  if (!a.st) a = { ...a, st: E.anomalyState(a.id, S.anomalies?.[a.id], now()), landmarkTier: landmarkTier(a) };
+  if (a.sealed) { zoneSheet(zoneIdForAnchor(a)); return; }
   S.focus = a; map.dirty = true;
   const st = a.st, t = st.tier, d = S.pos ? Math.round(E.dist(S.pos, a)) : null;
   const inRange = d != null && d <= (a.radius || CONFIG.claimRadiusM);
@@ -341,7 +368,8 @@ function anchorSheet(a) {
   sheet(`${spotBanner(a)}<div class="row" style="align-items:flex-start;gap:14px"><div aria-hidden="true">${sigilSVG(E.hash(a.id) % 8, hold?.color || (st.ready ? t.color : '#6b5f4b'), 64)}</div><div class="grow">
     <h2 style="margin:0">${esc(a.name)}</h2><div class="mute small">${esc(buildingTypeLabel(a))} · ${esc(a.town || settName(a.settlement))} · built ${esc(a.built || 'before 1940')}</div>
     ${a.note ? `<p class="small" style="margin:6px 0 0">${esc(a.note)}</p>` : ''}
-    <div class="row" style="margin-top:6px">${st.ready ? `<span class="pill">${tierIconSVG(t, 15)} ${t.name} if you go now</span>` : `<span class="pill">Quiet · back in ${fmtDur(st.cooldownLeft)}</span>`}<span class="pill">${esc(distLabel)}</span>${hold ? `<span class="pill" style="border-color:${esc(hold.color)}">${hold.mine ? 'Yours' : esc(hold.name)}</span>` : ''}</div></div></div>
+    <div class="row" style="margin-top:6px"><span class="pill">${esc(landmarkLabel(a.landmarkTier || landmarkTier(a)))}</span>${st.ready ? `<span class="pill">${tierIconSVG(t, 15)} ${t.name} if you go now</span>` : `<span class="pill">Quiet · back in ${fmtDur(st.cooldownLeft)}</span>`}<span class="pill">${esc(distLabel)}</span>${hold ? `<span class="pill" style="border-color:${esc(hold.color)}">${hold.mine ? 'Yours' : esc(hold.name)}</span>` : ''}</div>
+    <p class="small" style="margin:8px 0 0"><b>${esc(landmarkPerk(a).name)}.</b> ${esc(landmarkPerk(a).text)}</p></div></div>
     ${rival ? `<div class="banner" style="margin-top:10px"><b>${esc(rival.name)} are stood here.</b> Kept by ${esc(rival.leader?.name || 'someone with a surname')}. ${esc(rival.bio || '')}</div>` : hold?.mine ? '<p class="small">Your cult holds this spot. You can still recruit here when it becomes active again, or fortify it.</p>' : ''}
     ${hap ? `<div class="banner" style="margin-top:10px"><b>Something is off.</b> ${esc(E.happeningText(hap, place))}<br><span class="tiny">People who visit while it is still odd tend to come back with stranger company, or with more Resources than they should. Rival cults know this too.</span></div>` : ''}
     ${st.ready ? `<p class="small">Left alone for ${st.weeks.toFixed(1)} weeks. ${st.nextTier ? `Rarity will rise to <b>${st.nextTier.name}</b> in ${fmtDur(st.nextIn)} if nobody visits.` : 'This is the highest rarity this spot can reach.'}</p>` : `<p class="small">${prev?.lastClaimBy ? `Last looked at by ${esc(prev.lastClaimBy === S.uid ? 'your cult' : cultName(prev.lastClaimBy))}.` : ''} Every cult sees the same wait.</p>`}
@@ -561,7 +589,7 @@ function reveal(m, repeat) {
   <div class="reveal" style="max-width:280px;margin:8px auto 0">${portraitHTML(m)}</div>
   <h2 style="margin-top:14px">${esc(m.name)}</h2><div class="row" style="justify-content:center">${tierIconSVG(t, 18)} ${t.name} ${esc(m.role)}</div>
   <p style="font-style:italic;font-family:'IM Fell English',serif;font-size:19px">“${esc(m.quote)}”</p>
-  ${odd}<p class="small">${esc(m.backstory)}</p>${m.slot === 'pending' ? '<p class="banner">The active and reserve places are full, so they wait as overflow. Nobody is turned away.</p>' : ''}
+  ${odd}<p class="small">${esc(m.backstory)}</p>
   <div class="row" style="justify-content:center"><button class="primary" id="seeCard">See their card</button><button id="okBtn">Carry on</button></div></div>`);
   $('okBtn').onclick = closeModal; $('seeCard').onclick = () => memberDetail(m.id);
 }
@@ -645,7 +673,7 @@ function cardHTML(m, o = {}) {
   <span class="art">${portraitHTML(m)}</span>
   <span class="rk"><span class="pill" style="background:#000a">${tierIconSVG(t, 14)}${t.name}</span></span>
   ${m.lock ? '<span class="lockb pill" style="background:#000a">Promised</span>' : S.favs.has(m.id) ? '<span class="lockb pill" style="background:#000a">★</span>' : ''}
-  <span class="meta"><span class="nm">${esc(m.name)}</span><br><span class="tiny mute">${esc(m.role)} · ${life.dead ? 'Deceased' : life.label}${m.protected ? ' · Kept' : ''}</span>
+  <span class="meta"><span class="nm">${esc(m.name)}</span><br><span class="tiny mute">${esc(m.role)} · ${esc(careerTitle(m))} · ${life.dead ? 'Deceased' : m.status === 'retired' ? 'Retired' : life.label}${m.protected ? ' · Kept' : ''}</span>
   <span class="perkline tiny">${perkLine(m)}</span>
   <span class="stats">${statLine(m)}</span></span></button>`;
 }
@@ -653,14 +681,24 @@ function sortMembers(list, how) {
   const f = { power: (a, b) => E.power(b) - E.power(a), rarity: (a, b) => E.rarityIndex(b.rarity) - E.rarityIndex(a.rarity) || E.power(b) - E.power(a), role: (a, b) => a.role.localeCompare(b.role), name: (a, b) => a.name.localeCompare(b.name), life: (a, b) => E.lifeState(a, today()).left - E.lifeState(b, today()).left, newest: (a, b) => (b.acquiredAt || 0) - (a.acquiredAt || 0) }[how];
   return list.slice().sort((a, b) => (S.favs.has(b.id) - S.favs.has(a.id)) || f(a, b));
 }
+function capacityMeter(cult, members) {
+  const occ = occupancy(cult || {}, members || []);
+  const pct = Math.min(100, Math.round((occ.count / Math.max(1, occ.living)) * 100));
+  return `<div class="cap-meter" role="meter" aria-valuemin="0" aria-valuemax="${occ.living}" aria-valuenow="${occ.count}" aria-label="Hall capacity ${occ.label}">
+    <div class="row"><b>Hall capacity</b><span class="grow"></span><b>${esc(occ.label)}</b></div>
+    <div class="bar"><i style="width:${pct}%;background:${occ.full ? 'var(--wine)' : 'var(--brass)'}"></i></div>
+    <p class="tiny mute" style="margin:6px 0 0">One hall, fifty souls. Every living follower counts, including reserve, recovering, and those locked for a contest. The leader is separate.${occ.full ? ' The hall is full. Retire someone, or expand the hall, before taking anyone else in.' : ''}</p>
+  </div>`;
+}
 function renderCards() {
   if (!S.cult) { $('cardsBody').innerHTML = ''; return; }
   const cap = E.capacity(S.cult), L = living();
-  const counts = { active: L.filter(m => m.slot === 'active').length, reserve: L.filter(m => m.slot === 'reserve').length, pending: L.filter(m => m.slot === 'pending').length, fallen: S.members.length - L.length };
-  const fl = { active: m => m.status !== 'deceased' && m.slot === 'active', reserve: m => m.status !== 'deceased' && m.slot === 'reserve', pending: m => m.status !== 'deceased' && m.slot === 'pending', fallen: m => m.status === 'deceased', all: () => true }[S.cardFilter];
+  const counts = { active: L.filter(m => m.slot === 'active').length, reserve: L.filter(m => m.slot === 'reserve').length, retired: S.members.filter(m => m.status === 'retired').length, fallen: S.members.filter(m => m.status === 'deceased').length };
+  const fl = { active: m => m.status !== 'deceased' && m.status !== 'retired' && m.slot === 'active', reserve: m => m.status !== 'deceased' && m.status !== 'retired' && m.slot === 'reserve', retired: m => m.status === 'retired', fallen: m => m.status === 'deceased', all: () => true }[S.cardFilter] || (() => true);
   const list = sortMembers(S.members.filter(fl), S.cardSort);
   $('cardsBody').innerHTML = `${sceneBanner('graveyard')}<h1>Followers</h1>
-  <div class="tabs2" role="group" aria-label="Filter">${[['active', `Active ${counts.active}/${cap.active}`], ['reserve', `Reserve ${counts.reserve}/${cap.reserve}`], ['pending', `Overflow ${counts.pending}`], ['fallen', `Deceased ${counts.fallen}`], ['all', 'All']].map(([k, l]) => `<button data-cf="${k}" aria-pressed="${S.cardFilter === k}">${l}</button>`).join('')}
+  ${capacityMeter(S.cult, L)}
+  <div class="tabs2" role="group" aria-label="Filter">${[['active', `Active ${counts.active}/${cap.active}`], ['reserve', `Reserve ${counts.reserve}/${cap.reserve}`], ['retired', `Retired ${counts.retired}`], ['fallen', `Deceased ${counts.fallen}`], ['all', 'All']].map(([k, l]) => `<button data-cf="${k}" aria-pressed="${S.cardFilter === k}">${l}</button>`).join('')}
   <select id="cardSort" aria-label="Sort" style="width:auto">${[['power', 'total stats'], ['rarity', 'rarity'], ['role', 'job'], ['name', 'name'], ['life', 'years left'], ['newest', 'newest']].map(([k, l]) => `<option value="${k}" ${S.cardSort === k ? 'selected' : ''}>Sort: ${l}</option>`).join('')}</select></div>
   <div class="grid2">${list.map(m => cardHTML(m)).join('') || '<p class="mute">Nobody in this group of followers. Either the cult is new, or they have left.</p>'}</div>`;
 }
@@ -685,12 +723,30 @@ async function memberDetail(id) {
   <p class="tiny mute" style="margin:8px 0 0">Their years were fixed when they joined and run one game-day to the real day. Changing cults does not reset their age.</p></div>
   <h3 style="margin-top:14px">Where they came from</h3><p class="small">${esc(m.origin?.kind || 'nobody wrote it down')}${m.origin?.portal ? `, at ${esc(m.origin.portal)}, ${esc(settName(m.origin.settlement))} (the ${m.origin.cycle + 1}${['st', 'nd', 'rd'][m.origin.cycle] || 'th'} time that spot woke)` : ''}. First recruited by ${esc(cultName(m.originalOwner))}.</p>
   <div class="list small">${(m.history || []).map(h => `<div>${new Date(h.at).toLocaleDateString('en-GB')} · ${esc(h.how)} → ${esc(cultName(h.owner))}${h.from ? ` (from ${esc(cultName(h.from))})` : ''}</div>`).join('')}</div>
+  ${mine && m.status !== 'retired' && !life.dead ? `<div class="box" style="margin-top:12px"><b>Career</b><p class="small">${esc(careerTitle(m))} · career XP ${m.careerXp || 0}${m.departmentId ? ' · ' + esc(DEPARTMENTS.find(d => d.id === m.departmentId)?.name || m.departmentId) : ' · unassigned'}${m.officeId ? ' · office held' : ''}</p>
+    <div class="row">${DEPARTMENTS.map(d => `<button data-assign="${d.id}" ${departmentUnlocked(d, living().length) ? '' : 'disabled'}>${esc(d.name)}</button>`).join('')}</div>
+    <div class="row" style="margin-top:8px"><button class="primary" id="promoteBtn">Promote</button><button id="retireBtn" class="wine">Retire this follower</button></div>
+    <p class="tiny mute">Suggested department: ${esc(DEPARTMENTS.find(d => d.id === recommendDepartment(m))?.name || '')}. Promotion keeps their plate, rarity and stats.</p></div>` : ''}
   ${mine ? `<div class="row" style="margin-top:12px"><button id="favBtn">${S.favs.has(m.id) ? 'Take the star off' : '★ Keep this one close'}</button>${canActive ? '<button id="toActive">Make active</button>' : ''}${canReserve ? '<button id="toReserve">Move to reserve</button>' : ''}</div>` : ''}
   <p class="tiny mute">ID ${esc(m.id)} · ${esc(m.loreSource || 'followers')} · plate ${esc(m.portrait || 'unnumbered')}</p>`);
   const mv = slot => async () => { await S.db.doc('members/' + m.id).update({ slot }); toast(`${m.name} moved to ${slot}.`); closeModal(); };
   if ($('favBtn')) $('favBtn').onclick = () => { S.favs.has(m.id) ? S.favs.delete(m.id) : S.favs.add(m.id); ls.set('favs', [...S.favs]); memberDetail(m.id); renderCards(); };
   if ($('toActive')) $('toActive').onclick = mv('active');
   if ($('toReserve')) $('toReserve').onclick = mv('reserve');
+  $('modalBody').onclick = async e => {
+    const as = e.target.closest('[data-assign]');
+    if (as) { const r = await G.assignDepartment(S.db, S.uid, m.id, as.dataset.assign, now()); toast(r.ok ? `${m.name} assigned.` : r.msg); if (r.ok) memberDetail(m.id); }
+  };
+  if ($('promoteBtn')) $('promoteBtn').onclick = async () => {
+    const r = await G.promoteMember(S.db, S.uid, m.id, now());
+    toast(r.ok ? `${m.name} is now ${r.title}.` : r.msg);
+    if (r.ok && r.convocation) openConvocation(m);
+    else if (r.ok) memberDetail(m.id);
+  };
+  if ($('retireBtn')) $('retireBtn').onclick = () => {
+    modal(`<h2>Retire ${esc(m.name)}?</h2><p>They leave the living followers. Their plate, years and history stay in the chronicle. This cannot be undone, and they will not walk back in for free.</p><button class="wine" id="retireGo">Retire ${esc(m.name)}</button>`);
+    $('retireGo').onclick = async () => { const r = await G.retireMember(S.db, S.uid, m.id, now()); toast(r.ok ? `${m.name} has been retired.` : r.msg); closeModal(); };
+  };
 }
 
 // ---------- cult dashboard ----------
@@ -700,10 +756,16 @@ function renderCult() {
   const day = today(), used = c.lastActionDay === day, rank = E.rankOf(c.xp), cap = E.capacity(c);
   const nextXp = CONFIG.rankXp[rank + 1]; const ev = E.eventFor(c, day);
   const act = (k, title, text, dis) => `<button class="act" data-act="${k}" ${used || dis ? 'disabled' : ''}><b>${title}</b><span class="small mute">${text}</span></button>`;
+  const faith = c.faithId ? faithById(c.faithId) : null;
+  const priests = priestsOf(living());
+  const nextHall = nextHallTier(c);
   $('cultBody').innerHTML = `${sceneBanner('hall')}
   <div class="row" style="gap:16px;align-items:flex-start"><div style="width:132px">${portraitHTML({ name: c.leader.name, rarity: c.leader.rarity || 'uncommon', portrait: c.leader.portrait, portraitPath: c.leader.portraitPath, portraitProvider: c.leader.portraitProvider })}</div>
   <div class="grow"><div class="row">${sigilSVG(c.sigil, c.color, 44)}<h1 style="margin:0">${esc(c.name)}</h1></div>
-  <p class="small" style="margin:4px 0">Kept by <b>${esc(c.leader.name)}</b>, ${esc(ARCHETYPES.find(a => a.id === c.leader.archetype)?.name || '')} · home town ${esc(settName(c.hq))} · founded ${day - c.foundedDay} days ago</p>
+  <p class="small" style="margin:4px 0">Kept by <b>${esc(c.leader.name)}</b>, ${esc(ARCHETYPES.find(a => a.id === c.leader.archetype)?.name || '')} · starting town ${esc(zoneById(startingZoneOf(c)).name)} · founded ${day - c.foundedDay} days ago</p>
+  <p class="small">${faith ? `<b>${esc(faith.name)}</b> · ${esc(faith.inspiration)}` : esc(priests.length ? 'Independent' : unalignedLabel())}${priests.length ? ` · Priest: ${esc(priests[0].name)}` : ''}</p>
+  ${capacityMeter(c, living())}
+  ${nextHall ? `<p class="small"><button id="expandHall" ${c.attrs.resources < nextHall.cost ? 'disabled' : ''}>Expand the hall to ${nextHall.to} (${nextHall.cost} Resources)</button></p>` : '<p class="tiny mute">The hall has reached fifty souls.</p>'}
   <p class="small mute" style="margin:0">${esc(c.bio)}</p>
   <div style="margin-top:8px" class="small">Rank ${rank} · ${c.xp} XP${nextXp ? ` · ${nextXp - c.xp} to rank ${rank + 1}` : ''}</div><div class="bar"><i style="width:${nextXp ? Math.min(100, (c.xp - CONFIG.rankXp[rank]) / (nextXp - CONFIG.rankXp[rank]) * 100) : 100}%"></i></div></div></div>
   <div class="box" style="margin-top:14px">${Object.keys(ATTR_HELP).map(k => `<div class="attr"><span class="small">${k[0].toUpperCase() + k.slice(1)}</span><span class="bar" title="${ATTR_HELP[k]}"><i style="width:${Math.min(100, c.attrs[k] * 2.5)}%;background:${['chaos', 'doubt'].includes(k) ? 'var(--wine)' : 'var(--brass)'}"></i></span><b>${c.attrs[k]}</b></div>`).join('')}
@@ -713,6 +775,13 @@ function renderCult() {
   ${S.lastResult ? `<div class="box small" style="margin-bottom:10px;border-color:var(--brass)">${esc(S.lastResult)}</div>` : ''}
   <div class="actions">${act('ritual', 'Hold a rite', 'Raises Faith, settles one wavering follower, lowers Doubt')}${act('recruit', 'Recruit with a notice', `Costs ${CONFIG.recruit.cost} Resources · ${Math.round(Math.min(CONFIG.recruit.cap, CONFIG.recruit.base + CONFIG.recruit.perPoint * c.attrs.recruitment) * 100)}% chance someone answers`, c.attrs.resources < CONFIG.recruit.cost)}${act('research', 'Research', 'Raises Mystery, and a little XP')}${act('train', 'Train a follower', 'Costs 1 Resource · +1 to a stat, up to their cap', c.attrs.resources < 1)}${act('gather', 'Gather resources', 'Collects supplies. Resources go up')}
   <button class="act" data-act="event" ${used ? 'disabled' : ''}><b>${esc(ev.title)}</b><span class="small mute">Today's event: ${esc(ev.body)}</span></button></div>
+  <h2 style="margin-top:20px">Departments</h2>
+  <p class="small mute">Assign followers to a department, then promote them as they earn career XP. A Priest opens the First Convocation.</p>
+  <div class="actions">${DEPARTMENTS.map(d => { const n = living().filter(m => m.departmentId === d.id).length; const open = departmentUnlocked(d, living().length); return `<div class="box"><b style="font-family:'IM Fell English',serif;font-size:19px">${esc(d.name)}</b> <span class="pill">${open ? n + ' assigned' : 'Locked'}</span><p class="small mute" style="margin:4px 0 0">${esc(d.purpose)}</p><p class="tiny mute">${esc(d.ranks.join(' → '))}</p></div>`; }).join('')}</div>
+  <h2 style="margin-top:20px">Faith</h2>
+  <p class="small">${faith ? esc(faith.lore) : priests.length ? 'A Priest is ordained. Hold the First Convocation to adopt a faith, or remain Independent.' : 'Religion is earned through the priesthood. New halls start unaligned.'}</p>
+  ${c.convocationPending || (priests.length && !c.faithId && c.faithState !== 'independent') ? '<button class="primary" id="openConv">Open the First Convocation</button>' : ''}
+  ${faith || c.faithState === 'independent' ? '<button id="openFaiths">Faith directory</button>' : ''}
   <h2 style="margin-top:20px">The rooms</h2><p class="small mute">Building work spends the day's daily action as well. Watch your Resources.</p>
   <div class="actions">${ROOMS.map(r => { const lvl = (c.rooms || {})[r.id] || 0, cost = CONFIG.roomCost(lvl), max = lvl >= CONFIG.roomMaxLevel; return `<div class="box"><b style="font-family:'IM Fell English',serif;font-size:19px">${r.name}</b> <span class="pill">Level ${lvl}</span><p class="small mute" style="margin:4px 0 8px">${r.text}</p><button data-room="${r.id}" ${used || max || c.attrs.resources < cost ? 'disabled' : ''}>${max ? 'Complete' : `Build (${cost} Resources)`}</button></div>`; }).join('')}</div>
   <h2 style="margin-top:20px">What you hold to</h2><p class="small mute">${(c.doctrines || []).length} of ${cap.doctrineSlots} kept. More slots open as the cult rises in rank.</p>
@@ -723,6 +792,8 @@ function renderCult() {
 }
 $('cultBody').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.id === 'expandHall') { const r = await G.expandHall(S.db, S.uid, now()); toast(r.ok ? `The hall now holds ${r.next.to}.` : r.msg); return; }
+  if (b.id === 'openConv' || b.id === 'openFaiths') return openFaithDirectory(b.id === 'openConv');
   if (b.dataset.act === 'train') return trainPicker();
   if (b.dataset.act === 'event') return eventPicker();
   if (b.dataset.act) return runAction(b.dataset.act, {});
@@ -736,6 +807,49 @@ async function runAction(kind, opts) {
   if (!r.ok) { toast(r.msg); renderCult(); return; }
   S.lastResult = r.res.text + ' ' + r.res.effects.map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v}`).join(', ');
   closeModal(); if (r.recruited) reveal(r.recruited);
+}
+function faithFxLabel(fx) {
+  const names = { dailyFaithBonus: 'Faith', researchMysteryBonus: 'Mystery', trainingCareerXpBonus: 'career XP', recruitmentPitchBonus: 'pitch', resourceGatherBonus: 'Resources', careAllegianceBonus: 'allegiance', turfDefenceBonus: 'defence', chaosDelta: 'Chaos', roomCostDelta: 'room cost', researchCostDelta: 'research cost' };
+  return Object.entries(fx || {}).filter(([, v]) => v).map(([k, v]) => `${names[k] || k} ${v > 0 ? '+' : ''}${v}`).join(', ') || 'none';
+}
+function faithCard(f, selected) {
+  return `<button class="faith-card${selected ? ' sel' : ''}" data-faith="${esc(f.id)}" style="border-color:${esc(f.colour)}">
+    <div class="row">${faithSigilSVG(f, 34)}<span class="grow"><b>${esc(f.name)}</b><br><span class="tiny mute">${esc(f.inspiration)}</span></span></div>
+    <p class="small">${esc(f.lore)}</p>
+    <p class="tiny mute">${esc(f.inspirationNote)}</p>
+    <p class="tiny">Primary ${esc(faithFxLabel(f.primary))} · Trade-off ${esc(faithFxLabel(f.tradeoff))}</p>
+  </button>`;
+}
+function openFaithDirectory(convocation) {
+  const priest = priestsOf(living())[0];
+  modal(`<h2>${convocation ? 'First Convocation' : 'Faith directory'}</h2>
+    <p class="small">${convocation && priest ? `${esc(priest.name)} has been ordained. Choose a faith, or remain Independent.` : 'Thirty playable faiths. Real names are inspiration labels only. Every path is fictional.'}</p>
+    <label>Search <input id="faithSearch" placeholder="Name or inspiration"></label>
+    <div class="faith-grid" id="faithGrid">${FAITH_GROUPS.map(g => `<h3>${esc(g.name)}</h3>${FAITHS.filter(f => f.group === g.id).map(f => faithCard(f, S.cult?.faithId === f.id)).join('')}`).join('')}</div>
+    <div class="row" style="margin-top:12px"><button id="stayIndep">Remain Independent</button></div>`);
+  $('faithSearch').oninput = () => {
+    const q = $('faithSearch').value.trim().toLowerCase();
+    $('faithGrid').innerHTML = FAITH_GROUPS.map(g => {
+      const rows = FAITHS.filter(f => f.group === g.id && (!q || `${f.name} ${f.inspiration} ${f.lore}`.toLowerCase().includes(q)));
+      return rows.length ? `<h3>${esc(g.name)}</h3>${rows.map(f => faithCard(f, S.cult?.faithId === f.id)).join('')}` : '';
+    }).join('');
+  };
+  $('modalBody').onclick = async e => {
+    if (e.target.id === 'stayIndep') { const r = await G.adoptFaith(S.db, S.uid, 'independent', now()); toast(r.ok ? 'The hall remains Independent.' : r.msg); closeModal(); return; }
+    const card = e.target.closest('[data-faith]'); if (!card) return;
+    const f = faithById(card.dataset.faith);
+    modal(`<h2>${esc(f.name)}</h2>${faithSigilSVG(f, 48)}<p>${esc(f.lore)}</p><p class="small mute">${esc(f.inspiration)} · ${esc(f.inspirationNote)}</p>
+      <p class="small"><b>Ceremony:</b> ${esc(f.ceremony)}</p>
+      <p class="small"><b>Preferred departments:</b> ${esc((f.departments || []).map(id => DEPARTMENTS.find(d => d.id === id)?.name || id).join(', '))}</p>
+      <div class="list">${(f.doctrines || []).map(d => `<div><b>${esc(d.name)}</b><br><span class="small mute">${esc(d.text)}</span></div>`).join('')}</div>
+      <button class="primary" id="adoptFaith">Adopt ${esc(f.name)}</button>`);
+    $('adoptFaith').onclick = async () => { const r = await G.adoptFaith(S.db, S.uid, f.id, now()); toast(r.ok ? `${f.name} is now the hall's faith.` : r.msg); closeModal(); };
+  };
+}
+function openConvocation(priest) {
+  setScene('hall', { lock: true });
+  modal(`${sceneBanner('hall', 'First Convocation')}<h2>First Convocation</h2><p>${esc(priest.name)} has been ordained as Priest. The hall may now adopt a faith, or remain Independent.</p><button class="primary" id="convGo">Open the faith directory</button>`);
+  $('convGo').onclick = () => openFaithDirectory(true);
 }
 function trainPicker() {
   const L = living().filter(m => !m.lock && m.slot !== 'pending');
@@ -964,6 +1078,7 @@ function settingsHTML() {
   const src = S.geo.meta.sources;
   return `${S.owner ? '<div class="box" style="margin-bottom:12px"><b>You keep the map.</b> Review spots, check coverage, import landmark lists, and add a test rival. <button class="primary" id="openAdmin">Open admin</button></div>' : ''}
   <h2>Development tools</h2><p class="banner">For testing. They wear a DEV badge wherever they're on. A proper hosted build would leave them in the shed.</p>
+  <p><button id="prepPriest">Prepare a test Priest</button> <span class="tiny mute">DEV fixture. Ordains a Priest so the First Convocation and faith directory can be tried at once.</span></p>
   <label for="clockIn">Development clock (days ahead)</label><div class="row"><input id="clockIn" type="number" min="0" max="400" step="1" value="${S.clockDays}" style="width:120px"><button id="clockGo">Wind it</button></div>
   <p class="tiny mute">Moves only your clock, so you can watch spot rarity rise, daily actions return, and people age. Everyone else keeps the real day.</p>
   <p class="small">Tap the crosshair on the map to choose tap-to-stroll or the phone's GPS. The admin development pin is in that same sheet.</p>
@@ -979,6 +1094,7 @@ $('chronBody').addEventListener('click', async e => {
   if (b.dataset.ct) { S.chronTab = b.dataset.ct; renderChron(); }
   if (b.id === 'openAdmin') go('admin');
   if (b.id === 'clockGo') { S.clockDays = Math.max(0, Math.min(400, +$('clockIn').value | 0)); ls.set('clockDays', S.clockDays); toast(S.clockDays ? `Dev clock: +${S.clockDays} days.` : 'Real clock restored.'); await tick(); renderAll(); }
+  if (b.id === 'prepPriest') { const r = await G.prepareTestPriest(S.db, S.uid, now()); toast(r.ok ? 'A test Priest is ready. Open the Hall tab for the First Convocation.' : r.msg); if (r.ok) { go('cult'); openFaithDirectory(true); } }
   if (b.id === 'exportMe') copyText(JSON.stringify({ cult: S.cult, members: S.members, chronicle: S.chron }, null, 1));
   if (b.id === 'deleteMe') {
     modal(`<h2>Delete ${esc(S.cult.name)}?</h2><p>This deletes the cult, all ${S.members.length} followers, and the chronicle. It does not come back. Contest records you were part of stay, unaltered.</p><button class="wine" id="delGo">Delete it</button>`);
@@ -988,7 +1104,7 @@ $('chronBody').addEventListener('click', async e => {
 
 // ---------- onboarding ----------
 function onboarding() {
-  const st = { step: 0, archetype: 'mystic', leaderName: '', attempt: 0, name: '', sigil: 0, color: '#d3a254', bio: '', lore: '', hq: S.geo.settlements[0].id, doctrine: 'knowledge' };
+  const st = { step: 0, archetype: 'mystic', leaderName: '', attempt: 0, name: '', sigil: 0, color: '#d3a254', bio: '', lore: '', hq: 'halifax-calderdale', startingZone: 'halifax', doctrine: 'knowledge' };
   const COLORS = ['#d3a254', '#8e2a3a', '#7d9a5e', '#6b8fb3', '#b178d6', '#c9b48a', '#d9735a', '#5aa39a'];
   const draw = () => {
     const arch = ARCHETYPES.find(a => a.id === st.archetype);
@@ -1010,13 +1126,14 @@ function onboarding() {
        <label for="cBio" style="display:block;margin-top:10px">Public lore (rivals see this)</label><textarea id="cBio" maxlength="200" rows="2">${esc(st.bio)}</textarea>`,
       `<h2>What you'll hold to</h2><p class="small mute">Start with one. More doctrine slots open as your cult rises in rank.</p><div class="list">${DOCTRINES.map(d => `<label class="row"><input type="radio" name="doc" value="${d.id}" ${st.doctrine === d.id ? 'checked' : ''} style="width:auto;min-height:0"><span><b>${d.name}</b><br><span class="small mute">${d.text}</span></span></label>`).join('')}</div>
        <label for="cLore" style="display:block;margin-top:8px">A private motto (optional, not scored)</label><input id="cLore" maxlength="200" value="${esc(st.lore)}">
-       <label for="cHq" style="display:block;margin-top:10px">Home town</label><select id="cHq">${S.geo.settlements.slice().sort((a, b) => a.name.localeCompare(b.name)).map(s => `<option value="${s.id}" ${st.hq === s.id ? 'selected' : ''}>${esc(s.name)} (${s.district})</option>`).join('')}</select>
-       <p class="tiny mute">Other cults see the town and nothing finer. It need not be where you live.</p>`,
+       <label for="cHq" style="display:block;margin-top:10px">Starting town</label>
+       <div class="list">${TOWN_ZONES.map(z => `<label class="row"><input type="radio" name="zone" value="${z.id}" ${st.startingZone === z.id ? 'checked' : ''} style="width:auto;min-height:0"><span><b>${esc(z.name)}</b><br><span class="small mute">${esc(z.blurb)}</span></span></label>`).join('')}</div>
+       <p class="tiny mute">Only this town's spots begin open. Neighbouring towns stay sealed until you meet their milestones. Other cults see the town and nothing finer.</p>`,
     ];
     setScene(st.step === 0 ? 'moor' : 'alley', { lock: true });
     modal(`<div style="max-width:560px;margin:0 auto">${st.step === 0 ? sceneBanner('moor', 'Come in out of the rain') : ''}${steps[st.step]}<div class="row" style="margin-top:16px">${st.step ? '<button id="obBack">Back</button>' : ''}<span class="grow"></span><button class="primary" id="obNext">${st.step === steps.length - 1 ? 'Create the cult' : st.step === 0 ? 'Come in' : 'Next'}</button></div><p class="tiny mute">Step ${st.step + 1} of ${steps.length}</p></div>`);
     $('modalX').hidden = true;
-    const grab = () => { st.leaderName = $('lName')?.value ?? st.leaderName; st.name = $('cName')?.value ?? st.name; st.bio = $('cBio')?.value ?? st.bio; st.lore = $('cLore')?.value ?? st.lore; st.hq = $('cHq')?.value ?? st.hq; const a = document.querySelector('[name=arch]:checked'); if (a) st.archetype = a.value; const d = document.querySelector('[name=doc]:checked'); if (d) st.doctrine = d.value; };
+    const grab = () => { st.leaderName = $('lName')?.value ?? st.leaderName; st.name = $('cName')?.value ?? st.name; st.bio = $('cBio')?.value ?? st.bio; st.lore = $('cLore')?.value ?? st.lore; const z = document.querySelector('[name=zone]:checked'); if (z) { st.startingZone = z.value; st.hq = zoneById(z.value).hq; } const a = document.querySelector('[name=arch]:checked'); if (a) st.archetype = a.value; const d = document.querySelector('[name=doc]:checked'); if (d) st.doctrine = d.value; };
     $('modalBody').onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.sig) { grab(); st.sigil = +b.dataset.sig; draw(); }
@@ -1146,11 +1263,12 @@ async function syncRivalsSafe() {
   preloadBackdrops();
   setScene('moor');
   $('settlementList').innerHTML = S.geo.settlements.map(s => `<option value="${esc(s.name)}">`).join('');
-  map = new MapView($('mapc'), S.geo, { state: mapState, onAnchor: anchorSheet, onHq: hqSheet, onEmpty: w => { if (S.devPosMode) { S.pos = { E: w.E, N: w.N, accuracy: 5, at: now(), dev: true, stroll: false }; S.devPosMode = false; toast('Development position set. Its accuracy is shown as 5 m.'); renderHeader(); map.dirty = true; } } });
+  map = new MapView($('mapc'), S.geo, { state: mapState, onAnchor: anchorSheet, onHq: hqSheet, onZone: zoneSheet, onEmpty: w => { if (S.devPosMode) { S.pos = { E: w.E, N: w.N, accuracy: 5, at: now(), dev: true, stroll: false }; S.devPosMode = false; toast('Development position set. Its accuracy is shown as 5 m.'); renderHeader(); map.dirty = true; } } });
   renderChips(); renderLegend();
   $('hSub').textContent = 'Loading other cults…';
   await connect();
   try { await migrateSavedAnchors(S.db, S.geo.anchors, S.uid); } catch (e) { console.warn(e); }
+  try { if (S.uid) await G.migrateHallSave(S.db, S.uid, now(), S.geo.anchors); } catch (e) { console.warn(e); }
   subscribe();
   syncRivalsSafe();
   if (S.playMode === 'gps') startGps();
