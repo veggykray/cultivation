@@ -58,17 +58,27 @@ export function poolFor(tier) {
   return man.filter(p => p.tier === tier);
 }
 
+function genderFits(plateGender, want) {
+  if (want !== 'm' && want !== 'f') return true;
+  return plateGender === want || plateGender === 'any' || !plateGender;
+}
+
 // rand01 is a function returning [0, 1). One call, so the caller stays deterministic.
 // usedIds are skipped while any plate of this tier is still spare.
-export function pickLocal(tier, rand01, usedIds = []) {
-  const pool = poolFor(tier);
+// gender, when m or f, keeps male plates off female names and the other way round.
+export function pickLocal(tier, rand01, usedIds = [], gender = null) {
+  let pool = poolFor(tier);
   const u = typeof rand01 === 'function' ? rand01() : Number(rand01) || 0;
-  if (!pool.length) return { id: null, tier, path: null, provider: 'fallback', n: u };
+  if (!pool.length) return { id: null, tier, path: null, provider: 'fallback', n: u, gender: gender || 'any' };
+  if (gender === 'm' || gender === 'f') {
+    const gendered = pool.filter(p => genderFits(p.gender, gender));
+    if (gendered.length) pool = gendered;
+  }
   const used = new Set(usedIds || []);
   const free = pool.filter(p => !used.has(p.id));
   const choices = free.length ? free : pool;
   const rec = choices[Math.floor(u * choices.length) % choices.length];
-  return { id: rec.id, tier: rec.tier, path: rec.path, provider: 'local-manifest', vibe: rec.vibe, setting: rec.setting, props: rec.props };
+  return { id: rec.id, tier: rec.tier, path: rec.path, provider: 'local-manifest', vibe: rec.vibe, setting: rec.setting, props: rec.props, gender: rec.gender || 'any' };
 }
 
 export function resolvePortrait(member) {
@@ -145,36 +155,42 @@ export function createRemoteProvider(remote = {}, localPick = pickLocal) {
   return {
     id: 'remote',
     library,
-    async assign({ tier, seed, usedIds = [], rand01 = Math.random } = {}) {
+    async assign({ tier, seed, usedIds = [], rand01 = Math.random, gender = null } = {}) {
       const used = new Set(usedIds || []);
       try {
         if (remote.libraryUrl) {
           const u = new URL(remote.libraryUrl);
           u.searchParams.set('tier', tier || 'common');
+          if (gender === 'm' || gender === 'f' || gender === 'any') u.searchParams.set('gender', gender);
           if (used.size) u.searchParams.set('exclude', [...used].slice(0, 80).join(','));
           const data = await fetchJson(u, { headers: remote.headers || {} });
           for (const p of data.portraits || data || []) {
             if (p?.id && (p.url || p.path)) library.set(p.id, p);
           }
         }
-        const free = [...library.values()].filter(p => (p.tier || tier) === tier && !used.has(p.id));
+        const free = [...library.values()].filter(p => {
+          if ((p.tier || tier) !== tier || used.has(p.id)) return false;
+          if (gender !== 'm' && gender !== 'f') return true;
+          if (p.gender !== 'm' && p.gender !== 'f' && p.gender !== 'any') return false;
+          return p.gender === gender || p.gender === 'any';
+        });
         if (free.length) {
           const rec = free[Math.floor((typeof rand01 === 'function' ? rand01() : 0) * free.length) % free.length];
-          return { id: rec.id, tier: rec.tier || tier, path: rec.url || rec.path, provider: 'remote-library' };
+          return { id: rec.id, tier: rec.tier || tier, path: rec.url || rec.path, provider: 'remote-library', gender: rec.gender };
         }
         if (remote.generateUrl) {
           const rec = await fetchJson(remote.generateUrl, {
             method: 'POST',
             headers: { 'content-type': 'application/json', ...(remote.headers || {}) },
-            body: JSON.stringify({ tier, seed: String(seed ?? ''), exclude: [...used] }),
+            body: JSON.stringify({ tier, seed: String(seed ?? ''), exclude: [...used], gender: gender || undefined }),
           });
           if (rec?.id && (rec.url || rec.path)) {
             library.set(rec.id, rec);
-            return { id: rec.id, tier: rec.tier || tier, path: rec.url || rec.path, provider: 'remote-generate' };
+            return { id: rec.id, tier: rec.tier || tier, path: rec.url || rec.path, provider: 'remote-generate', gender: rec.gender };
           }
         }
       } catch { /* drawer in the cloud is shut; use the local plates */ }
-      return localPick(tier, typeof rand01 === 'function' ? rand01 : () => rand01, usedIds);
+      return localPick(tier, typeof rand01 === 'function' ? rand01 : () => rand01, usedIds, gender);
     },
   };
 }
@@ -186,9 +202,9 @@ export function activeRemoteProvider(config) {
   return remoteSingleton;
 }
 
-export async function assignPortraitAsync({ tier, seed, usedIds, config }) {
+export async function assignPortraitAsync({ tier, seed, usedIds, config, gender = null }) {
   const provider = activeRemoteProvider(config);
   if (!provider) return null;
-  const ref = await provider.assign({ tier, seed, usedIds, rand01: () => (hashStr(String(seed) + ':' + (usedIds || []).length) % 10000) / 10000 });
+  const ref = await provider.assign({ tier, seed, usedIds, gender, rand01: () => (hashStr(String(seed) + ':' + (usedIds || []).length) % 10000) / 10000 });
   return ref?.path ? ref : null;
 }

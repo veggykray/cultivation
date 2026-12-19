@@ -17,14 +17,14 @@ A deadpan 1970s West Yorkshire folk-horror game, played on the pavements of Cald
 | `js/map.js` | Canvas map drawn from open data (no tile server) |
 | `js/art.js` | Sigils and tier marks |
 | `js/admin.js` | Keeper's book: site review, coverage, landmark import, test rivals |
-| `data/portraits.json` | 240-plate manifest (`id`, `tier`, `path`, `vibe`, `setting`, `props`) |
+| `data/portraits.json` | 240-plate manifest (`id`, `tier`, `path`, `gender`, `vibe`, `setting`, `props`) |
 | `assets/portraits/` | The plates, `assets/portraits/<tier>/<tier>-NNN.webp` |
 | `data/geo.json` | Built region data (boundaries, settlements, road points, anchors, NHLE records) |
 | `tools/build.py`, `tools/region_config.json` | Reproducible geodata build |
 | `tests/run.mjs` | Automated tests (`node tests/run.mjs`) |
 
 ## Portraits
-The hall draws plates from `data/portraits.json` (60 common, 50 uncommon, 45 rare, 35 epic, 30 legendary, 20 mythic). A cult does not reuse a plate of that tier while a spare one exists. Old saves that still carry a numeric `portrait` seed are mapped onto a plate of the right tier, so nothing arrives faceless.
+The hall draws plates from `data/portraits.json` (60 common, 50 uncommon, 45 rare, 35 epic, 30 legendary, 20 mythic). Each plate carries a gender tag (`m`, `f`, or `any` when the face is genuinely hidden), and the generated name and title follow that tag. A cult does not reuse a plate of that tier while a spare one exists. Old saves that still carry a numeric `portrait` seed are mapped onto a plate of the right tier, so nothing arrives faceless.
 
 To grow past the drawer, set `CONFIG.portraitProvider` using `PORTRAIT_PROVIDER_HOOK` in `js/portraits.js`:
 
@@ -48,7 +48,7 @@ Devotion, Charm, Menace, Occult. Each tier rolls a total inside a budget and res
 Every six hours a few map anchors misbehave. The pick is a pure function of the anchor ids and the clock. Going to look while a happening is up can raise the rarity floor (Rare, Epic, Legendary, or rarely Mythic) or leave a strange bonus in the tin.
 
 ## Pavement recruitment
-Going to look at a ready unclaimed spot no longer drops a stranger straight onto the roll. The hall meets them first: Polaroid, name, role, rarity, quote, and Devotion, Charm, Menace and Occult, plus a clue about what they hide behind. You pick Preach, Sweet-talk, Lean on them, or Show something uncanny, send the best available cultist (or swap), and may spend 2 from the tin for +2. The pitch is 2d6 plus that cultist's chosen stat, perk, and the hall's Recruitment bonus, against a DC from their rarity and the matching resisting stat. A double-six brings them in regardless; a double-one sends them into the drizzle. A miss by 1 or 2 can be pushed once for another 2 from the tin. Failure or walking away puts the pavement on a five-hour sulk rather than the usual seven days. The roll is written down as soon as the bones settle, so closing the plate does not buy another throw.
+Going to look at a ready unclaimed spot no longer drops a stranger straight among the followers. The hall meets them first: Polaroid, name, role, rarity, quote, and Devotion, Charm, Menace and Occult, plus a clue about what they hide behind. You pick Preach, Sweet-talk, Lean on them, or Show something uncanny, send the best available cultist (or swap), and may spend 2 from the tin for +2. The pitch is 2d6 plus that cultist's chosen stat, perk, and the hall's Recruitment bonus, against a DC from their rarity and the matching resisting stat. A double-six brings them in regardless; a double-one sends them into the drizzle. A miss by 1 or 2 can be pushed once for another 2 from the tin. Failure or walking away puts the pavement on a five-hour sulk rather than the usual seven days. The roll is written down as soon as the bones settle, so closing the plate does not buy another throw.
 
 ## Running
 - **Hosted:** the live build is a claude.ai artifact using its shared `db` and `user` capabilities.
@@ -68,7 +68,7 @@ Going to look at a ready unclaimed spot no longer drops a stranger straight onto
 Open the page over https (or add it to the home screen). The crosshair on the map chooses **Tap to stroll** or the phone's GPS. Stroll plays from the sofa, or from outside Calderdale: tap a pavement and the hall walks it. GPS asks once, shows whether it was allowed, and only counts when you are actually stood there. Asset URLs are relative, so the same build works at `/` and at `https://veggykray.github.io/cultivation/`.
 
 ## Other halls
-Four rival cults share the valley. They hold pavements, recruit, race you to anything odd, and now and then try a border or a waverer. Time away is caught up in a short digest and then capped: they cannot empty the roll while the phone is in a pocket. Contest a coloured ring to take the pavement, nick the tin, or talk one of them over. Devotion, Charm, Menace and Occult all count, and so do perks and liabilities.
+Four rival cults share the valley. They hold pavements, recruit, race you to anything odd, and now and then try a border or a waverer. Time away is caught up in a short digest and then capped: they cannot empty the followers while the phone is in a pocket. Contest a coloured ring to take the pavement, nick the tin, or talk one of them over. Devotion, Charm, Menace and Occult all count, and so do perks and liabilities.
 
 ## Known limits
 - A page that is not https cannot read the phone's GPS. Tap to stroll still plays the whole valley.

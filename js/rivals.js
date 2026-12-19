@@ -1,9 +1,9 @@
 // AI rival halls. Pure and deterministic: the same clock and the same book
 // produce the same pavements, on a phone that has been in a pocket for hours.
 // Offline time is capped. A rival may take one pavement and talk one waverer
-// off the roll. They do not get to empty the hall.
+// off the followers. They do not get to empty the hall.
 import { CONFIG, STAT_KEYS } from './config.js';
-import { RIVAL_CULTS, SIGNATURES } from './flavour.js';
+import { RIVAL_CULTS, SIGNATURES, genderOfName } from './flavour.js';
 import * as E from './engine.js';
 
 export { RIVAL_CULTS };
@@ -24,7 +24,7 @@ export const TURF_INTENTS = {
   poach: {
     id: 'poach',
     label: 'Talk one over',
-    hint: 'Charm and Occult. Someone on their roll is already looking at the door.',
+    hint: 'Charm and Occult. Someone among their followers is already looking at the door.',
     weights: { devotion: 0.2, charm: 0.45, menace: 0.1, occult: 0.25 },
   },
 };
@@ -96,6 +96,7 @@ function decorateMember(m, uid, now, how) {
 function applySignature(m, name) {
   const sig = SIGNATURES[name];
   m.name = name;
+  m.gender = genderOfName(name);
   if (!sig) return m;
   m.quirk = sig.quirk;
   m.quote = sig.quote;
@@ -105,7 +106,7 @@ function applySignature(m, name) {
 
 function makeRivalCult(def, now) {
   const day = E.worldDay(now);
-  const plate = E.portraitForSeed('rival-leader:' + def.id, def.leaderTier, []);
+  const plate = E.portraitForSeed('rival-leader:' + def.id, def.leaderTier, [], genderOfName(def.leaderName));
   return {
     cult: {
       uid: def.id, ai: true, npc: false,
@@ -113,6 +114,7 @@ function makeRivalCult(def, now) {
       name: def.name,
       leader: {
         name: def.leaderName, archetype: def.personality, rarity: def.leaderTier, role: def.leaderRole,
+        gender: plate.gender || genderOfName(def.leaderName),
         portrait: plate.id, portraitPath: plate.path, portraitProvider: plate.provider,
       },
       sigil: def.sigil, color: def.color,
@@ -165,6 +167,7 @@ function seedMissing(world, anchors, now) {
         m.portrait = plate.id;
         m.portraitPath = plate.path;
         m.portraitProvider = plate.provider;
+        m.gender = plate.gender || genderOfName(def.leaderName);
         m.protected = true;
         m.rarity = def.leaderTier;
         m.role = def.leaderRole;
@@ -486,7 +489,7 @@ function tryPoach(world, def, cult, bag, ctx, pool, r) {
   const charm = groupScore(talkers, { devotion: 0.1, charm: 0.6, menace: 0.1, occult: 0.2 }, `poach-score:${def.id}:${target.id}:${ctx.step}`);
   const resist = E.memberStats(target).devotion * 6 + (target.allegiance ?? 7) * 2;
   if (charm.total > resist) {
-    transferMember(world, target, def.id, ctx.now, 'talked off the roll');
+    transferMember(world, target, def.id, ctx.now, 'talked off the followers');
     bag.poaches++;
     cult.hostility = E.clamp((cult.hostility || 0) + 4, 0, 100);
     cult.notoriety = Math.min(100, (cult.notoriety || 0) + 1);
