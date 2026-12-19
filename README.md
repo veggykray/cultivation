@@ -17,6 +17,8 @@ A deadpan 1970s West Yorkshire folk-horror game, played on the pavements of Cald
 | `js/map.js` | Canvas map drawn from open data (no tile server) |
 | `js/art.js` | Sigils and tier marks |
 | `js/admin.js` | Keeper's book: site review, coverage, landmark import, test rivals |
+| `js/parish.js` | The Parish Board: 3×3 Polaroid-flip rules, Weird Spots, Conversion Chains |
+| `js/parish-ui.js` | Practice table for The Parish Board (test matches, nothing taken) |
 | `data/portraits.json` | 240-plate manifest (`id`, `tier`, `path`, `gender`, `vibe`, `setting`, `props`) |
 | `assets/portraits/` | The plates, `assets/portraits/<tier>/<tier>-NNN.webp` |
 | `data/geo.json` | Built region data (boundaries, settlements, road points, anchors, NHLE records) |
@@ -66,6 +68,9 @@ Going to look at a ready unclaimed spot no longer drops a stranger straight amon
 
 ## On a phone
 Open the page over https (or add it to the home screen). The crosshair on the map chooses **Tap to stroll** or the phone's GPS. Stroll plays from the sofa, or from outside Calderdale: tap a pavement and the hall walks it. GPS asks once, shows whether it was allowed, and only counts when you are actually stood there. Asset URLs are relative, so the same build works at `/` and at `https://veggykray.github.io/cultivation/`.
+
+## The Parish Board (test)
+On the Rivals tab, **Play Parish Board (test)** opens a practice 3×3 Polaroid match against any AI hall. Your real followers fill the hand (stand-ins pad a short roster). Top is Devotion, right Charm, bottom Menace, left Occult. One square is a Weird Spot with +2 to one edge. Two or more flips from a single laying start a Conversion Chain. Practice matches take nothing and ignore contest cooldowns.
 
 ## Other halls
 Four rival cults share the valley. They hold pavements, recruit, race you to anything odd, and now and then try a border or a waverer. Time away is caught up in a short digest and then capped: they cannot empty the followers while the phone is in a pocket. Contest a coloured ring to take the pavement, nick the tin, or talk one of them over. Devotion, Charm, Menace and Occult all count, and so do perks and liabilities.

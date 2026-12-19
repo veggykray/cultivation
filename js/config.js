@@ -85,6 +85,14 @@ export const CONFIG = {
     rivalHome: 1.08,
     reachM: 25000,
   },
+  // Parish Board practice matches. Test play only: no transfers, no ranked lockouts.
+  parish: {
+    board: 3,
+    handSize: 5,
+    weirdBonus: 2,
+    aiPauseMs: [500, 700],
+    chainBeatMs: 280,
+  },
 };
 
 export const ROLES = ['Acolyte', 'Scribe', 'Enforcer', 'Oracle', 'Archivist', 'Artisan', 'Warden', 'Seer', 'Envoy', 'Apothecary', 'Cartographer', 'Chronicler'];
