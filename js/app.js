@@ -258,6 +258,7 @@ const RES_ICON = {
   errand: '<svg viewBox="0 0 24 24" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg>',
   chaos: '<svg viewBox="0 0 24 24" stroke-width="2"><path d="M4 16c3-8 5 4 8-4s5 6 8-2"/><path d="M4 20h16"/></svg>',
   doubt: '<svg viewBox="0 0 24 24" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.8.4-1.4 1-1.4 2"/><path d="M12 17h.01"/></svg>',
+  cap: '<svg viewBox="0 0 24 24" stroke-width="2"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M8 9h8M8 13h5"/></svg>',
 };
 const RES_HELP = {
   tin: 'Resources are coin, string, and things from the shed. Gather to fill them; recruiting, training, and building spend them.',
@@ -271,6 +272,7 @@ const RES_HELP = {
   errand: 'Daily action is the one proper job the cult can do today. Visiting a spot on the map does not spend it.',
   chaos: 'Chaos is how many outsiders have noticed the cult. Lower is safer; secrecy keeps it down.',
   doubt: 'Doubt is how many of your own followers are unconvinced. Lower is better; rites settle it.',
+  cap: 'Hall capacity is how many living followers this hall can hold. Expand the hall to raise it from 12 towards 50.',
 };
 let lastRes = null;
 function resourceItems() {
@@ -287,6 +289,7 @@ function resourceItems() {
     { id: 'errand', label: 'Daily action', value: used ? 'Spent' : 'Ready' },
     { id: 'chaos', label: 'Chaos', value: a.chaos ?? 0 },
     { id: 'doubt', label: 'Doubt', value: a.doubt ?? 0 },
+    { id: 'cap', label: 'Capacity', value: occupancy(c, living()).label, low: occupancy(c, living()).full },
   ];
 }
 function renderResources() {
@@ -297,7 +300,7 @@ function renderResources() {
   const changed = lastRes ? new Set(items.filter(i => lastRes[i.id] !== snap[i.id]).map(i => i.id)) : new Set();
   lastRes = snap;
   bar.hidden = false;
-  bar.innerHTML = items.map(i => `<button type="button" class="res${changed.has(i.id) ? ' chg' : ''}${i.low ? ' low' : ''}" data-res="${i.id}" data-help="${esc(RES_HELP[i.id])}" aria-label="${esc(i.label)} ${esc(i.value)}. ${esc(RES_HELP[i.id])}">${RES_ICON[i.id]}<span class="rl">${esc(i.label)}</span><b>${esc(i.value)}</b></button>`).join('');
+  bar.innerHTML = items.map(i => `<button type="button" class="res${changed.has(i.id) ? ' chg' : ''}${i.low ? ' low' : ''}${i.id === 'cap' ? ' cap' : ''}" data-res="${i.id}" data-help="${esc(RES_HELP[i.id])}" aria-label="${esc(i.label)} ${esc(i.value)}. ${esc(RES_HELP[i.id])}">${RES_ICON[i.id]}<span class="rl">${esc(i.label)}</span><b>${esc(i.value)}</b></button>`).join('');
 }
 function renderHeader() {
   const c = S.cult; const b = [];
@@ -873,7 +876,7 @@ function standCard(c) {
   const roll = mine ? living().length : (c.roll ?? '—');
   const host = mine ? null : (c.hostility ?? 0);
   const recent = (c.recent || []).slice(0, 2).map(r => `<div class="tiny mute">${esc(r.text)}</div>`).join('') || '<div class="tiny mute">No recent activity yet.</div>';
-  return `<article class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'uncommon', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider })}</div><div><div class="row" style="gap:6px">${sigilSVG(c.sigil, c.color, 28)}<b>${esc(c.name)}</b>${mine ? '<span class="pill">You</span>' : ''}</div><div class="tiny mute">${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><div class="row" style="margin-top:6px"><span class="pill">Spots ${holds}</span><span class="pill">Followers ${roll}</span><span class="pill">Notoriety ${c.notoriety || c.reputation || 0}</span></div>${host == null ? '' : `<div class="attr"><span class="small">Hostility</span><span class="bar" title="${esc(hostilityLabel(host))}"><i style="width:${Math.max(4, Math.min(100, host))}%;background:${c.color || 'var(--wine)'}"></i></span><b>${host}</b></div><div class="tiny mute">${esc(hostilityLabel(host))}</div>`}${recent}<div class="acts">${mine ? `<button data-fort="1">Fortify</button><button data-rt="board">Standings</button><button id="standMap">Map</button>` : `<button data-scout="${esc(c.uid)}">Scout</button><button class="primary" data-qcontest="${esc(c.uid)}">Contest</button><button data-showhall="${esc(c.uid)}">On the map</button>`}</div></div></article>`;
+  return `<article class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'uncommon', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider })}</div><div><div class="row" style="gap:6px">${sigilSVG(c.sigil, c.color, 28)}<b>${esc(c.name)}</b>${mine ? '<span class="pill">You</span>' : ''}</div><div class="tiny mute">${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><div class="row" style="margin-top:6px"><span class="pill">Spots ${holds}</span><span class="pill">Followers ${roll}</span><span class="pill">Notoriety ${c.notoriety || c.reputation || 0}</span></div>${host == null ? '' : `<div class="attr"><span class="small">Hostility</span><span class="bar" title="${esc(hostilityLabel(host))}"><i style="width:${Math.max(4, Math.min(100, host))}%;background:${c.color || 'var(--wine)'}"></i></span><b>${host}</b></div><div class="tiny mute host-stamp">${esc(hostilityLabel(host))}</div>`}${recent}<div class="acts">${mine ? `<button data-fort="1">Fortify</button><button data-rt="board">Standings</button><button id="standMap">Map</button>` : `<button data-scout="${esc(c.uid)}">Scout</button><button class="primary" data-qcontest="${esc(c.uid)}">Contest</button><button data-showhall="${esc(c.uid)}">On the map</button>`}</div></div></article>`;
 }
 function renderRivals() {
   if (!S.cult) { $('rivalsBody').innerHTML = ''; return; }
