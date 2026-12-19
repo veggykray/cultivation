@@ -3,6 +3,7 @@ import { tierPath } from './art.js';
 import {
   WATERWAYS, LAND_WASHES, classifySurveySymbol, closeZoomAlpha,
 } from './cartography.js';
+import { zoneIdForAnchor } from './towns.js';
 
 const INK = '#2a2118';
 const INK_SOFT = '#4a3b2a';
@@ -517,8 +518,8 @@ export class MapView {
       const hg = holes.getContext('2d');
       hg.setTransform(dpr, 0, 0, dpr, 0, 0);
       hg.fillStyle = '#fff';
-      for (const z of open) this.paintFogMass(hg, z, 0.78);
-      const softHoles = this.blurCanvas(holes, Math.max(12, 18 * dpr));
+      this.paintOpenClearing(hg, open);
+      const softHoles = this.blurCanvas(holes, Math.max(14, 20 * dpr));
       const sg = soft.getContext('2d');
       sg.globalCompositeOperation = 'destination-out';
       sg.drawImage(softHoles, 0, 0);
@@ -529,6 +530,10 @@ export class MapView {
     const f = fog.getContext('2d');
     f.fillStyle = '#efe7d5';
     f.fillRect(0, 0, w, h);
+    f.fillStyle = '#e8dec9';
+    f.globalAlpha = 0.42;
+    f.fillRect(0, 0, w, h);
+    f.globalAlpha = 1;
     f.setTransform(dpr, 0, 0, dpr, 0, 0);
     for (const z of sealed) {
       const [cx, cy] = this.toScreen(z.bounds.E, z.bounds.N);
@@ -554,8 +559,51 @@ export class MapView {
     f.putImageData(img, 0, 0);
     f.globalCompositeOperation = 'destination-in';
     f.drawImage(soft, 0, 0);
+    f.globalCompositeOperation = 'source-atop';
+    f.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const z of sealed) {
+      const rnd = this.fogRand(this.fogHash(z.id + ':mist'));
+      const [cx, cy] = this.toScreen(z.bounds.E, z.bounds.N);
+      const [x0, y0] = this.toScreen(z.bounds.minE, z.bounds.maxN);
+      const [x1, y1] = this.toScreen(z.bounds.maxE, z.bounds.minN);
+      const rx = Math.max(24, Math.abs(x1 - x0) * 0.48);
+      const ry = Math.max(20, Math.abs(y1 - y0) * 0.48);
+      for (let i = 0; i < 7; i++) {
+        const x = cx + (rnd() - 0.5) * rx * 1.3;
+        const y = cy + (rnd() - 0.5) * ry * 1.3;
+        const rad = Math.max(16, (0.22 + rnd() * 0.28) * Math.max(rx, ry));
+        const grd = f.createRadialGradient(x, y, rad * 0.1, x, y, rad);
+        grd.addColorStop(0, i % 2 ? '#efe7d5aa' : '#e8dec9aa');
+        grd.addColorStop(1, '#efe7d500');
+        f.fillStyle = grd;
+        f.beginPath(); f.arc(x, y, rad, 0, 7); f.fill();
+      }
+    }
+    f.setTransform(1, 0, 0, 1, 0, 0);
     f.globalCompositeOperation = 'source-over';
     return fog;
+  }
+  paintOpenClearing(g, open) {
+    const openIds = new Set(open.map(z => z.id));
+    const spots = (this.geo.anchors || []).filter(a => openIds.has(zoneIdForAnchor(a)));
+    const r = Math.max(20, 820 * this.view.s);
+    for (const a of spots) {
+      const [x, y] = this.toScreen(a.E, a.N);
+      this.traceOrganicBlob(g, x, y, r, r * 0.92, this.fogHash(a.id + ':clear'), 14);
+      g.fill();
+    }
+    if (spots.length) {
+      const E = spots.reduce((s, a) => s + a.E, 0) / spots.length;
+      const N = spots.reduce((s, a) => s + a.N, 0) / spots.length;
+      const [cx, cy] = this.toScreen(E, N);
+      const dists = spots.map(a => Math.hypot(a.E - E, a.N - N)).sort((a, b) => a - b);
+      const core = dists[Math.floor(dists.length * 0.62)] || 1400;
+      const spread = Math.max(r * 1.45, Math.min(core * this.view.s * 0.92, 1900 * this.view.s));
+      this.traceOrganicBlob(g, cx, cy, spread, spread * 0.88, this.fogHash((open[0]?.id || 'open') + ':heart'), 18);
+      g.fill();
+    } else {
+      for (const z of open) this.paintFogMass(g, z, 0.48);
+    }
   }
   drawOpenZones(zones) {
     const g = this.g;
@@ -577,7 +625,7 @@ export class MapView {
     }
     const g = this.g;
     g.save();
-    g.globalAlpha = 0.56;
+    g.globalAlpha = 0.60;
     g.drawImage(this.fogLayer, 0, 0, this.w, this.h2);
     g.restore();
   }
