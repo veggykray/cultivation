@@ -21,6 +21,7 @@ A deadpan 1970s West Yorkshire folk-horror game, played on the pavements of Cald
 | `js/parish-ui.js` | Practice table for The Parish Board (test matches, nothing taken) |
 | `data/portraits.json` | 240-plate manifest (`id`, `tier`, `path`, `gender`, `vibe`, `setting`, `props`) |
 | `assets/portraits/` | The plates, `assets/portraits/<tier>/<tier>-NNN.webp` |
+| `assets/backdrops/` | Yorkshire scene plates used as screen backdrops and banners |
 | `data/geo.json` | Built region data (boundaries, settlements, road points, anchors, NHLE records) |
 | `tools/build.py`, `tools/region_config.json` | Reproducible geodata build |
 | `tests/run.mjs` | Automated tests (`node tests/run.mjs`) |

@@ -489,6 +489,16 @@ await t('hosting: relative asset paths, manifest, worker, and pages workflow', (
   assert.match(sw, /\.\/index\.html/);
   assert.match(sw, /\.\/data\/portraits\.json/);
   assert.doesNotMatch(sw, /['"]\/sw\.js['"]/);
+  for (const plate of ['yorkshire-alley.jpg', 'yorkshire-graveyard.jpg', 'yorkshire-woods.jpg', 'yorkshire-canal.jpg', 'yorkshire-hall.jpg', 'yorkshire-moor.jpg']) {
+    const buf = fs.readFileSync(new URL('../assets/backdrops/' + plate, import.meta.url));
+    assert.equal(buf.subarray(0, 3).toString('hex'), 'ffd8ff', plate);
+    assert.ok(sw.includes('./assets/backdrops/' + plate), plate + ' missing from worker cache');
+    assert.ok(html.includes('assets/backdrops/' + plate) || app.includes('assets/backdrops/' + plate), plate + ' unused');
+  }
+  assert.match(html, /id="scene"/);
+  assert.match(app, /encounterScene/);
+  assert.match(app, /yorkshire-graveyard\.jpg/);
+  assert.match(app, /yorkshire-hall\.jpg/);
 });
 await t('portraits: every plate has a gender tag of m, f, or any', () => {
   const man = getManifest();

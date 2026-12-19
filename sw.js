@@ -1,6 +1,6 @@
 // Tiny app shell. Relative URLs so the same worker serves
 // https://veggykray.github.io/cultivation/ and a local /.
-const CACHE = 'cultivation-phone-3';
+const CACHE = 'cultivation-phone-4';
 const CORE = [
   './',
   './index.html',
@@ -20,6 +20,12 @@ const CORE = [
   './js/rivals.js',
   './js/parish.js',
   './js/parish-ui.js',
+  './assets/backdrops/yorkshire-alley.jpg',
+  './assets/backdrops/yorkshire-graveyard.jpg',
+  './assets/backdrops/yorkshire-woods.jpg',
+  './assets/backdrops/yorkshire-canal.jpg',
+  './assets/backdrops/yorkshire-hall.jpg',
+  './assets/backdrops/yorkshire-moor.jpg',
 ];
 
 self.addEventListener('install', event => {
@@ -35,7 +41,7 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  const image = req.destination === 'image' || url.pathname.endsWith('.webp') || url.pathname.endsWith('.png');
+  const image = req.destination === 'image' || url.pathname.endsWith('.webp') || url.pathname.endsWith('.png') || url.pathname.endsWith('.jpg') || url.pathname.endsWith('.jpeg');
   if (image) {
     event.respondWith(caches.open(CACHE).then(async cache => {
       const hit = await cache.match(req);
