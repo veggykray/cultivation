@@ -1,6 +1,8 @@
 // Pure game rules. No DOM, no database: everything here is deterministic from its inputs,
 // so it can be unit-tested in Node and every player's device computes the same answer.
-import { CONFIG, ROLES, ROLE_LEAN, SYNERGIES } from './config.js';
+import { CONFIG, ROLES, ROLE_LEAN, SYNERGIES, STAT_KEYS, LEADER_TIER } from './config.js';
+import { NAMES, QUIRKS, PASTS, QUOTES, SIGNATURES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS } from './flavour.js';
+import { pickLocal } from './portraits.js';
 
 // ---------- seeded randomness ----------
 export function hash(str) {
@@ -60,12 +62,12 @@ export const tierById = id => CONFIG.tiers.find(t => t.id === id) || CONFIG.tier
 // ---------- geography ----------
 export const dist = (a, b) => Math.hypot(a.E - b.E, a.N - b.N);
 export function checkClaimPosition(pos, anchor, now) {
-  if (!pos) return { ok: false, code: 'no_position', msg: 'No position yet. Allow location, or set a development position on the map.' };
-  if (now - pos.at > 2 * 60 * 1000) return { ok: false, code: 'stale', msg: 'Your position is more than two minutes old. Refresh it and try again.' };
-  if (pos.accuracy > CONFIG.maxAccuracyM) return { ok: false, code: 'inaccurate', msg: `Your fix is only accurate to ${Math.round(pos.accuracy)} m. Step into open sky and retry.` };
+  if (!pos) return { ok: false, code: 'no_position', msg: 'No fix yet. Allow location, or tap to stroll onto the pavement.' };
+  if (now - pos.at > 2 * 60 * 1000) return { ok: false, code: 'stale', msg: 'That fix is more than two minutes old. Take it again and step up.' };
+  if (pos.accuracy > CONFIG.maxAccuracyM) return { ok: false, code: 'inaccurate', msg: `The fix is wobbling (only good to ${Math.round(pos.accuracy)} m). Step out under open sky and try again.` };
   const d = dist(pos, anchor);
   const r = anchor.radius || CONFIG.claimRadiusM;
-  if (d > r) return { ok: false, code: 'range', msg: `You are ${Math.round(d)} m away. Come within ${r} m, standing anywhere safe and public.`, d };
+  if (d > r) return { ok: false, code: 'range', msg: `You are ${Math.round(d)} m off. Come within ${r} m and stay on the public pavement.`, d };
   return { ok: true, d };
 }
 // WGS84 lat/lon -> British National Grid (Helmert + Transverse Mercator), ~5 m accuracy
@@ -101,64 +103,158 @@ export function pointInRings(E, N, rings) {
 }
 
 // ---------- characters ----------
-const FIRST = ['Agnes', 'Albert', 'Ada', 'Bernard', 'Beryl', 'Clifford', 'Constance', 'Dorothy', 'Desmond', 'Edna', 'Ernest', 'Florence', 'Frank', 'Gladys', 'Gordon', 'Hilda', 'Harold', 'Irene', 'Ivor', 'Joan', 'Jack', 'Kathleen', 'Kenneth', 'Lillian', 'Leonard', 'Mabel', 'Malcolm', 'Nora', 'Norman', 'Olive', 'Percy', 'Pauline', 'Ruby', 'Roy', 'Sylvia', 'Stanley', 'Thelma', 'Trevor', 'Una', 'Vera', 'Wilfred', 'Winifred', 'Yvonne', 'Amrit', 'Nasreen', 'Tariq', 'Parveen', 'Delroy', 'Marcia', 'Errol', 'Bronwen', 'Siobhan', 'Declan', 'Halina', 'Stefan', 'Mirela', 'Lloyd', 'Hazel', 'Clive', 'Maureen', 'Brian', 'Shirley', 'Colin', 'Elsie'];
-const LAST = ['Ackroyd', 'Barraclough', 'Crabtree', 'Dyson', 'Earnshaw', 'Fielden', 'Greenwood', 'Haigh', 'Holroyd', 'Ingham', 'Jagger', 'Kershaw', 'Lumb', 'Mitchell', 'Naylor', 'Oldroyd', 'Pickles', 'Ramsden', 'Sutcliffe', 'Thornber', 'Uttley', 'Whiteley', 'Wadsworth', 'Hirst', 'Brook', 'Shackleton', 'Sugden', 'Firth', 'Hanson', 'Akhtar', 'Hussain', 'Begum', 'Campbell', 'Kowalski', 'Novak', 'Brennan', 'Lister', 'Hargreaves', 'Bottomley', 'Stansfield'];
-const PERSONALITY = ['devout', 'sardonic', 'restless', 'gentle', 'watchful', 'proud', 'curious', 'melancholy', 'blunt', 'secretive', 'warm', 'stubborn', 'dreamy', 'meticulous', 'reckless', 'patient'];
-const QUIRKS = ['hums brass-band hymns when nervous', 'keeps a pressed heather sprig in every book', 'counts mill chimneys aloud', 'will not cross a bridge without tapping it', 'collects bus tickets from routes that no longer run', 'talks to rooks as old friends', 'writes letters to a lighthouse keeper who never replies', 'always smells faintly of lanolin', 'knows the tide tables of a sea forty miles away', 'wears odd gloves on purpose', 'sleeps with the window open even in sleet', 'quotes the shipping forecast like scripture'];
-const PAST = ['spent twenty years on the looms at a mill that shut in a single afternoon', 'ran a second-hand bookshop with a locked back room', 'drove the last night bus over the tops', 'was a lay preacher until a dream changed the sermon', 'kept bees on a moorland allotment', 'repaired church organs across three valleys', 'worked the canal locks and heard voices in the culverts', 'was a dance-hall singer who lost her voice and found another', 'catalogued the borough library basement alone', 'came north for the textile work and stayed for the silence', 'sold encyclopaedias door to door and read every volume', 'nursed on the night ward at the old infirmary'];
-const TURN = ['found a letter addressed to them, dated fifty years before their birth', 'saw the same lantern on the tops three winters running', 'woke beside a circle of stones that was not there at dusk', 'heard their name in the clatter of an empty weaving shed', 'read a page in a ledger that rewrote itself overnight', 'followed a hare that walked upright for a dozen paces'];
-const QUOTES = ['The Veil is thinnest where folk stop looking.', 'Every mill remembers its last shift.', 'Keep the lamp low and the ledger honest.', 'There is weather inside some people.', 'Moss grows fastest on secrets.', 'Count the steps up. Never down.', 'The hill keeps what the valley forgets.', 'Some doors are only open in the rain.', 'Ink outlasts the hand that spills it.', 'We are the thread, not the loom.'];
-const ABILITIES = { Acolyte: 'Steadfast: +1 loyalty to the hand', Scribe: 'Marginalia: reveals one hidden trait', Enforcer: 'Bulwark: absorbs the first loss', Oracle: 'Foresight: peek at one opposing card', Archivist: 'Recall: retrieve a spent card', Artisan: 'Tinker: +1 to an ally\'s weakest stat', Warden: 'Threshold: protects one member from transfer', Seer: 'Omen: reroll one variance die', Envoy: 'Parley: may offer a draw', Apothecary: 'Remedy: shortens recovery', Cartographer: 'Wayfinding: improves remote recruitment', Chronicler: 'Testament: doubles chronicle XP' };
+const PERSONALITY = {
+  common: ['gravy-chinned', 'damp', 'vest-clad', 'suspicious', 'pie-pocketed', 'thrifty', 'late', 'overfamiliar', 'nosy', 'chlorine-scented'],
+  uncommon: ['watchful', 'vinegar-sharp', 'sidelong', 'patient', 'curtain-bothering', 'unblinking', 'restless', 'drip-tray'],
+  rare: ['defrocked', 'unblinking', 'cellar-kept', 'particular', 'jar-minded', 'invasive', 'hushed'],
+  epic: ['hook-handed', 'sack-damp', 'lamp-lit', 'exact', 'canal-breathed', 'wrong-footed'],
+  legendary: ['peat-breathed', 'TCP-sweet', 'already-dead', 'boarded-up', 'earth-smelling'],
+  mythic: ['counted-twice', 'sluice-kin', 'jar-kept', 'photograph-late', 'moor-kept'],
+};
+const OLD_STAT = { loyalty: 'devotion', charisma: 'charm', strength: 'menace', cunning: 'occult' };
 const RARITY_ORDER = CONFIG.tiers.map(t => t.id);
 export const rarityIndex = id => RARITY_ORDER.indexOf(id);
+export { STAT_KEYS, NAMES };
+export const namePool = tier => NAMES[tier] || [];
+export function canonicalStat(k) { return OLD_STAT[k] || k; }
+export function statCapFor(rarity) { return CONFIG.statCap[rarity] ?? CONFIG.statCap.common; }
+
+export function memberStats(m) {
+  const raw = m?.stats || {};
+  const out = {};
+  for (const k of STAT_KEYS) {
+    const old = Object.keys(OLD_STAT).find(o => OLD_STAT[o] === k);
+    const v = raw[k] ?? raw[old];
+    out[k] = Number.isFinite(v) ? v : 0;
+  }
+  return out;
+}
+export const power = m => STAT_KEYS.reduce((a, k) => a + (Number(memberStats(m)[k]) || 0), 0);
+
+function weightedIndex(r, weights) {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (sum <= 0) return 0;
+  let x = r() * sum;
+  for (let i = 0; i < weights.length; i++) { x -= weights[i]; if (x <= 0) return i; }
+  return weights.length - 1;
+}
+
+export function rollStats(r, rarity, role) {
+  const range = CONFIG.statBudget[rarity] || CONFIG.statBudget.common;
+  const [lo, hi] = range;
+  const cap = statCapFor(rarity);
+  const budget = r.int(lo, hi);
+  const ri = Math.max(0, rarityIndex(rarity));
+  const lean = ROLE_LEAN[role] || [1, 1, 1, 1];
+  const weights = lean.map(w => Math.max(0.25, w));
+  const primary = weightedIndex(r, weights);
+  const secondary = weightedIndex(r, weights.map((w, i) => i === primary ? 0 : w));
+  const floor = ri < 2 ? 1 : 0;
+  const st = [floor, floor, floor, floor];
+  let remain = budget - floor * 4;
+  const spike = [0.55, 0.6, 0.7, 0.72, 0.75, 0.78][ri] ?? 0.6;
+  const givePrimary = Math.min(cap - st[primary], Math.max(0, Math.round(remain * spike)));
+  st[primary] += givePrimary; remain -= givePrimary;
+  const giveSec = Math.min(cap - st[secondary], Math.max(0, Math.min(remain, Math.round(remain * (ri >= 2 ? 0.8 : 0.6)))));
+  st[secondary] += giveSec; remain -= giveSec;
+  const others = [0, 1, 2, 3].filter(i => i !== primary && i !== secondary);
+  for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
+  const order = [primary, secondary, ...others];
+  let guard = 0;
+  while (remain > 0 && guard++ < 80) {
+    let placed = false;
+    for (const i of order) {
+      if (remain <= 0) break;
+      if (st[i] < cap) { st[i]++; remain--; placed = true; if (ri >= 2) break; }
+    }
+    if (!placed) break;
+  }
+  let best = primary, worst = 0;
+  for (let i = 0; i < 4; i++) { if (st[i] > st[best]) best = i; if (st[i] < st[worst]) worst = i; }
+  return {
+    stats: Object.fromEntries(STAT_KEYS.map((k, i) => [k, st[i]])),
+    budget,
+    bestStat: STAT_KEYS[best],
+    worstStat: STAT_KEYS[worst],
+  };
+}
+
+function rollPerks(r, rarity, role) {
+  const stamp = p => ({ ...p, text: String(p.text).replaceAll('{role}', role), kind: p.kind || 'perk' });
+  if (rarity === 'common') {
+    const out = [stamp(r.pick(PERK_POOLS.common))];
+    if (r() < 0.4) out.push(stamp(r.pick(LIABILITIES)));
+    return out;
+  }
+  if (rarity === 'uncommon' || rarity === 'rare') return [stamp(r.pick(PERK_POOLS[rarity]))];
+  if (rarity === 'epic') return [stamp(r.pick(PERK_POOLS.epic))];
+  const pool = PERK_POOLS[rarity];
+  return [stamp(r.pick(pool.major)), stamp(r.pick(pool.minor))];
+}
 
 export function genMember(seed, opts = {}) {
   const r = rng('member:' + seed);
   const rarity = opts.rarity || 'common';
   const role = opts.role || r.pick(ROLES);
-  const lean = ROLE_LEAN[role];
-  const budget = CONFIG.statBudget[rarity];
-  const st = [1, 1, 1, 1];
-  let pts = budget - 4;
-  const w = lean.map(x => x + 1);
-  while (pts > 0) {
-    let k = r() * w.reduce((a, b) => a + b, 0), i = 0;
-    while (k > w[i]) { k -= w[i]; i++; }
-    if (st[i] < CONFIG.statMax) { st[i]++; pts--; } else if (st.every(v => v >= CONFIG.statMax)) break; else w[i] = 0.0001;
+  const rolled = rollStats(r, rarity, role);
+  const name = r.pick(NAMES[rarity] || NAMES.common);
+  const pers = sampleWithoutReplacement(PERSONALITY[rarity] || PERSONALITY.common, 2, r);
+  let quirk = r.pick(QUIRKS[rarity] || QUIRKS.common);
+  let quote = r.pick(QUOTES[rarity] || QUOTES.common);
+  let backstory = r.pick(PASTS[rarity] || PASTS.common).replaceAll('{name}', name);
+  const sig = SIGNATURES[name];
+  if (sig) {
+    quirk = sig.quirk;
+    if (sig.quote) quote = sig.quote;
+    if (sig.past) backstory = sig.past.replaceAll('{name}', name);
   }
+  quirk = quirk ? quirk.charAt(0).toUpperCase() + quirk.slice(1) : quirk;
+  const perks = rollPerks(r, rarity, role);
   const L = CONFIG.lifespan;
   const lifespan = clamp(Math.round(Math.exp(Math.log(L.median) + r.normal() * L.spread)), L.min, L.max);
-  const first = r.pick(FIRST), last = r.pick(LAST);
-  const pers = sampleWithoutReplacement(PERSONALITY, 2, r);
-  const sorted = ['loyalty', 'charisma', 'strength', 'cunning'].map((k, i) => [k, st[i]]).sort((a, b) => b[1] - a[1]);
-  const ageYears = r.int(19, 76);
+  const plate = pickLocal(rarity, r, opts.usedPortraits || []);
+  const ageYears = r.int(19, 86);
   return {
     id: opts.id || 'm-' + hash(seed).toString(36),
     seed: String(seed),
-    name: `${first} ${last}`,
-    role, rarity,
-    stats: { loyalty: st[0], charisma: st[1], strength: st[2], cunning: st[3] },
-    ageYears,
-    lifespan,
+    name, role, rarity,
+    stats: rolled.stats,
+    ageYears, lifespan,
     bornDay: opts.day ?? 0,
     personality: pers,
-    quirk: r.pick(QUIRKS),
-    quote: r.pick(QUOTES),
-    backstory: `${first} ${r.pick(PAST)}, then ${r.pick(TURN)}.`,
-    strength: sorted[0][0], weakness: sorted[3][0],
-    ability: ABILITIES[role],
-    portrait: r.int(0, 2 ** 30),
+    quirk, quote, backstory, perks,
+    bestStat: rolled.bestStat,
+    worstStat: rolled.worstStat,
+    ability: perks.map(p => `${p.name}: ${p.text}`).join(' '),
+    portrait: plate.id,
+    portraitPath: plate.path,
+    portraitProvider: plate.provider,
     origin: opts.origin || null,
-    loreSource: 'template',
+    loreSource: 'parish-roll',
   };
 }
-export const power = m => m.stats.loyalty + m.stats.charisma + m.stats.strength + m.stats.cunning;
+
+export function portraitForSeed(seed, rarity = 'uncommon', usedIds = []) {
+  const r = rng('portrait:' + seed);
+  return pickLocal(rarity, r, usedIds);
+}
+export function leaderTierFor(archetypeId) { return LEADER_TIER[archetypeId] || 'uncommon'; }
+
+export function rosterPerkTotal(members, key) {
+  let n = 0;
+  for (const m of members || []) {
+    if (m?.status === 'deceased') continue;
+    for (const p of m?.perks || []) n += Number(p.fx?.[key]) || 0;
+  }
+  return n;
+}
+
 export function lifeState(m, day) {
   const age = day - (m.bornDay ?? 0);
   const left = m.lifespan - age;
-  if (left <= 0) return { left: 0, label: 'Passed beyond the Veil', dead: true };
+  if (left <= 0) return { left: 0, label: 'Struck from the roll', dead: true };
   const f = left / m.lifespan;
-  return { left, dead: false, label: f > 0.5 ? 'Hale' : f > 0.2 ? 'Weathered' : f > 0.05 ? 'Frail' : 'Fading' };
+  return { left, dead: false, label: f > 0.5 ? 'Still clocking in' : f > 0.2 ? 'Been out in it' : f > 0.05 ? 'Held together with string' : 'More draught than person' };
 }
 export function rollRarityForRecruit(r, bonus = 0) {
   const x = r() * 100 - bonus;
@@ -198,37 +294,41 @@ export function dailyAction(kind, cult, day, opts = {}) {
   const chaosUp = n => Math.max(0, n - (has('secrecy') ? 1 : 0));
   const out = { kind, effects: [], xp: 5 };
   const add = (k, v) => { a[k] = clamp((a[k] || 0) + v, 0, 100); if (v) out.effects.push([k, v]); };
+  const perkCap = (key, cap) => Math.min(cap, Math.max(0, rosterPerkTotal(opts.members, key)));
   if (kind === 'ritual') {
-    add('faith', r.int(1, 4) + (has('unity') ? 1 : 0)); add('mystery', r.int(0, 2));
+    add('faith', r.int(1, 4) + (has('unity') ? 1 : 0) + perkCap('faith', 3)); add('mystery', r.int(0, 2));
     add('doubt', -(r.int(1, 6) + (has('unity') ? 1 : 0))); add('chaos', chaosUp(r.int(0, 3)));
-    out.loyaltyBoost = 1; out.text = 'Candles were lit in the meeting room and the old words were said. The order feels closer.';
+    out.allegianceBoost = 1; out.text = 'The lamps were kept low in the back room and the old words were said, mostly in the right order. The hall feels closer, which is not always a comfort.';
   } else if (kind === 'recruit') {
-    if ((a.resources || 0) < CONFIG.recruit.cost) return { error: 'Not enough Resources (needs 2).' };
+    if ((a.resources || 0) < CONFIG.recruit.cost) return { error: 'The tin is short. Recruitment wants 2 Resources.' };
     add('resources', -CONFIG.recruit.cost);
-    const chance = Math.min(CONFIG.recruit.cap, CONFIG.recruit.base + CONFIG.recruit.perPoint * (a.recruitment || 0));
+    const pull = (a.recruitment || 0) + perkCap('recruit', 3);
+    const chance = Math.min(CONFIG.recruit.cap, CONFIG.recruit.base + CONFIG.recruit.perPoint * pull);
     const hit = r() < chance; add('chaos', chaosUp(r.int(0, 2)));
-    if (hit) { out.recruit = { rarity: rollRarityForRecruit(r), seed: `recruit:${cult.uid}:${day}` }; out.text = 'A newcomer answered the notice pinned in the reading room.'; }
-    else { add('doubt', r.int(1, 3)); out.text = `No one came this time (chance was ${Math.round(chance * 100)}%). Doubt stirs.`; }
+    if (hit) { out.recruit = { rarity: rollRarityForRecruit(r), seed: `recruit:${cult.uid}:${day}` }; out.text = 'Somebody answered the card in the newsagent\'s window. They have brought their own mug.'; }
+    else { add('doubt', r.int(1, 3)); out.text = `Nobody came (the chance was ${Math.round(chance * 100)}%). The kettle still boiled. Doubt had a cup.`; }
   } else if (kind === 'research') {
-    add('mystery', r.int(1, 4) + (has('knowledge') ? 1 : 0) + (rooms.archive || 0)); add('doubt', r.int(0, 2)); add('chaos', chaosUp(r.int(0, 1)));
-    out.xp = 8; out.text = 'Hours among crumbling minute-books. A margin note points somewhere new.';
+    add('mystery', r.int(1, 4) + (has('knowledge') ? 1 : 0) + (rooms.archive || 0) + perkCap('mystery', 4)); add('doubt', r.int(0, 2)); add('chaos', chaosUp(r.int(0, 1)));
+    out.xp = 8; out.text = 'Hours with the minute-books. A margin note, in a different ink, points at a street you already walk.';
   } else if (kind === 'train') {
-    const m = opts.member; if (!m) return { error: 'Choose a member to train.' };
-    if (m.lock) return { error: 'That member is committed to a match.' };
-    const stat = opts.stat || m.weakness;
-    if (m.stats[stat] >= CONFIG.statMax) return { error: 'That attribute is already at its cap.' };
-    if ((a.resources || 0) < 1) return { error: 'Training needs 1 Resource.' };
+    const m = opts.member; if (!m) return { error: 'Pick someone to drill.' };
+    if (m.lock) return { error: 'They are already promised to a contest.' };
+    const stat = canonicalStat(opts.stat || m.worstStat || m.weakness || 'devotion');
+    if (!STAT_KEYS.includes(stat)) return { error: 'That is not a thing we drill.' };
+    const cur = memberStats(m)[stat] || 0;
+    if (cur >= statCapFor(m.rarity)) return { error: `${m.name} is already at the ${m.rarity} cap for that.` };
+    if ((a.resources || 0) < 1) return { error: 'Drilling wants 1 Resource. The shed is not free.' };
     add('resources', -1); out.train = { id: m.id, stat, xpGain: 10 + 5 * (rooms.training || 0) };
-    out.text = `${m.name} drilled ${stat} until the lamps guttered.`;
+    out.text = `${m.name} drilled ${stat} until the lamps noticed.`;
   } else if (kind === 'gather') {
-    add('resources', r.int(1, 6) + (has('craft') ? 1 : 0) + (rooms.workshop || 0)); add('chaos', chaosUp(r.int(0, 1)));
-    out.text = 'Jumble sales, a fen-sale of old loom parts and a generous widow restocked the coffers.';
+    add('resources', r.int(1, 6) + (has('craft') ? 1 : 0) + (rooms.workshop || 0) + perkCap('resources', 4)); add('chaos', chaosUp(r.int(0, 1)));
+    out.text = 'Jumble sales, a sack of loom parts, and a widow who asked no questions. The tin is heavier.';
   } else if (kind === 'upgrade') {
     const id = opts.room; const lvl = rooms[id] || 0;
-    if (lvl >= CONFIG.roomMaxLevel) return { error: 'That room is fully built.' };
+    if (lvl >= CONFIG.roomMaxLevel) return { error: 'That room has gone as far as it will.' };
     const cost = CONFIG.roomCost(lvl);
-    if ((a.resources || 0) < cost) return { error: `Needs ${cost} Resources.` };
-    add('resources', -cost); out.upgrade = id; out.xp = 10; out.text = `Work on the ${id} is finished: level ${lvl + 1}.`;
+    if ((a.resources || 0) < cost) return { error: `The work wants ${cost} Resources.` };
+    add('resources', -cost); out.upgrade = id; out.xp = 10; out.text = `The ${id} is done for now: level ${lvl + 1}. It smells of damp and effort.`;
   } else if (kind === 'event') {
     const ev = eventFor(cult, day); const ch = ev.choices[opts.choice ?? 0];
     for (const [k, v] of Object.entries(ch.fx)) add(k, v);
@@ -239,17 +339,56 @@ export function dailyAction(kind, cult, day, opts = {}) {
   return out;
 }
 
-export const EVENTS = [
-  { title: 'A mysterious letter', body: 'An envelope with no stamp lies on the mat, sealed in green wax.', choices: [{ label: 'Open it at once', fx: { mystery: 3, chaos: 2 }, result: 'It holds a map of the tops with one field inked black.' }, { label: 'Burn it unread', fx: { doubt: -2, mystery: -1 }, result: 'The smoke smells of peat. The order feels safer, and poorer for it.' }] },
-  { title: 'The forgotten archive', body: 'A sexton\'s nephew offers a crate of parish ledgers from a damp cellar.', choices: [{ label: 'Pay for the crate', fx: { resources: -2, mystery: 4 }, result: 'Water-stained pages, and one entry in a hand you know.' }, { label: 'Decline politely', fx: { doubt: 1 }, result: 'He shrugs. You wonder for weeks.' }] },
-  { title: 'A disputed interpretation', body: 'Two members argue over a single line of the founding text.', choices: [{ label: 'Rule for the elder', fx: { faith: 2, doubt: 2 }, result: 'Order holds, but the younger one goes quiet.' }, { label: 'Let them debate it openly', fx: { mystery: 2, chaos: 3, doubt: -1 }, result: 'Voices are raised; something new is understood.' }] },
-  { title: 'A wandering scholar', body: 'A woman with a rucksack of rubbings asks about the old stones.', choices: [{ label: 'Invite her in', fx: { resources: -1, mystery: 1 }, recruit: 'uncommon', result: 'She stays the night, and then for good.' }, { label: 'Send her on her way', fx: { chaos: -1 }, result: 'She leaves a rubbing on the gatepost.' }] },
-  { title: 'A surprising windfall', body: 'An old member\'s will leaves the order a tin of sovereigns.', choices: [{ label: 'Bank it for the hall', fx: { resources: 5 }, result: 'Builders are booked for spring.' }, { label: 'Give it away anonymously', fx: { faith: 3, doubt: -2 }, result: 'Word gets round of a kindness with no name.' }] },
-  { title: 'A quiet departure', body: 'A long-serving member says the work has asked too much.', choices: [{ label: 'Plead with them', fx: { faith: -1, doubt: -1 }, result: 'They stay, for now.' }, { label: 'Let them go with thanks', fx: { doubt: 2, chaos: -2 }, result: 'The hall is quieter, and calmer.' }] },
-  { title: 'A research setback', body: 'Rain through the archive roof has ruined a month of notes.', choices: [{ label: 'Repair the roof', fx: { resources: -3, chaos: -1 }, result: 'Slates and lead, and a dry archive again.' }, { label: 'Start the notes again', fx: { mystery: -2, faith: 1 }, result: 'Patience, the elders say, is a rite in itself.' }] },
-  { title: 'Lights on the moor', body: 'Three members saw a slow green light crossing Midgley Moor at midnight.', choices: [{ label: 'Hold a vigil', fx: { faith: 2, mystery: 2, chaos: 1 }, result: 'Nothing comes, but no one sleeps afterwards either.' }, { label: 'Call it marsh gas', fx: { doubt: 3, chaos: -2 }, result: 'Sensible, and somehow disappointing.' }] },
-];
+export { EVENTS };
 export const eventFor = (cult, day) => EVENTS[hash(`event:${cult.uid}:${day}`) % EVENTS.length];
+
+// ---------- weird local happenings ----------
+// A handful of anchors misbehave each window. The pick is a pure function of
+// the anchor ids and the clock, so every device agrees what is odd.
+export function happeningWindow(now) { return Math.floor(now / CONFIG.happening.windowMs); }
+
+function rollHappeningEffect(hr) {
+  const u = hr();
+  if (u < 0.62) {
+    const x = hr();
+    const floor = x < 0.5 ? 'rare' : x < 0.8 ? 'epic' : x < 0.95 ? 'legendary' : 'mythic';
+    return { kind: 'rarityFloor', floor };
+  }
+  if (u < 0.84) return { kind: 'bonus', resources: hr.int(2, 5), mystery: hr.int(1, 3) };
+  return { kind: 'omen', xp: hr.int(4, 10), mystery: hr.int(2, 4), faith: 1 };
+}
+
+function makeHappening(id, w) {
+  const windowMs = CONFIG.happening.windowMs;
+  const hr = rng(`hap-body:${w}:${id}`);
+  const template = hr.pick(HAPPENING_LINES);
+  return {
+    id: `hap-${w}-${id}`, anchorId: id, window: w,
+    startsAt: w * windowMs, endsAt: (w + 1) * windowMs,
+    templateId: template.id, text: template.text, effect: rollHappeningEffect(hr),
+  };
+}
+
+export function activeHappenings(anchorIds, now) {
+  const ids = [...new Set((anchorIds || []).map(a => typeof a === 'string' ? a : a?.id).filter(Boolean))].sort();
+  if (!ids.length) return [];
+  const w = happeningWindow(now);
+  const permille = CONFIG.happening.permille;
+  let hot = ids.filter(id => (hash(`hap:${w}:${id}`) % 1000) < permille);
+  if (hot.length > CONFIG.happening.max) hot = sampleWithoutReplacement(hot, CONFIG.happening.max, rng('hap-fill:' + w));
+  if (!hot.length) hot = [ids[hash(`hap-fallback:${w}`) % ids.length]];
+  return hot.map(id => makeHappening(id, w));
+}
+
+export function applyHappeningRarity(baseTier, hap) {
+  if (!hap || hap.effect?.kind !== 'rarityFloor') return baseTier;
+  const floor = hap.effect.floor;
+  return rarityIndex(floor) > rarityIndex(baseTier) ? floor : baseTier;
+}
+
+export function happeningText(hap, place) {
+  return String(hap?.text || '').replaceAll('{place}', place || 'that spot');
+}
 
 // ---------- battle (PROVISIONAL DEMO RESOLVER) ----------
 // BattleEngine contract: swap this object for the final card rules later.
@@ -260,17 +399,48 @@ export const DemoResolver = {
     if (new Set(hand.map(m => m.id)).size !== hand.length) return 'No duplicates.';
     for (const m of hand) {
       if (m.owner !== ownerId) return `${m.name} is no longer yours.`;
-      if (lifeState(m, day).dead) return `${m.name} has passed beyond the Veil.`;
+      if (lifeState(m, day).dead) return `${m.name} has been struck from the roll.`;
       if (m.lock) return `${m.name} is committed to another match.`;
     }
     return null;
   },
+  cardMods(m) {
+    const s = memberStats(m);
+    const bonus = { devotion: 0, charm: 0, menace: 0, occult: 0 };
+    let flat = 0, variance = 0, chaos = 0, synergy = 0;
+    const aura = { devotion: 0, charm: 0, menace: 0, occult: 0 };
+    let hasAura = false;
+    for (const p of m.perks || []) {
+      const fx = p.fx || {};
+      for (const k of STAT_KEYS) if (typeof fx[k] === 'number') bonus[k] += fx[k];
+      if (typeof fx.power === 'number') flat += fx.power;
+      if (typeof fx.variance === 'number') variance += fx.variance;
+      if (typeof fx.chaos === 'number') chaos += fx.chaos;
+      if (typeof fx.synergy === 'number') synergy += fx.synergy;
+      if (fx.aura && typeof fx.aura === 'object') {
+        hasAura = true;
+        for (const k of STAT_KEYS) aura[k] += Number(fx.aura[k]) || 0;
+      }
+    }
+    const base = STAT_KEYS.reduce((a, k) => a + Math.max(0, (Number(s[k]) || 0) + bonus[k]), 0) + flat;
+    return { id: m.id, name: m.name, base, variance, chaos, synergy, aura: hasAura ? aura : null };
+  },
   score(hand, r) {
-    const rows = hand.map(m => ({ id: m.id, name: m.name, base: power(m), v: r.int(-CONFIG.demoVariance, CONFIG.demoVariance) }));
+    const mods = hand.map(m => this.cardMods(m));
+    const aura = { devotion: 0, charm: 0, menace: 0, occult: 0 };
+    for (const mod of mods) if (mod.aura) for (const k of STAT_KEYS) aura[k] += mod.aura[k] || 0;
+    const auraSum = STAT_KEYS.reduce((a, k) => a + aura[k], 0);
+    const rows = mods.map(mod => {
+      const spread = Math.max(0, CONFIG.demoVariance + (mod.variance || 0));
+      const v = r.int(-spread, spread);
+      return { id: mod.id, name: mod.name, base: mod.base + auraSum, v, chaos: mod.chaos || 0 };
+    });
     const roles = new Set(hand.map(m => m.role));
     const syn = SYNERGIES.filter(s => s.roles.every(x => roles.has(x)));
-    const total = rows.reduce((a, x) => a + x.base + x.v, 0) + syn.reduce((a, s) => a + s.bonus, 0);
-    return { rows, syn: syn.map(s => s.name + ' +' + s.bonus), total };
+    const synExtra = syn.length ? mods.reduce((a, m) => a + (m.synergy || 0), 0) : 0;
+    const total = rows.reduce((a, x) => a + x.base + x.v, 0) + syn.reduce((a, s) => a + s.bonus, 0) + synExtra;
+    const chaos = rows.reduce((a, x) => a + x.chaos, 0);
+    return { rows, syn: syn.map(s => s.name + ' +' + s.bonus), total, chaos, synExtra };
   },
   resolve(handA, handB, seed) {
     const r = rng('battle:' + seed);
