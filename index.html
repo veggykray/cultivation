@@ -20,14 +20,20 @@
 <link rel="preload" as="image" href="assets/textures/desk-filthy-kraft.jpg">
 <link rel="preload" as="image" href="assets/textures/newsprint-filthy-1.jpg">
 <link rel="preload" as="image" href="assets/textures/newsprint-filthy-2.jpg">
+<link rel="preload" as="image" href="assets/textures/card-manila.jpg">
+<link rel="preload" as="image" href="assets/textures/card-oxblood.jpg">
+<link rel="preload" as="image" href="assets/textures/masking-tape.png">
 <style>
-:root{color-scheme:light;--bg:#1e1914;--bg2:#d8cab0;--card:#d8cab0;--line:#0e0c0a;--ink:#0e0c0a;--mute:#221e18;--ink-muted:#221e18;--ink-soft:#221e18;--muted:#221e18;--stone:#221e18;--moss:#2f5a28;--wine:#9e1e18;--brass:#9e1e18;--amber:#9e1e18;--bad:#9e1e18;--paper:#dfd3b4;--news:#d8cab0;--cream:#f6f1e3;--oxblood:#9e1e18;--biro:#9e1e18;--kraft:#1e1914;--tape:rgba(186,154,78,.78);--news-a:#dfd3b4;--news-b:#cfc09b;--news-c:#d8cab0;--news-d:#c7b68e;--desk:#221c16;--paper-halo:0 0 2px rgba(244,237,220,.75);--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);
+:root{color-scheme:light;--bg:#1e1914;--bg2:#d8cab0;--card:#d8cab0;--line:#080705;--ink:#080705;--mute:#16130f;--ink-muted:#16130f;--ink-soft:#16130f;--muted:#16130f;--stone:#16130f;--moss:#2f5a28;--wine:#9e1e18;--brass:#9e1e18;--amber:#9e1e18;--bad:#9e1e18;--paper:#dfd3b4;--news:#d8cab0;--cream:#f6f1e3;--oxblood:#9e1e18;--biro:#9e1e18;--kraft:#1e1914;--tape:rgba(186,154,78,.78);--news-a:#dfd3b4;--news-b:#cfc09b;--news-c:#d8cab0;--news-d:#c7b68e;--desk:#221c16;--paper-halo:0 0 2px rgba(244,237,220,.75);--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);
 --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .28 0 0 0 0 .22 0 0 0 0 .14 0 0 0 .38 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 --paper-1:url(assets/textures/newsprint-filthy-1.jpg);
 --paper-2:url(assets/textures/newsprint-filthy-2.jpg);
 --desk-photo:url(assets/textures/desk-filthy-kraft.jpg);
---paper-tint:linear-gradient(rgba(242,234,214,.42),rgba(242,234,214,.42));
---paper-tint-inner:linear-gradient(rgba(245,238,220,.54),rgba(245,238,220,.54))}
+--card-manila:url(assets/textures/card-manila.jpg);
+--card-oxblood:url(assets/textures/card-oxblood.jpg);
+--masking-tape:url(assets/textures/masking-tape.png);
+--paper-tint:linear-gradient(rgba(242,234,214,.52),rgba(242,234,214,.52));
+--paper-tint-inner:linear-gradient(rgba(245,238,220,.64),rgba(245,238,220,.64))}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;height:100dvh}
 body{margin:0;background-color:var(--kraft);background-image:var(--desk-photo);background-repeat:no-repeat;background-size:cover;background-position:center;color:var(--ink);font:700 16px/1.45 "Courier Prime","Courier New",monospace;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
@@ -61,7 +67,7 @@ body[data-scene-lock="1"] #sceneImg{filter:saturate(.4) contrast(1.08) brightnes
   .act b{font-size:16px}
 }
 h1,h2,h3{font-family:"Anton","Arial Black",sans-serif;font-weight:400;line-height:1.02;margin:0 0 .4em;text-transform:uppercase;letter-spacing:.02em;color:var(--ink)}
-b,strong{font-weight:700;color:inherit}
+b,strong{font-weight:700;color:#050403}
 h1{font-size:clamp(30px,7vw,44px);display:inline-block;background:#17140f;color:#f1ead8;padding:4px 12px 2px;box-shadow:2px 3px 0 rgba(0,0,0,.28);transform:rotate(-.5deg)}
 h2{font-size:26px}h3{font-size:20px;font-family:"Playfair Display",Georgia,serif;font-weight:900;text-transform:none;letter-spacing:0}
 button,select,input,textarea{font:inherit;color:inherit}
@@ -605,7 +611,7 @@ pre{background:#f6f1e3;color:#0e0c0a;border:2px solid #17140f}
 }
 /* Photographic filthy newsprint. One crop per surface, never tiled. */
 .newsprint,header,nav,.view:not(#v-map) .wrap,.sheet,.modal .inner,.box,.card,.stand,.mini,.banner,.act,.faith-card,.stats-pop,.chips,.legend,.dispatch-card,.toast,.mapbar input,.mapbar button,.fab button,#keyBtn,.res,.cap-meter,pre,.pb-shell:not(.play),.pb-rival,.pb-toss,.pb-inspect,.pb-result,.lightbox-card,.map-attr{
-  color:#0e0c0a;
+  color:var(--ink);
   font-weight:700;
   text-shadow:var(--paper-halo);
   background-color:#d8cab0;
@@ -660,7 +666,7 @@ nav{transform:none}
   box-shadow:0 1px 2px rgba(0,0,0,.28);
 }
 h1,h2,h3,p,.small,.tiny,button,label,td,th{color:inherit}
-.mute,#hSub,.sub,.hint,.note,.desc,.stats,.perkline{color:#221e18;font-weight:700}
+.mute,#hSub,.sub,.hint,.note,.desc,.stats,.perkline{color:var(--mute);font-weight:700}
 a,.host-stamp,.stat-high,.stat-high b,.stat-broken,.stat-broken b,.perkline .bad,.liability,.pb-score-riv{color:#9e1e18}
 h1,.r1,.r4,button.primary,button.wine,.dev,.dispatch-badge,.pb-call,.pb-n.boosted{color:#f6f1e3;text-shadow:none}
 h1{background:#14100c}
@@ -669,6 +675,120 @@ nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expan
 .pitch-act[aria-pressed=true] .tiny,.pitch-act[aria-pressed=true] .small,.pitch-act[aria-pressed=true] .mute,.tabs2 button[aria-pressed=true] .tiny,.tabs2 button[aria-pressed=true] .mute{color:#f6f1e3;text-shadow:none}
 .r1,.r4,.pb-n,.pb-call,.pb-weird,.pb-weird b,.pb-weird small,.pb-zoom,.pb-side-you .pb-hand-label,.pb-side-rival .pb-hand-label{text-shadow:none}
 #mapc{filter:sepia(.12) contrast(1.03)}
+/* Snipped cardboard action slips, held with yellowing masking tape. Compact chrome stays clean. */
+.view:not(#v-map) .wrap,.stand,.stand .acts,.actions,.row,.pitch-actions,.modal .inner,.parish .pb-shell:not(.play){overflow:visible}
+.sheet{overflow-x:hidden;overflow-y:auto}
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back),
+.modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
+.parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x){
+  position:relative;
+  overflow:visible;
+  border:0;
+  border-radius:1px 2px 1px 2px;
+  background-color:#d8c49a;
+  background-image:var(--card-manila);
+  background-repeat:no-repeat;
+  background-size:cover;
+  background-position:center;
+  color:#0e0c0a;
+  text-shadow:none;
+  box-shadow:inset 0 0 0 1px rgba(24,18,12,0.45),inset 0 1px 0 rgba(255,248,230,0.22),0 3px 6px rgba(15,10,6,0.38),1px 2px 0 rgba(18,13,9,0.25);
+}
+.view:not(#v-map) button.primary:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back),
+.view:not(#v-map) button.wine:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back),
+.modal button.primary:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
+.modal button.wine:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
+.sheet button.primary:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
+.sheet button.wine:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
+.parish button.primary:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x){
+  background-color:#6d1c16;
+  background-image:var(--card-oxblood);
+  color:#f5eedc;
+  text-shadow:0 1px 0 rgba(20,8,6,.35);
+}
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn)::after,
+.modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button)::after,
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button)::after,
+.parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x)::after{
+  content:"";
+  position:absolute;
+  left:50%;
+  top:-9px;
+  width:min(58px,72%);
+  height:18px;
+  margin-left:calc(min(58px,72%) / -2);
+  background:var(--masking-tape) center/100% 100% no-repeat;
+  pointer-events:none;
+  z-index:3;
+  transform:rotate(-1.8deg);
+  filter:drop-shadow(0 1px 1px rgba(20,12,6,.28));
+}
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn):nth-child(2)::after,
+.modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(2)::after,
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(2)::after,
+.parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x):nth-child(2)::after,
+.stand .acts button:nth-child(2)::after{transform:rotate(1.2deg)}
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn):nth-child(3)::after,
+.modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3)::after,
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3)::after,
+.parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x):nth-child(3)::after,
+.stand .acts button:nth-child(3)::after{transform:rotate(-0.9deg)}
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn),
+.modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
+.parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x){
+  padding-top:16px;
+  margin-top:8px;
+}
+.stand .acts{margin-top:14px;padding-top:8px;gap:8px}
+.stand .acts button{padding:16px 4px 8px;font-size:12px}
+.actions{padding-top:10px;gap:14px 10px}
+.act{padding-top:18px}
+.pb-playbtn{
+  width:calc(100% - 22px);
+  margin:10px 11px 14px;
+  padding:14px 22px 12px;
+  min-height:54px;
+}
+.pb-playbtn::before,.pb-playbtn::after{
+  content:"";
+  position:absolute;
+  top:50%;
+  width:22px;
+  height:58px;
+  margin-top:-29px;
+  background:var(--masking-tape) center/cover no-repeat;
+  pointer-events:none;
+  z-index:3;
+  filter:drop-shadow(0 1px 1px rgba(20,12,6,.28));
+}
+.pb-playbtn::before{left:-11px;transform:rotate(-82deg)}
+.pb-playbtn::after{right:-11px;left:auto;margin-left:0;width:22px;height:58px;top:50%;transform:rotate(79deg)}
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):hover:not(:disabled),
+.modal button:not(.hit):not(.card):not(.faith-card):not(.x):hover:not(:disabled),
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):hover:not(:disabled),
+.parish button:not(.pb-sq):not(.pb-rival):not(.x):hover:not(:disabled){filter:brightness(1.04)}
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):active:not(:disabled),
+.modal button:not(.hit):not(.card):not(.faith-card):not(.x):active:not(:disabled),
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):active:not(:disabled),
+.parish button:not(.pb-sq):not(.pb-rival):not(.x):active:not(:disabled){
+  transform:translateY(1px);
+  box-shadow:inset 0 0 0 1px rgba(24,18,12,0.5),inset 0 1px 0 rgba(255,248,230,0.12),0 1px 3px rgba(15,10,6,0.34),1px 1px 0 rgba(18,13,9,0.22);
+}
+.tabs2 button{
+  background-image:var(--card-manila);
+  background-size:cover;
+  background-color:#d8c49a;
+  color:#0e0c0a;
+  border:0;
+  box-shadow:inset 0 0 0 1px rgba(24,18,12,0.4),0 2px 4px rgba(15,10,6,.28);
+}
+.tabs2 button[aria-pressed=true]{background-image:none;background-color:#14100c;color:#f6f1e3}
+.pitch-act[aria-pressed=true]{background-image:none;background-color:#14100c;color:#f6f1e3}
+body,.sheet,.modal .inner,.view:not(#v-map) .wrap,.box,.card,.stand{color:var(--ink);font-weight:700}
+.sheet,.modal .inner,.box,.card{font-weight:700}
+button.primary b,button.primary strong,button.wine b,button.wine strong,.pitch-act[aria-pressed=true] b,.tabs2 button[aria-pressed=true] b{color:inherit}
 </style>
 <div class="sheet-back" id="sheetBack"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="grab"></div><button class="x" id="sheetX" aria-label="Close">×</button><div id="sheetBody"></div></div>
