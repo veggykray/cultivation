@@ -1,5 +1,5 @@
 // The Parish Board — practice table. Nothing here writes to the book.
-import { CONFIG } from './config.js';
+import { CONFIG, STAT_LABELS } from './config.js';
 import * as E from './engine.js';
 import * as G from './game.js';
 import { portraitHTML, resolvePortrait } from './portraits.js';
@@ -17,7 +17,27 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const RARITY_NAME = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', mythic: 'Mythic' };
-const EDGE_TITLE = { top: 'top', right: 'right', bottom: 'bottom', left: 'left' };
+function edgeStatName(card, edge) {
+  return STAT_LABELS[facingStat(card, edge)] || 'Edge';
+}
+
+function edgeBadgeLabel(card, edge, n) {
+  const name = edgeStatName(card, edge);
+  return n == null ? `${name}: hidden` : `${name}: ${n}`;
+}
+
+function edgeStatKeyHTML() {
+  return `<div class="pb-edge-key" aria-label="Edge Stat Key">
+    <p class="pb-edge-key-kicker">Edge Stat Key</p>
+    <div class="pb-edge-compass" role="img" aria-label="Top: Devotion. Right: Charm. Bottom: Menace. Left: Occult.">
+      <span class="pb-ek-top">Top: Devotion</span>
+      <span class="pb-ek-left">Left: Occult</span>
+      <span class="pb-ek-card" aria-hidden="true"></span>
+      <span class="pb-ek-right">Right: Charm</span>
+      <span class="pb-ek-bot">Bottom: Menace</span>
+    </div>
+  </div>`;
+}
 
 let ctx = null;
 let ui = null;
@@ -100,21 +120,23 @@ function cardFace(card, cellIndex, opts = {}) {
   const pick = opts.smudgePick ? ' pick-ink' : '';
   const trick = card.trick;
   const splat = trick ? `<span class="pb-splat" data-splat="${esc(card.id)}" tabindex="0" role="button" aria-haspopup="dialog" aria-label="${esc(trick.name)}. ${esc(trick.reason || '')}"><img src="assets/ui/blood-splat.png" alt="" width="160" height="160"></span>` : '';
-  const badge = (edge, cls, title) => {
+  const badge = (edge, cls) => {
     const hide = nums[edge] == null;
     const own = ownSmudge && hidden.has(edge);
     const chosen = opts.smudgePick?.includes(edge);
     const mark = hide ? ' smudge' : own ? ' own-smudge' : '';
     const pickCls = chosen ? ' ink-pick' : '';
     const tap = opts.smudgePick ? ` data-ink="${edge}"` : '';
-    return `<span class="pb-n ${cls}${bonusEdge === edge && !hide ? ' boosted' : ''}${mark}${pickCls}" title="${esc(title)}"${tap}>${hide ? '' : nums[edge]}</span>`;
+    const label = edgeBadgeLabel(card, edge, nums[edge]);
+    const tip = edgeStatName(card, edge);
+    return `<span class="pb-n ${cls}${bonusEdge === edge && !hide ? ' boosted' : ''}${mark}${pickCls}" title="${esc(label)}" aria-label="${esc(label)}"${tap}>${hide ? '' : nums[edge]}<span class="pb-n-tip" aria-hidden="true">${esc(tip)}</span></span>`;
   };
   const pin = card.pinned ? '<span class="pb-pin" aria-hidden="true"></span>' : '';
   const hex = card.curdled ? '<span class="pb-hex" aria-hidden="true">−2</span>' : '';
-  const ariaNums = EDGE_ORDER.map(edge => `${EDGE_TITLE[edge]} ${edgeLabel(nums[edge])}`).join(', ');
+  const ariaNums = EDGE_ORDER.map(edge => edgeBadgeLabel(card, edge, nums[edge])).join(', ');
   return `<${tag}${extra} class="pb-card hall-${who} rarity-${esc(rarity)}${sel}${flip}${used}${upside}${pinned}${curdled}${inked}${pick}" data-card="${esc(card.id)}" data-wear="${wearOf(card.id)}" style="--hall:${esc(colour)};--tilt:${tilt}deg" aria-label="${esc(card.name)}, ${esc(RARITY_NAME[rarity] || rarity)}, ${ariaNums}${card.rot === 180 ? ', upside down' : ''}${card.pinned ? ', pinned' : ''}${card.curdled ? ', curdled' : ''}${card.standIn ? ', stand-in' : ''}">
-    ${badge('top', 'pb-top', 'Top edge')}
-    ${badge('left', 'pb-left', 'Left edge')}
+    ${badge('top', 'pb-top')}
+    ${badge('left', 'pb-left')}
     <span class="pb-polaroid" data-wear="${wearOf(card.id)}">
       <span class="pb-tape" aria-hidden="true"></span>
       <span class="pb-window">${portraitHTML(card, { eager: true, zoom: false })}${splat}</span>
@@ -122,8 +144,8 @@ function cardFace(card, cellIndex, opts = {}) {
       <span class="pb-chin"><span class="pb-nm">${esc(card.short)}${card.standIn ? ' · stand-in' : ''}</span><span class="pb-rarity" aria-hidden="true"></span></span>
     </span>
     ${inkMarks}
-    ${badge('right', 'pb-right', 'Right edge')}
-    ${badge('bottom', 'pb-bot', 'Bottom edge')}
+    ${badge('right', 'pb-right')}
+    ${badge('bottom', 'pb-bot')}
   </${tag}>`;
 }
 
@@ -426,6 +448,7 @@ function renderTable(flipIds) {
       <aside class="pb-side pb-side-you">
         <div class="pb-hand-label">Your hand</div>
         <div class="pb-hand">${m.playerHand.map(c => cardFace(c, null, { selected: ui.selected === c.id })).join('') || '<span class="tiny mute">Hand empty.</span>'}</div>
+        ${edgeStatKeyHTML()}
       </aside>
       <div class="pb-centre">
         <div class="pb-call" id="pbCall">${esc(ui.callout || '')}</div>

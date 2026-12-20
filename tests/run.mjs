@@ -1177,7 +1177,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-28/);
+  assert.match(sw, /cultivation-phone-29/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1188,7 +1188,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-28/);
+  assert.match(sw, /cultivation-phone-29/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1212,7 +1212,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-28/);
+  assert.match(sw, /cultivation-phone-29/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1530,7 +1530,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-28/);
+  assert.match(sw, /cultivation-phone-29/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -1642,13 +1642,78 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-28/);
+  assert.match(sw, /cultivation-phone-29/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
   const splat = fs.readFileSync(new URL('../assets/ui/blood-splat.png', import.meta.url));
   assert.ok(board.length > 20000);
   assert.ok(splat.length > 2000);
+});
+await t('parish: board slots sit in the wooden wells and edge stats use plain English', () => {
+  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
+  const jpegSize = buf => {
+    let i = 2;
+    while (i < buf.length - 8) {
+      if (buf[i] !== 0xff) { i++; continue; }
+      const marker = buf[i + 1];
+      if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+        return { height: buf.readUInt16BE(i + 5), width: buf.readUInt16BE(i + 7) };
+      }
+      const len = buf.readUInt16BE(i + 2);
+      i += 2 + len;
+    }
+    return null;
+  };
+  const size = jpegSize(board);
+  assert.equal(size.width, 900);
+  assert.equal(size.height, 1200);
+  assert.equal(size.width / size.height, 0.75);
+  assert.match(html, /\.pb-baize,\.pb-wood\{[^}]*aspect-ratio:3\/4/);
+  assert.match(html, /background-size:100% 100%/);
+  assert.doesNotMatch(html, /\.pb-wood\{[^}]*background-size:cover/);
+  assert.match(html, /\.pb-sq\.filled\{[^}]*box-sizing:border-box/);
+  assert.match(html, /\.pb-sq\.filled\{[^}]*padding:4px/);
+  assert.match(html, /\.pb-baize \.pb-card\{[^}]*box-sizing:border-box/);
+  const slots = {
+    0: 'left:11.444%;top:8.583%;width:24.000%;height:25.750%',
+    1: 'left:38.000%;top:8.583%;width:23.556%;height:25.750%',
+    2: 'left:64.111%;top:8.667%;width:24.000%;height:25.667%',
+    3: 'left:11.444%;top:36.250%;width:24.000%;height:25.417%',
+    4: 'left:38.000%;top:36.333%;width:23.556%;height:25.333%',
+    5: 'left:64.222%;top:36.333%;width:23.889%;height:25.250%',
+    6: 'left:11.444%;top:63.667%;width:24.000%;height:25.750%',
+    7: 'left:38.111%;top:63.667%;width:23.222%;height:25.750%',
+    8: 'left:64.333%;top:63.750%;width:23.667%;height:25.667%',
+  };
+  for (const [cell, rule] of Object.entries(slots)) {
+    assert.match(html, new RegExp(`\\.pb-sq\\[data-cell="${cell}"\\]\\{${rule.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\}`));
+    const left = Number(rule.match(/left:([\d.]+)%/)[1]);
+    const top = Number(rule.match(/top:([\d.]+)%/)[1]);
+    const width = Number(rule.match(/width:([\d.]+)%/)[1]);
+    const height = Number(rule.match(/height:([\d.]+)%/)[1]);
+    assert.ok(left > 10 && top > 7, 'slot ' + cell + ' stays inside the outer frame');
+    assert.ok(left + width < 90 && top + height < 91, 'slot ' + cell + ' stays off the outer frame');
+  }
+  assert.match(parish, /Edge Stat Key/);
+  assert.match(parish, /Top: Devotion/);
+  assert.match(parish, /Right: Charm/);
+  assert.match(parish, /Bottom: Menace/);
+  assert.match(parish, /Left: Occult/);
+  assert.match(parish, /pb-side-you[\s\S]*edgeStatKeyHTML\(\)/);
+  assert.match(parish, /aria-label="\$\{esc\(label\)\}"/);
+  assert.match(parish, /title="\$\{esc\(label\)\}"/);
+  assert.match(parish, /\$\{name\}: \$\{n\}/);
+  assert.match(parish, /Devotion|STAT_LABELS/);
+  assert.doesNotMatch(parish, /function renderTable[\s\S]*↑ Dev/);
+  assert.doesNotMatch(parish, /function renderTable[\s\S]*\bDev\b/);
+  assert.match(html, /\.pb-edge-key/);
+  assert.match(html, /\.pb-n-tip/);
+  assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
+  assert.match(sw, /cultivation-phone-29/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -1793,7 +1858,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-28/);
+  assert.match(sw, /cultivation-phone-29/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -1817,7 +1882,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-28/);
+  assert.match(sw, /cultivation-phone-29/);
 });
 
 function collectRepoImageRefs() {
