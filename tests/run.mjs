@@ -1166,7 +1166,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-23/);
+  assert.match(sw, /cultivation-phone-24/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1177,7 +1177,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-23/);
+  assert.match(sw, /cultivation-phone-24/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1201,7 +1201,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-23/);
+  assert.match(sw, /cultivation-phone-24/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1519,7 +1519,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-23/);
+  assert.match(sw, /cultivation-phone-24/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -1571,6 +1571,24 @@ await t('parish tricks: followers carry tricks with reasons, and a starter alway
   assert.match(app, /parishTrickFor/);
   assert.match(html, /\.pb-sq\.placeable:hover/);
   assert.doesNotMatch(html, /\.pb-baize\{[^}]*500px/);
+});
+await t('parish: match screen uses a wooden Polaroid board, matching hands, and a plain HUD', () => {
+  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(parish, /Select a follower to see the Parish Trick they carry/);
+  assert.doesNotMatch(parish, /Your turn\. Tap a Polaroid, then an empty square/);
+  assert.doesNotMatch(parish, /pb-scoreboard/);
+  assert.doesNotMatch(parish, /aria-label="Edge legend">\$\{EDGE_LEGEND\}<\/p>\s*<p class="pb-legend pb-weird-inline"/);
+  assert.match(parish, /pb-wood/);
+  assert.match(parish, /pb-venue/);
+  assert.match(parish, /pb-turn/);
+  assert.match(parish, /rivalHand\.map\(c => cardFace\(c, null, \{ selected: ui\.inspectId === c\.id \}\)\)/);
+  assert.match(html, /\.pb-wood/);
+  assert.match(html, /\.pb-brass/);
+  assert.match(html, /parish button\.pb-card/);
+  assert.match(html, /:not\(\.pb-card\)/);
+  assert.match(sw, /cultivation-phone-24/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(

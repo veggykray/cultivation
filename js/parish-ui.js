@@ -117,8 +117,7 @@ function cardFace(card, cellIndex, opts = {}) {
     <span class="pb-polaroid" data-wear="${wearOf(card.id)}">
       <span class="pb-tape" aria-hidden="true"></span>
       <span class="pb-window">${portraitHTML(card, { eager: true, zoom: false })}</span>
-      ${trickBadge}
-      ${pin}${hex}
+      ${trickBadge}${pin}${hex}
       <span class="pb-chin"><span class="pb-nm">${esc(card.short)}${card.standIn ? ' · stand-in' : ''}</span><span class="pb-rarity" aria-hidden="true"></span></span>
     </span>
     ${inkMarks}
@@ -228,8 +227,9 @@ function selectedPlayerCard() {
 
 function followerTrickBar(play) {
   const card = selectedPlayerCard();
-  if (!card?.trick) {
-    return `<div class="pb-tricks pb-follower-trick" role="status"><p class="tiny mute">${card ? esc(card.name) + ' carries no Parish Trick.' : 'Select a follower to see the Parish Trick they carry.'}</p></div>`;
+  if (!card) return '';
+  if (!card.trick) {
+    return `<div class="pb-tricks pb-follower-trick" role="status"><p class="tiny mute">${esc(card.name)} carries no Parish Trick.</p></div>`;
   }
   const trick = card.trick;
   const id = trick.id === 'fullSmudge' ? 'smudge' : trick.id;
@@ -387,26 +387,33 @@ function renderToss() {
   </div>`;
 }
 
+function venueBonus(weird) {
+  if (!weird) return '';
+  return `${weird.name} · ${weird.suppressed ? 'Bonus quiet' : weird.label}`;
+}
+
 function renderTable(flipIds) {
   const m = ui.match;
   const score = scoreOf(m);
   m.score = score;
   const yours = m.turn === 'player' && m.phase === 'play';
   const hint = trickHint();
-  const status = m.phase === 'done' ? resultLabel(m.winner)
-    : ui.busy ? (m.turn === 'rival' ? `${ui.rival.name} are choosing a move…` : 'The Polaroids are turning…')
-    : hint || (yours ? 'Your turn. Tap a Polaroid, then an empty square.' : `${ui.rival.name} to play.`);
-  const weird = m.weird;
   const rivalShort = ui.rival.name.replace(/^The\s+/i, '');
+  const turn = m.phase === 'done' ? resultLabel(m.winner)
+    : ui.busy ? (m.turn === 'rival' ? `${rivalShort} choosing` : 'Turning')
+    : hint || (yours ? 'Your turn' : `${rivalShort} to play`);
+  const venue = venueBonus(m.weird);
+  const trickBar = m.phase === 'play' ? followerTrickBar(true) : '';
   root().innerHTML = `<div class="pb-shell play${m.phase === 'done' ? ' done' : ''}${ui.smudgePickMode ? ' inking' : ''}">
-    <header class="pb-topbar">
+    <header class="pb-topbar pb-hud">
       <button type="button" class="pb-back" id="pbBack">Back</button>
-      <div class="grow">
+      <div class="pb-hud-main">
         <div class="pb-score" id="pbScore" aria-live="polite"><span class="pb-score-you">You ${score.player}</span> – <span class="pb-score-riv">${score.rival} ${esc(rivalShort)}</span></div>
-        <p class="tiny mute" id="pbStatus">${esc(status)}</p>
+        <span class="pb-turn" id="pbTurn">${esc(turn)}</span>
+        ${venue ? `<span class="pb-venue" id="pbVenue">${esc(venue)}</span>` : ''}
       </div>
     </header>
-    ${m.phase === 'play' ? followerTrickBar(true) : ''}
+    ${trickBar}
     ${ui.smudgePickMode ? `<div class="pb-inkbar"><button type="button" class="primary" id="pbInkConfirm" ${ui.smudgePick.length === trickBag(m, 'player').smudgeCount || trickBag(m, 'player').smudgeCount >= 4 ? '' : 'disabled'}>Confirm smudge</button></div>` : ''}
     <div class="pb-arena">
       <aside class="pb-side pb-side-you">
@@ -414,16 +421,18 @@ function renderTable(flipIds) {
         <div class="pb-hand">${m.playerHand.map(c => cardFace(c, null, { selected: ui.selected === c.id })).join('') || '<span class="tiny mute">Hand empty.</span>'}</div>
       </aside>
       <div class="pb-centre">
-        <div class="pb-scoreboard">
-          <p class="pb-legend" aria-label="Edge legend">${EDGE_LEGEND}</p>
-          <p class="pb-legend pb-weird-inline">${esc(weird.name)} · ${weird.suppressed ? 'Bonus quiet' : esc(weird.label)}</p>
-        </div>
         <div class="pb-call" id="pbCall">${esc(ui.callout || '')}</div>
-        <div class="pb-baize" id="pbBoard">${m.board.map(cell => cell.card ? filledSquare(cell, flipIds) : emptySquare(cell)).join('')}</div>
+        <div class="pb-baize pb-wood" id="pbBoard">
+          <span class="pb-brass pb-brass-tl" aria-hidden="true"></span>
+          <span class="pb-brass pb-brass-tr" aria-hidden="true"></span>
+          <span class="pb-brass pb-brass-bl" aria-hidden="true"></span>
+          <span class="pb-brass pb-brass-br" aria-hidden="true"></span>
+          ${m.board.map(cell => cell.card ? filledSquare(cell, flipIds) : emptySquare(cell)).join('')}
+        </div>
       </div>
       <aside class="pb-side pb-side-rival">
         <div class="pb-hand-label">${esc(ui.rival.name)}</div>
-        <div class="pb-hand rival">${m.rivalHand.map(c => cardFace(c, null, { button: false, selected: ui.inspectId === c.id })).join('') || '<span class="tiny mute">Hand empty.</span>'}</div>
+        <div class="pb-hand rival">${m.rivalHand.map(c => cardFace(c, null, { selected: ui.inspectId === c.id })).join('') || '<span class="tiny mute">Hand empty.</span>'}</div>
       </aside>
     </div>
     ${inspectBar()}
