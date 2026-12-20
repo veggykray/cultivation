@@ -111,9 +111,10 @@ function encounterScene(anchor) { return spotSceneKey(anchor); }
 function sceneSrc(key) { return BACKDROPS[key] || BACKDROPS.moor; }
 function bindSceneFades(root = document) {
   root.querySelectorAll('.scene-banner img, #sceneImg').forEach(img => {
-    const show = () => img.classList.add('in');
+    const show = () => { if (img.naturalWidth) img.classList.add('in'); };
+    if (img.complete && img.naturalWidth) { show(); return; }
+    img.addEventListener('load', show, { once: true });
     if (img.complete && img.naturalWidth) show();
-    else img.addEventListener('load', show, { once: true });
   });
 }
 function setScene(key, { lock = false } = {}) {
@@ -136,7 +137,7 @@ function sceneBanner(key, caption, meta = '') {
   const scene = BACKDROPS[key] ? key : 'moor';
   const cap = caption || SCENE_CAPTION[scene] || '';
   const src = sceneSrc(scene);
-  return `<figure class="scene-banner photo-zoom" data-photo-src="${esc(src)}" data-photo-caption="${esc(cap)}" data-photo-meta="${esc(meta)}" role="button" tabindex="0" aria-label="Enlarge photograph: ${esc(cap)}"><img src="${src}" alt="${esc(cap)}" decoding="async" loading="lazy"><figcaption>${esc(cap)}</figcaption></figure>`;
+  return `<figure class="scene-banner photo-zoom" data-photo-src="${esc(src)}" data-photo-caption="${esc(cap)}" data-photo-meta="${esc(meta)}" role="button" tabindex="0" aria-label="Enlarge photograph: ${esc(cap)}"><img src="${src}" alt="${esc(cap)}" decoding="async" loading="eager" onload="this.classList.add('in')"><figcaption>${esc(cap)}</figcaption></figure>`;
 }
 function spotBanner(anchor, caption) {
   const key = encounterScene(anchor);
@@ -853,6 +854,7 @@ function renderCards() {
   <div class="tabs2" role="group" aria-label="Filter">${[['active', `Active ${counts.active}/${cap.active}`], ['reserve', `Reserve ${counts.reserve}/${cap.reserve}`], ['retired', `Retired ${counts.retired}`], ['fallen', `Deceased ${counts.fallen}`], ['all', 'All']].map(([k, l]) => `<button data-cf="${k}" aria-pressed="${S.cardFilter === k}">${l}</button>`).join('')}
   <select id="cardSort" aria-label="Sort" style="width:auto">${[['power', 'total stats'], ['rarity', 'rarity'], ['role', 'job'], ['name', 'name'], ['life', 'years left'], ['newest', 'newest']].map(([k, l]) => `<option value="${k}" ${S.cardSort === k ? 'selected' : ''}>Sort: ${l}</option>`).join('')}</select></div>
   <div class="grid2">${list.map(m => cardHTML(m)).join('') || '<p class="mute">Nobody in this group of followers. Either the cult is new, or they have left.</p>'}</div>`;
+  bindSceneFades($('cardsBody'));
 }
 $('cardsBody').addEventListener('click', e => { const f = e.target.closest('[data-cf]'); if (f) { S.cardFilter = f.dataset.cf; renderCards(); return; } const c = e.target.closest('[data-mid]'); if (c) memberDetail(c.dataset.mid); });
 $('cardsBody').addEventListener('change', e => { if (e.target.id === 'cardSort') { S.cardSort = e.target.value; renderCards(); } });
@@ -1011,6 +1013,7 @@ function renderCult() {
   ${c.lore ? `<p class="small"><b>In our own words:</b> ${esc(c.lore)} <span class="mute">(said, not scored)</span></p>` : ''}
   <h2 style="margin-top:20px">How you stand</h2><div class="row small"><span class="pill">Rating ${c.rating}</span><span class="pill">${c.wins || 0} won · ${c.losses || 0} lost · ${c.draws || 0} drawn</span><span class="pill">${c.discoveries || 0} spots visited</span><span class="pill">Reputation ${c.reputation || 0}</span></div>
   <label class="row" style="margin-top:12px"><input type="checkbox" id="chOff" style="width:auto;min-height:0" ${c.challengesOff ? '' : 'checked'}> Accept challenges from other cults</label>`;
+  bindSceneFades($('cultBody'));
 }
 $('cultBody').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -1117,6 +1120,7 @@ function renderRivals() {
   else if (S.rivalsTab === 'history') body = `<div class="list">${hist.map(c => { const R = c.result; const won = R?.winner === S.uid, lost = R?.loser === S.uid; return `<div class="row"><span class="grow"><b>${esc(cultName(c.from === S.uid ? c.to : c.from))}</b> · ${c.ranked ? 'ranked' : 'practice'}<br><span class="tiny mute">${new Date(c.createdAt).toLocaleString('en-GB')} · ${c.status}${R ? ` · ${won ? 'you won' : lost ? 'you lost' : 'draw'} (${R.tier})${R.transfers.length ? ` · ${R.transfers.length} changed cults` : ''}` : ''}</span></span>${R ? `<button data-battle="${c.id}">The result</button>` : ''}</div>`; }).join('') || '<p class="mute">No past battles yet.</p>'}</div>`;
   else { const all = Object.values(S.cults); const by = S.lbSort || 'anchorsHeld'; const lbLabels = { anchorsHeld: 'spots', roll: 'followers', notoriety: 'notoriety', rating: 'rating' }; body = `<div class="tabs2">${[['anchorsHeld', 'spots'], ['roll', 'followers'], ['notoriety', 'notoriety'], ['rating', 'rating']].map(([k, l]) => `<button data-lb="${k}" aria-pressed="${by === k}">${l}</button>`).join('')}</div><div class="scroll"><table><thead><tr><th>#</th><th>Cult</th><th>Town</th><th>${esc(lbLabels[by] || by)}</th></tr></thead><tbody>${all.sort((a, b) => ((b.uid === S.uid ? turfCount(b.uid) : b[by]) || 0) - ((a.uid === S.uid ? turfCount(a.uid) : a[by]) || 0)).map((c, i) => `<tr><td>${i + 1}</td><td>${esc(c.name)}${c.uid === S.uid ? ' (you)' : ''}</td><td>${esc(settName(c.hq))}</td><td>${c.uid === S.uid && by === 'anchorsHeld' ? turfCount(c.uid) : (by === 'roll' && c.uid === S.uid ? living().length : (c[by] || 0))}</td></tr>`).join('')}</tbody></table></div><p class="tiny mute">The town is the one the cult declared. It is never a player's real location.</p>`; }
   $('rivalsBody').innerHTML = `${sceneBanner('alley')}<button type="button" class="primary pb-playbtn" data-parish="1">Play Parish Board</button><p class="tiny mute" style="margin:-6px 0 12px">Practice match. No cooldown, and no follower changes cults.</p><h1>Rival Cults</h1><p class="small mute">Four rival cults are already active across the valley. They recruit followers, race you to landmarks, and will challenge any spot you leave undefended. They can't wipe out your followers while you're away.</p><div class="tabs2">${[['standings', 'Rival Cults'], ['inbox', `Challenges${inbox.length ? ' (' + inbox.length + ')' : ''}`], ['history', 'Past Battles'], ['board', 'Standings']].map(([k, l]) => `<button data-rt="${k}" aria-pressed="${S.rivalsTab === k}">${l}</button>`).join('')}</div>${body}`;
+  bindSceneFades($('rivalsBody'));
   const sm = $('standMap'); if (sm) sm.onclick = () => go('map');
 }
 $('rivalsBody').addEventListener('click', async e => {
