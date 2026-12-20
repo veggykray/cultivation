@@ -42,7 +42,16 @@ let map;
 
 // ---------- small UI kit ----------
 export function toast(msg, ms = 3800) { const text = String(msg ?? '').trim(); if (!text) return; const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; $('toasts').append(d); setTimeout(() => d.remove(), ms); }
-export function sheet(html) { $('sheetBody').innerHTML = html; bindSceneFades($('sheetBody')); $('sheet').classList.add('on'); $('sheetBack').classList.add('on'); }
+export function sheet(html, { keepScroll = false } = {}) {
+  const el = $('sheet');
+  const y = keepScroll && el.classList.contains('on') ? el.scrollTop : 0;
+  $('sheetBody').innerHTML = html;
+  bindSceneFades($('sheetBody'));
+  el.classList.add('on');
+  $('sheetBack').classList.add('on');
+  el.scrollTop = y;
+  if (keepScroll) requestAnimationFrame(() => { el.scrollTop = y; });
+}
 export function closeSheet() { $('sheet').classList.remove('on'); $('sheetBack').classList.remove('on'); S.focus = null; map && (map.dirty = true); if (!$('modal')?.classList.contains('on')) { document.body.dataset.sceneLock = ''; applyTabScene(); } }
 export function modal(html, { keepScroll = false } = {}) {
   const el = $('modal');
@@ -912,7 +921,7 @@ function careerPanelHTML(m) {
     <p class="small" style="margin:6px 0 0">Retirement is separate from promotion. They leave the living followers, free a place in the hall, and stay in the chronicle. This cannot be undone.</p>
     <div class="row" style="margin-top:8px"><button id="retireBtn" class="wine">Retire this follower</button></div></div>`;
 }
-async function memberDetail(id) {
+async function memberDetail(id, { keepScroll = false } = {}) {
   let m = S.members.find(x => x.id === id);
   if (!m) { const s = await S.db.doc('members/' + id).get(); if (!s.exists) return toast('No plate by that name.'); m = s.data(); }
   const t = tier(m.rarity), life = E.lifeState(m, today()), mine = m.owner === S.uid;
@@ -934,20 +943,20 @@ async function memberDetail(id) {
   ${mine && m.status !== 'retired' && !life.dead ? careerPanelHTML(m) : ''}
   ${mine ? `<div class="keep-close"><div class="row"><button id="favBtn">${S.favs.has(m.id) ? '★ Kept close — take the star off' : '★ Keep this one close'}</button>${canActive ? '<button id="toActive">Make active</button>' : ''}${canReserve ? '<button id="toReserve">Move to reserve</button>' : ''}</div>
     <p class="tiny"><b>Keep this one close: ${S.favs.has(m.id) ? 'ON' : 'OFF'}.</b> This pins them to the top of the Followers list and marks their plate with a star. It is saved on this device only.</p></div>` : ''}
-  <p class="tiny mute">ID ${esc(m.id)} · ${esc(m.loreSource || 'followers')} · plate ${esc(m.portrait || 'unnumbered')}</p>`);
+  <p class="tiny mute">ID ${esc(m.id)} · ${esc(m.loreSource || 'followers')} · plate ${esc(m.portrait || 'unnumbered')}</p>`, { keepScroll });
   const mv = slot => async () => { await S.db.doc('members/' + m.id).update({ slot }); toast(`${m.name} moved to ${slot}.`); closeModal(); };
-  if ($('favBtn')) $('favBtn').onclick = () => { S.favs.has(m.id) ? S.favs.delete(m.id) : S.favs.add(m.id); ls.set('favs', [...S.favs]); memberDetail(m.id); renderCards(); };
+  if ($('favBtn')) $('favBtn').onclick = () => { S.favs.has(m.id) ? S.favs.delete(m.id) : S.favs.add(m.id); ls.set('favs', [...S.favs]); memberDetail(m.id, { keepScroll: true }); renderCards(); };
   if ($('toActive')) $('toActive').onclick = mv('active');
   if ($('toReserve')) $('toReserve').onclick = mv('reserve');
   $('modalBody').onclick = async e => {
     const as = e.target.closest('[data-assign]');
-    if (as) { const r = await G.assignDepartment(S.db, S.uid, m.id, as.dataset.assign, now()); toast(r.ok ? `${m.name} assigned.` : r.msg); if (r.ok) memberDetail(m.id); }
+    if (as) { const r = await G.assignDepartment(S.db, S.uid, m.id, as.dataset.assign, now()); toast(r.ok ? `${m.name} assigned.` : r.msg); if (r.ok) memberDetail(m.id, { keepScroll: true }); }
   };
   if ($('promoteBtn')) $('promoteBtn').onclick = async () => {
     const r = await G.promoteMember(S.db, S.uid, m.id, now());
     toast(r.ok ? `${m.name} is now ${r.title}.` : r.msg);
     if (r.ok && r.convocation) openConvocation(m);
-    else if (r.ok) memberDetail(m.id);
+    else if (r.ok) memberDetail(m.id, { keepScroll: true });
   };
   if ($('retireBtn')) $('retireBtn').onclick = () => {
     modal(`<h2>Retire ${esc(m.name)}?</h2><p>They leave the living followers. Their plate, years and history stay in the chronicle. This cannot be undone, and they will not walk back in for free.</p><button class="wine" id="retireGo">Retire ${esc(m.name)}</button>`);
@@ -1323,7 +1332,7 @@ $('chronBody').addEventListener('click', async e => {
 function onboarding() {
   const st = { step: 0, archetype: 'mystic', leaderName: '', attempt: 0, name: '', sigil: 0, color: '#d3a254', bio: '', lore: '', hq: 'halifax-calderdale', startingZone: 'halifax', doctrine: 'knowledge' };
   const COLORS = ['#d3a254', '#8e2a3a', '#7d9a5e', '#6b8fb3', '#b178d6', '#c9b48a', '#d9735a', '#5aa39a'];
-  const draw = () => {
+  const draw = ({ keepScroll = false } = {}) => {
     const arch = ARCHETYPES.find(a => a.id === st.archetype);
     const rolls = E.rollLeader(S.uid, st.attempt, arch);
     const steps = [
@@ -1348,14 +1357,14 @@ function onboarding() {
        <p class="tiny mute">Only this town's spots begin open. Neighbouring towns stay sealed until you meet their milestones. Other cults see the town and nothing finer.</p>`,
     ];
     setScene(st.step === 0 ? 'moor' : 'alley', { lock: true });
-    modal(`<div style="max-width:560px;margin:0 auto">${st.step === 0 ? sceneBanner('moor', 'Come in out of the rain') : ''}${steps[st.step]}<div class="row" style="margin-top:16px">${st.step ? '<button id="obBack">Back</button>' : ''}<span class="grow"></span><button class="primary" id="obNext">${st.step === steps.length - 1 ? 'Create the cult' : st.step === 0 ? 'Come in' : 'Next'}</button></div><p class="tiny mute">Step ${st.step + 1} of ${steps.length}</p></div>`);
+    modal(`<div style="max-width:560px;margin:0 auto">${st.step === 0 ? sceneBanner('moor', 'Come in out of the rain') : ''}${steps[st.step]}<div class="row" style="margin-top:16px">${st.step ? '<button id="obBack">Back</button>' : ''}<span class="grow"></span><button class="primary" id="obNext">${st.step === steps.length - 1 ? 'Create the cult' : st.step === 0 ? 'Come in' : 'Next'}</button></div><p class="tiny mute">Step ${st.step + 1} of ${steps.length}</p></div>`, { keepScroll });
     $('modalX').hidden = true;
     const grab = () => { st.leaderName = $('lName')?.value ?? st.leaderName; st.name = $('cName')?.value ?? st.name; st.bio = $('cBio')?.value ?? st.bio; st.lore = $('cLore')?.value ?? st.lore; const z = document.querySelector('[name=zone]:checked'); if (z) { st.startingZone = z.value; st.hq = zoneById(z.value).hq; } const a = document.querySelector('[name=arch]:checked'); if (a) st.archetype = a.value; const d = document.querySelector('[name=doc]:checked'); if (d) st.doctrine = d.value; };
     $('modalBody').onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.sig) { grab(); st.sigil = +b.dataset.sig; draw(); }
-      if (b.dataset.col) { grab(); st.color = b.dataset.col; draw(); }
-      if (b.id === 'reroll') { st.attempt = 1; draw(); }
+      if (b.dataset.sig) { grab(); st.sigil = +b.dataset.sig; draw({ keepScroll: true }); }
+      if (b.dataset.col) { grab(); st.color = b.dataset.col; draw({ keepScroll: true }); }
+      if (b.id === 'reroll') { st.attempt = 1; draw({ keepScroll: true }); }
       if (b.id === 'obBack') { grab(); st.step--; draw(); }
       if (b.id === 'obNext') {
         grab();
