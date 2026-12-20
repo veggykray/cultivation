@@ -393,6 +393,21 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .pb-rival-copy b,.pb-facing-copy b{display:block;overflow-wrap:anywhere;line-height:1.2}
 .pb-rival-total{font-family:"Anton",sans-serif;font-weight:400;font-size:18px;letter-spacing:.02em;color:#0e0c0a;line-height:1.1}
 .pb-rival-edges{font-size:11px;letter-spacing:.01em;white-space:normal;overflow-wrap:anywhere}
+.spot-rival{position:relative;z-index:1;text-align:left;width:100%;min-height:88px;margin-top:10px;border:2px solid #0e0c0a;border-left:5px solid var(--hall,#b3231c);display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:center;padding:10px 10px 10px 8px;background:#f6f1e3;background-image:none;color:#0e0c0a;text-transform:none;letter-spacing:0;font-family:"Courier Prime",monospace;overflow:visible;cursor:pointer;box-shadow:2px 3px 8px rgba(0,0,0,.28)}
+.spot-rival:hover,.spot-rival:focus-visible{outline:3px solid #b3231c;outline-offset:-3px}
+.spot-rival-plate{display:block;flex:none}
+.spot-rival-plate .polaroid{width:72px;padding:4px 4px 12px}
+.spot-rival-plate .polaroid img,.spot-rival-plate .plate-lost{width:64px;height:80px;aspect-ratio:auto}
+.spot-rival-plate .polaroid:before{width:36px;height:12px;margin-left:-18px;top:-7px}
+.spot-rival-plate .plab{display:none}
+.spot-rival-copy{display:grid;gap:2px;min-width:0}
+.spot-rival-copy b{display:block;overflow-wrap:anywhere;line-height:1.2;font-size:16px}
+.spot-rival-cue{font-size:12px;letter-spacing:.02em;color:#5c1612;text-decoration:underline;text-underline-offset:2px}
+@media(max-width:389px){
+  .spot-rival{grid-template-columns:64px minmax(0,1fr);gap:8px;min-height:80px;padding:8px}
+  .spot-rival-plate .polaroid{width:64px}
+  .spot-rival-plate .polaroid img,.spot-rival-plate .plate-lost{width:56px;height:72px}
+}
 .pb-facing{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;align-items:start;margin-top:10px;padding:10px;border:2px solid #17140f;background:#f6f1e3}
 .pb-facing-plate .polaroid{width:86px;padding:4px 4px 14px}
 .pb-facing-plate .polaroid img,.pb-facing-plate .plate-lost{width:78px;height:98px;aspect-ratio:auto}
@@ -640,7 +655,7 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .faith-card:nth-child(even){transform:rotate(.4deg)}
 .faith-card.sel{outline:3px solid #b3231c;outline-offset:-3px}
 @media(min-width:700px){.faith-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-button,input,select,textarea,table,.res,nav button,.chip,.fab button,.mapbar button,.mapbar input,.pb-card,.pb-sq,.pb-n,.act,.faith-card,.pb-rival{transform:none}
+button,input,select,textarea,table,.res,nav button,.chip,.fab button,.mapbar button,.mapbar input,.pb-card,.pb-sq,.pb-n,.act,.faith-card,.pb-rival,.spot-rival{transform:none}
 button.card:nth-child(odd){transform:rotate(-.5deg)}
 button.card:nth-child(even){transform:rotate(.5deg)}
 button.faith-card:nth-child(odd){transform:rotate(-.4deg)}
@@ -747,7 +762,7 @@ nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expan
 .sheet{overflow-x:hidden;overflow-y:auto}
 .view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back),
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
-.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.spot-rival),
 .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x){
   position:relative;
   overflow:visible;
@@ -777,22 +792,22 @@ nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expan
 }
 .view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):nth-child(3n+1),
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n+1),
-.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n+1),
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.spot-rival):nth-child(3n+1),
 .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x):nth-child(3n+1),
 .stand .acts button:nth-child(3n+1){transform:rotate(-0.6deg)}
 .view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):nth-child(3n+2),
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n+2),
-.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n+2),
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.spot-rival):nth-child(3n+2),
 .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x):nth-child(3n+2),
 .stand .acts button:nth-child(3n+2){transform:rotate(0.4deg)}
 .view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):nth-child(3n),
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n),
-.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n),
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.spot-rival):nth-child(3n),
 .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x):nth-child(3n),
 .stand .acts button:nth-child(3n){transform:rotate(-0.3deg)}
 .view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn)::after,
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button)::after,
-.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button)::after,
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.spot-rival)::after,
 .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x)::after{
   content:"";
   position:absolute;
@@ -809,17 +824,17 @@ nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expan
 }
 .view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn):nth-child(3n+2)::after,
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n+2)::after,
-.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n+2)::after,
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.spot-rival):nth-child(3n+2)::after,
 .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x):nth-child(3n+2)::after,
 .stand .acts button:nth-child(3n+2)::after{transform:rotate(1.5deg)}
 .view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn):nth-child(3n)::after,
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n)::after,
-.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n)::after,
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.spot-rival):nth-child(3n)::after,
 .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x):nth-child(3n)::after,
 .stand .acts button:nth-child(3n)::after{transform:rotate(-1deg)}
 .view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn),
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
-.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.spot-rival),
 .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x){
   padding-top:14px;
   margin-top:8px;
@@ -851,11 +866,11 @@ nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expan
 .pb-playbtn::after{right:7px;left:auto;margin-left:0;margin-right:-38px;width:76px;height:20px;top:50%;transform:rotate(-85deg)}
 .view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):hover:not(:disabled),
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):hover:not(:disabled),
-.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):hover:not(:disabled),
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.spot-rival):hover:not(:disabled),
 .parish button:not(.pb-sq):not(.pb-rival):not(.x):hover:not(:disabled){filter:brightness(1.04)}
 .view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):active:not(:disabled),
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):active:not(:disabled),
-.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):active:not(:disabled),
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.spot-rival):active:not(:disabled),
 .parish button:not(.pb-sq):not(.pb-rival):not(.x):active:not(:disabled){
   transform:translateY(1px);
   box-shadow:0 1px 1px rgba(10,6,3,0.55),1px 2px 4px rgba(12,8,4,0.4);

@@ -55,6 +55,29 @@ function clone(w) {
 
 function heldSet(turf) { return new Set((turf || []).map(t => t.anchorId)); }
 
+// Early on, a rival may sit only a little ahead of the player's own spots.
+// Once the player has a handful of visits or holds, the ordinary holdCap applies.
+export function rivalHoldCeiling(world, playerUid) {
+  const cap = CONFIG.rivals.holdCap;
+  const player = playerUid && world?.cults?.[playerUid];
+  if (!player || player.ai) return cap;
+  const held = (world.turf || []).filter(t => t.holder === playerUid).length;
+  const visits = player.discoveries || 0;
+  const progress = Math.max(held, visits);
+  if (progress >= (CONFIG.rivals.earlyUntil || 6)) return cap;
+  const lead = CONFIG.rivals.earlyLead ?? 1;
+  return Math.min(cap, Math.max(CONFIG.rivals.startHolds, progress + lead));
+}
+
+function expandReady(world, cult, ctx) {
+  if (!cult) return false;
+  const ceiling = Math.min(CONFIG.rivals.holdCap, rivalHoldCeiling(world, ctx.playerUid));
+  if ((cult.anchorsHeld || 0) >= ceiling) return false;
+  const every = CONFIG.rivals.expandEveryTicks || 1;
+  if (Number.isFinite(cult.lastExpandTick) && ctx.step - cult.lastExpandTick < every) return false;
+  return true;
+}
+
 function holderOf(turf, anchorId) {
   return turf.find(t => t.anchorId === anchorId)?.holder || null;
 }
@@ -405,7 +428,7 @@ function rivalAct(world, def, ctx) {
     if (holder && holder !== ctx.playerUid) return null;
     return { h, a, player: holder === ctx.playerUid };
   }).find(Boolean);
-  const canExpand = bag.expanded + bag.happenings < CONFIG.rivals.maxExpand && cult.anchorsHeld < CONFIG.rivals.holdCap;
+  const canExpand = bag.expanded + bag.happenings < CONFIG.rivals.maxExpand && expandReady(world, cult, ctx);
     const canRecruit = bag.recruited < CONFIG.rivals.maxRecruit && livingOf(world.members, def.id).length < Math.min(CONFIG.rivals.rollCap, CONFIG.population?.absoluteCap || 50);
   const border = ctx.playerUid ? nearestPlayerAnchor(world, ctx.anchors, ctx.playerUid, from) : null;
   const inReach = border && border.d <= CONFIG.rivals.reachM;
@@ -416,6 +439,7 @@ function rivalAct(world, def, ctx) {
     plantTurf(world, anchor, def.id, stand, ctx.now);
     cult.anchorsHeld = (cult.anchorsHeld || 0) + 1;
     cult.notoriety = Math.min(100, (cult.notoriety || 0) + 1);
+    cult.lastExpandTick = ctx.step;
     bag.expanded++;
     pushRecent(cult, ctx.now, `Took the unclaimed spot at ${anchor.near || anchor.name}.`);
   };
@@ -447,7 +471,7 @@ function rivalAct(world, def, ctx) {
     if (pool.length && tryPoach(world, def, cult, bag, ctx, pool, r)) return;
   }
 
-  if (canExpand) {
+  if (canExpand && r() < (CONFIG.rivals.expandChance ?? 1)) {
     const spot = nearestNeutral(world, ctx.anchors, from);
     if (spot) { expandOnto(spot); return; }
   }

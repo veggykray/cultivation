@@ -16,9 +16,15 @@ import { TOWN_ZONES, zoneById, zoneIdForAnchor, zoneBounds, unlockedZonesOf, loc
 import { landmarkTier, landmarkLabel, landmarkPerk, heldLandmarkEffects } from './landmarks.js';
 import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked } from './orders.js';
 import { FAITHS, FAITH_GROUPS, faithById, faithEffects, faithSigilSVG, unalignedLabel } from './faiths.js';
+import { wantsFreshStart, stripFreshParam, wipeLocalSave, wipeIndexedSave } from './save.js';
 
 const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const freshStart = typeof location !== 'undefined' && wantsFreshStart(location.search);
+if (freshStart) {
+  try { wipeLocalSave(localStorage); } catch {}
+  try { history.replaceState(null, '', stripFreshParam(location.href)); } catch {}
+}
 const ls = { get(k, d) { try { const v = localStorage.getItem('cv:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('cv:' + k, JSON.stringify(v)); } catch {} } };
 
 export const S = {
@@ -35,7 +41,7 @@ export const today = () => E.worldDay(now());
 let map;
 
 // ---------- small UI kit ----------
-export function toast(msg, ms = 3800) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg; $('toasts').append(d); setTimeout(() => d.remove(), ms); }
+export function toast(msg, ms = 3800) { const text = String(msg ?? '').trim(); if (!text) return; const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; $('toasts').append(d); setTimeout(() => d.remove(), ms); }
 export function sheet(html) { $('sheetBody').innerHTML = html; bindSceneFades($('sheetBody')); $('sheet').classList.add('on'); $('sheetBack').classList.add('on'); }
 export function closeSheet() { $('sheet').classList.remove('on'); $('sheetBack').classList.remove('on'); S.focus = null; map && (map.dirty = true); if (!$('modal')?.classList.contains('on')) { document.body.dataset.sceneLock = ''; applyTabScene(); } }
 export function modal(html, { keepScroll = false } = {}) {
@@ -274,6 +280,7 @@ const RES_HELP = {
   tin: 'Resources are coin, string, and things from the shed. Gather to fill them; recruiting, training, and building spend them.',
   roll: 'Followers are the living people in your cult. Visiting a spot, and recruiting from a window notice, bring more.',
   pavements: 'Spots are the map locations your cult holds. Take them on the map, and fortify the ones worth keeping.',
+  spots: 'Spots are the map locations your cult holds. Tap to see them, or jump to the hall if you hold none yet.',
   faith: 'Faith is how well the cult holds together. Hold a rite to raise it.',
   mystery: 'Mystery is how much occult knowledge the cult has gathered. Research raises it.',
   pull: 'Recruitment is how likely a window notice is to bring someone in. A higher number makes a reply more likely.',
@@ -358,12 +365,14 @@ function renderHeader() {
   $('hSub').hidden = true;
 }
 $('resBar')?.addEventListener('click', e => {
-  const b = e.target.closest('[data-help]'); if (!b) return;
-  toast(b.dataset.help);
+  const b = e.target.closest('[data-res]'); if (!b) return;
+  if (b.dataset.res === 'spots' || b.dataset.res === 'pavements') { openMySpots(); return; }
+  if (b.dataset.help) toast(b.dataset.help);
 });
 $('statsPop')?.addEventListener('click', e => {
-  const b = e.target.closest('[data-help]'); if (!b) return;
-  toast(b.dataset.help);
+  const b = e.target.closest('[data-res]'); if (!b) return;
+  if (b.dataset.res === 'spots' || b.dataset.res === 'pavements') { S.statsOpen = false; renderResources(); openMySpots(); return; }
+  if (b.dataset.help) toast(b.dataset.help);
 });
 $('statsBtn')?.addEventListener('click', e => {
   e.stopPropagation();
@@ -423,6 +432,18 @@ function zoneSheet(z) {
   const reason = S.cult ? lockReason(S.cult, zone.id, { heldAnchors: heldMineAnchors() }) : 'Found a cult to open a starting town.';
   sheet(`<h2>${esc(zone.name)}</h2><p>${esc(zone.blurb || '')}</p><p class="banner">${esc(reason)}</p><p class="small mute">Sealed towns stay on the map so you can see what is still to come. They open when the milestone is met.</p>`);
 }
+function rivalHoldCard(rival) {
+  const leader = rival?.leader || {};
+  const leaderName = leader.name || 'their leader';
+  return `<button type="button" class="spot-rival" data-scout-rival="${esc(rival.uid)}" style="--hall:${esc(rival.color || '#b3231c')}" aria-label="${esc(rival.name)}, kept by ${esc(leaderName)}. Opens their hall.">
+    <span class="spot-rival-plate">${portraitHTML({ name: leaderName, rarity: leader.rarity || 'uncommon', portrait: leader.portrait, portraitPath: leader.portraitPath, portraitProvider: leader.portraitProvider, gender: leader.gender }, { zoom: false, eager: true })}</span>
+    <span class="spot-rival-copy">
+      <b>${esc(rival.name)}</b>
+      <span class="tiny mute">Kept by ${esc(leaderName)}</span>
+      <span class="spot-rival-cue">Tap for their hall</span>
+    </span>
+  </button>`;
+}
 function anchorSheet(a) {
   a = playableAnchors().find(x => x.id === a.id) || a;
   if (!a.st) a = { ...a, st: E.anomalyState(a.id, S.anomalies?.[a.id], now()), landmarkTier: landmarkTier(a) };
@@ -443,10 +464,9 @@ function anchorSheet(a) {
     ${a.note ? `<p class="small" style="margin:6px 0 0">${esc(a.note)}</p>` : ''}
     <div class="row" style="margin-top:6px"><span class="pill">${esc(landmarkLabel(a.landmarkTier || landmarkTier(a)))}</span>${st.ready ? `<span class="pill">${tierIconSVG(t, 15)} ${t.name} if you go now</span>` : `<span class="pill">Quiet · back in ${fmtDur(st.cooldownLeft)}</span>`}<span class="pill">${esc(distLabel)}</span>${hold ? `<span class="pill" style="border-color:${esc(hold.color)}">${hold.mine ? 'Yours' : esc(hold.name)}</span>` : ''}</div>
     <p class="small" style="margin:8px 0 0"><b>${esc(landmarkPerk(a).name)}.</b> ${esc(landmarkPerk(a).text)}</p></div></div>
-    ${rival ? `<div class="banner" style="margin-top:10px"><b>${esc(rival.name)} are stood here.</b> Kept by ${esc(rival.leader?.name || 'someone with a surname')}. ${esc(rival.bio || '')}</div>` : hold?.mine ? '<p class="small">Your cult holds this spot. You can still recruit here when it becomes active again, or fortify it.</p>' : ''}
+    ${rival ? rivalHoldCard(rival) : hold?.mine ? '<p class="small">Your cult holds this spot. You can still recruit here when it becomes active again, or fortify it.</p>' : ''}
     ${hap ? `<div class="banner" style="margin-top:10px"><b>Something is off.</b> ${esc(E.happeningText(hap, place))}<br><span class="tiny">People who visit while it is still odd tend to come back with stranger company, or with more Resources than they should. Rival cults know this too.</span></div>` : ''}
     ${st.ready ? `<p class="small">Left alone for ${st.weeks.toFixed(1)} weeks. ${st.nextTier ? `Rarity will rise to <b>${st.nextTier.name}</b> in ${fmtDur(st.nextIn)} if nobody visits.` : 'This is the highest rarity this spot can reach.'}</p>` : `<p class="small">${prev?.lastClaimBy ? `Last looked at by ${esc(prev.lastClaimBy === S.uid ? 'your cult' : cultName(prev.lastClaimBy))}.` : ''} Every cult sees the same wait.</p>`}
-    <p class="small mute">${sofa ? 'Tap to stroll is on, so the game will move you to this spot.' : `On foot: stand outside on the public pavement, within ${a.radius || 100} m.`} Don't step inside, into yards, or onto the road.</p>
     ${rival ? `<div class="actions">${Object.values(TURF_INTENTS).map(intent => `<button class="act" data-contest="${intent.id}" ${sofa || inRange ? '' : 'disabled'}><b>${intent.label}</b><span class="small mute">${intent.hint}</span></button>`).join('')}</div><div class="row" style="margin-top:8px">${sofa || inRange ? '' : '<button class="primary" id="sofaBtn">Too far for the fix. Stroll over anyway</button>'}<button id="centerBtn">Centre map</button><button id="scoutHere">Scout this cult</button></div>` : `<div class="row">${st.ready ? `<button class="primary grow" id="discBtn">${prev?.encounter?.uid === S.uid && ['open', 'near'].includes(prev.encounter.status) ? 'They are still waiting' : sofa && !inRange ? 'Stroll over and visit' : 'Visit this spot'}</button>` : ''}${hold?.mine ? '<button id="fortBtn">Fortify this spot</button>' : ''}<button id="centerBtn">Centre map</button></div>`}`);
   $('centerBtn') && ($('centerBtn').onclick = () => { map.centerOn(a.E, a.N, Math.max(map.view.s, 0.12)); });
   if ($('sofaBtn')) $('sofaBtn').onclick = () => { snapStroll(a); anchorSheet(a); };
@@ -462,6 +482,8 @@ function anchorSheet(a) {
     else openPitch(a, r);
   };
   $('sheetBody').onclick = async e => {
+    const scout = e.target.closest('[data-scout-rival]');
+    if (scout) { openScout(scout.dataset.scoutRival); return; }
     const b = e.target.closest('[data-contest]');
     if (!b || b.disabled) return;
     if (S.playMode === 'gps' && !inRange) { snapStroll(a); }
@@ -735,6 +757,50 @@ function nearby() {
   $('sheetBody').onclick = e => { const b = e.target.closest('[data-anchor]'); if (!b) return; const a = playableAnchors().find(x => x.id === b.dataset.anchor); map.centerOn(a.E, a.N, Math.max(map.view.s, 0.1)); anchorSheet(a); };
 }
 $('nearbyBtn').onclick = nearby;
+function myHeldSpots() {
+  return heldMineAnchors().map(a => {
+    const ref = S.pos || sett(S.cult?.hq);
+    return { a, d: ref ? E.dist(ref, a) : 0 };
+  }).sort((x, y) => x.d - y.d);
+}
+function homeHallSpot() {
+  const hq = sett(S.cult?.hq);
+  if (!hq) return null;
+  const local = playableAnchors().filter(a => a.settlement === hq.id);
+  local.sort((a, b) => E.dist(hq, a) - E.dist(hq, b));
+  return local[0] || { id: hq.id, name: hq.name, E: hq.E, N: hq.N, town: hq.name, settlement: hq.id, homeHall: true };
+}
+function openMySpots() {
+  if (!S.cult) { toast('Create your cult first.'); return; }
+  go('map');
+  const holds = myHeldSpots();
+  if (holds.length) {
+    sheet(`<h3>Your spots</h3><p class="tiny mute">Tap a spot to jump there on the map.</p><div class="list">${holds.map(({ a, d }) => `<button class="hit" data-mine-spot="${esc(a.id)}"><span class="grow"><b>${esc(a.name)}</b><br><span class="tiny mute">${esc(spotLine(a))}</span></span><span class="tiny">${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}</span></button>`).join('')}</div>`);
+    $('sheetBody').onclick = e => {
+      const b = e.target.closest('[data-mine-spot]'); if (!b) return;
+      const a = playableAnchors().find(x => x.id === b.dataset.mineSpot) || allAnchors().find(x => x.id === b.dataset.mineSpot);
+      if (!a) return;
+      map.centerOn(a.E, a.N, Math.max(map.view.s, 0.12));
+      anchorSheet(a);
+    };
+    return;
+  }
+  const home = homeHallSpot();
+  if (home) {
+    sheet(`<h3>Your spots</h3><p class="banner">You occupy no spots yet.</p><p class="tiny mute">The hall is still the place to start from.</p><div class="list"><button class="hit" data-home-hall="1"><span class="grow"><b>Home hall</b><br><span class="tiny mute">${esc(home.name || settName(S.cult.hq))} · ${esc(settName(S.cult.hq))}</span></span><span class="tiny">Jump</span></button></div>`);
+    $('sheetBody').onclick = e => {
+      if (!e.target.closest('[data-home-hall]')) return;
+      closeSheet();
+      map.centerOn(home.E, home.N, Math.max(map.view?.s || 0.1, 0.1));
+      if (!home.homeHall) {
+        const live = playableAnchors().find(x => x.id === home.id);
+        if (live) anchorSheet(live);
+      }
+    };
+    return;
+  }
+  sheet(`<h3>Your spots</h3><p class="banner">You occupy no spots yet.</p>`);
+}
 function hqSheet(h) {
   const cs = h.ids.map(id => S.cults[id]).filter(Boolean);
   sheet(`<h3>${esc(settName(h.id))}</h3><p class="tiny mute">A cult names a town, never a street. That's as close as anyone else gets.</p><div class="list">${cs.map(c => `<div class="row"><span>${sigilSVG(c.sigil, c.color, 30)}</span><span class="grow"><b>${esc(c.name)}</b>${c.ai ? ' <span class="pill">rival</span>' : ''}<br><span class="tiny mute">${c.ai ? esc(c.leader?.name || '') + ' · ' : ''}Rank ${E.rankOf(c.xp)} · spots ${c.anchorsHeld ?? '—'} · followers ${c.uid === S.uid ? living().length : (c.roll ?? '—')}</span></span>${c.uid === S.uid ? '<span class="pill">You</span>' : c.ai ? `<button data-scout="${esc(c.uid)}">Scout</button>` : `<button data-profile="${esc(c.uid)}">Have a look</button>`}</div>`).join('')}</div>`);
@@ -1429,6 +1495,7 @@ async function syncRivalsSafe() {
   finally { S._syncing = false; }
 }
 (async () => {
+  if (freshStart) { try { await wipeIndexedSave(typeof indexedDB !== 'undefined' ? indexedDB : null); } catch {} }
   try { S.geo = await loadGeo(); } catch (e) { $('hSub').textContent = 'The map failed to load. Reload and try again.'; return; }
   try { await loadManifest(); } catch (e) { toast('Portraits failed to load. Names will have to do.'); }
   preloadBackdrops();
