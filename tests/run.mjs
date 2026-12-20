@@ -25,6 +25,10 @@ import { TOWN_ZONES, zoneIdForAnchor, evaluateTownUnlocks } from '../js/towns.js
 import { landmarkTier, SEAT_IDS, classifyAll, landmarkPerk } from '../js/landmarks.js';
 import { isPriest, qualifyPromotion } from '../js/orders.js';
 import { FAITHS, validateFaithCatalogue, faithEffects } from '../js/faiths.js';
+import {
+  MUSIC_MUTE_KEY, MUSIC_TRACKS, MUSIC_VOLUME, MUSIC_CROSSFADE_MS,
+  trackIdForScene, trackSrcForScene, readMuted, writeMuted, createMusicPlayer,
+} from '../js/music.js';
 import fs from 'node:fs';
 const geo = JSON.parse(fs.readFileSync(new URL('../data/geo.json', import.meta.url)));
 const realBuildings = JSON.parse(fs.readFileSync(new URL('../data/real-buildings.json', import.meta.url)));
@@ -546,7 +550,7 @@ await t('rivals: contest flips a pavement and a tin nick does not', () => {
 function tickSafe(t) { return Math.floor(t / CONFIG.rivals.tickMs); }
 await t('hosting: relative asset paths, manifest, worker, and pages workflow', () => {
   const rootRel = /(?:src|href|fetch\(|register\()\s*['"]\/(?!\/)/;
-  const files = ['index.html', 'manifest.webmanifest', 'sw.js', 'js/app.js', 'js/game.js', 'js/portraits.js', 'js/rivals.js'];
+  const files = ['index.html', 'manifest.webmanifest', 'sw.js', 'js/app.js', 'js/game.js', 'js/portraits.js', 'js/rivals.js', 'js/music.js'];
   for (const f of files) {
     const text = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
     assert.equal(rootRel.test(text), false, f + ' has a root-relative URL');
@@ -1167,7 +1171,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-25/);
+  assert.match(sw, /cultivation-phone-26/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1178,7 +1182,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-25/);
+  assert.match(sw, /cultivation-phone-26/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1202,7 +1206,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-25/);
+  assert.match(sw, /cultivation-phone-26/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1520,7 +1524,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-25/);
+  assert.match(sw, /cultivation-phone-26/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -1632,7 +1636,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-25/);
+  assert.match(sw, /cultivation-phone-26/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -1656,5 +1660,114 @@ await t('parish tricks: a follower-bound Smudged Print only works when that foll
   const placed = placeCard(m, 'player', 'p0', 4, { smudgeEdges: ['top', 'left'] });
   assert.equal(placed.ok, true);
   assert.deepEqual(hiddenEdges(m.board[4].card).sort(), ['left', 'top']);
+});
+await t('music: soundtrack files exist, tracks switch with the Parish Board, and mute persists', async () => {
+  const main = fs.readFileSync(new URL('../assets/audio/main-theme.mp3', import.meta.url));
+  const parishTrack = fs.readFileSync(new URL('../assets/audio/parish-minigame.mp3', import.meta.url));
+  assert.equal(main.subarray(0, 3).toString(), 'ID3');
+  assert.equal(parishTrack.subarray(0, 3).toString(), 'ID3');
+  assert.ok(main.length > 1_000_000, 'main theme should be the full loop');
+  assert.ok(parishTrack.length > 1_000_000, 'parish mini-game track should be the full loop');
+  assert.equal(MUSIC_TRACKS.main, 'assets/audio/main-theme.mp3');
+  assert.equal(MUSIC_TRACKS.parish, 'assets/audio/parish-minigame.mp3');
+  assert.equal(trackIdForScene('main'), 'main');
+  assert.equal(trackIdForScene('parish'), 'parish');
+  assert.equal(trackSrcForScene('map'), MUSIC_TRACKS.main);
+  assert.equal(trackSrcForScene('parish'), MUSIC_TRACKS.parish);
+  assert.ok(MUSIC_VOLUME >= 0.35 && MUSIC_VOLUME <= 0.45);
+  assert.ok(MUSIC_CROSSFADE_MS >= 400 && MUSIC_CROSSFADE_MS <= 600);
+
+  const store = {
+    data: {},
+    getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; },
+    setItem(k, v) { this.data[k] = String(v); },
+  };
+  assert.equal(readMuted(store), false);
+  writeMuted(true, store);
+  assert.equal(store.data[MUSIC_MUTE_KEY], 'true');
+  assert.equal(readMuted(store), true);
+  writeMuted(false, store);
+  assert.equal(readMuted(store), false);
+
+  class FakeAudio {
+    constructor(src) {
+      this.src = src;
+      this.loop = false;
+      this.volume = 1;
+      this.paused = true;
+      this.preload = '';
+    }
+    play() { this.paused = false; return Promise.resolve(); }
+    pause() { this.paused = true; }
+    setAttribute() {}
+  }
+  const listeners = {};
+  const fakeDoc = {
+    hidden: false,
+    addEventListener(type, fn) { listeners[type] = fn; },
+    querySelectorAll() { return []; },
+  };
+  const fakeWin = { addEventListener(type, fn) { listeners[type] = fn; } };
+  const player = createMusicPlayer({
+    Audio: FakeAudio, storage: store, document: fakeDoc, window: fakeWin, fadeMs: 0,
+  });
+  player.bind();
+  assert.equal(player.getState().unlocked, false);
+  assert.equal(player.getState().playing, false);
+  await player.unlock();
+  assert.equal(player.getState().track, 'main');
+  assert.equal(player.getState().src, MUSIC_TRACKS.main);
+  assert.equal(player.getState().playing, true);
+  assert.equal(player.getState().loop, true);
+  player.setScene('parish');
+  assert.equal(player.getState().scene, 'parish');
+  assert.equal(player.getState().track, 'parish');
+  assert.equal(player.getState().src, MUSIC_TRACKS.parish);
+  player.setScene('main');
+  assert.equal(player.getState().track, 'main');
+  player.setMuted(true);
+  assert.equal(player.muted, true);
+  assert.equal(readMuted(store), true);
+  assert.equal(player.getState().playing, false);
+  const restored = createMusicPlayer({
+    Audio: FakeAudio, storage: store, document: fakeDoc, window: fakeWin, fadeMs: 0,
+  });
+  assert.equal(restored.muted, true);
+  restored.setMuted(false);
+  assert.equal(readMuted(store), false);
+
+  fakeDoc.hidden = true;
+  listeners.visibilitychange?.();
+  await player.unlock();
+  player.setMuted(false);
+  fakeDoc.hidden = true;
+  listeners.visibilitychange?.();
+  assert.equal(player.getState().playing, false);
+  fakeDoc.hidden = false;
+  listeners.visibilitychange?.();
+  await Promise.resolve();
+  assert.equal(player.getState().playing, true);
+
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const music = fs.readFileSync(new URL('../js/music.js', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(html, /data-music-toggle/);
+  assert.match(html, /id="musicBtn"/);
+  assert.match(html, /lang="en-GB"/);
+  assert.match(app, /initMusic/);
+  assert.match(app, /musicToggleHTML/);
+  assert.match(parish, /setMusicScene\('parish'\)/);
+  assert.match(parish, /setMusicScene\('main'\)/);
+  assert.match(parish, /musicToggleHTML/);
+  assert.match(music, /loop = true/);
+  assert.match(music, /visibilitychange/);
+  assert.match(music, /pointerdown/);
+  assert.match(sw, /cultivation-phone-26/);
+  assert.match(sw, /js\/music\.js/);
+  assert.doesNotMatch(sw, /main-theme\.mp3/);
+  assert.doesNotMatch(sw, /parish-minigame\.mp3/);
+  assert.match(sw, /endsWith\('\.mp3'\)/);
 });
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

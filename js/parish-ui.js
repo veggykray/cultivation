@@ -10,6 +10,7 @@ import {
   trickBag, trickAvailable, armTrick, TRICK_BY_ID,
   pinCard, curdleTarget, switchCards, finishTurn, handTotal, handStatTotals, rivalHandSeed,
 } from './parish.js';
+import { musicToggleHTML, setMusicScene, syncMusicToggles } from './music.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -340,6 +341,7 @@ function renderSetup() {
     <header class="pb-topbar">
       <button type="button" class="pb-back" id="pbBack">Back</button>
       <div class="grow"><h1>Parish Board</h1><p class="tiny mute">Practice match. Nothing is taken, and there is no cooldown.</p><p class="pb-legend" aria-label="Edge legend">${EDGE_LEGEND}</p></div>
+      ${musicToggleHTML()}
     </header>
     ${inspectBar()}
     <section class="box">
@@ -374,6 +376,7 @@ function renderToss() {
     <header class="pb-topbar">
       <button type="button" class="pb-back" id="pbBack">Back</button>
       <div class="grow"><h1>Parish Board</h1></div>
+      ${musicToggleHTML()}
     </header>
     <div class="pb-toss" id="pbTossBanner">
       <div class="pb-coin-stage" aria-hidden="true">
@@ -416,6 +419,7 @@ function renderTable(flipIds) {
         <span class="pb-turn" id="pbTurn">${esc(turn)}</span>
         ${venue ? `<span class="pb-venue" id="pbVenue">${esc(venue)}</span>` : ''}
       </div>
+      ${musicToggleHTML()}
     </header>
     ${ui.smudgePickMode ? `<div class="pb-inkbar"><button type="button" class="primary" id="pbInkConfirm" ${ui.smudgePick.length === trickBag(m, 'player').smudgeCount || trickBag(m, 'player').smudgeCount >= 4 ? '' : 'disabled'}>Confirm smudge</button></div>` : ''}
     <div class="pb-arena">
@@ -468,6 +472,7 @@ function paint(flipIds) {
   else if (ui.phase === 'toss') renderToss();
   else renderTable(flipIds);
   placeTrickPop();
+  syncMusicToggles(root());
   if (keepY != null) {
     const next = setupScroller();
     if (next) {
@@ -510,6 +515,7 @@ function closeParish() {
   el.hidden = true;
   el.classList.remove('on');
   el.innerHTML = '';
+  setMusicScene('main');
 }
 
 function resetTrickUi() {
@@ -547,7 +553,8 @@ async function openParishBoard(rivalUid) {
   const el = root();
   el.hidden = false;
   el.classList.add('on');
-  el.innerHTML = `<div class="pb-shell"><p class="mute">Setting up the board…</p></div>`;
+  setMusicScene('parish');
+  el.innerHTML = `<div class="pb-shell"><header class="pb-topbar"><button type="button" class="pb-back" id="pbBack">Back</button><div class="grow"><p class="mute">Setting up the board…</p></div>${musicToggleHTML()}</header></div>`;
   try { await G.syncRivals(ctx.S.db, ctx.S.uid, ctx.liveAnchors(), ctx.now()); } catch { /* halls already on the books will do */ }
   await prepareHands(rivalUid);
   paint();
@@ -848,6 +855,7 @@ function schedulePopClose() {
 
 function onParishClick(e) {
   if (!ui) return;
+  if (e.target.closest('[data-music-toggle]')) return;
   const back = e.target.closest('#pbBack, #pbBack2');
   if (back) { closeParish(); return; }
   const splat = e.target.closest('[data-splat]');

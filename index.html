@@ -122,6 +122,10 @@ header .grow,.mast{min-width:0}
 #hSigil{display:none}
 #statsBtn{flex:none;min-height:24px;height:24px;padding:0 7px;font-size:10px;box-shadow:1px 1px 0 #17140f}
 #statsBtn[aria-expanded=true]{background:#17140f;color:#f1ead8}
+.music-btn{flex:none;min-height:24px;height:24px;padding:0 7px;font-size:10px;box-shadow:1px 1px 0 #17140f;background:#f6f1e3;color:#0e0c0a}
+.music-btn.off{opacity:.72;text-decoration:line-through}
+.parish .music-btn{min-height:32px;height:32px;padding:0 8px;font-size:11px;align-self:center}
+.pb-shell.play .music-btn{min-height:28px;height:28px}
 #hBadges{flex:none;max-width:none;display:flex;gap:4px;justify-content:flex-end;align-items:center}
 #hBadges .pill{max-width:none;overflow:visible;text-overflow:unset;white-space:nowrap;padding:1px 6px;font-size:10px;min-height:22px;line-height:1.2}
 .stats-pop{position:absolute;top:calc(50px + var(--safe-t));right:8px;z-index:20;width:min(340px,calc(100% - 16px));background:#efe8d6;color:#0e0c0a;border:2px solid #17140f;box-shadow:3px 4px 10px rgba(0,0,0,.45);padding:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
@@ -152,6 +156,7 @@ nav svg{width:18px;height:18px;flex:none}
   </div>
   <div id="resBar" hidden role="region" aria-label="Your resources"></div>
   <button type="button" id="statsBtn" hidden aria-expanded="false" aria-controls="statsPop">Stats</button>
+  <button type="button" class="music-btn" id="musicBtn" data-music-toggle="1" aria-pressed="true" aria-label="Music on">Music</button>
   <span id="hBadges" class="row"></span>
 </header>
 <div id="statsPop" class="stats-pop" hidden role="dialog" aria-label="All stats"></div>
