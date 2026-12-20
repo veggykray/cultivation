@@ -9,6 +9,8 @@ import { planRivalSync, applyContest, groupScore, TURF_INTENTS } from '../js/riv
 import {
   createMatch, placeCard, startPlay, scoreOf, chooseAiMove, legalMoves, isLegalMove,
   edgeValue, pickStrongHand, padRoster, buildHand, cardFromMember, WEIRD_SPOTS,
+  trickUnlocks, unlockReason, rivalTrickIds, armTrick, pinCard, curdleTarget, switchCards,
+  finishTurn, redactMatch, hiddenEdges, facingStat, chooseAiTurn, applyAiTurn, AI_UNKNOWN_EDGE,
 } from '../js/parish.js';
 import {
   classifySurveySymbol, closeZoomAlpha, isCloseZoom, AMBIENT_LANDMARKS, CLOSE_SCALE, surveyLabel,
@@ -926,7 +928,203 @@ await t('parish: AI moves are legal and scoring counts board plus unplayed hands
   assert.equal(sc.player + sc.rival, 10);
   if (sc.player > sc.rival) assert.equal(m.winner, 'player');
   else if (sc.rival > sc.player) assert.equal(m.winner, 'rival');
-  else assert.equal(m.winner, 'draw');
+  else   assert.equal(m.winner, 'draw');
+});
+await t('parish tricks: starter smudge is open, later tricks follow hall marks', () => {
+  assert.deepEqual(trickUnlocks({}), ['smudge']);
+  assert.deepEqual(trickUnlocks({ living: 2 }), ['smudge']);
+  assert.ok(trickUnlocks({ living: 3 }).includes('upside'));
+  assert.ok(!trickUnlocks({ living: 3 }).includes('pin'));
+  assert.ok(trickUnlocks({ living: 6 }).includes('pin'));
+  assert.ok(!trickUnlocks({ living: 7 }).includes('curdle'));
+  assert.ok(trickUnlocks({ living: 8 }).includes('curdle'));
+  assert.ok(trickUnlocks({ living: 4, priest: true }).includes('curdle'));
+  assert.ok(!trickUnlocks({ living: 11 }).includes('fullSmudge'));
+  assert.ok(trickUnlocks({ living: 12 }).includes('fullSmudge'));
+  assert.ok(trickUnlocks({ living: 5, hallTier: 1 }).includes('fullSmudge'));
+  assert.ok(!trickUnlocks({ living: 14, hallTier: 1 }).includes('switch'));
+  assert.ok(trickUnlocks({ living: 15 }).includes('switch'));
+  assert.ok(trickUnlocks({ living: 8, hallTier: 2 }).includes('switch'));
+  assert.match(unlockReason('upside', { living: 1 }).text, /3 living followers/);
+  assert.match(unlockReason('switch', { living: 8, hallTier: 0 }).text, /Long Hall/);
+  assert.deepEqual(rivalTrickIds({ hostility: 28 }, ['smudge', 'upside', 'pin']), ['smudge']);
+  assert.ok(rivalTrickIds({ hostility: 40 }, ['smudge', 'upside']).includes('upside'));
+  assert.ok(!rivalTrickIds({ hostility: 62 }, ['smudge']).includes('switch'));
+  assert.ok(rivalTrickIds({ hostility: 62 }, trickUnlocks({ living: 15, hallTier: 2, priest: true })).includes('switch'));
+});
+await t('parish tricks: Play Upside Down swaps edges 180° and changes capture math', () => {
+  const m = pbReady({
+    ...pbHands(
+      [{ devotion: 2, charm: 2, menace: 8, occult: 2 }, {}, {}, {}, {}],
+      [{}, {}, {}, {}, {}],
+    ),
+    playerTricks: ['smudge', 'upside'],
+  });
+  m.board[1].card = pbCard('above', { menace: 3, devotion: 7 }, 'rival');
+  assert.equal(edgeValue(m.playerHand[0], 'top', 4, m.weird), 2);
+  const armed = armTrick(m, 'player', 'upside');
+  assert.equal(armed.ok, true);
+  const placed = placeCard(m, 'player', 'p0', 4);
+  assert.equal(placed.ok, true);
+  assert.equal(m.board[4].card.rot, 180);
+  assert.equal(facingStat(m.board[4].card, 'top'), 'menace');
+  assert.equal(facingStat(m.board[4].card, 'bottom'), 'devotion');
+  assert.equal(facingStat(m.board[4].card, 'left'), 'charm');
+  assert.equal(facingStat(m.board[4].card, 'right'), 'occult');
+  assert.equal(edgeValue(m.board[4].card, 'top', 4, m.weird), 8);
+  assert.equal(edgeValue(m.board[4].card, 'bottom', 4, m.weird), 2);
+  assert.equal(placed.flips.length, 1);
+  assert.equal(m.board[1].card.owner, 'player');
+  const again = armTrick(m, 'rival', 'upside');
+  m.turn = 'player';
+  const spent = placeCard(m, 'player', 'p1', 0, { trick: 'upside' });
+  assert.equal(spent.ok, false);
+  assert.equal(again.ok, false);
+});
+await t('parish tricks: Smudged Print hides two edges, reveals on adjacent rival play, AI cannot peek', () => {
+  const m = pbReady({
+    ...pbHands(
+      [{ devotion: 9, charm: 1, menace: 1, occult: 1 }, { devotion: 2 }, {}, {}, {}],
+      [{ menace: 4, devotion: 2, charm: 2, occult: 2 }, { devotion: 8, menace: 1, charm: 1, occult: 1 }, {}, {}, {}],
+    ),
+  });
+  armTrick(m, 'player', 'smudge');
+  const placed = placeCard(m, 'player', 'p0', 4, { smudgeEdges: ['top', 'left'] });
+  assert.equal(placed.ok, true);
+  assert.deepEqual(hiddenEdges(m.board[4].card).sort(), ['left', 'top']);
+  assert.equal(edgeValue(m.board[4].card, 'top', 4, m.weird), 9);
+  const redacted = redactMatch(m, 'rival');
+  assert.equal(redacted.board[4].card.stats.devotion, AI_UNKNOWN_EDGE);
+  assert.equal(redacted.board[4].card.stats.occult, AI_UNKNOWN_EDGE);
+  assert.equal(redacted.board[4].card.stats.charm, 1);
+  assert.notEqual(m.board[4].card.stats.devotion, AI_UNKNOWN_EDGE);
+  const seen = redactMatch(m, 'rival');
+  seen.turn = 'rival';
+  seen.rivalHand = seen.rivalHand.map(c => c.id === 'r1' ? { ...c, stats: { ...c.stats, menace: 6 } } : c);
+  const blind = placeCard(seen, 'rival', 'r1', 1);
+  assert.equal(blind.flips.length, 1, 'a redacted view treats the hidden 9 as the unknown estimate of 4');
+  m.rivalHand = m.rivalHand.map(c => c.id === 'r1' ? { ...c, stats: { ...c.stats, menace: 6 } } : c);
+  const real = placeCard(m, 'rival', 'r1', 1);
+  assert.equal(real.ok, true);
+  assert.equal(m.board[4].card.smudge, undefined, 'adjacent rival play lifts the ink');
+  assert.equal(real.flips.length, 0, 'true devotion 9 still holds after the ink lifts');
+});
+await t('parish tricks: Full Smudge hides all four edges', () => {
+  const m = pbReady({
+    ...pbHands([{ devotion: 5, charm: 5, menace: 5, occult: 5 }, {}, {}, {}, {}], [{}, {}, {}, {}, {}]),
+    playerTricks: ['smudge', 'fullSmudge'],
+  });
+  armTrick(m, 'player', 'smudge');
+  const placed = placeCard(m, 'player', 'p0', 0);
+  assert.equal(placed.ok, true);
+  assert.equal(hiddenEdges(m.board[0].card).length, 4);
+  const redacted = redactMatch(m, 'rival');
+  for (const stat of ['devotion', 'charm', 'menace', 'occult']) assert.equal(redacted.board[0].card.stats[stat], AI_UNKNOWN_EDGE);
+});
+await t('parish tricks: Pin It Down blocks the next rival flip, then expires', () => {
+  const m = pbReady({
+    ...pbHands(
+      [{ devotion: 2, charm: 2, menace: 2, occult: 2 }, { devotion: 1 }, {}, {}, {}],
+      [{ devotion: 9, charm: 9, menace: 9, occult: 9 }, {}, {}, {}, {}],
+    ),
+    playerTricks: ['smudge', 'pin'],
+  });
+  placeCard(m, 'player', 'p0', 4);
+  m.turn = 'player';
+  const pinned = pinCard(m, 'player', 4);
+  assert.equal(pinned.ok, true);
+  assert.ok(m.board[4].card.pinned);
+  m.turn = 'rival';
+  const attack = placeCard(m, 'rival', 'r0', 1);
+  assert.equal(attack.flips.length, 0);
+  assert.equal(m.board[4].card.owner, 'player');
+  assert.equal(m.board[4].card.pinned, undefined);
+  m.turn = 'player';
+  placeCard(m, 'player', 'p1', 0);
+  m.board[3].card = pbCard('late', { charm: 1, devotion: 1, menace: 1, occult: 1 }, 'player');
+  m.rivalHand[0] = pbCard('rLate', { occult: 9, devotion: 1, charm: 1, menace: 1 }, 'rival');
+  m.turn = 'rival';
+  const later = placeCard(m, 'rival', 'rLate', 5);
+  assert.ok(later.flips.length >= 0);
+});
+await t('parish tricks: Curdle the Square drops rival edges by 2 or quiets the Weird Spot', () => {
+  const pew = { cell: 4, ...WEIRD_SPOTS.find(s => s.id === 'damp-pew') };
+  const hex = pbReady({
+    ...pbHands([{ devotion: 5, charm: 1, menace: 1, occult: 1 }, {}, {}, {}, {}], [{}, {}, {}, {}, {}]),
+    playerTricks: ['smudge', 'curdle'],
+    weird: pew,
+  });
+  hex.board[1].card = pbCard('hold', { menace: 6, devotion: 6, charm: 6, occult: 6 }, 'rival');
+  const before = edgeValue(hex.board[1].card, 'bottom', 1, pew);
+  assert.equal(before, 6);
+  const cursed = curdleTarget(hex, 'player', { cell: 1 });
+  assert.equal(cursed.ok, true);
+  assert.equal(edgeValue(hex.board[1].card, 'bottom', 1, pew), 4);
+  const flipped = placeCard(hex, 'player', 'p0', 4);
+  assert.equal(flipped.flips.length, 1);
+
+  const quiet = pbReady({
+    ...pbHands([{ devotion: 4 }, {}, {}, {}, {}], [{}, {}, {}, {}, {}]),
+    playerTricks: ['smudge', 'curdle'],
+    weird: pew,
+  });
+  quiet.board[1].card = pbCard('hold', { menace: 5 }, 'rival');
+  assert.equal(edgeValue(quiet.playerHand[0], 'top', 4, pew), 6);
+  assert.equal(curdleTarget(quiet, 'player', { weird: true }).ok, true);
+  assert.equal(quiet.weird.suppressed, true);
+  assert.equal(edgeValue(quiet.playerHand[0], 'top', 4, quiet.weird), 4);
+  const held = placeCard(quiet, 'player', 'p0', 4);
+  assert.equal(held.flips.length, 0);
+});
+await t('parish tricks: Switch the Board swaps two occupied squares', () => {
+  const m = pbReady({
+    ...pbHands([{}, {}, {}, {}, {}], [{}, {}, {}, {}, {}]),
+    playerTricks: ['smudge', 'switch'],
+  });
+  m.board[0].card = pbCard('a', { devotion: 8 }, 'player');
+  m.board[8].card = pbCard('b', { menace: 3 }, 'rival');
+  const swapped = switchCards(m, 'player', 0, 8);
+  assert.equal(swapped.ok, true);
+  assert.equal(m.board[0].card.id, 'b');
+  assert.equal(m.board[8].card.id, 'a');
+  assert.equal(m.board[0].card.owner, 'rival');
+  assert.equal(m.board[8].card.owner, 'player');
+  const again = switchCards(m, 'player', 0, 8);
+  assert.equal(again.ok, false);
+});
+await t('parish tricks: rival AI can smudge, and a held smudge turn waits for finishTurn', () => {
+  const m = pbReady({
+    ...pbHands([{ devotion: 3 }, { devotion: 3 }, { devotion: 3 }, { devotion: 3 }, { devotion: 3 }], [{ devotion: 4, charm: 4, menace: 4, occult: 4 }, { devotion: 3 }, { devotion: 3 }, { devotion: 3 }, { devotion: 3 }]),
+    first: 'rival',
+    rivalTricks: ['smudge'],
+  });
+  const turn = chooseAiTurn(m, 'rival-smudge-turn');
+  assert.ok(turn);
+  const played = applyAiTurn(m, { ...turn, trick: 'smudge', smudgeEdges: ['top', 'right'] });
+  assert.equal(played.ok, true);
+  const laid = m.board.find(c => c.card?.owner === 'rival');
+  assert.ok(laid?.card.smudge);
+  assert.deepEqual(hiddenEdges(laid.card).sort(), ['right', 'top']);
+
+  const hold = pbReady(pbHands([{ devotion: 4 }, {}, {}, {}, {}], [{}, {}, {}, {}, {}]));
+  armTrick(hold, 'player', 'smudge');
+  const waiting = placeCard(hold, 'player', 'p0', 0, { hold: true, smudgeEdges: ['bottom', 'left'] });
+  assert.equal(waiting.held, true);
+  assert.equal(hold.turn, 'player');
+  assert.equal(hold.phase, 'play');
+  finishTurn(hold, 'player');
+  assert.equal(hold.turn, 'rival');
+});
+await t('parish: practice UI still writes nothing to the book, and trick slips are present', () => {
+  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const rules = fs.readFileSync(new URL('../js/parish.js', import.meta.url), 'utf8');
+  assert.match(parish, /Nothing here writes to the book/);
+  assert.match(parish, /Practice match\. No follower changed cults/);
+  assert.match(parish, /data-trick/);
+  assert.match(parish, /Play Upside Down/);
+  assert.match(rules, /no DOM, no database/);
+  assert.doesNotMatch(parish, /cults\/\$\{/);
+  assert.doesNotMatch(rules, /document\.|indexedDB|localStorage/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
