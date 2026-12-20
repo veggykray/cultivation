@@ -13,7 +13,7 @@ import {
   trickUnlocks, unlockReason, rivalTrickIds, armTrick, pinCard, curdleTarget, switchCards,
   finishTurn, redactMatch, hiddenEdges, facingStat, chooseAiTurn, applyAiTurn, AI_UNKNOWN_EDGE,
   handTotal, handStatTotals, cardTotal, rivalHandSeed, swapIntoHand,
-  withParishTricks, parishTrickOf, parishTrickFor, TRICK_REASONS,
+  withParishTricks, parishTrickOf, parishTrickFor, TRICK_REASONS, TRICK_CHANCE,
 } from '../js/parish.js';
 import {
   classifySurveySymbol, closeZoomAlpha, isCloseZoom, AMBIENT_LANDMARKS, CLOSE_SCALE, surveyLabel,
@@ -991,6 +991,7 @@ await t('parish tricks: Smudged Print hides two edges, reveals on adjacent rival
       [{ devotion: 9, charm: 1, menace: 1, occult: 1 }, { devotion: 2 }, {}, {}, {}],
       [{ menace: 4, devotion: 2, charm: 2, occult: 2 }, { devotion: 8, menace: 1, charm: 1, occult: 1 }, {}, {}, {}],
     ),
+    playerTricks: ['smudge'],
   });
   armTrick(m, 'player', 'smudge');
   const placed = placeCard(m, 'player', 'p0', 4, { smudgeEdges: ['top', 'left'] });
@@ -1110,7 +1111,7 @@ await t('parish tricks: rival AI can smudge, and a held smudge turn waits for fi
   assert.ok(laid?.card.smudge);
   assert.deepEqual(hiddenEdges(laid.card).sort(), ['right', 'top']);
 
-  const hold = pbReady(pbHands([{ devotion: 4 }, {}, {}, {}, {}], [{}, {}, {}, {}, {}]));
+  const hold = pbReady({ ...pbHands([{ devotion: 4 }, {}, {}, {}, {}], [{}, {}, {}, {}, {}]), playerTricks: ['smudge'] });
   armTrick(hold, 'player', 'smudge');
   const waiting = placeCard(hold, 'player', 'p0', 0, { hold: true, smudgeEdges: ['bottom', 'left'] });
   assert.equal(waiting.held, true);
@@ -1166,7 +1167,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-24/);
+  assert.match(sw, /cultivation-phone-25/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1177,7 +1178,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-24/);
+  assert.match(sw, /cultivation-phone-25/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1201,7 +1202,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-24/);
+  assert.match(sw, /cultivation-phone-25/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1519,7 +1520,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-24/);
+  assert.match(sw, /cultivation-phone-25/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -1542,7 +1543,7 @@ await t('members: starting followers take distinct Parish Board edge shapes', ()
   const keys = roster.map(m => STAT_KEYS.map(k => m.stats[k]).join('/'));
   assert.equal(new Set(keys).size, 5, 'opening five should not be clones: ' + keys.join(' | '));
 });
-await t('parish tricks: followers carry tricks with reasons, and a starter always has Smudged Print', () => {
+await t('parish tricks: followers carry tricks with reasons, and Common plates never do', () => {
   const starters = Array.from({ length: 5 }, (_, i) => E.genMember('starter:trick-test:' + i, {
     rarity: i === 0 ? 'uncommon' : 'common',
     shape: E.starterShapeFor(i),
@@ -1550,27 +1551,65 @@ await t('parish tricks: followers carry tricks with reasons, and a starter alway
     starterIndex: i,
   }));
   const assigned = withParishTricks(starters);
-  assert.ok(assigned.some(m => m.parishTrick && (m.parishTrick.id === 'smudge' || m.parishTrick.id === 'fullSmudge')));
   for (const m of assigned) {
+    if (m.rarity === 'common') assert.equal(m.parishTrick, null);
     if (!m.parishTrick) continue;
     assert.ok(TRICK_REASONS[m.parishTrick.id]?.includes(m.parishTrick.reason), m.parishTrick.reason);
   }
   const pack = buildHand(starters, 'player', 'trick-hand');
-  assert.ok(pack.hand.some(c => c.trick && (c.trick.id === 'smudge' || c.trick.id === 'fullSmudge')));
+  for (const card of pack.hand) {
+    if (card.rarity === 'common') assert.equal(card.trick, null);
+  }
   const grown = { ...starters[0], rarity: 'legendary', careerRank: 3, departmentId: 'archive', seed: 'grown-legend' };
   const rareTrick = parishTrickOf(grown);
   assert.ok(rareTrick);
   const again = parishTrickFor(starters[1], starters);
+  assert.equal(parishTrickFor(starters[1], starters), null);
   assert.deepEqual(parishTrickFor(starters[1], starters), again);
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.match(parish, /pb-trickbadge/);
-  assert.match(parish, /pb-trick-reason/);
+  assert.doesNotMatch(parish, /pb-trickbadge/);
+  assert.match(parish, /pb-splat/);
+  assert.match(parish, /pb-trickpop/);
   assert.match(parish, /placeable/);
   assert.match(app, /parishTrickFor/);
   assert.match(html, /\.pb-sq\.placeable:hover/);
+  assert.match(html, /assets\/ui\/parish-board\.jpg/);
+  assert.match(parish, /assets\/ui\/blood-splat\.png/);
   assert.doesNotMatch(html, /\.pb-baize\{[^}]*500px/);
+});
+await t('parish tricks: Common followers never get a trick, and other rarities follow the stated rates', () => {
+  assert.equal(TRICK_CHANCE.common, 0);
+  assert.equal(TRICK_CHANCE.uncommon, 0.35);
+  assert.equal(TRICK_CHANCE.rare, 0.65);
+  assert.equal(TRICK_CHANCE.epic, 0.85);
+  assert.equal(TRICK_CHANCE.legendary, 1);
+  assert.equal(TRICK_CHANCE.mythic, 1);
+  const rates = {};
+  for (const rarity of ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']) {
+    let hits = 0;
+    const n = 400;
+    for (let i = 0; i < n; i++) {
+      const m = { id: `rate-${rarity}-${i}`, seed: `rate-${rarity}-${i}`, name: 'Rate', rarity };
+      const trick = parishTrickOf(m);
+      if (rarity === 'common') assert.equal(trick, null);
+      if (trick) {
+        hits++;
+        assert.ok(TRICK_REASONS[trick.id]?.includes(trick.reason), trick.reason);
+      }
+      assert.deepEqual(parishTrickOf(m), trick);
+    }
+    rates[rarity] = hits / n;
+  }
+  assert.equal(rates.common, 0);
+  assert.ok(rates.uncommon > 0.25 && rates.uncommon < 0.45, 'uncommon rate ' + rates.uncommon);
+  assert.ok(rates.rare > 0.55 && rates.rare < 0.75, 'rare rate ' + rates.rare);
+  assert.ok(rates.epic > 0.75 && rates.epic < 0.95, 'epic rate ' + rates.epic);
+  assert.equal(rates.legendary, 1);
+  assert.equal(rates.mythic, 1);
+  const storedCommon = parishTrickOf({ id: 'c1', seed: 'c1', rarity: 'common', parishTrick: { id: 'smudge', reason: TRICK_REASONS.smudge[0] } });
+  assert.equal(storedCommon, null);
 });
 await t('parish: match screen uses a wooden Polaroid board, matching hands, and a plain HUD', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1584,11 +1623,22 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(parish, /pb-venue/);
   assert.match(parish, /pb-turn/);
   assert.match(parish, /rivalHand\.map\(c => cardFace\(c, null, \{ selected: ui\.inspectId === c\.id \}\)\)/);
+  assert.doesNotMatch(parish, /pb-brass/);
+  assert.doesNotMatch(parish, /pb-follower-trick/);
+  assert.match(parish, /function renderTable[\s\S]*pb-wood/);
+  assert.doesNotMatch(parish, /function renderTable[\s\S]*inspectBar\(\)/);
   assert.match(html, /\.pb-wood/);
-  assert.match(html, /\.pb-brass/);
+  assert.match(html, /parish-board\.jpg/);
+  assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-24/);
+  assert.match(sw, /cultivation-phone-25/);
+  assert.match(sw, /assets\/ui\/parish-board\.jpg/);
+  assert.match(sw, /assets\/ui\/blood-splat\.png/);
+  const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
+  const splat = fs.readFileSync(new URL('../assets/ui/blood-splat.png', import.meta.url));
+  assert.ok(board.length > 20000);
+  assert.ok(splat.length > 2000);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(

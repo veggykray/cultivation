@@ -124,6 +124,14 @@ export const TRICK_REASONS = {
 };
 
 const RARITY_RANK = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4, mythic: 5 };
+export const TRICK_CHANCE = {
+  common: 0,
+  uncommon: 0.35,
+  rare: 0.65,
+  epic: 0.85,
+  legendary: 1,
+  mythic: 1,
+};
 
 function trickSeed(member) {
   return String(member?.seed || member?.id || member?.name || 'plate');
@@ -161,20 +169,16 @@ function trickPoolFor(member) {
 
 export function deriveParishTrick(member) {
   if (!member) return null;
+  const rarity = member.rarity || 'common';
+  if (rarity === 'common') return null;
   const stored = member.parishTrick;
   if (stored) {
     const id = typeof stored === 'string' ? stored : stored.id;
     if (TRICK_BY_ID[id]) return trickRecord(id, member, typeof stored === 'object' ? stored.reason : null);
   }
   const r = E.rng('parish-trick:' + trickSeed(member));
-  const rarity = RARITY_RANK[member.rarity] ?? 0;
-  const rank = Math.max(0, Number(member.careerRank) || 0);
-  const assigned = member.departmentId ? 1 : 0;
-  const founding = member.origin?.kind === 'founding' || member.origin?.kind === 'rival-founding' || !!member.protected;
-  let chance = 0.38 + rarity * 0.11 + rank * 0.08 + assigned * 0.12;
-  if (founding) chance = Math.max(chance, 0.62);
-  if (member.standIn) chance = Math.max(chance, 0.7);
-  if (r() > Math.min(0.97, chance)) return null;
+  const chance = TRICK_CHANCE[rarity] ?? 0;
+  if (chance < 1 && r() >= chance) return null;
   const pool = trickPoolFor(member);
   const id = pool[r.int(0, pool.length - 1)];
   return trickRecord(id, member, pickTrickReason(id, member, r));
@@ -185,14 +189,7 @@ export function parishTrickOf(member) {
 }
 
 export function withParishTricks(members) {
-  const list = (members || []).map(m => m ? { ...m, parishTrick: deriveParishTrick(m) } : m);
-  const living = list.filter(m => m && m.status !== 'deceased' && m.status !== 'retired');
-  const hasSmudge = living.some(m => m.parishTrick && (m.parishTrick.id === 'smudge' || m.parishTrick.id === 'fullSmudge'));
-  if (!hasSmudge && living.length) {
-    const starter = living.find(m => m.origin?.kind === 'founding' || m.protected) || living[0];
-    starter.parishTrick = trickRecord('smudge', starter);
-  }
-  return list;
+  return (members || []).map(m => m ? { ...m, parishTrick: deriveParishTrick(m) } : m);
 }
 
 export function parishTrickFor(member, roster) {
@@ -379,9 +376,8 @@ export function trickBag(state, who) {
   return state.tricks[who] || state.tricks.player;
 }
 
-export function emptyTrickSide(unlocked = ['smudge']) {
-  const ids = Array.isArray(unlocked) && unlocked.length ? unlocked.slice() : ['smudge'];
-  if (!ids.includes('smudge')) ids.unshift('smudge');
+export function emptyTrickSide(unlocked) {
+  const ids = Array.isArray(unlocked) ? unlocked.slice() : [];
   return {
     unlocked: ids,
     used: {},
@@ -402,7 +398,7 @@ export function emptyTricks(playerUnlocked, rivalUnlocked) {
 
 export function trickUnlocked(bag, id) {
   if (id === 'fullSmudge') return (bag?.unlocked || []).includes('fullSmudge');
-  if (id === 'smudge') return true;
+  if (id === 'smudge') return (bag?.unlocked || []).includes('smudge') || (bag?.unlocked || []).includes('fullSmudge');
   return (bag?.unlocked || []).includes(id);
 }
 
@@ -667,8 +663,8 @@ export function createMatch({ playerHand, rivalHand, weird, first, seed, playerT
     biggest: { count: 0, chain: false, who: null, name: '', flips: [] },
     winner: null,
     tricks: emptyTricks(
-      playerTricks || tricksFromCards(playerHand),
-      rivalTricks || tricksFromCards(rivalHand),
+      playerTricks !== undefined ? playerTricks : tricksFromCards(playerHand),
+      rivalTricks !== undefined ? rivalTricks : tricksFromCards(rivalHand),
     ),
   };
   state.turn = state.first;

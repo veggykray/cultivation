@@ -7,7 +7,7 @@ import {
   EDGE_LEGEND, EDGE_ORDER, WEIRD_SPOTS,
   buildHand, swapIntoHand, createMatch, startPlay, placeCard, chooseAiTurn, applyAiTurn,
   scoreOf, resultLabel, biggestLine, edgeValue, facingStat, hiddenEdges, edgeHiddenFrom,
-  trickBag, trickAvailable, armTrick,
+  trickBag, trickAvailable, armTrick, TRICK_BY_ID,
   pinCard, curdleTarget, switchCards, finishTurn, handTotal, handStatTotals, rivalHandSeed,
 } from './parish.js';
 
@@ -98,7 +98,7 @@ function cardFace(card, cellIndex, opts = {}) {
   const plate = resolvePortrait(card);
   const pick = opts.smudgePick ? ' pick-ink' : '';
   const trick = card.trick;
-  const trickBadge = trick ? `<span class="pb-trickbadge" title="${esc(trick.reason || trick.name)}">${esc(trick.short || trick.name)}</span>` : '';
+  const splat = trick ? `<span class="pb-splat" data-splat="${esc(card.id)}" tabindex="0" role="button" aria-haspopup="dialog" aria-label="${esc(trick.name)}. ${esc(trick.reason || '')}"><img src="assets/ui/blood-splat.png" alt="" width="160" height="160"></span>` : '';
   const badge = (edge, cls, title) => {
     const hide = nums[edge] == null;
     const own = ownSmudge && hidden.has(edge);
@@ -116,8 +116,8 @@ function cardFace(card, cellIndex, opts = {}) {
     ${badge('left', 'pb-left', 'Left edge')}
     <span class="pb-polaroid" data-wear="${wearOf(card.id)}">
       <span class="pb-tape" aria-hidden="true"></span>
-      <span class="pb-window">${portraitHTML(card, { eager: true, zoom: false })}</span>
-      ${trickBadge}${pin}${hex}
+      <span class="pb-window">${portraitHTML(card, { eager: true, zoom: false })}${splat}</span>
+      ${pin}${hex}
       <span class="pb-chin"><span class="pb-nm">${esc(card.short)}${card.standIn ? ' · stand-in' : ''}</span><span class="pb-rarity" aria-hidden="true"></span></span>
     </span>
     ${inkMarks}
@@ -215,37 +215,40 @@ function paintInspect() {
   if (bar) bar.innerHTML = inspectInner();
 }
 
-function selectedPlayerCard() {
-  const id = ui.selected || ui.inspectId;
-  if (!id || !ui) return null;
-  const card = allKnownCards().find(c => c.id === id);
-  if (!card) return null;
-  if (card.owner === 'player' || card.originalOwner === 'player') return card;
-  if (ui.playerPack?.hand?.some(c => c.id === id) || ui.playerPack?.bench?.some(c => c.id === id)) return card;
-  return null;
+function trickEffectText(trick) {
+  const spec = TRICK_BY_ID[trick?.id];
+  return spec?.text || trick?.name || '';
 }
 
-function followerTrickBar(play) {
-  const card = selectedPlayerCard();
-  if (!card) return '';
-  if (!card.trick) {
-    return `<div class="pb-tricks pb-follower-trick" role="status"><p class="tiny mute">${esc(card.name)} carries no Parish Trick.</p></div>`;
-  }
-  const trick = card.trick;
+function canArmFromPop(card) {
+  if (!card?.trick || !ui?.match || ui.phase !== 'play' || ui.match.phase !== 'play') return false;
+  if (ui.busy || ui.match.turn !== 'player' || ui.smudgePickMode) return false;
+  const inHand = ui.match.playerHand.some(c => c.id === card.id);
+  const onBoard = ui.match.board.some(c => c.card?.id === card.id && c.card.owner === 'player');
+  if (!inHand && !onBoard) return false;
+  const bag = trickBag(ui.match, 'player');
+  if (bag.usedBy?.[card.id]) return false;
+  const id = card.trick.id === 'fullSmudge' ? 'smudge' : card.trick.id;
+  if ((id === 'smudge' || id === 'upside') && !inHand) return false;
+  return true;
+}
+
+function trickPopHTML(card) {
+  const trick = card?.trick;
+  if (!trick) return '';
   const id = trick.id === 'fullSmudge' ? 'smudge' : trick.id;
   const bag = ui.match ? trickBag(ui.match, 'player') : null;
-  const used = !!(bag?.usedBy?.[card.id] || (bag?.used?.[id] && bag?.armedCard !== card.id && !play));
-  const spent = play && bag ? !!(bag.usedBy?.[card.id]) : false;
+  const spent = !!(bag?.usedBy?.[card.id]);
   const armed = !!(bag?.armedCard === card.id && (bag.armed === id || (trick.id === 'fullSmudge' && bag.armed === 'smudge')));
-  const ready = play && ui.match && trickAvailable(ui.match, 'player', id, card.id);
-  const cls = ['pb-trick', 'open', armed ? 'armed' : '', spent || used ? 'spent' : '', play && !ready && !armed && !spent ? 'wait' : ''].filter(Boolean).join(' ');
-  const state = spent ? 'Spent' : armed ? 'Armed' : ready || !play ? 'Ready' : 'Wait';
-  const action = play
-    ? `<button type="button" class="${cls}" data-trick="${esc(id)}" data-trick-card="${esc(card.id)}" aria-pressed="${armed}" aria-label="${esc(trick.name)}. ${esc(state)}. ${esc(trick.reason || '')}"><b>${esc(trick.short || trick.name)}</b><small>${esc(state)}</small></button>`
-    : `<div class="${cls}"><b>${esc(trick.short || trick.name)}</b><small>${esc(trick.name)}</small></div>`;
-  return `<div class="pb-tricks pb-follower-trick" role="toolbar" aria-label="Parish Trick">
+  const ready = canArmFromPop(card);
+  const action = ready
+    ? `<button type="button" class="pb-trickpop-arm${armed ? ' armed' : ''}" data-trick="${esc(id)}" data-trick-card="${esc(card.id)}" aria-pressed="${armed}">${armed ? 'Disarm' : 'Arm'} ${esc(trick.name)}</button>`
+    : spent ? '<p class="pb-trickpop-state">This trick is already spent.</p>' : '';
+  return `<div class="pb-trickpop" id="pbTrickPop" role="dialog" aria-label="${esc(trick.name)}">
+    <b class="pb-trickpop-name">${esc(trick.name)}</b>
+    <p class="pb-trickpop-effect">${esc(trickEffectText(trick))}</p>
+    <p class="pb-trickpop-reason">${esc(trick.reason || '')}</p>
     ${action}
-    <p class="pb-trick-reason"><b>${esc(card.short || card.name)}</b> · ${esc(trick.name)}. ${esc(trick.reason || '')}</p>
   </div>`;
 }
 
@@ -359,6 +362,7 @@ function renderSetup() {
       ${ui.swapping ? `<p class="tiny mute" style="margin-top:8px">Tap one of yours, then a spare from the bench.</p><div class="pb-bench">${ui.playerPack.bench.map(c => cardFace(c, null, { selected: ui.inspectId === c.id })).join('') || '<p class="mute">No spare Polaroids on the bench.</p>'}</div>` : ''}
     </section>
     <div class="pb-go"><button type="button" class="primary" id="pbToss" ${rival ? '' : 'disabled'}>Toss the coin</button></div>
+    ${ui.trickPop ? trickPopHTML(allKnownCards().find(c => c.id === ui.trickPop)) : ''}
   </div>`;
 }
 
@@ -403,7 +407,7 @@ function renderTable(flipIds) {
     : ui.busy ? (m.turn === 'rival' ? `${rivalShort} choosing` : 'Turning')
     : hint || (yours ? 'Your turn' : `${rivalShort} to play`);
   const venue = venueBonus(m.weird);
-  const trickBar = m.phase === 'play' ? followerTrickBar(true) : '';
+  const popCard = ui.trickPop ? allKnownCards().find(c => c.id === ui.trickPop) : null;
   root().innerHTML = `<div class="pb-shell play${m.phase === 'done' ? ' done' : ''}${ui.smudgePickMode ? ' inking' : ''}">
     <header class="pb-topbar pb-hud">
       <button type="button" class="pb-back" id="pbBack">Back</button>
@@ -413,7 +417,6 @@ function renderTable(flipIds) {
         ${venue ? `<span class="pb-venue" id="pbVenue">${esc(venue)}</span>` : ''}
       </div>
     </header>
-    ${trickBar}
     ${ui.smudgePickMode ? `<div class="pb-inkbar"><button type="button" class="primary" id="pbInkConfirm" ${ui.smudgePick.length === trickBag(m, 'player').smudgeCount || trickBag(m, 'player').smudgeCount >= 4 ? '' : 'disabled'}>Confirm smudge</button></div>` : ''}
     <div class="pb-arena">
       <aside class="pb-side pb-side-you">
@@ -423,10 +426,6 @@ function renderTable(flipIds) {
       <div class="pb-centre">
         <div class="pb-call" id="pbCall">${esc(ui.callout || '')}</div>
         <div class="pb-baize pb-wood" id="pbBoard">
-          <span class="pb-brass pb-brass-tl" aria-hidden="true"></span>
-          <span class="pb-brass pb-brass-tr" aria-hidden="true"></span>
-          <span class="pb-brass pb-brass-bl" aria-hidden="true"></span>
-          <span class="pb-brass pb-brass-br" aria-hidden="true"></span>
           ${m.board.map(cell => cell.card ? filledSquare(cell, flipIds) : emptySquare(cell)).join('')}
         </div>
       </div>
@@ -435,8 +434,8 @@ function renderTable(flipIds) {
         <div class="pb-hand rival">${m.rivalHand.map(c => cardFace(c, null, { selected: ui.inspectId === c.id })).join('') || '<span class="tiny mute">Hand empty.</span>'}</div>
       </aside>
     </div>
-    ${inspectBar()}
     ${m.phase === 'done' ? renderResult() : ''}
+    ${popCard ? trickPopHTML(popCard) : ''}
   </div>`;
 }
 
@@ -468,6 +467,7 @@ function paint(flipIds) {
   if (ui.phase === 'setup') renderSetup();
   else if (ui.phase === 'toss') renderToss();
   else renderTable(flipIds);
+  placeTrickPop();
   if (keepY != null) {
     const next = setupScroller();
     if (next) {
@@ -542,6 +542,7 @@ async function openParishBoard(rivalUid) {
     switchPick: null,
     lastPlaced: null,
     inspectTrick: null,
+    trickPop: null,
   };
   const el = root();
   el.hidden = false;
@@ -789,12 +790,85 @@ function onBoardTarget(cellIndex) {
   }
 }
 
+function splatCardId(node) {
+  return node?.closest?.('[data-splat]')?.dataset?.splat || null;
+}
+
+function showTrickPop(cardId) {
+  if (!ui || !cardId) return;
+  const card = allKnownCards().find(c => c.id === cardId);
+  if (!card?.trick) { closeTrickPop(); return; }
+  ui.trickPop = cardId;
+  const html = trickPopHTML(card);
+  const pop = $('pbTrickPop');
+  if (pop) pop.outerHTML = html;
+  else root()?.querySelector('.pb-shell')?.insertAdjacentHTML('beforeend', html);
+  placeTrickPop();
+}
+
+function openTrickPop(cardId) {
+  showTrickPop(cardId);
+}
+
+function closeTrickPop() {
+  if (!ui?.trickPop) return;
+  ui.trickPop = null;
+  const pop = $('pbTrickPop');
+  if (pop) pop.remove();
+}
+
+function placeTrickPop() {
+  const pop = $('pbTrickPop');
+  if (!pop || !ui?.trickPop) return;
+  const anchor = root()?.querySelector(`[data-splat="${CSS.escape(ui.trickPop)}"]`);
+  if (!anchor) { pop.hidden = true; return; }
+  pop.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  const pw = pop.offsetWidth || 240;
+  const ph = pop.offsetHeight || 140;
+  let left = r.right + 8;
+  let top = r.top - 4;
+  if (left + pw > window.innerWidth - 8) left = r.left - pw - 8;
+  if (left < 8) left = Math.max(8, Math.min(r.left, window.innerWidth - pw - 8));
+  if (top + ph > window.innerHeight - 8) top = window.innerHeight - ph - 8;
+  if (top < 8) top = 8;
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+}
+
+let popCloseTimer = 0;
+function schedulePopClose() {
+  clearTimeout(popCloseTimer);
+  popCloseTimer = setTimeout(() => {
+    const pop = $('pbTrickPop');
+    if (pop?.matches(':hover') || root()?.querySelector('.pb-splat:hover, .pb-splat:focus')) return;
+    closeTrickPop();
+  }, 180);
+}
+
 function onParishClick(e) {
   if (!ui) return;
   const back = e.target.closest('#pbBack, #pbBack2');
   if (back) { closeParish(); return; }
+  const splat = e.target.closest('[data-splat]');
+  if (splat) {
+    e.preventDefault();
+    e.stopPropagation();
+    const id = splat.dataset.splat;
+    const card = allKnownCards().find(c => c.id === id);
+    if (ui.trickPop === id && card && canArmFromPop(card)) {
+      const trickId = card.trick.id === 'fullSmudge' ? 'smudge' : card.trick.id;
+      onTrickTap(trickId, id);
+      ui.trickPop = id;
+      paint();
+      return;
+    }
+    openTrickPop(id);
+    return;
+  }
+  if (!e.target.closest('#pbTrickPop')) closeTrickPop();
   const trickBtn = e.target.closest('[data-trick]');
-  if (trickBtn) { onTrickTap(trickBtn.dataset.trick, trickBtn.dataset.trickCard); return; }
+  if (trickBtn) { onTrickTap(trickBtn.dataset.trick, trickBtn.dataset.trickCard); ui.trickPop = trickBtn.dataset.trickCard; paint(); return; }
   if (e.target.closest('#pbInkConfirm')) { confirmSmudge(); return; }
   const ink = e.target.closest('[data-ink]');
   if (ink && ui.smudgePickMode) {
@@ -869,6 +943,16 @@ function onParishClick(e) {
 
 function onParishHover(e) {
   if (!ui) return;
+  const splat = e.target.closest('[data-splat]');
+  if (splat) {
+    clearTimeout(popCloseTimer);
+    if (ui.trickPop !== splat.dataset.splat) openTrickPop(splat.dataset.splat);
+    return;
+  }
+  if (e.target.closest('#pbTrickPop')) {
+    clearTimeout(popCloseTimer);
+    return;
+  }
   if (typeof matchMedia === 'function' && matchMedia('(hover: none)').matches) return;
   const sq = e.target.closest('.pb-sq.placeable');
   root()?.querySelectorAll('.pb-sq.place-hover').forEach(el => el.classList.remove('place-hover'));
@@ -882,15 +966,39 @@ function onParishHover(e) {
   paintInspect();
 }
 
+function onParishHoverOut(e) {
+  if (!ui) return;
+  const leavingSplat = e.target.closest?.('[data-splat]');
+  const leavingPop = e.target.closest?.('#pbTrickPop');
+  if (!leavingSplat && !leavingPop) return;
+  const next = e.relatedTarget;
+  if (next && (next.closest?.('[data-splat]') || next.closest?.('#pbTrickPop'))) return;
+  schedulePopClose();
+}
+
 export function bindParish(options) {
   ctx = options;
   const el = root();
   if (!el) return;
   el.addEventListener('click', onParishClick);
   el.addEventListener('mouseover', onParishHover);
+  el.addEventListener('mouseout', onParishHoverOut);
+  el.addEventListener('focusin', e => {
+    const splat = e.target.closest?.('[data-splat]');
+    if (splat) openTrickPop(splat.dataset.splat);
+  });
+  el.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeTrickPop();
+    const splat = e.target.closest?.('[data-splat]');
+    if (splat && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      openTrickPop(splat.dataset.splat);
+    }
+  });
   el.addEventListener('change', e => {
     if (e.target?.id === 'pbRivalPick' && ui?.phase === 'done') playAgain(e.target.value);
   });
+  window.addEventListener('resize', () => placeTrickPop());
 }
 
 export { openParishBoard, closeParish };
