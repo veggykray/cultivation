@@ -27,7 +27,7 @@ import { isPriest, qualifyPromotion } from '../js/orders.js';
 import { FAITHS, validateFaithCatalogue, faithEffects } from '../js/faiths.js';
 import {
   MUSIC_MUTE_KEY, MUSIC_TRACKS, MUSIC_VOLUME, MUSIC_CROSSFADE_MS,
-  trackIdForScene, trackSrcForScene, readMuted, writeMuted, createMusicPlayer,
+  trackIdForScene, trackSrcForScene, sceneForParishPhase, readMuted, writeMuted, createMusicPlayer,
 } from '../js/music.js';
 import fs from 'node:fs';
 const geo = JSON.parse(fs.readFileSync(new URL('../data/geo.json', import.meta.url)));
@@ -1171,7 +1171,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-26/);
+  assert.match(sw, /cultivation-phone-27/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1182,7 +1182,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-26/);
+  assert.match(sw, /cultivation-phone-27/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1206,7 +1206,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-26/);
+  assert.match(sw, /cultivation-phone-27/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1524,7 +1524,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-26/);
+  assert.match(sw, /cultivation-phone-27/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -1636,7 +1636,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-26/);
+  assert.match(sw, /cultivation-phone-27/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -1674,6 +1674,14 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.equal(trackIdForScene('parish'), 'parish');
   assert.equal(trackSrcForScene('map'), MUSIC_TRACKS.main);
   assert.equal(trackSrcForScene('parish'), MUSIC_TRACKS.parish);
+  assert.equal(sceneForParishPhase('setup'), 'main');
+  assert.equal(sceneForParishPhase('toss'), 'main');
+  assert.equal(sceneForParishPhase(null), 'main');
+  assert.equal(sceneForParishPhase('play'), 'parish');
+  assert.equal(sceneForParishPhase('done'), 'parish');
+  assert.equal(trackSrcForScene(sceneForParishPhase('setup')), MUSIC_TRACKS.main);
+  assert.equal(trackSrcForScene(sceneForParishPhase('toss')), MUSIC_TRACKS.main);
+  assert.equal(trackSrcForScene(sceneForParishPhase('play')), MUSIC_TRACKS.parish);
   assert.ok(MUSIC_VOLUME >= 0.35 && MUSIC_VOLUME <= 0.45);
   assert.ok(MUSIC_CROSSFADE_MS >= 400 && MUSIC_CROSSFADE_MS <= 600);
 
@@ -1719,11 +1727,18 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.equal(player.getState().src, MUSIC_TRACKS.main);
   assert.equal(player.getState().playing, true);
   assert.equal(player.getState().loop, true);
-  player.setScene('parish');
+  player.setScene(sceneForParishPhase('setup'));
+  assert.equal(player.getState().track, 'main');
+  player.setScene(sceneForParishPhase('toss'));
+  assert.equal(player.getState().track, 'main');
+  player.setScene(sceneForParishPhase('play'));
   assert.equal(player.getState().scene, 'parish');
   assert.equal(player.getState().track, 'parish');
   assert.equal(player.getState().src, MUSIC_TRACKS.parish);
-  player.setScene('main');
+  player.setScene(sceneForParishPhase('setup'));
+  assert.equal(player.getState().track, 'main');
+  player.setScene(sceneForParishPhase('play'));
+  player.setScene(sceneForParishPhase(null));
   assert.equal(player.getState().track, 'main');
   player.setMuted(true);
   assert.equal(player.muted, true);
@@ -1758,16 +1773,44 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(html, /lang="en-GB"/);
   assert.match(app, /initMusic/);
   assert.match(app, /musicToggleHTML/);
-  assert.match(parish, /setMusicScene\('parish'\)/);
-  assert.match(parish, /setMusicScene\('main'\)/);
+  assert.match(parish, /sceneForParishPhase/);
+  assert.match(parish, /function syncBoardMusic/);
+  assert.match(parish, /setMusicScene\(sceneForParishPhase\(ui\?\.phase\)\)/);
+  assert.match(parish, /async function openParishBoard[\s\S]*syncBoardMusic\(\)/);
+  assert.match(parish, /function paint[\s\S]*syncBoardMusic\(\)/);
+  assert.match(parish, /function closeParish[\s\S]*syncBoardMusic\(\)/);
+  assert.match(parish, /async function playAgain[\s\S]*ui\.phase = 'setup'[\s\S]*paint\(\)/);
+  assert.match(parish, /async function startMatch[\s\S]*ui\.phase = 'play'[\s\S]*paint\(\)/);
+  assert.doesNotMatch(parish, /setMusicScene\('parish'\)/);
+  assert.match(music, /phase === 'play' \|\| phase === 'done'/);
   assert.match(parish, /musicToggleHTML/);
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-26/);
+  assert.match(sw, /cultivation-phone-27/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
   assert.match(sw, /endsWith\('\.mp3'\)/);
+});
+await t('music: Parish Board setup and coin toss stay on the hall theme until the 3×3 board is on screen', () => {
+  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const music = fs.readFileSync(new URL('../js/music.js', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.equal(sceneForParishPhase('setup'), 'main');
+  assert.equal(sceneForParishPhase('toss'), 'main');
+  assert.equal(sceneForParishPhase('play'), 'parish');
+  assert.equal(sceneForParishPhase('done'), 'parish');
+  assert.match(parish, /ui\.phase = 'setup'/);
+  assert.match(parish, /ui\.phase = 'toss'/);
+  assert.match(parish, /ui\.phase = 'play'/);
+  assert.match(parish, /function renderTable[\s\S]*pb-wood/);
+  assert.match(parish, /function renderSetup/);
+  assert.match(parish, /function renderToss/);
+  assert.match(parish, /if \(ui\.phase === 'setup'\) renderSetup\(\);\s*else if \(ui\.phase === 'toss'\) renderToss\(\);\s*else renderTable\(flipIds\);/);
+  assert.match(parish, /syncBoardMusic\(\);/);
+  assert.match(music, /export function sceneForParishPhase/);
+  assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
+  assert.match(sw, /cultivation-phone-27/);
 });
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

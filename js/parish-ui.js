@@ -10,7 +10,7 @@ import {
   trickBag, trickAvailable, armTrick, TRICK_BY_ID,
   pinCard, curdleTarget, switchCards, finishTurn, handTotal, handStatTotals, rivalHandSeed,
 } from './parish.js';
-import { musicToggleHTML, setMusicScene, syncMusicToggles } from './music.js';
+import { musicToggleHTML, sceneForParishPhase, setMusicScene, syncMusicToggles } from './music.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -464,6 +464,10 @@ function setupScroller() {
   return root()?.querySelector('.pb-shell.setup') || null;
 }
 
+function syncBoardMusic() {
+  setMusicScene(sceneForParishPhase(ui?.phase));
+}
+
 function paint(flipIds) {
   if (!ui) return;
   const scroller = setupScroller();
@@ -472,6 +476,7 @@ function paint(flipIds) {
   else if (ui.phase === 'toss') renderToss();
   else renderTable(flipIds);
   placeTrickPop();
+  syncBoardMusic();
   syncMusicToggles(root());
   if (keepY != null) {
     const next = setupScroller();
@@ -515,7 +520,7 @@ function closeParish() {
   el.hidden = true;
   el.classList.remove('on');
   el.innerHTML = '';
-  setMusicScene('main');
+  syncBoardMusic();
 }
 
 function resetTrickUi() {
@@ -553,7 +558,7 @@ async function openParishBoard(rivalUid) {
   const el = root();
   el.hidden = false;
   el.classList.add('on');
-  setMusicScene('parish');
+  syncBoardMusic();
   el.innerHTML = `<div class="pb-shell"><header class="pb-topbar"><button type="button" class="pb-back" id="pbBack">Back</button><div class="grow"><p class="mute">Setting up the board…</p></div>${musicToggleHTML()}</header></div>`;
   try { await G.syncRivals(ctx.S.db, ctx.S.uid, ctx.liveAnchors(), ctx.now()); } catch { /* halls already on the books will do */ }
   await prepareHands(rivalUid);

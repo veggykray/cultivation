@@ -13,6 +13,11 @@ export function trackIdForScene(scene) {
   return scene === 'parish' ? 'parish' : 'main';
 }
 
+// Setup and the coin toss stay on the hall theme. Only the 3×3 board uses the mini-game loop.
+export function sceneForParishPhase(phase) {
+  return phase === 'play' || phase === 'done' ? 'parish' : 'main';
+}
+
 export function trackSrcForScene(scene) {
   return MUSIC_TRACKS[trackIdForScene(scene)];
 }
