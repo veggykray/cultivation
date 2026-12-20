@@ -9,7 +9,7 @@ import {
   buildHand, swapIntoHand, createMatch, startPlay, placeCard, chooseAiTurn, applyAiTurn,
   scoreOf, resultLabel, biggestLine, edgeValue, facingStat, hiddenEdges, edgeHiddenFrom,
   trickUnlocks, rivalTrickIds, unlockReason, trickBag, trickAvailable, armTrick,
-  pinCard, curdleTarget, switchCards, finishTurn,
+  pinCard, curdleTarget, switchCards, finishTurn, handTotal, handStatTotals, rivalHandSeed,
 } from './parish.js';
 
 const $ = id => document.getElementById(id);
@@ -276,10 +276,66 @@ function trickHint() {
   return '';
 }
 
+function leaderPlate(cult) {
+  const leader = cult?.leader || {};
+  return portraitHTML({
+    name: leader.name || cult?.name || 'Leader',
+    rarity: leader.rarity || 'uncommon',
+    portrait: leader.portrait,
+    portraitPath: leader.portraitPath,
+    portraitProvider: leader.portraitProvider,
+    gender: leader.gender,
+  }, { eager: true, zoom: false });
+}
+
+function packFor(uid) {
+  return ui.rivalPacks?.[uid] || (ui.rival?.uid === uid ? ui.rivalPack : null);
+}
+
+function edgeReadout(hand) {
+  const totals = handStatTotals(hand);
+  return `↑ ${totals.devotion} · → ${totals.charm} · ↓ ${totals.menace} · ← ${totals.occult}`;
+}
+
+function rivalCard(cult, selected) {
+  const pack = packFor(cult.uid);
+  const total = pack ? handTotal(pack.hand) : null;
+  const leader = cult.leader?.name || '';
+  const pressed = selected?.uid === cult.uid;
+  const label = `${cult.name}${leader ? ', kept by ' + leader : ''}${total != null ? ', hand total ' + total : ''}`;
+  return `<button type="button" class="pb-rival" data-rival="${esc(cult.uid)}" aria-pressed="${pressed}" style="--hall:${esc(cult.color)}" aria-label="${esc(label)}">
+    <span class="pb-rival-plate">${leaderPlate(cult)}</span>
+    <span class="pb-rival-copy">
+      <b>${esc(cult.name)}</b>
+      <span class="tiny mute">${esc(leader)}</span>
+      <span class="pb-rival-total">${total == null ? 'Hand total: —' : `Hand total: ${total}`}</span>
+      ${pack ? `<span class="pb-rival-edges tiny mute">${esc(edgeReadout(pack.hand))}</span>` : ''}
+    </span>
+  </button>`;
+}
+
+function facingSlip(rival, yourTotal) {
+  if (!rival) return '';
+  const rivalTotal = handTotal(ui.rivalPack?.hand);
+  return `<div class="pb-facing" aria-live="polite">
+    <span class="pb-facing-plate">${leaderPlate(rival)}</span>
+    <div class="pb-facing-copy">
+      <p class="tiny mute" style="margin:0">Facing</p>
+      <b>${esc(rival.name)}</b>
+      <span class="tiny mute">${esc(rival.leader?.name || '')}</span>
+      <span class="pb-rival-total">Hand total: ${rivalTotal}</span>
+      <span class="pb-rival-edges tiny mute">${esc(edgeReadout(ui.rivalPack?.hand))}</span>
+      <span class="pb-strength">Your five: ${yourTotal} vs Rival: ${rivalTotal}</span>
+    </div>
+  </div>`;
+}
+
 function renderSetup() {
   const halls = aiHalls();
   const rival = ui.rival;
   const padded = ui.playerPack.padded;
+  const yourTotal = handTotal(ui.playerPack.hand);
+  const rivalTotal = rival ? handTotal(ui.rivalPack?.hand) : null;
   ui.phase = 'setup';
   root().innerHTML = `<div class="pb-shell setup">
     <header class="pb-topbar">
@@ -294,10 +350,17 @@ function renderSetup() {
     ${inspectBar()}
     <section class="box">
       <h2>Choose a rival cult</h2>
-      <div class="pb-rivals" role="list">${halls.map(c => `<button type="button" class="pb-rival" data-rival="${esc(c.uid)}" aria-pressed="${rival?.uid === c.uid}" style="--hall:${esc(c.color)}"><b>${esc(c.name)}</b><span class="tiny mute">${esc(c.leader?.name || '')}</span></button>`).join('') || '<p class="mute">The rival cults are still getting ready.</p>'}</div>
+      <p class="tiny mute">Each slip shows the leader and the five they will lay. Hand total is the sum of all four edges.</p>
+      <div class="pb-rivals" role="list">${halls.map(c => rivalCard(c, rival)).join('') || '<p class="mute">The rival cults are still getting ready.</p>'}</div>
+      ${facingSlip(rival, yourTotal)}
     </section>
     <section class="box" style="margin-top:10px">
-      <div class="row"><h2 class="grow" style="margin:0">Your five</h2><button type="button" id="pbSwapToggle">${ui.swapping ? 'Done swapping' : 'Quick swap'}</button></div>
+      <div class="pb-five-bar">
+        <h2>Your five</h2>
+        <span class="pb-five-total" id="pbFiveTotal">Hand total: ${yourTotal}</span>
+        <button type="button" id="pbSwapToggle">${ui.swapping ? 'Done swapping' : 'Quick swap'}</button>
+      </div>
+      <p class="pb-strength" id="pbStrength">${rivalTotal == null ? `Your five: ${yourTotal}` : `Your five: ${yourTotal} vs Rival: ${rivalTotal}`}</p>
       <p class="tiny mute">${padded ? 'A new cult is short of five followers, so stand-in cultists fill the spare places. They leave when the match ends.' : 'Your strongest five followers are already in your hand. Swap any of them before the coin toss.'}</p>
       <div class="pb-hand pick">${ui.playerPack.hand.map(c => cardFace(c, null, { selected: ui.swapHandId === c.id || ui.inspectId === c.id })).join('')}</div>
       ${ui.swapping ? `<p class="tiny mute" style="margin-top:8px">Tap one of yours, then a spare from the bench.</p><div class="pb-bench">${ui.playerPack.bench.map(c => cardFace(c, null, { selected: ui.inspectId === c.id })).join('') || '<p class="mute">No spare Polaroids on the bench.</p>'}</div>` : ''}
@@ -394,14 +457,25 @@ function paint(flipIds) {
 
 async function loadRivalPack(rival) {
   const members = rival ? (await G.membersOf(ctx.S.db, rival.uid)).filter(m => m.status !== 'deceased') : [];
-  return buildHand(members, 'rival', `rival:${rival?.uid || 'none'}:${ui.seed}`);
+  return buildHand(members, 'rival', rivalHandSeed(rival?.uid, ui.seed));
+}
+
+async function loadRivalPacks() {
+  const halls = aiHalls();
+  const packs = {};
+  await Promise.all(halls.map(async hall => {
+    packs[hall.uid] = await loadRivalPack(hall);
+  }));
+  ui.rivalPacks = packs;
+  ui.rivalPackSeed = ui.seed;
 }
 
 async function prepareHands(rivalUid) {
   const halls = aiHalls();
   ui.rival = halls.find(c => c.uid === rivalUid) || halls.find(c => c.uid === 'ai-soft') || halls[0] || { uid: 'stand-in-hall', name: 'A stand-in cult', color: '#8e2a3a' };
   ui.playerPack = buildHand(livingFollowers(), 'player', `player:${ctx.S.uid}:${ui.seed}`);
-  ui.rivalPack = await loadRivalPack(ui.rival);
+  if (!ui.rivalPacks || ui.rivalPackSeed !== ui.seed) await loadRivalPacks();
+  ui.rivalPack = ui.rivalPacks?.[ui.rival.uid] || await loadRivalPack(ui.rival);
 }
 
 function closeParish() {
@@ -435,6 +509,8 @@ async function openParishBoard(rivalUid) {
     rival: null,
     playerPack: { hand: [], bench: [], padded: false },
     rivalPack: { hand: [], bench: [], padded: false },
+    rivalPacks: null,
+    rivalPackSeed: null,
     smudgePick: [],
     smudgePickMode: false,
     switchPick: null,

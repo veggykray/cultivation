@@ -162,6 +162,26 @@ export function buildHand(members, owner, seed) {
   };
 }
 
+export function rivalHandSeed(uid, seed) {
+  return `rival:${uid || 'none'}:${seed}`;
+}
+
+export function cardTotal(card) {
+  return STAT_KEYS.reduce((n, k) => n + (Number(card?.stats?.[k]) || 0), 0);
+}
+
+export function handTotal(hand) {
+  return (hand || []).reduce((n, card) => n + cardTotal(card), 0);
+}
+
+export function handStatTotals(hand) {
+  const totals = { devotion: 0, charm: 0, menace: 0, occult: 0 };
+  for (const card of hand || []) {
+    for (const k of STAT_KEYS) totals[k] += Number(card?.stats?.[k]) || 0;
+  }
+  return totals;
+}
+
 export function swapIntoHand(hand, bench, handId, benchId) {
   const hi = hand.findIndex(c => c.id === handId);
   const bi = bench.findIndex(c => c.id === benchId);
