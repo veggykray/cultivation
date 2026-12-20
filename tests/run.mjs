@@ -1163,7 +1163,18 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-19/);
+  assert.match(sw, /cultivation-phone-20/);
+});
+await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(app, /export function modal\(html, \{ keepScroll = false \} = \{\}\)/);
+  assert.match(app, /const y = keepScroll && el\.classList\.contains\('on'\) \? el\.scrollTop : 0/);
+  assert.match(app, /el\.scrollTop = y/);
+  assert.match(app, /keepScroll: drawn/);
+  assert.match(app, /keepScroll: !!p\.drawn/);
+  assert.match(app, /of 3 selected/);
+  assert.match(sw, /cultivation-phone-20/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
