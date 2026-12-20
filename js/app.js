@@ -13,8 +13,8 @@ import { buildingSubtitle, buildingTypeLabel, spotPlace, spotSceneKey } from './
 import { migrateSavedAnchors } from './migrate.js';
 import { occupancy, nextHallTier } from './halls.js';
 import { TOWN_ZONES, zoneById, zoneIdForAnchor, zoneBounds, unlockedZonesOf, lockReason, startingZoneOf } from './towns.js';
-import { landmarkTier, landmarkLabel, landmarkPerk } from './landmarks.js';
-import { DEPARTMENTS, careerTitle, careerRankIndex, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked } from './orders.js';
+import { landmarkTier, landmarkLabel, landmarkPerk, heldLandmarkEffects } from './landmarks.js';
+import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked } from './orders.js';
 import { FAITHS, FAITH_GROUPS, faithById, faithEffects, faithSigilSVG, unalignedLabel } from './faiths.js';
 
 const $ = id => document.getElementById(id);
@@ -769,6 +769,73 @@ function renderCards() {
 }
 $('cardsBody').addEventListener('click', e => { const f = e.target.closest('[data-cf]'); if (f) { S.cardFilter = f.dataset.cf; renderCards(); return; } const c = e.target.closest('[data-mid]'); if (c) memberDetail(c.dataset.mid); });
 $('cardsBody').addEventListener('change', e => { if (e.target.id === 'cardSort') { S.cardSort = e.target.value; renderCards(); } });
+function careerXpHowLine() {
+  const c = CONFIG.career || {};
+  return `Career XP is earned by first assigning a department (+${c.assignXp || 4}), training this follower (+${c.trainXp || 10}, plus any faith bonus), a successful pavement pitch they make (+${c.recruitXp || 8}), and, if they serve in Ministry / Clergy, each rite the hall holds (+${c.ritualXp || 4}).`;
+}
+function departmentWorkLine(d) {
+  if (!d) return '';
+  if (d.id === 'priesthood') return `${d.purpose} Ministry followers earn career XP when the hall holds a rite. A Priest opens the First Convocation.`;
+  return d.purpose;
+}
+function promotionNeedLines(m, dept) {
+  const rank = careerRankIndex(m);
+  const xpNeed = (CONFIG.career?.xp || [0, 20, 60, 120, 220])[rank + 1];
+  const stats = E.memberStats(m);
+  const primary = dept.stats[0];
+  const needStat = rank >= 1 ? 3 : 2;
+  const cost = CONFIG.career?.promoteCost || 2;
+  const haveXp = careerXpOf(m);
+  const haveStat = stats[primary] || 0;
+  const haveRes = S.cult?.attrs?.resources || 0;
+  const lines = [
+    `Career XP ${haveXp} of ${xpNeed}${haveXp >= xpNeed ? ' — met' : ` — still needs ${xpNeed - haveXp}`}`,
+    `${STAT_LABELS[primary] || primary} ${haveStat} of ${needStat}${haveStat >= needStat ? ' — met' : ` — still needs ${needStat - haveStat}`}`,
+    `Resources ${haveRes} of ${cost}${haveRes >= cost ? ' — met' : ` — still needs ${cost - haveRes}`}`,
+  ];
+  if (dept.id === 'priesthood' && rank + 1 === (CONFIG.career?.priestRank ?? 2)) {
+    const ease = heldLandmarkEffects(heldMineAnchors()).priestEase;
+    const devNeed = ease ? Math.max(2, (CONFIG.career?.priestDevotion || 3) - 1) : (CONFIG.career?.priestDevotion || 3);
+    const occNeed = CONFIG.career?.priestOccult || 2;
+    const haveDev = stats.devotion || 0, haveOcc = stats.occult || 0;
+    lines.push(`Priest wants Devotion ${devNeed}${haveDev >= devNeed ? ' — met' : ` — ${m.name} has ${haveDev}`}${ease ? ' (easier while the hall holds Halifax Minster)' : ''}`);
+    lines.push(`Priest wants Occult ${occNeed}${haveOcc >= occNeed ? ' — met' : ` — ${m.name} has ${haveOcc}`}`);
+  }
+  if (m.lock) lines.push('They are locked for a contest, so they cannot be promoted yet.');
+  return lines;
+}
+function careerPanelHTML(m) {
+  const L = living();
+  const dept = DEPARTMENTS.find(d => d.id === m.departmentId) || null;
+  const rec = DEPARTMENTS.find(d => d.id === recommendDepartment(m));
+  const rank = careerRankIndex(m);
+  const title = careerTitle(m);
+  const land = heldLandmarkEffects(heldMineAnchors());
+  const q = qualifyPromotion(m, { ...(S.cult || {}), landmarkPriestEase: land.priestEase }, L);
+  const nextTitle = dept && rank < 4 ? dept.ranks[rank + 1] : null;
+  const cost = CONFIG.career?.promoteCost || 2;
+  const promoteLabel = q.ok ? `Promote to ${q.title} (${q.cost} Resources)` : nextTitle ? `Promote to ${nextTitle}` : 'Promote';
+  return `<div class="box career-box" style="margin-top:12px"><b>Career</b>
+    <p class="small" style="margin:6px 0 0"><b>Choose a department.</b> This is a career choice: it sets their rank titles, which stats promotions lean on, and the work they do for the hall.</p>
+    <p class="small" style="margin:6px 0 0">Currently: <b>${dept ? esc(dept.name) : 'Not yet assigned'}</b>${dept ? ` · ${esc(title)}` : ' · New Face'} · career XP ${careerXpOf(m)}${m.officeId ? ' · office held' : ''}</p>
+    ${dept ? `<p class="small" style="margin:4px 0 0">${esc(departmentWorkLine(dept))}</p>` : '<p class="small" style="margin:4px 0 0">They have no department yet, so they cannot be promoted. The first assignment also grants career XP.</p>'}
+    <p class="tiny mute" style="margin:6px 0 0">Suggested for their job: ${esc(rec?.name || '')}. Moving later keeps career XP and the rank number; the rank title follows the new department.</p>
+    <div class="career-depts">${DEPARTMENTS.map(d => {
+      const open = departmentUnlocked(d, L.length);
+      const active = m.departmentId === d.id;
+      const lock = open ? '' : `Locked — needs ${d.unlockFollowers} living followers. The hall has ${L.length}.`;
+      return `<button type="button" class="career-dept${active ? ' is-active' : ''}" data-assign="${d.id}" ${open ? '' : 'disabled'} aria-pressed="${active}" title="${esc(lock || departmentWorkLine(d))}"><b>${active ? '✓ ' : ''}${esc(d.name)}${active ? ' · Active' : ''}${open ? '' : ' · Locked'}</b><span class="tiny">${esc(departmentWorkLine(d))}</span>${lock ? `<span class="tiny career-lock">${esc(lock)}</span>` : ''}</button>`;
+    }).join('')}</div></div>
+    <div class="box promo-box" style="margin-top:12px"><b>Promotion</b>
+    <p class="small" style="margin:6px 0 0">Current rank: <b>${esc(title)}</b>. ${nextTitle ? `Next rank: <b>${esc(nextTitle)}</b>.` : dept ? '<b>Top rank reached.</b>' : 'Assign a department before they can rise.'}</p>
+    ${dept && nextTitle ? `<p class="small" style="margin:6px 0 0">To promote to ${esc(nextTitle)} they need:</p><ul class="small career-need">${promotionNeedLines(m, dept).map(line => `<li>${esc(line)}</li>`).join('')}</ul>` : ''}
+    <p class="tiny mute" style="margin:6px 0 0">${esc(careerXpHowLine())} Promotion keeps their plate, rarity and stats, and spends ${cost} Resources.</p>
+    ${q.ok ? `<p class="small" style="margin:8px 0 0">They meet the requirements. Promote them to ${esc(q.title)} for ${q.cost} Resources.</p>` : `<p class="small" style="margin:8px 0 0">${esc(q.msg)}</p>`}
+    <div class="row" style="margin-top:8px"><button class="primary" id="promoteBtn" ${q.ok ? '' : 'disabled'}>${esc(promoteLabel)}</button></div></div>
+    <div class="box retire-box" style="margin-top:12px"><b>Retire this follower</b>
+    <p class="small" style="margin:6px 0 0">Retirement is separate from promotion. They leave the living followers, free a place in the hall, and stay in the chronicle. This cannot be undone.</p>
+    <div class="row" style="margin-top:8px"><button id="retireBtn" class="wine">Retire this follower</button></div></div>`;
+}
 async function memberDetail(id) {
   let m = S.members.find(x => x.id === id);
   if (!m) { const s = await S.db.doc('members/' + id).get(); if (!s.exists) return toast('No plate by that name.'); m = s.data(); }
@@ -788,11 +855,9 @@ async function memberDetail(id) {
   <p class="tiny mute" style="margin:8px 0 0">Their years were fixed when they joined and run one game-day to the real day. Changing cults does not reset their age.</p></div>
   <h3 style="margin-top:14px">Where they came from</h3><p class="small">${esc(m.origin?.kind || 'nobody wrote it down')}${m.origin?.portal ? `, at ${esc(m.origin.portal)}, ${esc(settName(m.origin.settlement))} (the ${m.origin.cycle + 1}${['st', 'nd', 'rd'][m.origin.cycle] || 'th'} time that spot woke)` : ''}. First recruited by ${esc(cultName(m.originalOwner))}.</p>
   <div class="list small">${(m.history || []).map(h => `<div>${new Date(h.at).toLocaleDateString('en-GB')} · ${esc(h.how)} → ${esc(cultName(h.owner))}${h.from ? ` (from ${esc(cultName(h.from))})` : ''}</div>`).join('')}</div>
-  ${mine && m.status !== 'retired' && !life.dead ? `<div class="box" style="margin-top:12px"><b>Career</b><p class="small">${esc(careerTitle(m))} · career XP ${m.careerXp || 0}${m.departmentId ? ' · ' + esc(DEPARTMENTS.find(d => d.id === m.departmentId)?.name || m.departmentId) : ' · unassigned'}${m.officeId ? ' · office held' : ''}</p>
-    <div class="row">${DEPARTMENTS.map(d => `<button data-assign="${d.id}" ${departmentUnlocked(d, living().length) ? '' : 'disabled'}>${esc(d.name)}</button>`).join('')}</div>
-    <div class="row" style="margin-top:8px"><button class="primary" id="promoteBtn">Promote</button><button id="retireBtn" class="wine">Retire this follower</button></div>
-    <p class="tiny mute">Suggested department: ${esc(DEPARTMENTS.find(d => d.id === recommendDepartment(m))?.name || '')}. Promotion keeps their plate, rarity and stats.</p></div>` : ''}
-  ${mine ? `<div class="row" style="margin-top:12px"><button id="favBtn">${S.favs.has(m.id) ? 'Take the star off' : '★ Keep this one close'}</button>${canActive ? '<button id="toActive">Make active</button>' : ''}${canReserve ? '<button id="toReserve">Move to reserve</button>' : ''}</div>` : ''}
+  ${mine && m.status !== 'retired' && !life.dead ? careerPanelHTML(m) : ''}
+  ${mine ? `<div class="keep-close"><div class="row"><button id="favBtn">${S.favs.has(m.id) ? '★ Kept close — take the star off' : '★ Keep this one close'}</button>${canActive ? '<button id="toActive">Make active</button>' : ''}${canReserve ? '<button id="toReserve">Move to reserve</button>' : ''}</div>
+    <p class="tiny"><b>Keep this one close: ${S.favs.has(m.id) ? 'ON' : 'OFF'}.</b> This pins them to the top of the Followers list and marks their plate with a star. It is saved on this device only.</p></div>` : ''}
   <p class="tiny mute">ID ${esc(m.id)} · ${esc(m.loreSource || 'followers')} · plate ${esc(m.portrait || 'unnumbered')}</p>`);
   const mv = slot => async () => { await S.db.doc('members/' + m.id).update({ slot }); toast(`${m.name} moved to ${slot}.`); closeModal(); };
   if ($('favBtn')) $('favBtn').onclick = () => { S.favs.has(m.id) ? S.favs.delete(m.id) : S.favs.add(m.id); ls.set('favs', [...S.favs]); memberDetail(m.id); renderCards(); };
