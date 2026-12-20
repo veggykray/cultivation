@@ -13,6 +13,7 @@ import {
   trickUnlocks, unlockReason, rivalTrickIds, armTrick, pinCard, curdleTarget, switchCards,
   finishTurn, redactMatch, hiddenEdges, facingStat, chooseAiTurn, applyAiTurn, AI_UNKNOWN_EDGE,
   handTotal, handStatTotals, cardTotal, rivalHandSeed, swapIntoHand,
+  withParishTricks, parishTrickOf, parishTrickFor, TRICK_REASONS,
 } from '../js/parish.js';
 import {
   classifySurveySymbol, closeZoomAlpha, isCloseZoom, AMBIENT_LANDMARKS, CLOSE_SCALE, surveyLabel,
@@ -622,7 +623,8 @@ await t('ui: recruitment odds sit on the approach boxes, and photos open a light
   assert.match(app, /closeLightbox/);
   assert.match(app, /Escape/);
   assert.match(portraits, /data-photo-src/);
-  assert.match(parish, /pb-zoom/);
+  assert.match(portraits, /zoom \? ' photo-zoom'/);
+  assert.doesNotMatch(parish, /pb-zoom/);
   assert.match(parish, /zoom: false/);
   assert.match(app, /spotBanner/);
 });
@@ -1123,7 +1125,7 @@ await t('parish: practice UI still writes nothing to the book, and trick slips a
   assert.match(parish, /Nothing here writes to the book/);
   assert.match(parish, /Practice match\. No follower changed cults/);
   assert.match(parish, /data-trick/);
-  assert.match(parish, /Play Upside Down/);
+  assert.match(parish, /Parish Trick/);
   assert.match(rules, /no DOM, no database/);
   assert.doesNotMatch(parish, /cults\/\$\{/);
   assert.doesNotMatch(rules, /document\.|indexedDB|localStorage/);
@@ -1164,7 +1166,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-22/);
+  assert.match(sw, /cultivation-phone-23/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1175,7 +1177,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-22/);
+  assert.match(sw, /cultivation-phone-23/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1199,7 +1201,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-22/);
+  assert.match(sw, /cultivation-phone-23/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1517,6 +1519,74 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-22/);
+  assert.match(sw, /cultivation-phone-23/);
+});
+await t('members: starting followers take distinct Parish Board edge shapes', () => {
+  const shapes = CONFIG.parish.starterShapes;
+  assert.deepEqual(shapes, ['devotion', 'charm', 'menace', 'occult', 'diagonal']);
+  const roster = shapes.map((shape, i) => E.genMember('starter:shape-test:' + i, {
+    rarity: i === 0 ? 'uncommon' : 'common',
+    shape,
+    origin: { kind: 'founding' },
+  }));
+  const best = roster.map(m => m.bestStat);
+  assert.equal(roster[0].stats.devotion, Math.max(...STAT_KEYS.map(k => roster[0].stats[k])));
+  assert.equal(roster[1].stats.charm, Math.max(...STAT_KEYS.map(k => roster[1].stats[k])));
+  assert.equal(roster[2].stats.menace, Math.max(...STAT_KEYS.map(k => roster[2].stats[k])));
+  assert.equal(roster[3].stats.occult, Math.max(...STAT_KEYS.map(k => roster[3].stats[k])));
+  const diag = roster[4].stats;
+  const topPair = diag.devotion + diag.menace;
+  const sidePair = diag.charm + diag.occult;
+  assert.ok(Math.max(topPair, sidePair) >= Math.min(topPair, sidePair) + 2, 'diagonal should lean on one pair ' + STAT_KEYS.map(k => diag[k]).join('/'));
+  assert.equal(new Set(best.slice(0, 4)).size, 4);
+  const keys = roster.map(m => STAT_KEYS.map(k => m.stats[k]).join('/'));
+  assert.equal(new Set(keys).size, 5, 'opening five should not be clones: ' + keys.join(' | '));
+});
+await t('parish tricks: followers carry tricks with reasons, and a starter always has Smudged Print', () => {
+  const starters = Array.from({ length: 5 }, (_, i) => E.genMember('starter:trick-test:' + i, {
+    rarity: i === 0 ? 'uncommon' : 'common',
+    shape: E.starterShapeFor(i),
+    origin: { kind: 'founding' },
+    starterIndex: i,
+  }));
+  const assigned = withParishTricks(starters);
+  assert.ok(assigned.some(m => m.parishTrick && (m.parishTrick.id === 'smudge' || m.parishTrick.id === 'fullSmudge')));
+  for (const m of assigned) {
+    if (!m.parishTrick) continue;
+    assert.ok(TRICK_REASONS[m.parishTrick.id]?.includes(m.parishTrick.reason), m.parishTrick.reason);
+  }
+  const pack = buildHand(starters, 'player', 'trick-hand');
+  assert.ok(pack.hand.some(c => c.trick && (c.trick.id === 'smudge' || c.trick.id === 'fullSmudge')));
+  const grown = { ...starters[0], rarity: 'legendary', careerRank: 3, departmentId: 'archive', seed: 'grown-legend' };
+  const rareTrick = parishTrickOf(grown);
+  assert.ok(rareTrick);
+  const again = parishTrickFor(starters[1], starters);
+  assert.deepEqual(parishTrickFor(starters[1], starters), again);
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(parish, /pb-trickbadge/);
+  assert.match(parish, /pb-trick-reason/);
+  assert.match(parish, /placeable/);
+  assert.match(app, /parishTrickFor/);
+  assert.match(html, /\.pb-sq\.placeable:hover/);
+  assert.doesNotMatch(html, /\.pb-baize\{[^}]*500px/);
+});
+await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
+  const hands = pbHands(
+    [{ devotion: 5, charm: 2, menace: 2, occult: 2 }, { devotion: 2 }, { devotion: 2 }, { devotion: 2 }, { devotion: 2 }],
+    [{}, {}, {}, {}, {}],
+  );
+  hands.playerHand[0].trick = { id: 'smudge', name: 'Smudged Print', short: 'Smudge', reason: TRICK_REASONS.smudge[0] };
+  const m = pbReady(hands);
+  const wrong = armTrick(m, 'player', 'smudge', 'p1');
+  assert.equal(wrong.ok, false);
+  const armed = armTrick(m, 'player', 'smudge', 'p0');
+  assert.equal(armed.ok, true);
+  const misplaced = placeCard(m, 'player', 'p1', 0);
+  assert.equal(misplaced.ok, false);
+  const placed = placeCard(m, 'player', 'p0', 4, { smudgeEdges: ['top', 'left'] });
+  assert.equal(placed.ok, true);
+  assert.deepEqual(hiddenEdges(m.board[4].card).sort(), ['left', 'top']);
 });
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

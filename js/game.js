@@ -127,7 +127,7 @@ export async function createCult(db, uid, draft, now) {
   const n = Math.min(rolls.followers.total, occupancy(cult, []).living);
   const used = leaderPlate.id ? [leaderPlate.id] : [];
   for (let i = 0; i < n; i++) {
-    let m = E.genMember(`starter:${uid}:${i}`, { rarity: i === 0 ? 'uncommon' : 'common', day, usedPortraits: used, origin: { kind: 'founding', at: now } });
+    let m = E.genMember(`starter:${uid}:${i}`, { rarity: i === 0 ? 'uncommon' : 'common', day, usedPortraits: used, origin: { kind: 'founding', at: now }, shape: E.starterShapeFor(i), starterIndex: i });
     m = await maybeRemotePortrait(m, used);
     if (m.portrait) used.push(m.portrait);
     await db.doc(`members/${m.id}`).set({ ...m, ...defaultCareerFields(m), owner: uid, hallId: uid, originalOwner: uid, acquiredAt: now, status: 'active', slot: i < CONFIG.rosterBase ? 'active' : 'reserve', protected: i < CONFIG.protectedStarters, allegiance: 7, xp: 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: 'founding' }] });

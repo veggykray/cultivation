@@ -3,12 +3,11 @@ import { CONFIG } from './config.js';
 import * as E from './engine.js';
 import * as G from './game.js';
 import { portraitHTML, resolvePortrait } from './portraits.js';
-import { priestsOf } from './orders.js';
 import {
-  EDGE_LEGEND, EDGE_ORDER, WEIRD_SPOTS, TRICK_BY_ID,
+  EDGE_LEGEND, EDGE_ORDER, WEIRD_SPOTS,
   buildHand, swapIntoHand, createMatch, startPlay, placeCard, chooseAiTurn, applyAiTurn,
   scoreOf, resultLabel, biggestLine, edgeValue, facingStat, hiddenEdges, edgeHiddenFrom,
-  trickUnlocks, rivalTrickIds, unlockReason, trickBag, trickAvailable, armTrick,
+  trickBag, trickAvailable, armTrick,
   pinCard, curdleTarget, switchCards, finishTurn, handTotal, handStatTotals, rivalHandSeed,
 } from './parish.js';
 
@@ -30,19 +29,6 @@ function hallColour(who) {
 
 function livingFollowers() {
   return (ctx.S.members || []).filter(m => m.status !== 'deceased');
-}
-
-function cultProgress() {
-  const living = livingFollowers();
-  return {
-    living: living.length,
-    hallTier: ctx.S.cult?.hallTier || 0,
-    priest: priestsOf(living).length > 0,
-  };
-}
-
-function playerUnlocks() {
-  return trickUnlocks(cultProgress());
 }
 
 function aiHalls() {
@@ -110,8 +96,9 @@ function cardFace(card, cellIndex, opts = {}) {
   const tilt = cellIndex != null ? tiltOf(card.id) : '0';
   const rarity = card.rarity || 'common';
   const plate = resolvePortrait(card);
-  const zoom = plate?.path ? `<span class="pb-zoom photo-zoom" data-photo-src="${esc(plate.path)}" data-photo-caption="${esc(card.name)}" data-photo-meta="${esc(RARITY_NAME[rarity] || rarity)}" role="button" tabindex="0" aria-label="Enlarge photograph of ${esc(card.name)}">⤢</span>` : '';
   const pick = opts.smudgePick ? ' pick-ink' : '';
+  const trick = card.trick;
+  const trickBadge = trick ? `<span class="pb-trickbadge" title="${esc(trick.reason || trick.name)}">${esc(trick.short || trick.name)}</span>` : '';
   const badge = (edge, cls, title) => {
     const hide = nums[edge] == null;
     const own = ownSmudge && hidden.has(edge);
@@ -130,7 +117,7 @@ function cardFace(card, cellIndex, opts = {}) {
     <span class="pb-polaroid" data-wear="${wearOf(card.id)}">
       <span class="pb-tape" aria-hidden="true"></span>
       <span class="pb-window">${portraitHTML(card, { eager: true, zoom: false })}</span>
-      ${zoom}
+      ${trickBadge}
       ${pin}${hex}
       <span class="pb-chin"><span class="pb-nm">${esc(card.short)}${card.standIn ? ' · stand-in' : ''}</span><span class="pb-rarity" aria-hidden="true"></span></span>
     </span>
@@ -144,7 +131,8 @@ function emptySquare(cell) {
   const weird = ui.match?.weird;
   const marked = weird && cell.i === weird.cell;
   const quiet = marked && weird.suppressed;
-  return `<button type="button" class="pb-sq${marked ? ' weird' : ''}${quiet ? ' quiet' : ''}" data-cell="${cell.i}" aria-label="${marked ? esc(weird.name + ', ' + (quiet ? 'bonus quiet' : weird.label)) : 'Empty square'}">
+  const placeable = ui.selected && ui.match?.turn === 'player' && ui.match?.phase === 'play' && !ui.busy && !ui.smudgePickMode;
+  return `<button type="button" class="pb-sq${marked ? ' weird' : ''}${quiet ? ' quiet' : ''}${placeable ? ' placeable' : ''}" data-cell="${cell.i}" aria-label="${marked ? esc(weird.name + ', ' + (quiet ? 'bonus quiet' : weird.label)) : 'Empty square'}">
     ${marked ? `<span class="pb-weird"><b>${esc(weird.name)}</b><small>${quiet ? 'Bonus quiet' : esc(weird.label)}</small></span>` : ''}
   </button>`;
 }
@@ -183,22 +171,16 @@ function perkText(card) {
   return card.ability || 'No perk recorded.';
 }
 
-function inspectTrick() {
-  const id = ui.inspectTrick;
-  const trick = TRICK_BY_ID[id];
-  if (!trick) return null;
-  const reason = unlockReason(id, cultProgress());
-  const bag = ui.match ? trickBag(ui.match, 'player') : null;
-  const used = bag?.used?.[id === 'fullSmudge' ? 'smudge' : id];
-  const state = !reason.ok ? 'Locked' : used ? 'Spent this match' : bag?.armed === id ? 'Armed' : 'Ready';
-  return `<div class="pb-inspect-empty"><b>${esc(trick.name)}</b><span>${esc(trick.text)}</span><span>${esc(reason.ok ? state + ' · ' + reason.text : 'Locked · ' + reason.text)}</span></div>`;
+function trickCopy(card) {
+  const trick = card?.trick;
+  if (!trick) return '';
+  return `<div class="pb-inspect-trick"><b>${esc(trick.name)}</b> · ${esc(trick.reason || '')}</div>`;
 }
 
 function inspectInner() {
-  if (ui.inspectTrick) return inspectTrick();
   const card = inspectCard();
   if (!card) {
-    return `<div class="pb-inspect-empty"><b>Selected Polaroid</b><span>Tap a card, or a Parish Trick, to read it. Locked tricks show the exact unlock.</span></div>`;
+    return `<div class="pb-inspect-empty"><b>Selected Polaroid</b><span>Tap a follower to read their edges and any Parish Trick they carry.</span></div>`;
   }
   const cell = cellOf(card.id);
   const nums = edgeNums(card, cell ? cell.i : null);
@@ -210,11 +192,12 @@ function inspectInner() {
   if (card.pinned) notes.push('Pinned');
   if (card.curdled) notes.push('Curdled −2');
   if (hiddenEdges(card).length) notes.push(card.owner === 'player' ? 'Smudged from them' : 'Smudged');
-  return `<div class="pb-inspect-art">${portraitHTML(card, { eager: true })}</div>
+  return `<div class="pb-inspect-art">${portraitHTML(card, { eager: true, zoom: false })}</div>
     <div class="pb-inspect-copy">
       <div class="pb-inspect-kicker">${esc(who)} · ${esc(rarity)} · ${esc(card.role || 'Acolyte')}${notes.length ? ' · ' + esc(notes.join(' · ')) : ''}</div>
       <b class="pb-inspect-name">${esc(card.name)}</b>
       <div class="pb-inspect-perk">${esc(perkText(card))}</div>
+      ${trickCopy(card)}
       <div class="pb-inspect-stats">
         <span>↑ ${edgeLabel(nums.top)}${boosted?.edge === 'top' && nums.top != null ? ' +2' : ''}</span>
         <span>→ ${edgeLabel(nums.right)}${boosted?.edge === 'right' && nums.right != null ? ' +2' : ''}</span>
@@ -233,32 +216,44 @@ function paintInspect() {
   if (bar) bar.innerHTML = inspectInner();
 }
 
-function trickSlip(id, { play } = {}) {
-  const trick = TRICK_BY_ID[id];
-  const progress = cultProgress();
-  const reason = unlockReason(id, progress);
-  const unlocked = reason.ok;
-  const bag = ui.match ? trickBag(ui.match, 'player') : null;
-  const usedKey = id === 'fullSmudge' ? 'smudge' : id;
-  const used = !!bag?.used?.[usedKey] && id !== 'fullSmudge';
-  const armed = bag?.armed === id || (id === 'fullSmudge' && bag?.armed === 'smudge' && unlocked);
-  const ready = play && ui.match && (id === 'fullSmudge' ? unlocked : trickAvailable(ui.match, 'player', id) || armed);
-  const cls = [
-    'pb-trick',
-    unlocked ? 'open' : 'locked',
-    armed ? 'armed' : '',
-    used ? 'spent' : '',
-    ui.inspectTrick === id ? 'sel' : '',
-    play && !ready && unlocked && !used ? 'wait' : '',
-  ].filter(Boolean).join(' ');
-  const label = id === 'smudge' && playerUnlocks().includes('fullSmudge') ? 'Full smudge' : trick.short;
-  const state = !unlocked ? 'Locked' : used ? 'Spent' : armed ? 'Armed' : 'Ready';
-  return `<button type="button" class="${cls}" data-trick="${esc(id)}" aria-pressed="${armed}" aria-label="${esc(trick.name)}. ${esc(state)}. ${esc(reason.text)}"><b>${esc(label)}</b><small>${esc(state)}</small></button>`;
+function selectedPlayerCard() {
+  const id = ui.selected || ui.inspectId;
+  if (!id || !ui) return null;
+  const card = allKnownCards().find(c => c.id === id);
+  if (!card) return null;
+  if (card.owner === 'player' || card.originalOwner === 'player') return card;
+  if (ui.playerPack?.hand?.some(c => c.id === id) || ui.playerPack?.bench?.some(c => c.id === id)) return card;
+  return null;
 }
 
-function trickRack(play) {
-  const ids = ['smudge', 'upside', 'pin', 'curdle', 'fullSmudge', 'switch'];
-  return `<div class="pb-tricks" role="toolbar" aria-label="Parish Tricks">${ids.map(id => trickSlip(id, { play })).join('')}</div>`;
+function followerTrickBar(play) {
+  const card = selectedPlayerCard();
+  if (!card?.trick) {
+    return `<div class="pb-tricks pb-follower-trick" role="status"><p class="tiny mute">${card ? esc(card.name) + ' carries no Parish Trick.' : 'Select a follower to see the Parish Trick they carry.'}</p></div>`;
+  }
+  const trick = card.trick;
+  const id = trick.id === 'fullSmudge' ? 'smudge' : trick.id;
+  const bag = ui.match ? trickBag(ui.match, 'player') : null;
+  const used = !!(bag?.usedBy?.[card.id] || (bag?.used?.[id] && bag?.armedCard !== card.id && !play));
+  const spent = play && bag ? !!(bag.usedBy?.[card.id]) : false;
+  const armed = !!(bag?.armedCard === card.id && (bag.armed === id || (trick.id === 'fullSmudge' && bag.armed === 'smudge')));
+  const ready = play && ui.match && trickAvailable(ui.match, 'player', id, card.id);
+  const cls = ['pb-trick', 'open', armed ? 'armed' : '', spent || used ? 'spent' : '', play && !ready && !armed && !spent ? 'wait' : ''].filter(Boolean).join(' ');
+  const state = spent ? 'Spent' : armed ? 'Armed' : ready || !play ? 'Ready' : 'Wait';
+  const action = play
+    ? `<button type="button" class="${cls}" data-trick="${esc(id)}" data-trick-card="${esc(card.id)}" aria-pressed="${armed}" aria-label="${esc(trick.name)}. ${esc(state)}. ${esc(trick.reason || '')}"><b>${esc(trick.short || trick.name)}</b><small>${esc(state)}</small></button>`
+    : `<div class="${cls}"><b>${esc(trick.short || trick.name)}</b><small>${esc(trick.name)}</small></div>`;
+  return `<div class="pb-tricks pb-follower-trick" role="toolbar" aria-label="Parish Trick">
+    ${action}
+    <p class="pb-trick-reason"><b>${esc(card.short || card.name)}</b> · ${esc(trick.name)}. ${esc(trick.reason || '')}</p>
+  </div>`;
+}
+
+function setupTrickList(cards) {
+  return `<div class="pb-setup-tricks">${(cards || []).map(card => {
+    const trick = card.trick;
+    return `<div class="pb-setup-trick"><b>${esc(card.short || card.name)}</b><span>${trick ? esc(trick.name) + ' — ' + esc(trick.reason || '') : 'No Parish Trick on this plate.'}</span></div>`;
+  }).join('')}</div>`;
 }
 
 function trickHint() {
@@ -267,9 +262,9 @@ function trickHint() {
   if (ui.smudgePickMode) return 'Tap two edges to ink, then Confirm smudge.';
   if (bag.armed === 'smudge') {
     const n = bag.smudgeCount;
-    return n >= 4 ? 'Full Smudge armed. Lay a Polaroid to hide all four edges.' : 'Smudged Print armed. Lay a Polaroid, then ink two edges.';
+    return n >= 4 ? 'Full Smudge armed. Lay that follower to hide all four edges.' : 'Smudged Print armed. Lay that follower, then ink two edges.';
   }
-  if (bag.armed === 'upside') return 'Play Upside Down armed. The next Polaroid you lay turns 180°.';
+  if (bag.armed === 'upside') return 'Play Upside Down armed. Lay that follower and the Polaroid turns 180°.';
   if (bag.armed === 'pin') return 'Tap one of your Polaroids on the board to pin it.';
   if (bag.armed === 'curdle') return 'Tap a rival Polaroid, or the Weird Spot, to curdle it.';
   if (bag.armed === 'switch') return ui.switchPick == null ? 'Tap the first Polaroid to switch.' : 'Tap the second Polaroid to swap them.';
@@ -326,6 +321,7 @@ function facingSlip(rival, yourTotal) {
       <span class="pb-rival-total">Hand total: ${rivalTotal}</span>
       <span class="pb-rival-edges tiny mute">${esc(edgeReadout(ui.rivalPack?.hand))}</span>
       <span class="pb-strength">Your five: ${yourTotal} vs Rival: ${rivalTotal}</span>
+      ${setupTrickList(ui.rivalPack?.hand)}
     </div>
   </div>`;
 }
@@ -342,11 +338,6 @@ function renderSetup() {
       <button type="button" class="pb-back" id="pbBack">Back</button>
       <div class="grow"><h1>Parish Board</h1><p class="tiny mute">Practice match. Nothing is taken, and there is no cooldown.</p><p class="pb-legend" aria-label="Edge legend">${EDGE_LEGEND}</p></div>
     </header>
-    <section class="box">
-      <h2>Parish Tricks</h2>
-      <p class="tiny mute">Once-a-match moves. Smudged Print is yours from the start. Tap a locked slip to read the unlock.</p>
-      ${trickRack(false)}
-    </section>
     ${inspectBar()}
     <section class="box">
       <h2>Choose a rival cult</h2>
@@ -363,6 +354,8 @@ function renderSetup() {
       <p class="pb-strength" id="pbStrength">${rivalTotal == null ? `Your five: ${yourTotal}` : `Your five: ${yourTotal} vs Rival: ${rivalTotal}`}</p>
       <p class="tiny mute">${padded ? 'A new cult is short of five followers, so stand-in cultists fill the spare places. They leave when the match ends.' : 'Your strongest five followers are already in your hand. Swap any of them before the coin toss.'}</p>
       <div class="pb-hand pick">${ui.playerPack.hand.map(c => cardFace(c, null, { selected: ui.swapHandId === c.id || ui.inspectId === c.id })).join('')}</div>
+      <p class="tiny mute" style="margin-top:8px">Each follower may carry one Parish Trick, with the reason they can do it. Tap a plate to read theirs.</p>
+      ${setupTrickList(ui.playerPack.hand)}
       ${ui.swapping ? `<p class="tiny mute" style="margin-top:8px">Tap one of yours, then a spare from the bench.</p><div class="pb-bench">${ui.playerPack.bench.map(c => cardFace(c, null, { selected: ui.inspectId === c.id })).join('') || '<p class="mute">No spare Polaroids on the bench.</p>'}</div>` : ''}
     </section>
     <div class="pb-go"><button type="button" class="primary" id="pbToss" ${rival ? '' : 'disabled'}>Toss the coin</button></div>
@@ -413,7 +406,7 @@ function renderTable(flipIds) {
         <p class="tiny mute" id="pbStatus">${esc(status)}</p>
       </div>
     </header>
-    ${m.phase === 'play' ? trickRack(true) : ''}
+    ${m.phase === 'play' ? followerTrickBar(true) : ''}
     ${ui.smudgePickMode ? `<div class="pb-inkbar"><button type="button" class="primary" id="pbInkConfirm" ${ui.smudgePick.length === trickBag(m, 'player').smudgeCount || trickBag(m, 'player').smudgeCount >= 4 ? '' : 'disabled'}>Confirm smudge</button></div>` : ''}
     <div class="pb-arena">
       <aside class="pb-side pb-side-you">
@@ -553,7 +546,6 @@ async function openParishBoard(rivalUid) {
 async function beginToss() {
   const weirdRoll = E.rng('parish-weird:' + ui.seed + ':' + ui.rival.uid);
   const firstRoll = E.rng('parish-toss:' + ui.seed + ':' + Date.now());
-  const unlocked = playerUnlocks();
   ui.match = createMatch({
     playerHand: ui.playerPack.hand,
     rivalHand: ui.rivalPack.hand,
@@ -563,8 +555,6 @@ async function beginToss() {
     },
     first: firstRoll() < 0.5 ? 'player' : 'rival',
     seed: ui.seed,
-    playerTricks: unlocked,
-    rivalTricks: rivalTrickIds(ui.rival, unlocked),
   });
   ui.phase = 'toss';
   paint();
@@ -668,9 +658,13 @@ async function onPlayerPlace(cell) {
   if (ui.smudgePickMode) return;
   if (!ui.selected) { ctx.toast('Tap a Polaroid in your hand first.'); return; }
   const bag = trickBag(ui.match, 'player');
-  const armed = bag.armed;
+  const armed = bag.armedCard && bag.armedCard !== ui.selected ? null : bag.armed;
+  if (bag.armed && bag.armedCard && bag.armedCard !== ui.selected && (bag.armed === 'smudge' || bag.armed === 'upside')) {
+    ctx.toast('Lay the follower whose trick is armed.');
+    return;
+  }
   const hold = armed === 'smudge' && bag.smudgeCount < 4;
-  const res = placeCard(ui.match, 'player', ui.selected, cell, hold ? { hold: true } : {});
+  const res = placeCard(ui.match, 'player', ui.selected, cell, hold ? { hold: true } : (armed ? { trick: armed } : {}));
   if (!res.ok) { ctx.toast(res.error); return; }
   ui.lastPlaced = cell;
   if (hold) {
@@ -720,28 +714,28 @@ async function playAgain(rivalUid) {
   paint();
 }
 
-function onTrickTap(id) {
-  ui.inspectTrick = id;
-  ui.inspectId = null;
-  const reason = unlockReason(id, cultProgress());
-  if (ui.phase !== 'play' || !ui.match) {
-    if (!reason.ok) ctx.toast(reason.text);
-    paint();
-    return;
-  }
+function onTrickTap(id, cardId) {
+  const card = allKnownCards().find(c => c.id === (cardId || ui.selected || ui.inspectId));
+  if (card) { ui.selected = card.owner === 'player' || ui.match?.playerHand.some(c => c.id === card.id) ? card.id : ui.selected; ui.inspectId = card.id; }
+  if (ui.phase !== 'play' || !ui.match) { paint(); return; }
   if (ui.busy || ui.match.turn !== 'player' || ui.smudgePickMode) { paint(); return; }
-  if (!reason.ok) { ctx.toast(reason.text); paint(); return; }
-  if (id === 'fullSmudge') { paint(); return; }
+  if (!card?.trick) { ctx.toast('That follower carries no Parish Trick.'); paint(); return; }
   const bag = trickBag(ui.match, 'player');
+  if (bag.usedBy?.[card.id]) { ctx.toast('That follower\'s trick is already spent.'); paint(); return; }
   if (id === 'smudge' || id === 'upside') {
-    const res = armTrick(ui.match, 'player', id);
+    const res = armTrick(ui.match, 'player', id, card.id);
     if (!res.ok) ctx.toast(res.error);
     paint();
     return;
   }
-  if (bag.used[id]) { ctx.toast('That trick is already spent.'); paint(); return; }
-  if (!trickAvailable(ui.match, 'player', id) && bag.armed !== id) { ctx.toast('That trick cannot be used yet.'); paint(); return; }
-  bag.armed = bag.armed === id ? null : id;
+  if (!trickAvailable(ui.match, 'player', id, card.id) && bag.armedCard !== card.id) { ctx.toast('That trick cannot be used yet.'); paint(); return; }
+  if (bag.armed === id && bag.armedCard === card.id) {
+    bag.armed = null;
+    bag.armedCard = null;
+  } else {
+    bag.armed = id;
+    bag.armedCard = card.id;
+  }
   ui.switchPick = null;
   paint();
 }
@@ -751,9 +745,10 @@ function onBoardTarget(cellIndex) {
   const bag = trickBag(m, 'player');
   const cell = m.board[cellIndex];
   if (bag.armed === 'pin') {
-    const res = pinCard(m, 'player', cellIndex);
+    const res = pinCard(m, 'player', cellIndex, bag.armedCard);
     if (!res.ok) { ctx.toast(res.error); return; }
     bag.armed = null;
+    bag.armedCard = null;
     ui.callout = 'Pinned down';
     paint();
     return;
@@ -761,12 +756,13 @@ function onBoardTarget(cellIndex) {
   if (bag.armed === 'curdle') {
     const weirdTap = m.weird && cellIndex === m.weird.cell && (!cell.card || cell.card.owner !== 'player');
     const res = cell.card && cell.card.owner === 'rival'
-      ? curdleTarget(m, 'player', { cell: cellIndex })
+      ? curdleTarget(m, 'player', { cell: cellIndex, cardId: bag.armedCard })
       : weirdTap || (m.weird && cellIndex === m.weird.cell)
-        ? curdleTarget(m, 'player', { weird: true })
+        ? curdleTarget(m, 'player', { weird: true, cardId: bag.armedCard })
         : { ok: false, error: 'Hex a rival Polaroid, or the Weird Spot.' };
     if (!res.ok) { ctx.toast(res.error); return; }
     bag.armed = null;
+    bag.armedCard = null;
     ui.callout = res.events[0]?.weird ? 'Weird Spot soured' : 'Curdled';
     paint();
     return;
@@ -774,9 +770,10 @@ function onBoardTarget(cellIndex) {
   if (bag.armed === 'switch') {
     if (!cell.card) { ctx.toast('Pick a Polaroid on the board.'); return; }
     if (ui.switchPick == null) { ui.switchPick = cellIndex; paint(); return; }
-    const res = switchCards(m, 'player', ui.switchPick, cellIndex);
+    const res = switchCards(m, 'player', ui.switchPick, cellIndex, bag.armedCard);
     if (!res.ok) { ctx.toast(res.error); ui.switchPick = null; paint(); return; }
     bag.armed = null;
+    bag.armedCard = null;
     ui.switchPick = null;
     ui.callout = 'Board switched';
     paint();
@@ -788,7 +785,7 @@ function onParishClick(e) {
   const back = e.target.closest('#pbBack, #pbBack2');
   if (back) { closeParish(); return; }
   const trickBtn = e.target.closest('[data-trick]');
-  if (trickBtn) { onTrickTap(trickBtn.dataset.trick); return; }
+  if (trickBtn) { onTrickTap(trickBtn.dataset.trick, trickBtn.dataset.trickCard); return; }
   if (e.target.closest('#pbInkConfirm')) { confirmSmudge(); return; }
   const ink = e.target.closest('[data-ink]');
   if (ink && ui.smudgePickMode) {
@@ -850,13 +847,23 @@ function onParishClick(e) {
   const handCard = e.target.closest('.pb-side-you .pb-hand [data-card]');
   if (handCard) { ui.selected = handCard.dataset.card; ui.inspectId = handCard.dataset.card; ui.inspectTrick = null; paint(); return; }
   const anyCard = e.target.closest('[data-card]');
-  if (anyCard) { ui.inspectId = anyCard.dataset.card; ui.inspectTrick = null; paint(); return; }
+  if (anyCard) {
+    ui.inspectId = anyCard.dataset.card;
+    ui.inspectTrick = null;
+    const own = ui.match.playerHand.some(c => c.id === anyCard.dataset.card) || ui.match.board.some(c => c.card?.id === anyCard.dataset.card && c.card.owner === 'player');
+    if (own) ui.selected = anyCard.dataset.card;
+    paint();
+    return;
+  }
   if (sq && !sq.classList.contains('filled')) onPlayerPlace(+sq.dataset.cell);
 }
 
 function onParishHover(e) {
   if (!ui) return;
   if (typeof matchMedia === 'function' && matchMedia('(hover: none)').matches) return;
+  const sq = e.target.closest('.pb-sq.placeable');
+  root()?.querySelectorAll('.pb-sq.place-hover').forEach(el => el.classList.remove('place-hover'));
+  if (sq) sq.classList.add('place-hover');
   const cardBtn = e.target.closest('[data-card]');
   if (!cardBtn) return;
   const id = cardBtn.dataset.card;
