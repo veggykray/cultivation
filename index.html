@@ -675,7 +675,7 @@ nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expan
 .pitch-act[aria-pressed=true] .tiny,.pitch-act[aria-pressed=true] .small,.pitch-act[aria-pressed=true] .mute,.tabs2 button[aria-pressed=true] .tiny,.tabs2 button[aria-pressed=true] .mute{color:#f6f1e3;text-shadow:none}
 .r1,.r4,.pb-n,.pb-call,.pb-weird,.pb-weird b,.pb-weird small,.pb-zoom,.pb-side-you .pb-hand-label,.pb-side-rival .pb-hand-label{text-shadow:none}
 #mapc{filter:sepia(.12) contrast(1.03)}
-/* Snipped cardboard action slips, held with yellowing masking tape. Compact chrome stays clean. */
+/* Photographic cardboard slips, stuck on with semi-translucent crepe tape. Compact chrome stays clean. */
 .view:not(#v-map) .wrap,.stand,.stand .acts,.actions,.row,.pitch-actions,.modal .inner,.parish .pb-shell:not(.play){overflow:visible}
 .sheet{overflow-x:hidden;overflow-y:auto}
 .view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back),
@@ -685,15 +685,15 @@ nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expan
   position:relative;
   overflow:visible;
   border:0;
-  border-radius:1px 2px 1px 2px;
-  background-color:#d8c49a;
+  border-radius:0;
+  background-color:#b7ae9c;
   background-image:var(--card-manila);
   background-repeat:no-repeat;
-  background-size:cover;
+  background-size:100% 100%;
   background-position:center;
   color:#0e0c0a;
   text-shadow:none;
-  box-shadow:inset 0 0 0 1px rgba(24,18,12,0.45),inset 0 1px 0 rgba(255,248,230,0.22),0 3px 6px rgba(15,10,6,0.38),1px 2px 0 rgba(18,13,9,0.25);
+  box-shadow:0 1px 1px rgba(10,6,3,0.65),2px 4px 7px rgba(12,8,4,0.48);
 }
 .view:not(#v-map) button.primary:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back),
 .view:not(#v-map) button.wine:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back),
@@ -702,11 +702,27 @@ nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expan
 .sheet button.primary:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
 .sheet button.wine:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
 .parish button.primary:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x){
-  background-color:#6d1c16;
+  background-color:#5c1612;
   background-image:var(--card-oxblood);
+  background-size:100% 100%;
   color:#f5eedc;
   text-shadow:0 1px 0 rgba(20,8,6,.35);
 }
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):nth-child(3n+1),
+.modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n+1),
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n+1),
+.parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x):nth-child(3n+1),
+.stand .acts button:nth-child(3n+1){transform:rotate(-0.6deg)}
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):nth-child(3n+2),
+.modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n+2),
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n+2),
+.parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x):nth-child(3n+2),
+.stand .acts button:nth-child(3n+2){transform:rotate(0.4deg)}
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):nth-child(3n),
+.modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n),
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n),
+.parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x):nth-child(3n),
+.stand .acts button:nth-child(3n){transform:rotate(-0.3deg)}
 .view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn)::after,
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button)::after,
 .sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button)::after,
@@ -715,36 +731,37 @@ nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expan
   position:absolute;
   left:50%;
   top:-9px;
-  width:min(58px,72%);
-  height:18px;
-  margin-left:calc(min(58px,72%) / -2);
+  width:74px;
+  height:20px;
+  margin-left:-37px;
   background:var(--masking-tape) center/100% 100% no-repeat;
   pointer-events:none;
-  z-index:3;
-  transform:rotate(-1.8deg);
-  filter:drop-shadow(0 1px 1px rgba(20,12,6,.28));
+  z-index:4;
+  transform:rotate(-2deg);
+  filter:drop-shadow(0 1px 1.5px rgba(0,0,0,0.35));
 }
-.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn):nth-child(2)::after,
-.modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(2)::after,
-.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(2)::after,
-.parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x):nth-child(2)::after,
-.stand .acts button:nth-child(2)::after{transform:rotate(1.2deg)}
-.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn):nth-child(3)::after,
-.modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3)::after,
-.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3)::after,
-.parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x):nth-child(3)::after,
-.stand .acts button:nth-child(3)::after{transform:rotate(-0.9deg)}
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn):nth-child(3n+2)::after,
+.modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n+2)::after,
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n+2)::after,
+.parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x):nth-child(3n+2)::after,
+.stand .acts button:nth-child(3n+2)::after{transform:rotate(1.5deg)}
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn):nth-child(3n)::after,
+.modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n)::after,
+.sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n)::after,
+.parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x):nth-child(3n)::after,
+.stand .acts button:nth-child(3n)::after{transform:rotate(-1deg)}
 .view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn),
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
 .sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
 .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.x){
-  padding-top:16px;
+  padding-top:14px;
   margin-top:8px;
 }
 .stand .acts{margin-top:14px;padding-top:8px;gap:8px}
-.stand .acts button{padding:16px 4px 8px;font-size:12px}
+.stand .acts button{padding:14px 4px 8px;font-size:12px}
+@media(max-width:420px){.stand .acts button{font-size:10px;letter-spacing:.01em;padding-left:2px;padding-right:2px}}
 .actions{padding-top:10px;gap:14px 10px}
-.act{padding-top:18px}
+.act{padding-top:16px}
 .pb-playbtn{
   width:calc(100% - 22px);
   margin:10px 11px 14px;
@@ -755,16 +772,16 @@ nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expan
   content:"";
   position:absolute;
   top:50%;
-  width:22px;
-  height:58px;
-  margin-top:-29px;
-  background:var(--masking-tape) center/cover no-repeat;
+  width:76px;
+  height:20px;
+  margin-top:-10px;
+  background:var(--masking-tape) center/100% 100% no-repeat;
   pointer-events:none;
-  z-index:3;
-  filter:drop-shadow(0 1px 1px rgba(20,12,6,.28));
+  z-index:4;
+  filter:drop-shadow(0 1px 1.5px rgba(0,0,0,0.35));
 }
-.pb-playbtn::before{left:-11px;transform:rotate(-82deg)}
-.pb-playbtn::after{right:-11px;left:auto;margin-left:0;width:22px;height:58px;top:50%;transform:rotate(79deg)}
+.pb-playbtn::before{left:7px;margin-left:-38px;transform:rotate(84deg)}
+.pb-playbtn::after{right:7px;left:auto;margin-left:0;margin-right:-38px;width:76px;height:20px;top:50%;transform:rotate(-85deg)}
 .view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):hover:not(:disabled),
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):hover:not(:disabled),
 .sheet button:not(.hit):not(.card):not(.faith-card):not(.x):hover:not(:disabled),
@@ -774,15 +791,15 @@ nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expan
 .sheet button:not(.hit):not(.card):not(.faith-card):not(.x):active:not(:disabled),
 .parish button:not(.pb-sq):not(.pb-rival):not(.x):active:not(:disabled){
   transform:translateY(1px);
-  box-shadow:inset 0 0 0 1px rgba(24,18,12,0.5),inset 0 1px 0 rgba(255,248,230,0.12),0 1px 3px rgba(15,10,6,0.34),1px 1px 0 rgba(18,13,9,0.22);
+  box-shadow:0 1px 1px rgba(10,6,3,0.55),1px 2px 4px rgba(12,8,4,0.4);
 }
 .tabs2 button{
   background-image:var(--card-manila);
-  background-size:cover;
-  background-color:#d8c49a;
+  background-size:100% 100%;
+  background-color:#b7ae9c;
   color:#0e0c0a;
   border:0;
-  box-shadow:inset 0 0 0 1px rgba(24,18,12,0.4),0 2px 4px rgba(15,10,6,.28);
+  box-shadow:0 1px 1px rgba(10,6,3,0.5),1px 2px 4px rgba(12,8,4,.32);
 }
 .tabs2 button[aria-pressed=true]{background-image:none;background-color:#14100c;color:#f6f1e3}
 .pitch-act[aria-pressed=true]{background-image:none;background-color:#14100c;color:#f6f1e3}
