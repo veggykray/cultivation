@@ -30,6 +30,12 @@ import {
   trackIdForScene, trackSrcForScene, sceneForParishPhase, readMuted, writeMuted, createMusicPlayer,
 } from '../js/music.js';
 import fs from 'node:fs';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
 const geo = JSON.parse(fs.readFileSync(new URL('../data/geo.json', import.meta.url)));
 const realBuildings = JSON.parse(fs.readFileSync(new URL('../data/real-buildings.json', import.meta.url)));
 const realPois = JSON.parse(fs.readFileSync(new URL('../data/real-pois.json', import.meta.url)));
@@ -1171,7 +1177,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-27/);
+  assert.match(sw, /cultivation-phone-28/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1182,7 +1188,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-27/);
+  assert.match(sw, /cultivation-phone-28/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1206,7 +1212,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-27/);
+  assert.match(sw, /cultivation-phone-28/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1524,7 +1530,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-27/);
+  assert.match(sw, /cultivation-phone-28/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -1636,7 +1642,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-27/);
+  assert.match(sw, /cultivation-phone-28/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -1787,7 +1793,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-27/);
+  assert.match(sw, /cultivation-phone-28/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -1811,6 +1817,251 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-27/);
+  assert.match(sw, /cultivation-phone-28/);
+});
+
+function collectRepoImageRefs() {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const files = ['index.html', ...fs.readdirSync(path.join(root, 'js')).filter(name => name.endsWith('.js')).map(name => 'js/' + name)];
+  const refs = new Set();
+  const re = /(?:src|href)=["'](assets\/[^"']+\.(?:jpg|jpeg|png|webp|gif|svg))["']|["'](assets\/[^"']+\.(?:jpg|jpeg|png|webp|gif|svg))["']|url\((assets\/[^)]+\.(?:jpg|jpeg|png|webp|gif|svg))\)/gi;
+  for (const file of files) {
+    const text = fs.readFileSync(path.join(root, file), 'utf8');
+    for (const match of text.matchAll(re)) refs.add(match[1] || match[2] || match[3]);
+  }
+  return [...refs].sort();
+}
+
+await t('ui: every header and banner image referenced in index.html and js exists on disk', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const refs = collectRepoImageRefs();
+  assert.ok(refs.includes('assets/backdrops/yorkshire-alley.jpg'), 'Rivals header alley plate');
+  assert.ok(refs.includes('assets/backdrops/yorkshire-hall.jpg'), 'Hall header plate');
+  assert.ok(refs.includes('assets/backdrops/yorkshire-graveyard.jpg'), 'Followers header plate');
+  assert.ok(refs.includes('assets/backdrops/yorkshire-woods.jpg'), 'Chronicle/Settings header plate');
+  assert.ok(refs.includes('assets/backdrops/yorkshire-moor.jpg'), 'Map/onboarding header plate');
+  assert.match(html, /id="sceneImg"[^>]*src="assets\/backdrops\/yorkshire-moor\.jpg"/);
+  assert.match(app, /alley: 'assets\/backdrops\/yorkshire-alley\.jpg'/);
+  assert.match(app, /sceneBanner\('alley'\)/);
+  assert.match(app, /sceneBanner\('hall'\)/);
+  assert.match(app, /sceneBanner\('graveyard'\)/);
+  assert.match(app, /sceneBanner\('woods'\)/);
+  for (const ref of refs) {
+    const full = path.join(root, ref);
+    assert.ok(fs.existsSync(full), ref + ' is missing on disk');
+    const buf = fs.readFileSync(full);
+    assert.ok(buf.length > 32, ref + ' is empty');
+    if (/\.jpe?g$/i.test(ref)) assert.equal(buf.subarray(0, 3).toString('hex'), 'ffd8ff', ref);
+    if (/\.png$/i.test(ref)) assert.equal(buf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', ref);
+    if (/\.webp$/i.test(ref)) assert.equal(buf.subarray(0, 4).toString('ascii'), 'RIFF', ref);
+  }
+});
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(err => err ? reject(err) : resolve(port));
+    });
+    server.on('error', reject);
+  });
+}
+
+function chromeBinary() {
+  for (const bin of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']) {
+    try { fs.accessSync('/usr/bin/' + bin, fs.constants.X_OK); return '/usr/bin/' + bin; } catch {}
+    try { fs.accessSync('/usr/local/bin/' + bin, fs.constants.X_OK); return '/usr/local/bin/' + bin; } catch {}
+  }
+  return null;
+}
+
+async function waitForHttp(url, tries = 40) {
+  for (let i = 0; i < tries; i++) {
+    try { const res = await fetch(url); if (res.ok) return; } catch {}
+    await delay(100);
+  }
+  throw new Error('timed out waiting for ' + url);
+}
+
+function cdpClient(ws) {
+  let id = 0;
+  const pending = new Map();
+  ws.addEventListener('message', ev => {
+    const msg = JSON.parse(typeof ev.data === 'string' ? ev.data : ev.data.toString());
+    if (msg.id && pending.has(msg.id)) {
+      const { resolve, reject } = pending.get(msg.id);
+      pending.delete(msg.id);
+      if (msg.error) reject(new Error(JSON.stringify(msg.error)));
+      else resolve(msg.result);
+    }
+  });
+  return (method, params = {}) => new Promise((resolve, reject) => {
+    const n = ++id;
+    pending.set(n, { resolve, reject });
+    ws.send(JSON.stringify({ id: n, method, params }));
+  });
+}
+
+await t('ui: Rivals header Polaroid visibly renders its photo in headless Chrome', async () => {
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify the Rivals Polaroid');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-rivals-polaroid-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    assert.equal(await evalJs(`!!document.getElementById('obNext')`), true, 'onboarding should open');
+    for (let step = 0; step < 6; step++) {
+      const open = await evalJs(`document.getElementById('modal')?.classList.contains('on')`);
+      if (!open) break;
+      if (step === 1) await evalJs(`document.getElementById('lName').value = 'Trevor Clough'`);
+      if (step === 3) await evalJs(`document.getElementById('cName').value = 'The Tuesday Committee'`);
+      await evalJs(`document.getElementById('obNext')?.click()`);
+      await delay(250);
+    }
+    await delay(800);
+    assert.equal(await evalJs(`!!window.__cv?.S?.cult`), true, 'demo cult should be founded');
+
+    const readBanner = () => evalJs(`(() => {
+      const fig = document.querySelector('#v-rivals .scene-banner');
+      const img = fig?.querySelector('img');
+      const rect = img?.getBoundingClientRect();
+      const style = img ? getComputedStyle(img) : null;
+      return {
+        caption: fig?.querySelector('figcaption')?.textContent || '',
+        src: img?.getAttribute('src') || '',
+        currentSrc: img?.currentSrc || '',
+        naturalWidth: img?.naturalWidth || 0,
+        naturalHeight: img?.naturalHeight || 0,
+        complete: !!img?.complete,
+        opacity: style ? Number(style.opacity) : 0,
+        visibility: style?.visibility || '',
+        display: style?.display || '',
+        width: rect?.width || 0,
+        height: rect?.height || 0,
+      };
+    })()`);
+
+    await evalJs(`document.querySelector('[data-tab=rivals]')?.click()`);
+    await delay(500);
+    let banner = await readBanner();
+    assert.equal(banner.caption, 'Rival cults on the streets');
+    assert.match(banner.src, /assets\/backdrops\/yorkshire-alley\.jpg/);
+    assert.ok(banner.naturalWidth > 0, 'Rivals Polaroid naturalWidth should be > 0, got ' + banner.naturalWidth);
+    assert.ok(banner.complete, 'Rivals Polaroid should finish loading');
+    assert.ok(banner.opacity > 0.9, 'Rivals Polaroid should be visible, opacity ' + banner.opacity);
+    assert.equal(banner.visibility, 'visible');
+    assert.ok(banner.width > 40 && banner.height > 40, 'Rivals Polaroid should occupy the frame');
+
+    await evalJs(`document.querySelector('#rivalsBody [data-rt=inbox]')?.click()`);
+    await delay(300);
+    banner = await readBanner();
+    assert.ok(banner.naturalWidth > 0, 'Rivals Polaroid stayed loaded after the Challenges tab');
+    assert.ok(banner.opacity > 0.9, 'Rivals Polaroid stayed visible after the Challenges tab, opacity ' + banner.opacity);
+    assert.ok(banner.width > 40 && banner.height > 40, 'Rivals Polaroid stayed framed after the Challenges tab');
+
+    await evalJs(`document.querySelector('#rivalsBody [data-rt=standings]')?.click()`);
+    await delay(300);
+    banner = await readBanner();
+    assert.equal(banner.caption, 'Rival cults on the streets');
+    assert.ok(banner.naturalWidth > 0);
+    assert.ok(banner.opacity > 0.9, 'Rivals Polaroid stayed visible after returning to Rival Cults');
+
+    const others = await evalJs(`(() => {
+      const tabs = [['cult', 'The hall, lamps low'], ['cards', 'The ones who stayed'], ['chronicle', 'What the chronicle kept']];
+      return tabs.map(([tab, caption]) => {
+        document.querySelector('[data-tab=' + tab + ']')?.click();
+        return caption;
+      });
+    })()`);
+    assert.deepEqual(others, ['The hall, lamps low', 'The ones who stayed', 'What the chronicle kept']);
+    for (const [tab, caption, src] of [
+      ['cult', 'The hall, lamps low', 'yorkshire-hall.jpg'],
+      ['cards', 'The ones who stayed', 'yorkshire-graveyard.jpg'],
+      ['chronicle', 'What the chronicle kept', 'yorkshire-woods.jpg'],
+    ]) {
+      await evalJs(`document.querySelector('[data-tab=${tab}]')?.click()`);
+      await delay(350);
+      const info = await evalJs(`(() => {
+        const fig = document.querySelector('#v-${tab === 'cards' ? 'cards' : tab === 'cult' ? 'cult' : 'chronicle'} .scene-banner');
+        const img = fig?.querySelector('img');
+        const rect = img?.getBoundingClientRect();
+        return {
+          caption: fig?.querySelector('figcaption')?.textContent || '',
+          src: img?.getAttribute('src') || '',
+          naturalWidth: img?.naturalWidth || 0,
+          opacity: img ? Number(getComputedStyle(img).opacity) : 0,
+          width: rect?.width || 0,
+          height: rect?.height || 0,
+        };
+      })()`);
+      assert.equal(info.caption, caption);
+      assert.match(info.src, new RegExp(src.replace('.', '\\.')));
+      assert.ok(info.naturalWidth > 0, caption + ' naturalWidth');
+      assert.ok(info.opacity > 0.9, caption + ' opacity ' + info.opacity);
+      assert.ok(info.width > 40 && info.height > 40, caption + ' frame');
+    }
+
+    await evalJs(`document.querySelector('[data-tab=chronicle]')?.click()`);
+    await delay(200);
+    await evalJs(`document.querySelector('#chronBody [data-ct=set]')?.click()`);
+    await delay(300);
+    const settings = await evalJs(`(() => {
+      const fig = document.querySelector('#v-chronicle .scene-banner');
+      const img = fig?.querySelector('img');
+      const rect = img?.getBoundingClientRect();
+      return {
+        caption: fig?.querySelector('figcaption')?.textContent || '',
+        src: img?.getAttribute('src') || '',
+        naturalWidth: img?.naturalWidth || 0,
+        opacity: img ? Number(getComputedStyle(img).opacity) : 0,
+        width: rect?.width || 0,
+        height: rect?.height || 0,
+        settings: !!document.getElementById('clockIn'),
+      };
+    })()`);
+    assert.equal(settings.settings, true, 'Settings tab should open');
+    assert.equal(settings.caption, 'What the chronicle kept');
+    assert.match(settings.src, /yorkshire-woods\.jpg/);
+    assert.ok(settings.naturalWidth > 0);
+    assert.ok(settings.opacity > 0.9);
+    assert.ok(settings.width > 40 && settings.height > 40);
+
+    ws.close();
+  } finally {
+    stop();
+  }
 });
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
