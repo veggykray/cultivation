@@ -27,6 +27,8 @@ import { isPriest, qualifyPromotion } from '../js/orders.js';
 import { FAITHS, validateFaithCatalogue, faithEffects } from '../js/faiths.js';
 import {
   MUSIC_MUTE_KEY, MUSIC_TRACKS, MUSIC_VOLUME, MUSIC_CROSSFADE_MS,
+  MUSIC_FADE_OUT_MS, MUSIC_FADE_IN_MS, MUSIC_START_FADE_MS,
+  musicFadeInGain, musicFadeOutGain,
   trackIdForScene, trackSrcForScene, sceneForParishPhase, readMuted, writeMuted, createMusicPlayer,
 } from '../js/music.js';
 import fs from 'node:fs';
@@ -1177,7 +1179,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-29/);
+  assert.match(sw, /cultivation-phone-30/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1188,7 +1190,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-29/);
+  assert.match(sw, /cultivation-phone-30/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1212,7 +1214,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-29/);
+  assert.match(sw, /cultivation-phone-30/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1530,7 +1532,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-29/);
+  assert.match(sw, /cultivation-phone-30/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -1642,7 +1644,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-29/);
+  assert.match(sw, /cultivation-phone-30/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -1713,7 +1715,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-29/);
+  assert.match(sw, /cultivation-phone-30/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -1754,7 +1756,18 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.equal(trackSrcForScene(sceneForParishPhase('toss')), MUSIC_TRACKS.main);
   assert.equal(trackSrcForScene(sceneForParishPhase('play')), MUSIC_TRACKS.parish);
   assert.ok(MUSIC_VOLUME >= 0.35 && MUSIC_VOLUME <= 0.45);
-  assert.ok(MUSIC_CROSSFADE_MS >= 400 && MUSIC_CROSSFADE_MS <= 600);
+  assert.ok(MUSIC_FADE_OUT_MS >= 1100 && MUSIC_FADE_OUT_MS <= 1400);
+  assert.ok(MUSIC_FADE_IN_MS >= 2300 && MUSIC_FADE_IN_MS <= 2800);
+  assert.ok(MUSIC_START_FADE_MS >= 1400 && MUSIC_START_FADE_MS <= 1700);
+  assert.ok(MUSIC_CROSSFADE_MS >= 2300 && MUSIC_CROSSFADE_MS <= 2800);
+  assert.equal(MUSIC_CROSSFADE_MS, MUSIC_FADE_IN_MS);
+  assert.ok(MUSIC_FADE_IN_MS > MUSIC_FADE_OUT_MS);
+  assert.equal(musicFadeInGain(0), 0);
+  assert.ok(Math.abs(musicFadeInGain(1) - 1) < 1e-12);
+  assert.ok(musicFadeInGain(0.5) < 0.5, 'fade-in should swell in slower than a linear ramp');
+  assert.ok(Math.abs(musicFadeOutGain(0) - 1) < 1e-12);
+  assert.ok(Math.abs(musicFadeOutGain(1)) < 1e-12);
+  assert.ok(musicFadeOutGain(0.5) > 0.5, 'fade-out should hold, then tail off');
 
   const store = {
     data: {},
@@ -1858,7 +1871,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-29/);
+  assert.match(sw, /cultivation-phone-30/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -1882,7 +1895,168 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-29/);
+  assert.match(sw, /cultivation-phone-30/);
+});
+await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
+  const store = {
+    data: {},
+    getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; },
+    setItem(k, v) { this.data[k] = String(v); },
+  };
+  const fakeDoc = {
+    hidden: false,
+    addEventListener() {},
+    querySelectorAll() { return []; },
+  };
+  const fakeWin = { addEventListener() {} };
+
+  function makeClock() {
+    let t = 0;
+    const frames = [];
+    return {
+      now: () => t,
+      raf(fn) { frames.push(fn); return frames.length; },
+      caf() { frames.length = 0; },
+      tick(ms) {
+        t += ms;
+        const pending = frames.splice(0);
+        for (const fn of pending) fn(t);
+      },
+      get time() { return t; },
+    };
+  }
+
+  async function flush() {
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+  }
+
+  const audios = [];
+  class FakeAudio {
+    constructor(src) {
+      this.src = src;
+      this.loop = false;
+      this.volume = 1;
+      this.paused = true;
+      this.preload = '';
+      this.volumeAtPlay = null;
+      audios.push(this);
+    }
+    play() {
+      this.volumeAtPlay = this.volume;
+      this.paused = false;
+      return Promise.resolve();
+    }
+    pause() { this.paused = true; }
+    setAttribute() {}
+    addEventListener() {}
+    removeEventListener() {}
+  }
+  const bySrc = src => audios.find(audio => audio.src === src);
+
+  const clock = makeClock();
+  const player = createMusicPlayer({
+    Audio: FakeAudio, storage: store, document: fakeDoc, window: fakeWin,
+    now: clock.now, raf: clock.raf, caf: clock.caf,
+  });
+  await player.unlock();
+  const main = bySrc(MUSIC_TRACKS.main);
+  assert.equal(main.volumeAtPlay, 0, 'main theme must be silent before play()');
+  assert.equal(main.volume, 0);
+  assert.equal(main.paused, false);
+  clock.tick(MUSIC_START_FADE_MS / 2);
+  assert.ok(main.volume > 0 && main.volume < MUSIC_VOLUME * 0.5, 'start fade should still be swelling at the midpoint');
+  clock.tick(MUSIC_START_FADE_MS / 2);
+  assert.ok(Math.abs(main.volume - MUSIC_VOLUME) < 1e-9);
+
+  player.setScene('parish');
+  await flush();
+  const parish = bySrc(MUSIC_TRACKS.parish);
+  assert.equal(parish.volumeAtPlay, 0, 'incoming track must be silent before play()');
+  assert.equal(parish.volume, 0);
+  assert.equal(parish.paused, false);
+  assert.equal(main.paused, false);
+  clock.tick(MUSIC_FADE_OUT_MS / 2);
+  assert.ok(main.volume > MUSIC_VOLUME * 0.5, 'outgoing track should ease out rather than drop linearly');
+  assert.ok(parish.volume > 0 && parish.volume < MUSIC_VOLUME * 0.35, 'incoming track should still be swelling in');
+  clock.tick(MUSIC_FADE_OUT_MS / 2);
+  assert.equal(main.paused, true);
+  assert.equal(main.volume, 0);
+  assert.ok(parish.volume < MUSIC_VOLUME, 'incoming fade should outlast the outgoing fade');
+  clock.tick(MUSIC_FADE_IN_MS - MUSIC_FADE_OUT_MS);
+  assert.ok(Math.abs(parish.volume - MUSIC_VOLUME) < 1e-9);
+
+  player.setScene('main');
+  await flush();
+  clock.tick(400);
+  const midMain = main.volume;
+  const midParish = parish.volume;
+  assert.ok(midMain > 0 && midMain < MUSIC_VOLUME);
+  assert.ok(midParish > 0 && midParish < MUSIC_VOLUME);
+  player.setScene('parish');
+  await flush();
+  assert.ok(Math.abs(main.volume - midMain) < 1e-9, 'cancelling a fade must not jump the outgoing volume');
+  assert.ok(Math.abs(parish.volume - midParish) < 1e-9, 'cancelling a fade must not jump the incoming volume');
+  clock.tick(MUSIC_FADE_IN_MS);
+  assert.ok(Math.abs(parish.volume - MUSIC_VOLUME) < 1e-9);
+  assert.equal(main.paused, true);
+
+  const delayed = [];
+  class DelayedAudio {
+    constructor(src) {
+      this.src = src;
+      this.loop = false;
+      this.volume = 1;
+      this.paused = true;
+      this.preload = '';
+      this.volumeAtPlay = null;
+      this._release = null;
+      this._listeners = {};
+      delayed.push(this);
+    }
+    play() {
+      this.volumeAtPlay = this.volume;
+      return new Promise(resolve => {
+        this._release = () => {
+          this.paused = false;
+          resolve();
+          for (const fn of this._listeners.playing || []) fn();
+        };
+      });
+    }
+    pause() { this.paused = true; }
+    setAttribute() {}
+    addEventListener(type, fn) { (this._listeners[type] ||= []).push(fn); }
+    removeEventListener(type, fn) {
+      this._listeners[type] = (this._listeners[type] || []).filter(listener => listener !== fn);
+    }
+  }
+  const delayClock = makeClock();
+  const delayedPlayer = createMusicPlayer({
+    Audio: DelayedAudio, storage: store, document: fakeDoc, window: fakeWin,
+    now: delayClock.now, raf: delayClock.raf, caf: delayClock.caf,
+  });
+  const unlocking = delayedPlayer.unlock();
+  await flush();
+  const delayedMain = delayed.find(audio => audio.src === MUSIC_TRACKS.main);
+  assert.equal(delayedMain.volumeAtPlay, 0);
+  assert.equal(delayedMain.volume, 0);
+  delayClock.tick(MUSIC_START_FADE_MS);
+  assert.equal(delayedMain.volume, 0, 'buffering must not consume the fade-in');
+  delayedMain._release();
+  await unlocking;
+  assert.equal(delayedMain.paused, false);
+  assert.equal(delayedMain.volume, 0);
+  delayClock.tick(MUSIC_START_FADE_MS);
+  assert.ok(Math.abs(delayedMain.volume - MUSIC_VOLUME) < 1e-9);
+
+  const music = fs.readFileSync(new URL('../js/music.js', import.meta.url), 'utf8');
+  assert.match(music, /incoming\.volume = 0/);
+  assert.match(music, /waitUntilPlaying/);
+  assert.match(music, /musicFadeInGain/);
+  assert.match(music, /MUSIC_FADE_IN_MS/);
+  assert.match(music, /MUSIC_START_FADE_MS/);
 });
 
 function collectRepoImageRefs() {

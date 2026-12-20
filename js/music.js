@@ -3,7 +3,10 @@
 
 export const MUSIC_MUTE_KEY = 'cv:musicMuted';
 export const MUSIC_VOLUME = 0.4;
-export const MUSIC_CROSSFADE_MS = 500;
+export const MUSIC_FADE_OUT_MS = 1200;
+export const MUSIC_FADE_IN_MS = 2500;
+export const MUSIC_START_FADE_MS = 1500;
+export const MUSIC_CROSSFADE_MS = MUSIC_FADE_IN_MS;
 export const MUSIC_TRACKS = {
   main: 'assets/audio/main-theme.mp3',
   parish: 'assets/audio/parish-minigame.mp3',
@@ -53,6 +56,16 @@ function clamp01(n) {
   return Math.max(0, Math.min(1, n));
 }
 
+// Sine ease-in: the new song stays quiet at first, then swells in.
+export function musicFadeInGain(t) {
+  return 1 - Math.cos(clamp01(t) * Math.PI / 2);
+}
+
+// Equal-power / sine ease-out: the old song holds, then tails off.
+export function musicFadeOutGain(t) {
+  return Math.cos(clamp01(t) * Math.PI / 2);
+}
+
 function safePlay(audio) {
   if (!audio || typeof audio.play !== 'function') return Promise.resolve(false);
   try {
@@ -64,6 +77,26 @@ function safePlay(audio) {
   } catch {
     return Promise.resolve(false);
   }
+}
+
+function waitUntilPlaying(audio) {
+  return safePlay(audio).then(ok => {
+    if (!ok) return false;
+    if (!audio.paused) return true;
+    if (typeof audio.addEventListener !== 'function') return true;
+    return new Promise(resolve => {
+      let settled = false;
+      const finish = playing => {
+        if (settled) return;
+        settled = true;
+        try { audio.removeEventListener('playing', onPlaying); } catch {}
+        resolve(playing);
+      };
+      const onPlaying = () => finish(true);
+      audio.addEventListener('playing', onPlaying);
+      if (!audio.paused) finish(true);
+    });
+  });
 }
 
 function makeAudio(AudioCtor, src) {
@@ -81,7 +114,10 @@ export function createMusicPlayer(options = {}) {
   const doc = options.document || globalThis.document;
   const win = options.window || globalThis.window || globalThis;
   const volume = options.volume ?? MUSIC_VOLUME;
-  const fadeMs = options.fadeMs ?? MUSIC_CROSSFADE_MS;
+  const fadeOverride = options.fadeMs;
+  const fadeOutMs = options.fadeOutMs ?? (fadeOverride != null ? fadeOverride : MUSIC_FADE_OUT_MS);
+  const fadeInMs = options.fadeInMs ?? (fadeOverride != null ? fadeOverride : MUSIC_FADE_IN_MS);
+  const startFadeMs = options.startFadeMs ?? (fadeOverride != null ? fadeOverride : MUSIC_START_FADE_MS);
   const now = options.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
   const raf = options.raf || (fn => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(() => fn(now()), 16)));
   const caf = options.caf || (id => (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame(id) : clearTimeout(id)));
@@ -93,6 +129,7 @@ export function createMusicPlayer(options = {}) {
   let hiddenPaused = false;
   let fadeToken = 0;
   let fadeHandle = 0;
+  let playToken = 0;
   let bound = false;
 
   function ensure(id) {
@@ -118,31 +155,49 @@ export function createMusicPlayer(options = {}) {
     }
   }
 
-  function fadePair(outgoing, incoming, done) {
+  function pauseTrack(audio) {
+    if (!audio) return;
+    try { audio.pause(); } catch {}
+    audio.volume = 0;
+  }
+
+  function fadeTracks(outgoing, incoming, outMs, inMs, done) {
     stopFade();
     const token = fadeToken;
-    if (!fadeMs || fadeMs <= 0) {
-      if (outgoing) outgoing.volume = 0;
-      if (incoming) incoming.volume = muted ? 0 : volume;
+    const target = muted ? 0 : volume;
+    const instant = (!outMs || outMs <= 0) && (!inMs || inMs <= 0);
+    if (instant) {
+      if (outgoing && outgoing !== incoming) pauseTrack(outgoing);
+      if (incoming) incoming.volume = target;
       done?.();
       return;
     }
     const start = now();
     const outFrom = outgoing ? outgoing.volume : 0;
     const inFrom = incoming ? incoming.volume : 0;
-    const inTo = muted ? 0 : volume;
     const step = tNow => {
       if (token !== fadeToken) return;
-      const t = clamp01((tNow - start) / fadeMs);
-      if (outgoing) outgoing.volume = outFrom * (1 - t);
-      if (incoming) incoming.volume = inFrom + (inTo - inFrom) * t;
-      if (t < 1) fadeHandle = raf(step);
-      else {
-        fadeHandle = 0;
-        done?.();
+      const elapsed = Math.max(0, tNow - start);
+      const outDone = !outgoing || outgoing === incoming || !outMs || outMs <= 0 || elapsed >= outMs;
+      const inDone = !incoming || !inMs || inMs <= 0 || elapsed >= inMs;
+      if (outgoing && outgoing !== incoming) {
+        if (!outMs || outMs <= 0 || outDone) pauseTrack(outgoing);
+        else outgoing.volume = outFrom * musicFadeOutGain(elapsed / outMs);
       }
+      if (incoming) {
+        if (!inMs || inMs <= 0 || inDone) incoming.volume = target;
+        else incoming.volume = inFrom + (target - inFrom) * musicFadeInGain(elapsed / inMs);
+      }
+      if (!inDone) {
+        fadeHandle = raf(step);
+        return;
+      }
+      fadeHandle = 0;
+      if (outgoing && outgoing !== incoming) pauseTrack(outgoing);
+      if (incoming) incoming.volume = target;
+      done?.();
     };
-    fadeHandle = raf(step);
+    step(start);
   }
 
   async function playCurrent({ fadeFrom = null } = {}) {
@@ -151,22 +206,36 @@ export function createMusicPlayer(options = {}) {
     if (!incoming) return false;
     incoming.loop = true;
     const outgoing = fadeFrom && fadeFrom !== incoming ? fadeFrom : null;
-    if (!outgoing) incoming.volume = volume;
-    else incoming.volume = 0;
-    const ok = await safePlay(incoming);
-    if (!ok) return false;
-    if (!unlocked || muted || hiddenPaused || doc?.hidden) {
-      try { incoming.pause(); } catch {}
-      incoming.volume = 0;
+    const target = muted ? 0 : volume;
+    // Gesture handlers call unlock often. Leave a healthy in-flight fade alone.
+    if (!outgoing && !incoming.paused) {
+      if (fadeHandle) return true;
+      if (incoming.volume >= target - 1e-6) return true;
+    }
+    const token = ++playToken;
+    stopFade();
+    const alreadyPlaying = !incoming.paused;
+    if (!alreadyPlaying) incoming.volume = 0;
+    const ok = await waitUntilPlaying(incoming);
+    if (token !== playToken) {
+      if (tracks[currentId()] !== incoming) pauseTrack(incoming);
       return false;
     }
-    if (outgoing && !outgoing.paused) {
-      fadePair(outgoing, incoming, () => {
-        try { outgoing.pause(); } catch {}
-        outgoing.volume = 0;
-      });
+    if (!ok) return false;
+    if (!unlocked || muted || hiddenPaused || doc?.hidden) {
+      pauseTrack(incoming);
+      return false;
+    }
+    const liveOutgoing = outgoing && !outgoing.paused ? outgoing : null;
+    for (const audio of Object.values(tracks)) {
+      if (audio !== incoming && audio !== liveOutgoing && !audio.paused) pauseTrack(audio);
+    }
+    if (liveOutgoing) {
+      fadeTracks(liveOutgoing, incoming, fadeOutMs, fadeInMs, () => pauseTrack(liveOutgoing));
+    } else if (incoming.volume < target - 1e-6) {
+      fadeTracks(null, incoming, 0, startFadeMs);
     } else {
-      incoming.volume = volume;
+      incoming.volume = target;
     }
     return true;
   }
@@ -202,8 +271,8 @@ export function createMusicPlayer(options = {}) {
     if (unlocked && !muted && !hiddenPaused && !doc?.hidden) {
       playCurrent({ fadeFrom: outgoing });
     } else if (outgoing) {
-      try { outgoing.pause(); } catch {}
-      outgoing.volume = 0;
+      stopFade();
+      pauseTrack(outgoing);
     }
     syncButtons();
     return nextId;
@@ -212,6 +281,7 @@ export function createMusicPlayer(options = {}) {
   function setMuted(next) {
     muted = writeMuted(!!next, storage);
     if (muted) {
+      playToken += 1;
       stopFade();
       pauseAll();
       for (const audio of Object.values(tracks)) audio.volume = 0;
@@ -229,6 +299,7 @@ export function createMusicPlayer(options = {}) {
   function onVisibility() {
     if (doc?.hidden) {
       hiddenPaused = true;
+      playToken += 1;
       stopFade();
       pauseAll();
     } else {
@@ -272,6 +343,7 @@ export function createMusicPlayer(options = {}) {
       unlocked,
       hiddenPaused,
       volume,
+      currentVolume: audio ? audio.volume : 0,
       playing: !!(audio && !audio.paused),
       loop: audio ? !!audio.loop : true,
     };
@@ -326,6 +398,7 @@ export function getMusicState() {
     unlocked: false,
     hiddenPaused: false,
     volume: MUSIC_VOLUME,
+    currentVolume: 0,
     playing: false,
     loop: true,
   };
