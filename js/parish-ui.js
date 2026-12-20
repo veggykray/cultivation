@@ -364,17 +364,24 @@ function renderSetup() {
 
 function renderToss() {
   const first = ui.match.first;
-  const line = first === 'player' ? 'The coin says you lay the first Polaroid.' : `${esc(ui.rival.name)} lay the first Polaroid.`;
+  const heads = first === 'player';
+  const line = heads ? 'The coin says you lay the first Polaroid.' : `${esc(ui.rival.name)} lay the first Polaroid.`;
   root().innerHTML = `<div class="pb-shell">
     <header class="pb-topbar">
       <button type="button" class="pb-back" id="pbBack">Back</button>
       <div class="grow"><h1>Parish Board</h1></div>
     </header>
     <div class="pb-toss" id="pbTossBanner">
-      <div class="pb-coin" aria-hidden="true">½</div>
+      <div class="pb-coin-stage" aria-hidden="true">
+        <div class="pb-coin ${heads ? 'heads' : 'tails'}">
+          <span class="pb-coin-face heads"><img src="assets/ui/coin-heads.png" alt="" width="320" height="320"></span>
+          <span class="pb-coin-face tails"><img src="assets/ui/coin-tails.png" alt="" width="320" height="320"></span>
+        </div>
+        <span class="pb-coin-shadow"></span>
+      </div>
       <h2>Coin toss</h2>
       <p>${line}</p>
-      <p class="tiny mute">${esc(ui.rival.name)} · practice, nothing taken</p>
+      <p class="tiny mute">${heads ? 'Heads · the Yorkshire rose' : 'Tails · the 1937 shield'} · ${esc(ui.rival.name)} · practice, nothing taken</p>
       <button type="button" class="primary" id="pbStart">Start the match</button>
     </div>
   </div>`;
@@ -441,11 +448,28 @@ function renderResult() {
   </div>`;
 }
 
+function setupScroller() {
+  return root()?.querySelector('.pb-shell.setup') || null;
+}
+
 function paint(flipIds) {
   if (!ui) return;
+  const scroller = setupScroller();
+  const keepY = scroller ? scroller.scrollTop : null;
   if (ui.phase === 'setup') renderSetup();
   else if (ui.phase === 'toss') renderToss();
   else renderTable(flipIds);
+  if (keepY != null) {
+    const next = setupScroller();
+    if (next) {
+      next.scrollTop = keepY;
+      requestAnimationFrame(() => {
+        if (!next.isConnected) return;
+        next.scrollTop = keepY;
+        requestAnimationFrame(() => { if (next.isConnected) next.scrollTop = keepY; });
+      });
+    }
+  }
 }
 
 async function loadRivalPack(rival) {

@@ -372,7 +372,7 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .parish{position:fixed;inset:0;z-index:60;background-color:#2a2520;background-image:var(--desk-photo);background-repeat:no-repeat;background-size:cover;background-position:center;display:none;overflow:hidden}
 .parish.on{display:block}
 .parish[hidden]{display:none!important}
-.pb-shell{height:100%;height:100dvh;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(8px + var(--safe-t)) calc(10px + var(--safe-r)) calc(12px + var(--safe-b)) calc(10px + var(--safe-l));max-width:760px;margin:0 auto;color:#0e0c0a;font-weight:700}
+.pb-shell{height:100%;height:100dvh;overflow-x:hidden;overflow-y:auto;overflow-anchor:none;-webkit-overflow-scrolling:touch;padding:calc(8px + var(--safe-t)) calc(10px + var(--safe-r)) calc(12px + var(--safe-b)) calc(10px + var(--safe-l));max-width:760px;margin:0 auto;color:#0e0c0a;font-weight:700}
 .parish header.pb-topbar{display:flex;gap:8px;align-items:flex-start;margin:0 0 6px;height:auto;max-height:none;overflow:visible;flex-wrap:nowrap;padding:0;background:transparent;box-shadow:none}
 .parish header.pb-topbar:before{content:none}
 .pb-topbar{display:flex;gap:8px;align-items:flex-start;margin-bottom:6px}
@@ -428,8 +428,18 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .pb-go{padding:12px 0 8px}
 .pb-go button{width:100%;min-height:48px}
 .pb-toss{max-width:420px;margin:12vh auto 0;text-align:center;padding:18px;border:0;border-radius:0;background:#efe8d6;color:#0e0c0a;box-shadow:4px 6px 14px rgba(0,0,0,.5)}
-.pb-coin{width:72px;height:72px;margin:0 auto 10px;border-radius:50%;display:grid;place-items:center;background:#b3231c;color:#f6f1e3;font:400 28px "Anton",sans-serif;animation:pb-coin .7s ease;border:2px solid #17140f}
-@keyframes pb-coin{0%{transform:rotateY(0) scale(.6)}60%{transform:rotateY(540deg) scale(1.08)}100%{transform:none}}
+.pb-coin-stage{position:relative;width:132px;height:156px;margin:4px auto 8px;perspective:760px;perspective-origin:50% 42%}
+.pb-coin{position:relative;width:120px;height:120px;margin:0 auto;transform-style:preserve-3d;transform:rotateY(0deg)}
+.pb-coin.heads{animation:pb-coin-heads 1.55s linear both}
+.pb-coin.tails{transform:rotateY(180deg);animation:pb-coin-tails 1.55s linear both}
+.pb-coin-face{position:absolute;inset:0;border-radius:50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:transparent}
+.pb-coin-face.tails{transform:rotateY(180deg)}
+.pb-coin-face img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 10px 8px rgba(18,12,8,.46)) drop-shadow(0 2px 1px rgba(18,12,8,.38))}
+.pb-coin-shadow{position:absolute;left:50%;bottom:6px;width:78px;height:14px;margin-left:-39px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(18,12,8,.5),rgba(18,12,8,0) 72%);transform:translateZ(0);pointer-events:none}
+.pb-coin.heads ~ .pb-coin-shadow,.pb-coin.tails ~ .pb-coin-shadow{animation:pb-coin-shadow 1.55s linear both}
+@keyframes pb-coin-heads{0%{transform:translateY(-28px) rotateX(16deg) rotateY(0deg) scale(.92)}22%{transform:translateY(-42px) rotateX(10deg) rotateY(540deg) scale(1.04)}48%{transform:translateY(-30px) rotateX(8deg) rotateY(990deg) scale(1.02)}74%{transform:translateY(-8px) rotateX(3deg) rotateY(1320deg) scale(1)}88%{transform:translateY(3px) rotateX(0deg) rotateY(1440deg) scale(.99)}100%{transform:translateY(0) rotateX(0deg) rotateY(1440deg) scale(1)}}
+@keyframes pb-coin-tails{0%{transform:translateY(-28px) rotateX(16deg) rotateY(0deg) scale(.92)}22%{transform:translateY(-42px) rotateX(10deg) rotateY(600deg) scale(1.04)}48%{transform:translateY(-30px) rotateX(8deg) rotateY(1080deg) scale(1.02)}74%{transform:translateY(-8px) rotateX(3deg) rotateY(1480deg) scale(1)}88%{transform:translateY(3px) rotateX(0deg) rotateY(1620deg) scale(.99)}100%{transform:translateY(0) rotateX(0deg) rotateY(1620deg) scale(1)}}
+@keyframes pb-coin-shadow{0%{transform:scale(.7);opacity:.3}22%{transform:scale(.52);opacity:.2}48%{transform:scale(.64);opacity:.28}74%{transform:scale(.9);opacity:.42}88%{transform:scale(1.08);opacity:.52}100%{transform:scale(1);opacity:.46}}
 .pb-score{font-family:"Anton",sans-serif;font-size:24px;line-height:1.1}
 .pb-score-you{color:#0e0c0a}
 .pb-score-riv{color:#b3231c}
@@ -786,7 +796,7 @@ nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expan
 #mapc{filter:sepia(.12) contrast(1.03)}
 /* Photographic cardboard slips, stuck on with semi-translucent crepe tape. Compact chrome stays clean. */
 .view:not(#v-map) .wrap,.stand,.stand .acts,.actions,.row,.pitch-actions,.modal .inner{overflow:visible}
-.parish .pb-shell:not(.play){overflow-x:hidden;overflow-y:auto}
+.parish .pb-shell:not(.play){overflow-x:hidden;overflow-y:auto;overflow-anchor:none}
 .sheet{overflow-x:hidden;overflow-y:auto}
 .view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back),
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),

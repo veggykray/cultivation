@@ -1166,7 +1166,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-22/);
+  assert.match(sw, /cultivation-phone-23/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1177,7 +1177,31 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-22/);
+  assert.match(sw, /cultivation-phone-23/);
+});
+await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
+  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const heads = fs.readFileSync(new URL('../assets/ui/coin-heads.png', import.meta.url));
+  const tails = fs.readFileSync(new URL('../assets/ui/coin-tails.png', import.meta.url));
+  assert.match(parish, /function setupScroller/);
+  assert.match(parish, /querySelector\('\.pb-shell\.setup'\)/);
+  assert.match(parish, /next\.scrollTop = keepY/);
+  assert.match(parish, /assets\/ui\/coin-heads\.png/);
+  assert.match(parish, /assets\/ui\/coin-tails\.png/);
+  assert.match(parish, /pb-coin \$\{heads \? 'heads' : 'tails'\}/);
+  assert.doesNotMatch(parish, /pb-coin" aria-hidden="true">½/);
+  assert.match(html, /\.pb-shell\.setup/);
+  assert.match(html, /overflow-anchor:none/);
+  assert.match(html, /pb-coin-heads/);
+  assert.match(html, /pb-coin-tails/);
+  assert.match(html, /preserve-3d/);
+  assert.ok(heads.length > 1000);
+  assert.ok(tails.length > 1000);
+  assert.match(sw, /assets\/ui\/coin-heads\.png/);
+  assert.match(sw, /assets\/ui\/coin-tails\.png/);
+  assert.match(sw, /cultivation-phone-23/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1495,7 +1519,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-22/);
+  assert.match(sw, /cultivation-phone-23/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
