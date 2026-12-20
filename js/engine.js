@@ -140,7 +140,20 @@ function weightedIndex(r, weights) {
   return weights.length - 1;
 }
 
-export function rollStats(r, rarity, role) {
+export const STAT_SHAPES = {
+  devotion: { primary: 0 },
+  charm: { primary: 1 },
+  menace: { primary: 2 },
+  occult: { primary: 3 },
+  diagonal: { diagonal: true },
+};
+
+export function starterShapeFor(index) {
+  const shapes = CONFIG.parish?.starterShapes || ['devotion', 'charm', 'menace', 'occult', 'diagonal'];
+  return shapes[Math.abs(index | 0) % shapes.length];
+}
+
+export function rollStats(r, rarity, role, shape) {
   const range = CONFIG.statBudget[rarity] || CONFIG.statBudget.common;
   const [lo, hi] = range;
   const cap = statCapFor(rarity);
@@ -148,15 +161,28 @@ export function rollStats(r, rarity, role) {
   const ri = Math.max(0, rarityIndex(rarity));
   const lean = ROLE_LEAN[role] || [1, 1, 1, 1];
   const weights = lean.map(w => Math.max(0.25, w));
-  const primary = weightedIndex(r, weights);
-  const secondary = weightedIndex(r, weights.map((w, i) => i === primary ? 0 : w));
+  const forced = shape && STAT_SHAPES[shape] ? shape : null;
+  let primary;
+  let secondary;
+  if (forced === 'diagonal') {
+    const flip = r() < 0.5;
+    primary = flip ? 0 : 1;
+    secondary = flip ? 2 : 3;
+  } else if (forced) {
+    primary = STAT_SHAPES[forced].primary;
+    secondary = weightedIndex(r, weights.map((w, i) => i === primary ? 0 : w));
+  } else {
+    primary = weightedIndex(r, weights);
+    secondary = weightedIndex(r, weights.map((w, i) => i === primary ? 0 : w));
+  }
   const floor = ri < 2 ? 1 : 0;
   const st = [floor, floor, floor, floor];
   let remain = budget - floor * 4;
-  const spike = [0.55, 0.6, 0.7, 0.72, 0.75, 0.78][ri] ?? 0.6;
-  const givePrimary = Math.min(cap - st[primary], Math.max(0, Math.round(remain * spike)));
+  const spike = forced && forced !== 'diagonal' ? 0.92 : forced === 'diagonal' ? 0.48 : ([0.55, 0.6, 0.7, 0.72, 0.75, 0.78][ri] ?? 0.6);
+  const givePrimary = Math.min(cap - st[primary], Math.max(0, forced && forced !== 'diagonal' ? remain : Math.round(remain * spike)));
   st[primary] += givePrimary; remain -= givePrimary;
-  const giveSec = Math.min(cap - st[secondary], Math.max(0, Math.min(remain, Math.round(remain * (ri >= 2 ? 0.8 : 0.6)))));
+  const secShare = forced === 'diagonal' ? 0.88 : forced ? 0.35 : (ri >= 2 ? 0.8 : 0.6);
+  const giveSec = Math.min(cap - st[secondary], Math.max(0, Math.min(remain, Math.round(remain * secShare))));
   st[secondary] += giveSec; remain -= giveSec;
   const others = [0, 1, 2, 3].filter(i => i !== primary && i !== secondary);
   for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
@@ -211,7 +237,7 @@ export function genMember(seed, opts = {}) {
   const r = rng('member:' + seed);
   const rarity = opts.rarity || 'common';
   const role = opts.role || r.pick(ROLES);
-  const rolled = rollStats(r, rarity, role);
+  const rolled = rollStats(r, rarity, role, opts.shape);
   const plate = pickLocal(rarity, r, opts.usedPortraits || [], opts.gender || null);
   const portraitGender = plate.gender || 'any';
   const nameGender = opts.gender === 'm' || opts.gender === 'f' ? opts.gender : portraitGender;
@@ -235,6 +261,7 @@ export function genMember(seed, opts = {}) {
     quirk: flav.quirk, quote: flav.quote, backstory: flav.backstory, perks,
     bestStat: rolled.bestStat,
     worstStat: rolled.worstStat,
+    statShape: opts.shape || null,
     ability: perks.map(p => `${p.name}: ${p.text}`).join(' '),
     portrait: plate.id,
     portraitPath: plate.path,

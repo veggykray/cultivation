@@ -9,6 +9,7 @@ import { portraitHTML, loadManifest } from './portraits.js';
 import { renderAdmin, adminClick, adminChange } from './admin.js';
 import { TURF_INTENTS, groupScore, hostilityLabel, leanStat } from './rivals.js';
 import { bindParish, openParishBoard } from './parish-ui.js';
+import { parishTrickFor } from './parish.js';
 import { buildingSubtitle, buildingTypeLabel, spotPlace, spotSceneKey } from './cartography.js';
 import { migrateSavedAnchors } from './migrate.js';
 import { occupancy, nextHallTier } from './halls.js';
@@ -921,10 +922,15 @@ async function memberDetail(id) {
   const canActive = mine && m.slot !== 'active' && L.filter(x => x.slot === 'active').length < cap.active && !life.dead;
   const canReserve = mine && m.slot !== 'reserve' && L.filter(x => x.slot === 'reserve').length < cap.reserve && !life.dead;
   const perks = (m.perks || []).map(p => `<p class="small ${p.kind === 'liability' ? 'liability' : ''}" style="margin:4px 0"><b>${p.kind === 'liability' ? 'Liability' : 'Perk'} · ${esc(p.name)}.</b> ${esc(p.text)}</p>`).join('') || `<p class="small"><b>Note:</b> ${esc(m.ability || 'No perk or note recorded.')}</p>`;
+  const parishTrick = parishTrickFor(m, S.members.filter(x => x.owner === m.owner));
+  const trickBlock = parishTrick
+    ? `<div class="box" style="margin-top:10px"><b>Parish Trick · ${esc(parishTrick.name)}</b><p class="small" style="margin:6px 0 0">${esc(parishTrick.reason)}</p></div>`
+    : `<div class="box" style="margin-top:10px"><b>Parish Trick</b><p class="small" style="margin:6px 0 0">This plate carries no Parish Trick.</p></div>`;
   modal(`<div class="row" style="align-items:flex-start;gap:16px"><div style="flex:1 1 220px;max-width:280px">${portraitHTML(m)}</div>
   <div style="flex:2 1 280px"><h2 style="margin:0">${esc(m.name)}</h2><div class="row small">${tierIconSVG(t, 18)} ${t.name} ${esc(m.role)} · Total stats ${E.power(m)} <span class="tiny mute">(cap ${E.statCapFor(m.rarity)} a stat)</span></div>
   ${statBars(m)}
   ${perks}
+  ${trickBlock}
   <p class="small"><b>Stands out at:</b> ${esc(bestName(m))} · <b>Goes quiet at:</b> ${esc(worstName(m))}<br><b>Manner:</b> ${esc((m.personality || []).join(', '))}<br><b>Quirk:</b> ${esc(m.quirk)}</p>
   <p style="font-style:italic;font-family:'IM Fell English',serif;font-size:18px">“${esc(m.quote)}”</p><p class="small">${esc(m.backstory)}</p></div></div>
   <div class="box" style="margin-top:12px"><div class="row small"><span class="pill">${life.dead ? 'Deceased' : life.label}</span><span>Age ${years} · ${life.dead ? m.lifespan + ' days as a follower' : life.left + ' of ' + m.lifespan + ' days left'}</span><span>Sworn ${m.allegiance ?? 7}/10${(m.allegiance ?? 7) < 6 ? ' (still settling)' : ''}</span><span>XP ${m.xp || 0}</span><span>${m.slot === 'active' ? 'Active followers' : m.slot === 'reserve' ? 'Reserve' : m.slot === 'pending' ? 'Overflow' : esc(m.slot)}</span>${m.protected ? '<span class="pill">Founding follower, cannot be taken</span>' : ''}${m.lock ? '<span class="pill">Locked for a contest</span>' : ''}</div>

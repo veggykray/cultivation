@@ -128,6 +128,8 @@ export const CONFIG = {
     board: 3,
     handSize: 5,
     weirdBonus: 2,
+    // Opening five lean on different edges so the first match is not five clones.
+    starterShapes: ['devotion', 'charm', 'menace', 'occult', 'diagonal'],
     aiPauseMs: [500, 700],
     chainBeatMs: 280,
     tricks: {

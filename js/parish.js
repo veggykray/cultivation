@@ -84,6 +84,137 @@ export const TRICKS = [
 
 export const TRICK_BY_ID = Object.fromEntries(TRICKS.map(t => [t.id, t]));
 
+export const TRICK_REASONS = {
+  smudge: [
+    'Never washes the darkroom fixer off his thumbs.',
+    'Lens fogs over whenever she stands near damp plaster.',
+    'Keeps a tin of boot polish in the camera bag, and uses it.',
+    'Wipes the plate on a chapel hassock that has never dried.',
+  ],
+  upside: [
+    'Reads the hymn-sheet upside down and swears it makes more sense.',
+    'Hangs every vestry calendar backwards.',
+    'Turns the parish map to the wall so the reservoir is at the top.',
+    'Signs the collection book from the bottom line first.',
+  ],
+  pin: [
+    'Keeps brass carpet tacks tucked behind her gums.',
+    'Drives drawing pins straight through the frame and into the lath.',
+    'Carries a magnet from the mill loom, wrapped in a bus ticket.',
+    'Nails spare hymn numbers to the pew ends after Evensong.',
+  ],
+  curdle: [
+    'Left a sour pint of milk behind the chapel radiator in \'73.',
+    'Turns tea grey just by standing near the urn.',
+    'Keeps a jar of onion vinegar in the vestry cupboard, lid loose.',
+    'Once blessed the font with tap water from the dye-works.',
+  ],
+  fullSmudge: [
+    'Refuses to face a flashbulb — comes out all soot and thumb-grease.',
+    'Sleeps in the coke-hole and brings the dust to every sitting.',
+    'Has never owned a handkerchief that was not already black.',
+    'Stands too close to the paraffin stove when the shutter clicks.',
+  ],
+  switch: [
+    'Moves the brass nameplates on the pews when nobody\'s looking.',
+    'Swaps the hymn boards during the second lesson.',
+    'Puts the wrong keys back on the vestry hook, every Thursday.',
+    'Changes the labels on the biscuit tins after the bring-and-buy.',
+  ],
+};
+
+const RARITY_RANK = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4, mythic: 5 };
+
+function trickSeed(member) {
+  return String(member?.seed || member?.id || member?.name || 'plate');
+}
+
+function pickTrickReason(id, member, r) {
+  const pool = TRICK_REASONS[id] || TRICK_REASONS.smudge;
+  const rand = r || E.rng('parish-reason:' + id + ':' + trickSeed(member));
+  return pool[rand.int(0, pool.length - 1)];
+}
+
+function trickRecord(id, member, reason) {
+  const trick = TRICK_BY_ID[id];
+  if (!trick) return null;
+  return { id, name: trick.name, short: trick.short, reason: reason || pickTrickReason(id, member) };
+}
+
+function trickPoolFor(member) {
+  const rarity = RARITY_RANK[member?.rarity] ?? 0;
+  const rank = Math.max(0, Number(member?.careerRank) || 0);
+  const assigned = member?.departmentId ? 1 : 0;
+  const grown = rarity + rank + assigned;
+  const pool = ['smudge', 'smudge'];
+  if (grown >= 1) pool.push('upside', 'upside');
+  if (grown >= 2) pool.push('pin', 'pin');
+  if (grown >= 3) pool.push('curdle');
+  if (grown >= 4) pool.push('fullSmudge');
+  if (grown >= 5) pool.push('switch');
+  if (rarity >= 3) pool.push('curdle', 'fullSmudge');
+  if (rarity >= 4) pool.push('switch', 'fullSmudge');
+  if (rank >= 2) pool.push('pin', 'curdle');
+  if (assigned && rank >= 1) pool.push('upside', 'pin');
+  return pool;
+}
+
+export function deriveParishTrick(member) {
+  if (!member) return null;
+  const stored = member.parishTrick;
+  if (stored) {
+    const id = typeof stored === 'string' ? stored : stored.id;
+    if (TRICK_BY_ID[id]) return trickRecord(id, member, typeof stored === 'object' ? stored.reason : null);
+  }
+  const r = E.rng('parish-trick:' + trickSeed(member));
+  const rarity = RARITY_RANK[member.rarity] ?? 0;
+  const rank = Math.max(0, Number(member.careerRank) || 0);
+  const assigned = member.departmentId ? 1 : 0;
+  const founding = member.origin?.kind === 'founding' || member.origin?.kind === 'rival-founding' || !!member.protected;
+  let chance = 0.38 + rarity * 0.11 + rank * 0.08 + assigned * 0.12;
+  if (founding) chance = Math.max(chance, 0.62);
+  if (member.standIn) chance = Math.max(chance, 0.7);
+  if (r() > Math.min(0.97, chance)) return null;
+  const pool = trickPoolFor(member);
+  const id = pool[r.int(0, pool.length - 1)];
+  return trickRecord(id, member, pickTrickReason(id, member, r));
+}
+
+export function parishTrickOf(member) {
+  return deriveParishTrick(member);
+}
+
+export function withParishTricks(members) {
+  const list = (members || []).map(m => m ? { ...m, parishTrick: deriveParishTrick(m) } : m);
+  const living = list.filter(m => m && m.status !== 'deceased' && m.status !== 'retired');
+  const hasSmudge = living.some(m => m.parishTrick && (m.parishTrick.id === 'smudge' || m.parishTrick.id === 'fullSmudge'));
+  if (!hasSmudge && living.length) {
+    const starter = living.find(m => m.origin?.kind === 'founding' || m.protected) || living[0];
+    starter.parishTrick = trickRecord('smudge', starter);
+  }
+  return list;
+}
+
+export function parishTrickFor(member, roster) {
+  if (!member) return null;
+  const assigned = withParishTricks(roster && roster.length ? roster : [member]);
+  const found = assigned.find(m => m && m.id === member.id);
+  return found?.parishTrick || deriveParishTrick(member);
+}
+
+export function trickIdOf(card) {
+  const raw = card?.trick?.id || card?.trick || card?.parishTrick?.id || card?.parishTrick;
+  return TRICK_BY_ID[raw] ? raw : null;
+}
+
+export function cardHasTrick(card, trickId) {
+  const id = trickIdOf(card);
+  if (!id) return false;
+  if (trickId === 'smudge') return id === 'smudge' || id === 'fullSmudge';
+  if (trickId === 'fullSmudge') return id === 'fullSmudge';
+  return id === trickId;
+}
+
 const TITLES = /^(?:Old|Father|Doctor|Aunty|Auntie|Sister|Brother|Deacon|Canon|Mother|Uncle|Reverend)\s+/i;
 
 export function shortName(name) {
@@ -118,6 +249,9 @@ export function cardFromMember(m, owner, extra = {}) {
     originalOwner: owner,
     standIn: !!extra.standIn,
     sourceId: m.id,
+    trick: extra.trick !== undefined ? extra.trick : (m.parishTrick || parishTrickOf(m)),
+    departmentId: m.departmentId || null,
+    careerRank: m.careerRank || 0,
   };
 }
 
@@ -128,13 +262,14 @@ export function standInMember(seed, i, usedPortraits = []) {
     rarity,
     usedPortraits,
     origin: { kind: 'parish-stand-in' },
+    shape: E.starterShapeFor(i),
   });
   m.standIn = true;
   return m;
 }
 
 export function padRoster(members, n, seed) {
-  const living = (members || []).filter(m => m && m.status !== 'deceased');
+  const living = withParishTricks((members || []).filter(m => m && m.status !== 'deceased'));
   const used = living.map(m => (typeof m.portrait === 'string' ? m.portrait : m.portrait?.id)).filter(Boolean);
   const out = living.slice();
   let i = 0;
@@ -143,11 +278,22 @@ export function padRoster(members, n, seed) {
     if (m.portrait) used.push(m.portrait);
     out.push(m);
   }
-  return out;
+  return withParishTricks(out);
+}
+
+function carriesSmudge(member) {
+  const trick = member?.parishTrick || parishTrickOf(member);
+  return !!(trick && (trick.id === 'smudge' || trick.id === 'fullSmudge'));
 }
 
 export function pickStrongHand(members, n = HAND) {
-  return (members || []).slice().sort((a, b) => E.power(b) - E.power(a) || String(a.id).localeCompare(String(b.id))).slice(0, n);
+  const ranked = (members || []).slice().sort((a, b) => E.power(b) - E.power(a) || String(a.id).localeCompare(String(b.id)));
+  const picked = ranked.slice(0, n);
+  if (picked.length && !picked.some(carriesSmudge)) {
+    const carrier = ranked.find(carriesSmudge);
+    if (carrier) picked[picked.length - 1] = carrier;
+  }
+  return picked;
 }
 
 export function buildHand(members, owner, seed) {
@@ -239,7 +385,9 @@ export function emptyTrickSide(unlocked = ['smudge']) {
   return {
     unlocked: ids,
     used: {},
+    usedBy: {},
     armed: null,
+    armedCard: null,
     smudgePick: [],
     smudgeCount: ids.includes('fullSmudge') ? FULL_SMUDGE_EDGES : SMUDGE_EDGES,
   };
@@ -258,10 +406,27 @@ export function trickUnlocked(bag, id) {
   return (bag?.unlocked || []).includes(id);
 }
 
-export function trickAvailable(state, who, id) {
+export function trickAvailable(state, who, id, cardId) {
   if (!state || state.phase !== 'play' || state.turn !== who) return false;
   const bag = trickBag(state, who);
   if (id === 'fullSmudge') return false;
+  if (followerBound(state)) {
+    const card = cardId ? findSideCard(state, who, cardId) : carrierFor(state, who, id);
+    if (!card || !cardHasTrick(card, id)) return false;
+    if (trickSpent(bag, card, id)) return false;
+    if (id === 'smudge' || id === 'upside') {
+      const hand = who === 'player' ? state.playerHand : state.rivalHand;
+      if (!hand.some(c => c.id === card.id)) return false;
+    }
+    if (id === 'pin') return state.board.some(c => c.card?.owner === who);
+    if (id === 'switch') return state.board.filter(c => c.card).length >= 2;
+    if (id === 'curdle') {
+      const rivalCard = state.board.some(c => c.card && c.card.owner !== who);
+      const weirdOpen = state.weird && !state.weird.suppressed;
+      return rivalCard || weirdOpen;
+    }
+    return true;
+  }
   if (!trickUnlocked(bag, id)) return false;
   if (bag.used[id]) return false;
   if (id === 'pin') return state.board.some(c => c.card?.owner === who);
@@ -428,10 +593,62 @@ function cloneCard(c, owner) {
   return {
     ...c,
     stats: { ...c.stats },
+    trick: c.trick ? { ...c.trick } : c.trick || null,
     owner,
     originalOwner: owner,
     rot: c.rot || 0,
   };
+}
+
+function sideCards(state, who) {
+  const hand = who === 'player' ? state.playerHand : state.rivalHand;
+  const board = (state.board || []).map(c => c.card).filter(c => c && (c.owner === who || c.originalOwner === who));
+  return [...(hand || []), ...board];
+}
+
+function followerBound(state) {
+  const cards = [
+    ...(state?.playerHand || []),
+    ...(state?.rivalHand || []),
+    ...((state?.board || []).map(c => c.card).filter(Boolean)),
+  ];
+  return cards.some(c => trickIdOf(c));
+}
+
+function trickSpent(bag, card, trickId) {
+  if (card?.id && bag?.usedBy?.[card.id]) return true;
+  const key = trickId === 'fullSmudge' ? 'smudge' : trickId;
+  return !!bag?.used?.[key];
+}
+
+function markTrickUsed(bag, card, trickId) {
+  const key = trickId === 'fullSmudge' ? 'smudge' : trickId;
+  bag.used[key] = true;
+  if (card?.id) {
+    if (!bag.usedBy) bag.usedBy = {};
+    bag.usedBy[card.id] = true;
+  }
+}
+
+function findSideCard(state, who, cardId) {
+  if (!cardId) return null;
+  return sideCards(state, who).find(c => c.id === cardId) || null;
+}
+
+function carrierFor(state, who, trickId) {
+  const bag = trickBag(state, who);
+  return sideCards(state, who).find(c => cardHasTrick(c, trickId) && !trickSpent(bag, c, trickId)) || null;
+}
+
+function tricksFromCards(cards) {
+  const ids = [];
+  for (const card of cards || []) {
+    const id = trickIdOf(card);
+    if (id && !ids.includes(id)) ids.push(id);
+    if (id === 'fullSmudge' && !ids.includes('smudge')) ids.push('smudge');
+  }
+  if (!ids.includes('smudge') && (cards || []).some(c => cardHasTrick(c, 'smudge'))) ids.unshift('smudge');
+  return ids;
 }
 
 export function createMatch({ playerHand, rivalHand, weird, first, seed, playerTricks, rivalTricks } = {}) {
@@ -449,7 +666,10 @@ export function createMatch({ playerHand, rivalHand, weird, first, seed, playerT
     log: [],
     biggest: { count: 0, chain: false, who: null, name: '', flips: [] },
     winner: null,
-    tricks: emptyTricks(playerTricks, rivalTricks),
+    tricks: emptyTricks(
+      playerTricks || tricksFromCards(playerHand),
+      rivalTricks || tricksFromCards(rivalHand),
+    ),
   };
   state.turn = state.first;
   state.score = scoreOf(state);
@@ -492,19 +712,34 @@ function noteBiggest(state, who, card, flips, chain) {
   }
 }
 
-export function armTrick(state, who, trickId) {
+export function armTrick(state, who, trickId, cardId) {
   if (state.phase !== 'play' || state.turn !== who) return { ok: false, error: 'Wait for your turn.', state, events: [] };
   const bag = trickBag(state, who);
   if (trickId !== 'smudge' && trickId !== 'upside') return { ok: false, error: 'Arm that trick by using it on the board.', state, events: [] };
-  if (!trickAvailable(state, who, trickId) && bag.armed !== trickId) return { ok: false, error: 'That trick is spent or still locked.', state, events: [] };
-  if (bag.armed === trickId) {
+  const boundCard = followerBound(state) ? (cardId || bag.armedCard) : null;
+  if (followerBound(state)) {
+    const card = findSideCard(state, who, boundCard);
+    if (!card || !cardHasTrick(card, trickId)) return { ok: false, error: 'That follower does not carry this trick.', state, events: [] };
+    if (trickSpent(bag, card, trickId) && bag.armed !== trickId) return { ok: false, error: 'That trick is spent or still locked.', state, events: [] };
+  } else if (!trickAvailable(state, who, trickId) && bag.armed !== trickId) {
+    return { ok: false, error: 'That trick is spent or still locked.', state, events: [] };
+  }
+  if (bag.armed === trickId && (!followerBound(state) || bag.armedCard === boundCard)) {
     bag.armed = null;
+    bag.armedCard = null;
     bag.smudgePick = [];
     return { ok: true, state, events: [{ type: 'disarm', who, trick: trickId }] };
   }
   bag.armed = trickId;
+  bag.armedCard = boundCard;
+  if (trickId === 'smudge') {
+    const carrier = boundCard ? findSideCard(state, who, boundCard) : null;
+    bag.smudgeCount = carrier && trickIdOf(carrier) === 'fullSmudge' ? FULL_SMUDGE_EDGES
+      : (bag.unlocked || []).includes('fullSmudge') && !followerBound(state) ? FULL_SMUDGE_EDGES
+      : SMUDGE_EDGES;
+  }
   if (trickId !== 'smudge') bag.smudgePick = [];
-  return { ok: true, state, events: [{ type: 'arm', who, trick: trickId }] };
+  return { ok: true, state, events: [{ type: 'arm', who, trick: trickId, cardId: boundCard }] };
 }
 
 export function setSmudgePick(state, who, edges) {
@@ -521,40 +756,47 @@ export function setSmudgePick(state, who, edges) {
   return { ok: true, state, edges: clean };
 }
 
-export function pinCard(state, who, cellIndex) {
-  if (!trickAvailable(state, who, 'pin')) return { ok: false, error: 'Pin It Down is not ready.', state, events: [] };
+export function pinCard(state, who, cellIndex, cardId) {
+  const bag = trickBag(state, who);
+  const carrier = followerBound(state) ? (cardId ? findSideCard(state, who, cardId) : (bag.armedCard ? findSideCard(state, who, bag.armedCard) : carrierFor(state, who, 'pin'))) : null;
+  if (!trickAvailable(state, who, 'pin', carrier?.id)) return { ok: false, error: 'Pin It Down is not ready.', state, events: [] };
   const cell = state.board[cellIndex];
   if (!cell?.card || cell.card.owner !== who) return { ok: false, error: 'Pin one of your own Polaroids.', state, events: [] };
   if (cell.card.pinned) return { ok: false, error: 'That Polaroid is already pinned.', state, events: [] };
-  const bag = trickBag(state, who);
   cell.card.pinned = { by: who, until: other(who) };
-  bag.used.pin = true;
+  markTrickUsed(bag, carrier, 'pin');
   bag.armed = bag.armed === 'pin' ? null : bag.armed;
-  const events = [{ type: 'pin', who, cell: cellIndex, cardId: cell.card.id, name: cell.card.name }];
+  bag.armedCard = bag.armed ? bag.armedCard : null;
+  const events = [{ type: 'pin', who, cell: cellIndex, cardId: cell.card.id, name: cell.card.name, by: carrier?.id || null }];
   return { ok: true, state, events };
 }
 
 export function curdleTarget(state, who, target = {}) {
-  if (!trickAvailable(state, who, 'curdle')) return { ok: false, error: 'Curdle the Square is not ready.', state, events: [] };
   const bag = trickBag(state, who);
+  const carrier = followerBound(state) ? (target.cardId ? findSideCard(state, who, target.cardId) : (bag.armedCard ? findSideCard(state, who, bag.armedCard) : carrierFor(state, who, 'curdle'))) : null;
+  if (!trickAvailable(state, who, 'curdle', carrier?.id)) return { ok: false, error: 'Curdle the Square is not ready.', state, events: [] };
   if (target.weird) {
     if (!state.weird || state.weird.suppressed) return { ok: false, error: 'The Weird Spot is already quiet.', state, events: [] };
     state.weird.suppressed = true;
-    bag.used.curdle = true;
+    markTrickUsed(bag, carrier, 'curdle');
     bag.armed = bag.armed === 'curdle' ? null : bag.armed;
-    return { ok: true, state, events: [{ type: 'curdle', who, weird: true, name: state.weird.name }] };
+    bag.armedCard = bag.armed ? bag.armedCard : null;
+    return { ok: true, state, events: [{ type: 'curdle', who, weird: true, name: state.weird.name, by: carrier?.id || null }] };
   }
   const cell = state.board[target.cell];
   if (!cell?.card || cell.card.owner === who) return { ok: false, error: 'Hex a rival Polaroid, or the Weird Spot.', state, events: [] };
   if (cell.card.curdled) return { ok: false, error: 'That Polaroid is already curdled.', state, events: [] };
   cell.card.curdled = true;
-  bag.used.curdle = true;
+  markTrickUsed(bag, carrier, 'curdle');
   bag.armed = bag.armed === 'curdle' ? null : bag.armed;
-  return { ok: true, state, events: [{ type: 'curdle', who, cell: target.cell, cardId: cell.card.id, name: cell.card.name }] };
+  bag.armedCard = bag.armed ? bag.armedCard : null;
+  return { ok: true, state, events: [{ type: 'curdle', who, cell: target.cell, cardId: cell.card.id, name: cell.card.name, by: carrier?.id || null }] };
 }
 
-export function switchCards(state, who, a, b) {
-  if (!trickAvailable(state, who, 'switch')) return { ok: false, error: 'Switch the Board is not ready.', state, events: [] };
+export function switchCards(state, who, a, b, cardId) {
+  const bag = trickBag(state, who);
+  const carrier = followerBound(state) ? (cardId ? findSideCard(state, who, cardId) : (bag.armedCard ? findSideCard(state, who, bag.armedCard) : carrierFor(state, who, 'switch'))) : null;
+  if (!trickAvailable(state, who, 'switch', carrier?.id)) return { ok: false, error: 'Switch the Board is not ready.', state, events: [] };
   if (a === b) return { ok: false, error: 'Pick two different squares.', state, events: [] };
   const left = state.board[a];
   const right = state.board[b];
@@ -562,9 +804,9 @@ export function switchCards(state, who, a, b) {
   const tmp = left.card;
   left.card = right.card;
   right.card = tmp;
-  const bag = trickBag(state, who);
-  bag.used.switch = true;
+  markTrickUsed(bag, carrier, 'switch');
   bag.armed = bag.armed === 'switch' ? null : bag.armed;
+  bag.armedCard = bag.armed ? bag.armedCard : null;
   return {
     ok: true,
     state,
@@ -577,26 +819,38 @@ function consumePlaceTricks(state, who, card, cellIndex, opts, events) {
   const armed = opts.trick || bag.armed;
   const upside = !!(opts.upside || armed === 'upside');
   const smudge = !!(opts.smudge || armed === 'smudge');
+  const bound = followerBound(state);
   if (upside) {
-    if (!trickUnlocked(bag, 'upside') || bag.used.upside) return { ok: false, error: 'Play Upside Down is spent or still locked.' };
+    if (bound) {
+      if (!cardHasTrick(card, 'upside') || trickSpent(bag, card, 'upside')) return { ok: false, error: 'Play Upside Down belongs to another follower, or is spent.' };
+      if (bag.armedCard && bag.armedCard !== card.id) return { ok: false, error: 'Play that follower to use their trick.' };
+    } else if (!trickUnlocked(bag, 'upside') || bag.used.upside) {
+      return { ok: false, error: 'Play Upside Down is spent or still locked.' };
+    }
     card.rot = 180;
-    bag.used.upside = true;
+    markTrickUsed(bag, card, 'upside');
     events.push({ type: 'upside', who, cell: cellIndex, cardId: card.id, name: card.name });
   } else {
     card.rot = card.rot || 0;
   }
   if (smudge) {
-    if (bag.used.smudge) return { ok: false, error: 'Smudged Print is already spent.' };
-    const need = bag.smudgeCount;
+    if (bound) {
+      if (!cardHasTrick(card, 'smudge') || trickSpent(bag, card, 'smudge')) return { ok: false, error: 'Smudged Print belongs to another follower, or is spent.' };
+      if (bag.armedCard && bag.armedCard !== card.id) return { ok: false, error: 'Play that follower to use their trick.' };
+    } else if (bag.used.smudge) {
+      return { ok: false, error: 'Smudged Print is already spent.' };
+    }
+    const need = bound && trickIdOf(card) === 'fullSmudge' ? FULL_SMUDGE_EDGES : bag.smudgeCount;
     let edges = Array.isArray(opts.smudgeEdges) && opts.smudgeEdges.length ? opts.smudgeEdges.slice() : bag.smudgePick.slice();
     edges = [...new Set(edges.filter(e => EDGE_ORDER.includes(e)))];
     if (need >= 4) edges = EDGE_ORDER.slice();
     else if (edges.length !== need) edges = pickSmudgeEdges(`${state.seed}:smudge:${who}:${card.id}:${cellIndex}`, need);
     card.smudge = { edges, by: who };
-    bag.used.smudge = true;
+    markTrickUsed(bag, card, 'smudge');
     events.push({ type: 'smudge', who, cell: cellIndex, cardId: card.id, name: card.name, edges, full: need >= 4 });
   }
   bag.armed = null;
+  bag.armedCard = null;
   bag.smudgePick = [];
   return { ok: true };
 }
@@ -827,19 +1081,25 @@ export function chooseAiTurn(state, r) {
   const bag = trickBag(state, who);
   const plain = bestPlace(state, who)?.[0];
   let pick = plain;
-  if (trickAvailable(state, who, 'upside') && rand() < 0.55) {
-    const flipped = bestPlace(state, who, { trick: 'upside', upside: true })?.[0];
+  const bound = followerBound(state);
+  const upsideCard = bound ? carrierFor(state, who, 'upside') : null;
+  if (trickAvailable(state, who, 'upside', upsideCard?.id) && rand() < 0.55) {
+    const flippedMoves = bestPlace(state, who, { trick: 'upside', upside: true }) || [];
+    const flipped = bound && upsideCard ? flippedMoves.find(m => m.cardId === upsideCard.id) : flippedMoves[0];
     if (flipped && plain && flipped.score >= plain.score + 1.5) {
       pick = flipped;
       turn.trick = 'upside';
     }
   }
-  if (!turn.trick && trickAvailable(state, who, 'smudge') && rand() < 0.62) {
-    const inked = bestPlace(state, who, { trick: 'smudge', smudge: true })?.[0];
+  const smudgeCard = bound ? carrierFor(state, who, 'smudge') : null;
+  if (!turn.trick && trickAvailable(state, who, 'smudge', smudgeCard?.id) && rand() < 0.62) {
+    const inkedMoves = bestPlace(state, who, { trick: 'smudge', smudge: true }) || [];
+    const inked = bound && smudgeCard ? inkedMoves.find(m => m.cardId === smudgeCard.id) : inkedMoves[0];
     if (inked && (!pick || inked.score >= (pick.score || 0) - 1)) {
       pick = inked;
       turn.trick = 'smudge';
-      turn.smudgeEdges = pickSmudgeEdges(`${state.seed}:ai-smudge:${who}:${state.log.length}`, bag.smudgeCount);
+      const need = bound && smudgeCard && trickIdOf(smudgeCard) === 'fullSmudge' ? FULL_SMUDGE_EDGES : bag.smudgeCount;
+      turn.smudgeEdges = pickSmudgeEdges(`${state.seed}:ai-smudge:${who}:${state.log.length}`, need);
     }
   }
   if (!pick) {
@@ -870,10 +1130,14 @@ export function applyAiTurn(state, turn) {
     if (res.ok) events.push(...res.events);
   }
   const opts = {};
-  if (turn.trick === 'upside') opts.trick = 'upside';
+  if (turn.trick === 'upside') {
+    opts.trick = 'upside';
+    armTrick(state, who, 'upside', turn.cardId);
+  }
   if (turn.trick === 'smudge') {
     opts.trick = 'smudge';
     opts.smudgeEdges = turn.smudgeEdges;
+    armTrick(state, who, 'smudge', turn.cardId);
   }
   const placed = placeCard(state, who, turn.cardId, turn.cell, opts);
   if (!placed.ok) return { ...placed, events: [...events, ...placed.events] };
