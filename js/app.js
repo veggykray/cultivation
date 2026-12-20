@@ -44,7 +44,15 @@ let map;
 export function toast(msg, ms = 3800) { const text = String(msg ?? '').trim(); if (!text) return; const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; $('toasts').append(d); setTimeout(() => d.remove(), ms); }
 export function sheet(html) { $('sheetBody').innerHTML = html; bindSceneFades($('sheetBody')); $('sheet').classList.add('on'); $('sheetBack').classList.add('on'); }
 export function closeSheet() { $('sheet').classList.remove('on'); $('sheetBack').classList.remove('on'); S.focus = null; map && (map.dirty = true); if (!$('modal')?.classList.contains('on')) { document.body.dataset.sceneLock = ''; applyTabScene(); } }
-export function modal(html) { $('modalBody').innerHTML = html; bindSceneFades($('modalBody')); $('modal').classList.add('on'); $('modal').scrollTop = 0; }
+export function modal(html, { keepScroll = false } = {}) {
+  const el = $('modal');
+  const y = keepScroll && el.classList.contains('on') ? el.scrollTop : 0;
+  $('modalBody').innerHTML = html;
+  bindSceneFades($('modalBody'));
+  el.classList.add('on');
+  el.scrollTop = y;
+  if (keepScroll) requestAnimationFrame(() => { el.scrollTop = y; });
+}
 export function closeModal() { $('modal').classList.remove('on'); $('modalBody').innerHTML = ''; document.body.dataset.sceneLock = ''; applyTabScene(); }
 $('sheetBack').onclick = closeSheet; $('sheetX').onclick = closeSheet; $('modalX').onclick = () => { closeModal(); if (!S.cult && S.cultsLoaded && S.mode !== 'loading') onboarding(); };
 addEventListener('keydown', e => {
@@ -540,6 +548,7 @@ function openPitch(anchor, opened) {
     const best = E.bestRecruiter(living(), 'charm', today());
     S.pitch.recruiterId = best?.id || null;
   }
+  S.pitch.drawn = false;
   drawPitch();
 }
 function drawPitch() {
@@ -605,7 +614,8 @@ function drawPitch() {
     <div id="diceStage" class="dice-row" ${p.rolling ? '' : 'hidden'}>${dieHTML(1, true)}${dieHTML(1, true)}<span class="mute">The dice are rolling…</span></div>
     ${outcome}
     <div class="row pitch-actions">${actions.join('')}</div>
-  </div>`);
+  </div>`, { keepScroll: !!p.drawn });
+  p.drawn = true;
   bindPitch();
   if (p.rolling || (enc.status && enc.status !== 'open')) {
     requestAnimationFrame(() => ($('pitchOut') || $('diceStage'))?.scrollIntoView({ block: 'nearest' }));
@@ -1158,6 +1168,7 @@ async function openContest(anchor, intent) {
   let chosen = TURF_INTENTS[intent] ? intent : 'flip';
   const elig = sortMembers(living().filter(m => !m.lock && m.slot !== 'pending' && !E.lifeState(m, today()).dead), 'power');
   const sel = [];
+  let drawn = false;
   const draw = () => {
     const spec = TURF_INTENTS[chosen];
     const picked = sel.map(id => elig.find(m => m.id === id)).filter(Boolean);
@@ -1167,7 +1178,8 @@ async function openContest(anchor, intent) {
       <div class="tabs2">${Object.values(TURF_INTENTS).map(it => `<button data-intent="${it.id}" aria-pressed="${chosen === it.id}">${it.label}</button>`).join('')}</div>
       <p class="small">Send up to ${CONFIG.handSize > 3 ? 3 : CONFIG.handSize}. Your contest score so far: <b>${preview.total}</b>. A small random swing still applies.</p>
       ${elig.length ? `<div class="grid2">${elig.slice(0, 12).map(m => cardHTML(m, { sel: sel.includes(m.id) })).join('')}</div>` : '<p class="banner">Nobody among the active followers can stand.</p>'}
-      <div class="box" style="margin-top:12px"><button class="primary" id="contestGo" ${sel.length ? '' : 'disabled'}>Send ${sel.length || ''} </button> <span class="tiny mute">${sel.length} of 3 selected.</span></div>`);
+      <div class="box" style="margin-top:12px"><button class="primary" id="contestGo" ${sel.length ? '' : 'disabled'}>Send ${sel.length || ''} </button> <span class="tiny mute">${sel.length} of 3 selected.</span></div>`, { keepScroll: drawn });
+    drawn = true;
     $('modalBody').onclick = async e => {
       const intentBtn = e.target.closest('[data-intent]');
       if (intentBtn) { chosen = intentBtn.dataset.intent; draw(); return; }
@@ -1222,6 +1234,7 @@ function acceptFlow(c) {
 function handBuilder({ title, stakeText, go }) {
   const elig = sortMembers(S.members.filter(m => G.eligibleForHand(m, S.uid, today())), 'power');
   const sel = [];
+  let drawn = false;
   const draw = () => {
     const tot = sel.reduce((a, id) => a + E.power(elig.find(m => m.id === id)), 0);
     const presets = S.cult.presets || {};
@@ -1230,7 +1243,8 @@ function handBuilder({ title, stakeText, go }) {
     <div class="row" style="position:sticky;top:-16px;background:#0c0a08;padding:8px 0;z-index:2;gap:6px">${Array.from({ length: CONFIG.handSize }, (_, i) => { const m = elig.find(x => x.id === sel[i]); return `<span class="pill" style="min-width:90px">${m ? esc(m.name.split(' ')[0]) + ' ' + E.power(m) : 'Empty'}</span>`; }).join('')}<b class="grow" style="text-align:right">Total stats ${tot}</b></div>
     <div class="row small" style="margin:6px 0">${Object.keys(presets).map(n => `<button data-preset="${esc(n)}">Load “${esc(n)}”</button>`).join('')}<button id="savePreset" ${sel.length !== CONFIG.handSize ? 'disabled' : ''}>Save preset</button></div>
     <div class="grid2">${elig.map(m => cardHTML(m, { sel: sel.includes(m.id) })).join('')}</div>
-    <div class="box" style="margin-top:12px;position:sticky;bottom:-20px"><p class="small" style="margin-top:0">${esc(stakeText)}</p><button class="primary" id="commit" ${sel.length !== CONFIG.handSize ? 'disabled' : ''}>Confirm this hand</button> <span class="tiny mute">Selected followers can't be trained or sent to another contest until this one ends.</span></div>`);
+    <div class="box" style="margin-top:12px;position:sticky;bottom:-20px"><p class="small" style="margin-top:0">${esc(stakeText)}</p><button class="primary" id="commit" ${sel.length !== CONFIG.handSize ? 'disabled' : ''}>Confirm this hand</button> <span class="tiny mute">Selected followers can't be trained or sent to another contest until this one ends.</span></div>`, { keepScroll: drawn });
+    drawn = true;
     $('modalBody').onclick = async e => {
       const c = e.target.closest('[data-mid]'); if (c) { const i = sel.indexOf(c.dataset.mid); i >= 0 ? sel.splice(i, 1) : sel.length < CONFIG.handSize && sel.push(c.dataset.mid); draw(); return; }
       const p = e.target.closest('[data-preset]'); if (p) { sel.length = 0; for (const id of presets[p.dataset.preset]) if (elig.some(m => m.id === id) && sel.length < CONFIG.handSize) sel.push(id); draw(); return; }

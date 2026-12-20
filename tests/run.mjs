@@ -1164,7 +1164,18 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-20/);
+  assert.match(sw, /cultivation-phone-21/);
+});
+await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(app, /export function modal\(html, \{ keepScroll = false \} = \{\}\)/);
+  assert.match(app, /const y = keepScroll && el\.classList\.contains\('on'\) \? el\.scrollTop : 0/);
+  assert.match(app, /el\.scrollTop = y/);
+  assert.match(app, /keepScroll: drawn/);
+  assert.match(app, /keepScroll: !!p\.drawn/);
+  assert.match(app, /of 3 selected/);
+  assert.match(sw, /cultivation-phone-21/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1482,6 +1493,6 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-20/);
+  assert.match(sw, /cultivation-phone-21/);
 });
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
