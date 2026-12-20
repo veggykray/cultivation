@@ -18,7 +18,7 @@ A deadpan 1970s West Yorkshire folk-horror game, played on the pavements of Cald
 | `js/cartography.js` | Close-zoom ink symbols, ambient landmarks, and survey classification |
 | `js/art.js` | Sigils and tier marks |
 | `js/admin.js` | Keeper's book: site review, coverage, landmark import, test rivals |
-| `js/parish.js` | The Parish Board: 3×3 Polaroid-flip rules, Weird Spots, Conversion Chains |
+| `js/parish.js` | The Parish Board: 3×3 Polaroid-flip rules, Weird Spots, Conversion Chains, Parish Tricks |
 | `js/parish-ui.js` | Practice table for The Parish Board (test matches, nothing taken) |
 | `js/halls.js` | Living-follower count, hall identity, and the 12 → 20 → 35 → 50 capacity ladder |
 | `js/orders.js` | Departments, career ranks, promotions, and office appointments |
@@ -66,6 +66,9 @@ Followers keep their occupation, stats, rarity, plate and backstory. They can be
 The 133 real spots are Parish Spots, Strongholds, or Seats of Power. Seats of Power use a double-ringed crowned mark on the map. At founding you choose a starting town: Halifax, Huddersfield, Hebden Bridge & Heptonstall, Todmorden, Brighouse & Rastrick, or Sowerby Bridge & Elland. Other towns stay sealed until milestones open them. Existing saves keep their home town, and any town where they already hold a spot.
 
 A development fixture, **Prepare a test Priest**, is on the Settings and Admin screens so the First Convocation can be tried at once.
+
+## Parish Board tricks
+Practice matches stay safe: no followers, contests, or the tin are touched. **Smudged Print** is unlocked from the first match and hides two edges until a rival plays beside that Polaroid. Later tricks open with the hall: Play Upside Down at 3 living followers, Pin It Down at 6, Curdle the Square with a Priest or 8 followers, Full Smudge at 12 followers or the Side Rooms, and Switch the Board at 15 followers or the Long Hall. Existing saves read those same marks, so a grown hall does not start over.
 
 ## Pavement recruitment
 Going to look at a ready unclaimed spot no longer drops a stranger straight among the followers. The hall meets them first: Polaroid, name, role, rarity, quote, and Devotion, Charm, Menace and Occult, plus a clue about what they hide behind. You pick Preach, Sweet-talk, Lean on them, or Show something uncanny, send the best available cultist (or swap), and may spend 2 Resources for +2 to the dice roll. The pitch is 2d6 plus that cultist's chosen stat, perk, and the hall's Recruitment bonus, against a DC from their rarity and the matching resisting stat. A double-six brings them in regardless; a double-one sends them into the drizzle. A miss by 1 or 2 can be pushed once for another 2 Resources. Failure or walking away puts the spot on a five-hour cooldown rather than the usual seven days. The dice result is saved as soon as it is rolled, so closing the screen does not buy another throw.
