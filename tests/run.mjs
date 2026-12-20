@@ -11,6 +11,7 @@ import {
   edgeValue, pickStrongHand, padRoster, buildHand, cardFromMember, WEIRD_SPOTS,
   trickUnlocks, unlockReason, rivalTrickIds, armTrick, pinCard, curdleTarget, switchCards,
   finishTurn, redactMatch, hiddenEdges, facingStat, chooseAiTurn, applyAiTurn, AI_UNKNOWN_EDGE,
+  handTotal, handStatTotals, cardTotal, rivalHandSeed, swapIntoHand,
 } from '../js/parish.js';
 import {
   classifySurveySymbol, closeZoomAlpha, isCloseZoom, AMBIENT_LANDMARKS, CLOSE_SCALE, surveyLabel,
@@ -1125,6 +1126,44 @@ await t('parish: practice UI still writes nothing to the book, and trick slips a
   assert.match(rules, /no DOM, no database/);
   assert.doesNotMatch(parish, /cults\/\$\{/);
   assert.doesNotMatch(rules, /document\.|indexedDB|localStorage/);
+});
+await t('parish: hand total sums all four edges of the five they will play', () => {
+  const members = Array.from({ length: 8 }, (_, i) => E.genMember('parish-total:' + i, { rarity: i === 0 ? 'rare' : 'common' }));
+  const seed = rivalHandSeed('ai-cellar', 'setup-seed');
+  const pack = buildHand(members, 'rival', seed);
+  assert.equal(pack.hand.length, 5);
+  const expected = pack.hand.reduce((n, card) => n + STAT_KEYS.reduce((s, k) => s + (Number(card.stats[k]) || 0), 0), 0);
+  assert.equal(handTotal(pack.hand), expected);
+  assert.equal(handTotal([]), 0);
+  assert.equal(cardTotal(pack.hand[0]), STAT_KEYS.reduce((s, k) => s + (Number(pack.hand[0].stats[k]) || 0), 0));
+  const stats = handStatTotals(pack.hand);
+  assert.equal(stats.devotion + stats.charm + stats.menace + stats.occult, expected);
+  const again = buildHand(members, 'rival', seed);
+  assert.equal(handTotal(again.hand), expected);
+  assert.deepEqual(again.hand.map(c => c.id), pack.hand.map(c => c.id));
+  if (pack.bench.length) {
+    const swapped = swapIntoHand(pack.hand, pack.bench, pack.hand[4].id, pack.bench[0].id);
+    assert.equal(swapped.ok, true);
+    assert.equal(handTotal(swapped.hand), expected - cardTotal(pack.hand[4]) + cardTotal(pack.bench[0]));
+  }
+});
+await t('parish: setup UI shows rival leader plates and live hand totals', () => {
+  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const rules = fs.readFileSync(new URL('../js/parish.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(rules, /export function handTotal/);
+  assert.match(rules, /export function rivalHandSeed/);
+  assert.match(parish, /portraitHTML/);
+  assert.match(parish, /handTotal/);
+  assert.match(parish, /Hand total/);
+  assert.match(parish, /Your five:/);
+  assert.match(parish, /pb-rival-plate/);
+  assert.match(parish, /pb-facing/);
+  assert.match(parish, /rivalHandSeed/);
+  assert.match(html, /\.pb-rival-plate/);
+  assert.match(html, /\.pb-five-total/);
+  assert.match(sw, /cultivation-phone-19/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);

@@ -382,8 +382,34 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .pb-weird-inline{color:#b3231c}
 .pb-rivals{display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px}
 @media(min-width:700px){.pb-rivals{grid-template-columns:1fr 1fr}}
-.pb-rival{text-align:left;min-height:52px;border-color:#0e0c0a;display:grid;gap:2px;background:#f6f1e3;color:#0e0c0a;text-transform:none;letter-spacing:0;font-family:"Courier Prime",monospace}
+.pb-rival{text-align:left;min-height:96px;border-color:#0e0c0a;display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:center;padding:10px 10px 10px 8px;background:#f6f1e3;color:#0e0c0a;text-transform:none;letter-spacing:0;font-family:"Courier Prime",monospace;overflow:visible}
 .pb-rival[aria-pressed=true]{outline:3px solid #b3231c;outline-offset:-3px}
+.pb-rival-plate,.pb-facing-plate{display:block;flex:none}
+.pb-rival-plate .polaroid{width:72px;padding:4px 4px 12px}
+.pb-rival-plate .polaroid img,.pb-rival-plate .plate-lost{width:64px;height:80px;aspect-ratio:auto}
+.pb-rival-plate .polaroid:before{width:36px;height:12px;margin-left:-18px;top:-7px}
+.pb-rival-plate .plab,.pb-facing-plate .plab{display:none}
+.pb-rival-copy,.pb-facing-copy{display:grid;gap:2px;min-width:0}
+.pb-rival-copy b,.pb-facing-copy b{display:block;overflow-wrap:anywhere;line-height:1.2}
+.pb-rival-total{font-family:"Anton",sans-serif;font-weight:400;font-size:18px;letter-spacing:.02em;color:#0e0c0a;line-height:1.1}
+.pb-rival-edges{font-size:11px;letter-spacing:.01em;white-space:normal;overflow-wrap:anywhere}
+.pb-facing{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;align-items:start;margin-top:10px;padding:10px;border:2px solid #17140f;background:#f6f1e3}
+.pb-facing-plate .polaroid{width:86px;padding:4px 4px 14px}
+.pb-facing-plate .polaroid img,.pb-facing-plate .plate-lost{width:78px;height:98px;aspect-ratio:auto}
+.pb-facing-plate .polaroid:before{width:42px;height:13px;margin-left:-21px;top:-7px}
+.pb-five-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pb-five-bar h2{margin:0;flex:1 1 8em;min-width:0}
+.pb-five-total{font-family:"Anton",sans-serif;font-weight:400;font-size:20px;letter-spacing:.02em;line-height:1.1;white-space:nowrap}
+.pb-strength{margin:6px 0 0;font-family:"Special Elite",monospace;font-size:14px;line-height:1.3;color:#0e0c0a;font-weight:700;overflow-wrap:anywhere}
+@media(max-width:389px){
+  .pb-rival{grid-template-columns:64px minmax(0,1fr);gap:8px;min-height:88px;padding:8px}
+  .pb-rival-plate .polaroid{width:64px}
+  .pb-rival-plate .polaroid img,.pb-rival-plate .plate-lost{width:56px;height:72px}
+  .pb-facing{grid-template-columns:72px minmax(0,1fr)}
+  .pb-facing-plate .polaroid{width:72px}
+  .pb-facing-plate .polaroid img,.pb-facing-plate .plate-lost{width:64px;height:82px}
+  .pb-five-total{font-size:18px}
+}
 .pb-go{padding:12px 0 8px}
 .pb-go button{width:100%;min-height:48px}
 .pb-toss{max-width:420px;margin:12vh auto 0;text-align:center;padding:18px;border:0;border-radius:0;background:#efe8d6;color:#0e0c0a;box-shadow:4px 6px 14px rgba(0,0,0,.5)}
