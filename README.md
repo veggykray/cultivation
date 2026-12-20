@@ -76,6 +76,7 @@ Going to look at a ready unclaimed spot no longer drops a stranger straight amon
 ## Running
 - **Hosted:** the live build is a claude.ai artifact using its shared `db` and `user` capabilities.
 - **Locally:** `python3 -m http.server` in this folder, then open `http://localhost:8000`. Without claude.ai the app falls back to a labelled single-device demo.
+- **Fresh game:** open the page with `?fresh=1`. Saved Cultivation state is wiped, the query is stripped from the address, and the founding screen starts again.
 - **Tests:** `node tests/run.mjs` (Node 22+).
 - **Rebuild data:** `pip install pyproj shapely`, then `python3 tools/build.py`. It expects ONS `lad.json` (github.com/martinjc/UK-GeoJSON) and the npm package `uk-address-lookup@0.1.0`; fix the paths at the top of the script. To refresh the verified map spots, run `python3 tools/place_real_buildings.py`.
 
@@ -96,7 +97,7 @@ Open the page over https (or add it to the home screen). The crosshair on the ma
 On the Rivals tab, **Play Parish Board** opens a practice 3×3 Polaroid match against any AI hall. Your real followers fill the hand (stand-ins pad a short roster). Top is Devotion, right Charm, bottom Menace, left Occult. One square is a Weird Spot with +2 to one edge. Two or more flips from a single laying start a Conversion Chain. Practice matches take nothing and ignore contest cooldowns. On a wide screen the table sits as your hand, the board, and the rival hand; on a phone the rival sits above the board and your Polaroids sit below.
 
 ## Other halls
-Four rival cults share the valley. They hold spots, recruit, race you to landmarks, and now and then challenge a spot or a wavering follower. Time away is caught up in a short digest and then capped: they cannot wipe out your followers while you are away. Contest a coloured ring to take the spot, steal Resources, or recruit one of their followers. Devotion, Charm, Menace and Occult all count, and so do perks and liabilities.
+Four rival cults share the valley. They hold spots, recruit, race you to landmarks, and now and then challenge a spot or a wavering follower. Each rival starts with one spot and claims new ground slowly, and early on they stay close to the number of spots you hold. Time away is caught up in a short digest and then capped: they cannot wipe out your followers while you are away. Contest a coloured ring to take the spot, steal Resources, or recruit one of their followers. Devotion, Charm, Menace and Occult all count, and so do perks and liabilities. Tap a rival-held spot to see that hall's Polaroid card, then tap the card for the scout notes.
 
 ## Known limits
 - A page that is not https cannot read the phone's GPS. Tap to stroll still plays the whole valley.

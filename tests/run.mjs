@@ -5,7 +5,8 @@ import * as E from '../js/engine.js';
 import { CONFIG, STAT_KEYS } from '../js/config.js';
 import { getManifest, portraitHTML, createRemoteProvider, PORTRAIT_PROVIDER_HOOK } from '../js/portraits.js';
 import { RIVAL_CULTS } from '../js/flavour.js';
-import { planRivalSync, applyContest, groupScore, TURF_INTENTS } from '../js/rivals.js';
+import { planRivalSync, applyContest, groupScore, TURF_INTENTS, rivalHoldCeiling } from '../js/rivals.js';
+import { wantsFreshStart, stripFreshParam, wipeLocalSave, wipeSavedGame, SAVE_PREFIX } from '../js/save.js';
 import {
   createMatch, placeCard, startPlay, scoreOf, chooseAiMove, legalMoves, isLegalMove,
   edgeValue, pickStrongHand, padRoster, buildHand, cardFromMember, WEIRD_SPOTS,
@@ -1163,7 +1164,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-19/);
+  assert.match(sw, /cultivation-phone-20/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1390,5 +1391,97 @@ await t('cartography: ambient landmarks include churches and lodges inside the v
   assert.ok(AMBIENT_LANDMARKS.filter(l => l.kind === 'masonic').length >= 6);
   assert.equal(new Set(AMBIENT_LANDMARKS.map(l => l.id)).size, AMBIENT_LANDMARKS.length);
   for (const l of AMBIENT_LANDMARKS) assert.ok(E.pointInRings(l.E, l.N, regionRings), l.name);
+});
+await t('rivals: new halls start small and stay close to the player early on', () => {
+  assert.equal(CONFIG.rivals.startHolds, 1);
+  assert.ok(CONFIG.rivals.tickMs >= 60 * 60 * 1000);
+  assert.ok(CONFIG.rivals.maxExpand <= 1);
+  assert.ok(CONFIG.rivals.expandChance < 0.5);
+  assert.ok(CONFIG.rivals.expandEveryTicks >= 2);
+  assert.ok(CONFIG.rivals.holdCap <= 5);
+  const anchors = [];
+  for (const def of RIVAL_CULTS) for (let i = 0; i < 10; i++) anchors.push({ id: `${def.hq}-${i}`, E: 400000 + i * 90, N: 400000 + (def.sigil * 1000), name: `Lane ${i}`, near: `${def.town} Lane ${i}`, settlement: def.hq });
+  const seeded = planRivalSync({ cults: {}, members: [], turf: [], anomalies: {}, lastTick: tickSafe(now), notices: [], digest: [], digestTick: 0 }, { anchors, happenings: [], now, playerUid: null });
+  for (const def of RIVAL_CULTS) {
+    assert.equal(seeded.world.turf.filter(t => t.holder === def.id).length, CONFIG.rivals.startHolds, def.id);
+  }
+  const world = structuredClone(seeded.world);
+  world.cults.u1 = { uid: 'u1', name: 'Order of the Kept Mug', hq: 'halifax-calderdale', discoveries: 0, homeTurfGifted: true, attrs: { resources: 8, faith: 8, mystery: 4, recruitment: 4, chaos: 0, doubt: 0 } };
+  world.turf.push(
+    { anchorId: 'halifax-calderdale-8', holder: 'u1', since: now, defenderIds: [] },
+    { anchorId: 'halifax-calderdale-9', holder: 'u1', since: now, defenderIds: [] },
+  );
+  assert.equal(rivalHoldCeiling(world, 'u1'), 3);
+  world.lastTick = tickSafe(now) - 12;
+  const later = planRivalSync(world, { anchors, happenings: [], now: now + 12 * CONFIG.rivals.tickMs, playerUid: 'u1' });
+  const openingCeiling = 3;
+  for (const def of RIVAL_CULTS) {
+    const held = later.world.turf.filter(t => t.holder === def.id).length;
+    assert.ok(held <= openingCeiling, def.id + ' held ' + held + ' over opening ceiling ' + openingCeiling);
+    assert.ok(held < CONFIG.rivals.holdCap || held <= openingCeiling);
+  }
+  world.cults.u1.discoveries = 8;
+  world.turf.push(
+    { anchorId: 'hebden-bridge-calderdale-8', holder: 'u1', since: now, defenderIds: [] },
+    { anchorId: 'hebden-bridge-calderdale-9', holder: 'u1', since: now, defenderIds: [] },
+    { anchorId: 'huddersfield-kirklees-8', holder: 'u1', since: now, defenderIds: [] },
+    { anchorId: 'huddersfield-kirklees-9', holder: 'u1', since: now, defenderIds: [] },
+  );
+  assert.equal(rivalHoldCeiling(world, 'u1'), CONFIG.rivals.holdCap);
+});
+await t('save: ?fresh=1 wipes Cultivation storage and strips the query', async () => {
+  assert.equal(wantsFreshStart('?fresh=1'), true);
+  assert.equal(wantsFreshStart('fresh=1'), true);
+  assert.equal(wantsFreshStart('?fresh=0'), false);
+  assert.equal(wantsFreshStart(''), false);
+  assert.equal(stripFreshParam('https://veggykray.github.io/cultivation/?fresh=1#map'), '/cultivation/#map');
+  assert.equal(stripFreshParam('https://example.test/play?foo=2&fresh=1&bar=3'), '/play?foo=2&bar=3');
+  const store = (() => {
+    const map = new Map([[SAVE_PREFIX + 'demo-db', '[]'], [SAVE_PREFIX + 'playMode', '"stroll"'], ['other', 'keep']]);
+    return {
+      get length() { return map.size; },
+      key(i) { return [...map.keys()][i] ?? null; },
+      getItem(k) { return map.has(k) ? map.get(k) : null; },
+      setItem(k, v) { map.set(k, String(v)); },
+      removeItem(k) { map.delete(k); },
+    };
+  })();
+  const wiped = wipeLocalSave(store);
+  assert.deepEqual(wiped.sort(), ['cv:demo-db', 'cv:playMode']);
+  assert.equal(store.getItem('cv:demo-db'), null);
+  assert.equal(store.getItem('other'), 'keep');
+  const deleted = [];
+  const idb = {
+    async databases() { return [{ name: 'cultivation-book' }, { name: 'unrelated' }]; },
+    deleteDatabase(name) {
+      deleted.push(name);
+      return { set onsuccess(fn) { fn(); }, set onerror(fn) {}, set onblocked(fn) {} };
+    },
+  };
+  const all = await wipeSavedGame({ storage: store, indexedDB: idb });
+  assert.deepEqual(all.indexedDB, ['cultivation-book']);
+  assert.deepEqual(deleted, ['cultivation-book']);
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /wantsFreshStart\(location\.search\)/);
+  assert.match(app, /wipeLocalSave\(localStorage\)/);
+  assert.match(app, /history\.replaceState\(null, '', stripFreshParam\(location\.href\)\)/);
+  assert.match(app, /wipeIndexedSave/);
+});
+await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and empty spots stay tidy', () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(app, /Don't step inside, into yards, or onto the road/);
+  assert.doesNotMatch(app, /Tap to stroll is on, so the game will move you to this spot/);
+  assert.match(app, /function rivalHoldCard/);
+  assert.match(app, /data-scout-rival/);
+  assert.match(app, /Tap for their hall/);
+  assert.match(app, /zoom: false/);
+  assert.match(html, /\.spot-rival/);
+  assert.match(app, /You occupy no spots yet/);
+  assert.match(app, /function openMySpots/);
+  assert.match(app, /if \(!text\) return/);
+  assert.match(sw, /js\/save\.js/);
+  assert.match(sw, /cultivation-phone-20/);
 });
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
