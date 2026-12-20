@@ -272,7 +272,12 @@ function topMembers(members, weights, n, seed) {
 function defOf(id) { return RIVAL_CULTS.find(d => d.id === id); }
 
 function pushRecent(cult, now, text) {
-  cult.recent = [{ t: now, text }, ...(cult.recent || [])].slice(0, 6);
+  const prev = cult.recent || [];
+  if (prev[0]?.text === text) {
+    cult.recent = [{ t: now, text }, ...prev.slice(1)].slice(0, 6);
+    return;
+  }
+  cult.recent = [{ t: now, text }, ...prev].slice(0, 6);
 }
 
 function pushNotice(world, now, text, by) {

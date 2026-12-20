@@ -937,7 +937,14 @@ function standCard(c) {
   const holds = turfCount(c.uid) || c.anchorsHeld || 0;
   const roll = mine ? living().length : (c.roll ?? '—');
   const host = mine ? null : (c.hostility ?? 0);
-  const recent = (c.recent || []).slice(0, 2).map(r => `<div class="tiny mute">${esc(r.text)}</div>`).join('') || '<div class="tiny mute">No recent activity yet.</div>';
+  const recentLines = [];
+  for (const row of c.recent || []) {
+    const text = row?.text;
+    if (!text || recentLines[recentLines.length - 1] === text) continue;
+    recentLines.push(text);
+    if (recentLines.length === 2) break;
+  }
+  const recent = recentLines.map(text => `<div class="tiny mute">${esc(text)}</div>`).join('') || '<div class="tiny mute">No recent activity yet.</div>';
   return `<article class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'uncommon', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider })}</div><div><div class="row" style="gap:6px">${sigilSVG(c.sigil, c.color, 28)}<b>${esc(c.name)}</b>${mine ? '<span class="pill">You</span>' : ''}</div><div class="tiny mute">${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><div class="row" style="margin-top:6px"><span class="pill">Spots ${holds}</span><span class="pill">Followers ${roll}</span><span class="pill">Notoriety ${c.notoriety || c.reputation || 0}</span></div>${host == null ? '' : `<div class="attr"><span class="small">Hostility</span><span class="bar" title="${esc(hostilityLabel(host))}"><i style="width:${Math.max(4, Math.min(100, host))}%;background:${c.color || 'var(--wine)'}"></i></span><b>${host}</b></div><div class="tiny mute host-stamp">${esc(hostilityLabel(host))}</div>`}${recent}<div class="acts">${mine ? `<button data-fort="1">Fortify</button><button data-rt="board">Standings</button><button id="standMap">Map</button>` : `<button data-scout="${esc(c.uid)}">Scout</button><button class="primary" data-qcontest="${esc(c.uid)}">Contest</button><button data-showhall="${esc(c.uid)}">On the map</button>`}</div></div></article>`;
 }
 function renderRivals() {

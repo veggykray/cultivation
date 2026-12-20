@@ -1,6 +1,6 @@
 // Tiny app shell. Relative URLs so the same worker serves
 // https://veggykray.github.io/cultivation/ and a local /.
-const CACHE = 'cultivation-phone-15';
+const CACHE = 'cultivation-phone-16';
 const CORE = [
   './',
   './index.html',
@@ -42,6 +42,9 @@ const CORE = [
   './assets/textures/newsprint-filthy-1.jpg',
   './assets/textures/newsprint-filthy-2.jpg',
   './assets/textures/desk-filthy-kraft.jpg',
+  './assets/textures/card-manila.jpg',
+  './assets/textures/card-oxblood.jpg',
+  './assets/textures/masking-tape.png',
 ];
 
 self.addEventListener('install', event => {
@@ -68,7 +71,7 @@ self.addEventListener('fetch', event => {
     }));
     return;
   }
-  event.respondWith(fetch(req).then(res => {
+  event.respondWith(fetch(req, { cache: 'no-cache' }).then(res => {
     if (res.ok) {
       const copy = res.clone();
       caches.open(CACHE).then(cache => cache.put(req, copy));
