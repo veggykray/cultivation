@@ -24,6 +24,7 @@ import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion
 import { FAITHS, FAITH_GROUPS, faithById, faithEffects, faithSigilSVG, unalignedLabel } from './faiths.js';
 import { wantsFreshStart, stripFreshParam, wipeLocalSave, wipeIndexedSave } from './save.js';
 import { initMusic, musicToggleHTML, syncMusicToggles } from './music.js';
+import { playStampThwack } from './sfx.js';
 import {
   DISPATCH_FIND_ZOOM, happeningDispatchItems, currentDispatchItem,
   dispatchJumpAnchorId, nextDispatchIndex,
@@ -223,10 +224,25 @@ const cultName = uid => S.cults[uid]?.name || (uid === S.uid ? S.cult?.name : 'A
 const tier = id => E.tierById(id);
 const living = () => S.members.filter(m => m.status !== 'deceased' && m.status !== 'retired');
 const STAT_SHORT = { devotion: 'Dev', charm: 'Cha', menace: 'Men', occult: 'Occ' };
+const STAT_ICON_SRC = {
+  devotion: 'assets/icons/devotion.png',
+  charm: 'assets/icons/charm.png',
+  menace: 'assets/icons/menace.png',
+  occult: 'assets/icons/occult.png',
+  cash: 'assets/icons/cash.png',
+};
+function statIconHTML(key, px = 28) {
+  const src = STAT_ICON_SRC[key];
+  if (!src) return '';
+  return `<img class="stat-icon" src="${src}" alt="" width="${px}" height="${px}" decoding="async">`;
+}
+function recruitedStampHTML({ slam = false, hero = false } = {}) {
+  return `<span class="recruited-stamp${slam ? ' is-slam' : ''}${hero ? ' is-hero' : ''}" aria-label="Recruited">RECRUITED</span>`;
+}
 function statClass(v) { return v > 12 ? 'stat-broken' : v > 10 ? 'stat-high' : ''; }
 function statLine(m) {
   const s = E.memberStats(m);
-  return STAT_KEYS.map(k => `<span class="${statClass(s[k])}" title="${esc(STAT_TIPS[k])}">${STAT_SHORT[k]} <b>${s[k]}</b></span>`).join('');
+  return STAT_KEYS.map(k => `<span class="${statClass(s[k])}" title="${esc(STAT_TIPS[k])}">${statIconHTML(k, 12)}${STAT_SHORT[k]} <b>${s[k]}</b></span>`).join('');
 }
 function statBars(m) {
   const s = E.memberStats(m);
@@ -234,7 +250,7 @@ function statBars(m) {
   return STAT_KEYS.map(k => {
     const v = s[k];
     const cls = statClass(v);
-    return `<div class="attr" title="${esc(STAT_TIPS[k])}"><span class="small ${cls}">${STAT_LABELS[k]}</span><span class="bar"><i class="${cls}" style="width:${Math.min(100, v / cap * 100)}%"></i></span><b class="${cls}">${v}</b></div>`;
+    return `<div class="attr" title="${esc(STAT_TIPS[k])}"><span class="small ${cls}">${statIconHTML(k, 18)}${STAT_LABELS[k]}</span><span class="bar"><i class="${cls}" style="width:${Math.min(100, v / cap * 100)}%"></i></span><b class="${cls}">${v}</b></div>`;
   }).join('');
 }
 function perkLine(m) {
@@ -359,7 +375,9 @@ function resourceItems() {
 }
 function resButton(i, changed) {
   const extra = i.id === 'errand' ? `<span class="dot" aria-hidden="true"></span>` : '';
-  return `<button type="button" class="res${changed.has(i.id) ? ' chg' : ''}${i.low ? ' low' : ''}${i.id === 'cap' ? ' cap' : ''}${i.id === 'errand' && i.value === 'Spent' ? ' spent' : ''}" data-res="${i.id}" data-help="${esc(RES_HELP[i.id] || '')}" aria-label="${esc(i.label)} ${esc(i.value)}. ${esc(RES_HELP[i.id] || '')}">${extra}<span class="rl">${esc(i.short || i.label)}</span><b>${esc(i.value)}</b></button>`;
+  const iconKey = i.id === 'tin' ? 'cash' : STAT_ICON_SRC[i.id] ? i.id : '';
+  const icon = iconKey ? statIconHTML(iconKey, 16) : '';
+  return `<button type="button" class="res${changed.has(i.id) ? ' chg' : ''}${i.low ? ' low' : ''}${i.id === 'cap' ? ' cap' : ''}${i.id === 'errand' && i.value === 'Spent' ? ' spent' : ''}" data-res="${i.id}" data-help="${esc(RES_HELP[i.id] || '')}" aria-label="${esc(i.label)} ${esc(i.value)}. ${esc(RES_HELP[i.id] || '')}">${extra}${icon}<span class="rl">${esc(i.short || i.label)}</span><b>${esc(i.value)}</b></button>`;
 }
 function renderResources() {
   const bar = $('resBar'); if (!bar) return;
@@ -704,6 +722,8 @@ function drawPitch() {
   const { rec } = currentOdds(m);
   const near = enc.status === 'near';
   const done = enc.status === 'won' || enc.status === 'lost';
+  const recruited = enc.status === 'won';
+  const slamStamp = recruited && !p.stampSlammed;
   const last = enc.last || p.result;
   const opening = enc.opening || E.prospectOpening(m);
   const hap = p.happening || (enc.hap ? { text: enc.hap.text } : null);
@@ -718,6 +738,7 @@ function drawPitch() {
     const won = last.outcome === 'success' || last.outcome === 'crit';
     const spoken = last.spoken ? `<p class="small talk-said">You said: “${esc(last.spoken)}”</p>` : '';
     outcome = `<div class="box pitch-out ${won ? 'win' : last.outcome === 'near' ? 'near' : 'loss'}" id="pitchOut">
+      ${won ? `<div class="recruited-stamp-row">${recruitedStampHTML({ slam: slamStamp, hero: true })}</div>` : ''}
       ${spoken}
       <p class="small" style="margin:8px 0 0">${esc(last.line || (won ? 'They come in out of the rain.' : last.outcome === 'near' ? 'They waver. One more word, or let them go.' : 'They slip off into the drizzle.'))}</p></div>`;
   }
@@ -731,12 +752,12 @@ function drawPitch() {
   }
   const spotScene = encounterScene(p.anchor);
   setScene(spotScene, { lock: true });
-  modal(`<div class="pitch talk">
+  modal(`<div class="pitch talk${slamStamp ? ' is-stamp-slam' : ''}">
     ${spotBanner(p.anchor, p.anchor.name || 'At this spot')}
     <p class="mute tiny">${esc(buildingTypeLabel(p.anchor))} · ${esc(p.anchor.town || '')}${p.anchor.built ? ' · built ' + esc(p.anchor.built) : ''}</p>
     ${p.anchor.note ? `<p class="tiny mute">${esc(p.anchor.note)}</p>` : ''}
     <div class="pitch-head">
-      <div class="pitch-plate">${portraitHTML(m)}</div>
+      <div class="pitch-plate${recruited ? ' is-recruited' : ''}">${portraitHTML(m)}${recruited ? recruitedStampHTML({ slam: slamStamp }) : ''}</div>
       <div class="grow">
         <h2 style="margin:0">${esc(m.name)}</h2>
         <div class="row small">${tierIconSVG(t, 16)} ${t.name} ${esc(m.role)}</div>
@@ -755,6 +776,10 @@ function drawPitch() {
   </div>`, { keepScroll: !!p.drawn });
   p.drawn = true;
   bindPitch();
+  if (slamStamp) {
+    p.stampSlammed = true;
+    playStampThwack();
+  }
   if (enc.status && enc.status !== 'open') {
     requestAnimationFrame(() => $('pitchOut')?.scrollIntoView({ block: 'nearest' }));
   }
@@ -816,8 +841,9 @@ async function doPitchLeave() {
 function reveal(m, repeat) {
   const t = tier(m.rarity);
   const odd = m.origin?.happening?.text ? `<p class="small">${esc(E.happeningText({ text: m.origin.happening.text }, m.origin.portal || 'that spot'))}</p>` : '';
+  if (!repeat) playStampThwack();
   modal(`<div style="text-align:center;perspective:900px"><p class="mute">${repeat ? 'Already among your followers. Here is their card.' : 'They were waiting at this spot.'}</p>
-  <div class="reveal" style="max-width:280px;margin:8px auto 0">${portraitHTML(m)}</div>
+  <div class="reveal recruited-plate${!repeat ? ' is-stamp-slam' : ''}" style="max-width:280px;margin:8px auto 0">${portraitHTML(m)}${repeat ? '' : recruitedStampHTML({ slam: true })}</div>
   <h2 style="margin-top:14px">${esc(m.name)}</h2><div class="row" style="justify-content:center">${tierIconSVG(t, 18)} ${t.name} ${esc(m.role)}</div>
   <p style="font-style:italic;font-family:'IM Fell English',serif;font-size:19px">“${esc(m.quote)}”</p>
   ${odd}<p class="small">${esc(m.backstory)}</p>
@@ -1057,6 +1083,9 @@ async function memberDetail(id, { keepScroll = false } = {}) {
 // ---------- cult dashboard ----------
 const ATTR_HELP = { faith: 'How well the cult holds together', mystery: 'Occult knowledge the cult has gathered', resources: 'Hard Cash in 1970s pounds, kept in the tin', recruitment: 'How likely a window notice is to recruit someone', chaos: 'How many people have noticed (lower is better)', doubt: 'How many of your own are unconvinced (lower is better)' };
 const HALL_STAT_SHORT = { devotion: 'DEV', charm: 'CHM', menace: 'MEN', occult: 'OCC' };
+function hallStatHTML(key, value) {
+  return `<span class="hall-stat" data-stat="${esc(key)}">${statIconHTML(key, 26)}<span class="hall-stat-line"><b>${esc(HALL_STAT_SHORT[key] || key)}</b> <span class="hall-stat-n">${esc(value)}</span></span></span>`;
+}
 function hallCapHTML(cult, members) {
   const occ = occupancy(cult || {}, members || []);
   const pct = Math.min(100, Math.round((occ.count / Math.max(1, occ.living)) * 100));
@@ -1217,7 +1246,7 @@ function renderCult() {
     <div class="hall-head-copy">
       <div class="row hall-badge-row">${cultEmblem(c, 36)}<h1 style="margin:0">${esc(c.name)}</h1><button type="button" class="hall-edit-badge" id="editBadge">Edit badge</button></div>
       <p class="hall-kept">Kept by ${esc(c.leader.name)} · ${esc(town)}</p>
-      ${c.leader.stats ? `<div class="hall-stats" aria-label="Leader stats"><span class="hall-stat"><b>DEV</b> ${statsNow.devotion}</span><span class="hall-stat"><b>CHM</b> ${c.leader.stats.charm}</span><span class="hall-stat"><b>MEN</b> ${statsNow.menace}</span><span class="hall-stat"><b>OCC</b> ${statsNow.occult}</span></div>` : ''}
+      ${c.leader.stats ? `<div class="hall-stats" aria-label="Leader stats">${hallStatHTML('devotion', statsNow.devotion)}${hallStatHTML('charm', c.leader.stats.charm)}${hallStatHTML('menace', statsNow.menace)}${hallStatHTML('occult', statsNow.occult)}</div>` : ''}
       ${hallCapHTML(c, living())}
       <p class="tiny mute">${faith ? esc(faith.name) : esc(priests.length ? 'Independent' : unalignedLabel())}${priests.length ? ` · Priest: ${esc(priests[0].name)}` : ''}</p>
       ${nextHall ? `<p class="small"><button id="expandHall" ${c.attrs.resources < nextHall.cost ? 'disabled' : ''}>Expand the hall to ${nextHall.to} (${formatCash(nextHall.cost)})</button></p>` : ''}
@@ -1844,8 +1873,8 @@ function onboarding() {
       const row = rolls[stat];
       const canRoll = nextStat === stat;
       const canReroll = done && allRolled && rerollLeft;
-      return `<div class="found-stat${done ? ' is-rolled' : ''}${canRoll ? ' is-next' : ''}">
-        <div class="row"><b>${esc(foundingStatLabel(stat))}</b><span class="grow"></span>${done ? `<b>${stat === 'cash' ? formatCash(row.value) : row.value}</b>` : '<span class="tiny mute">Not rolled</span>'}</div>
+      return `<div class="found-stat${done ? ' is-rolled' : ''}${canRoll ? ' is-next' : ''}" data-found-stat="${esc(stat)}">
+        <div class="row">${statIconHTML(stat, 28)}<b>${esc(foundingStatLabel(stat))}</b><span class="grow"></span>${done ? `<b>${stat === 'cash' ? formatCash(row.value) : row.value}</b>` : '<span class="tiny mute">Not rolled</span>'}</div>
         ${done ? `<p class="tiny mute">${row.dice.map(d => `<span class="die">${d}</span>`).join('')} ${esc(row.expr)}${st.rerollStat === stat ? ' · rerolled' : ''}</p>` : ''}
         ${canRoll ? `<button type="button" class="primary" data-roll="${stat}">Roll ${esc(foundingStatLabel(stat))}</button>` : ''}
         ${canReroll ? `<button type="button" data-reroll="${stat}">Reroll ${esc(foundingStatLabel(stat))}</button>` : ''}
@@ -2072,7 +2101,7 @@ async function syncRivalsSafe() {
   bindParish({ S, toast, now, liveAnchors: liveAnchorRecords });
   initMusic();
   syncMusicToggles();
-  window.__cv = { S, map, anchorSheet, goToAnchor, startTravel, finishTravel, travelTo, playableAnchors, currentHappenings, openContest, openParishBoard, ensurePartyPos, renderYard, renderCult, openDepartmentPicker };
+  window.__cv = { S, map, anchorSheet, goToAnchor, startTravel, finishTravel, travelTo, playableAnchors, currentHappenings, openContest, openParishBoard, ensurePartyPos, renderYard, renderCult, openDepartmentPicker, playStampThwack };
   go(location.hash.slice(1) || 'map');
   setInterval(() => { map.dirty = true; renderHeader(); }, 30000);
   setInterval(tick, 5 * 60000);
