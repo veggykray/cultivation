@@ -113,6 +113,8 @@ header:before{content:"";position:absolute;top:-6px;left:14%;width:48px;height:1
 .res.chg{animation:resflash .8s ease}
 .res.low{background:#f6f1e3}
 .res.low b{color:#b3231c}
+.res.hot{background:#f3e4dc}
+.res.hot b{color:#9e1e18}
 .res.cap b{color:#b3231c}
 @keyframes resflash{0%{background:#b3231c;color:#fbf6ea}100%{background:transparent}}
 header .name{font-family:"Anton",sans-serif;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;letter-spacing:.02em;line-height:1.05;max-width:11em}
@@ -253,6 +255,7 @@ body:has(.parish.on) .toastbox{z-index:80}
   <div class="map-hud">
     <div class="mapbar"><input id="search" list="settlementList" placeholder="Town or village" aria-label="Name a town or a village" autocomplete="off"><datalist id="settlementList"></datalist><button id="nearbyBtn" aria-label="What's near">Nearby</button><button type="button" id="filtersBtn" aria-expanded="false" aria-controls="chips">Filters</button></div>
     <div class="chips" id="chips" hidden></div>
+    <div id="paceSticker" class="pace-sticker" hidden></div>
   </div>
   <div class="ticker" id="ticker" hidden></div>
   <div class="travel-badge" id="travelBadge" hidden>On foot</div>
@@ -878,7 +881,19 @@ button.faith-card:nth-child(even){transform:rotate(.4deg)}
 @media(max-width:560px){.yard-grid{grid-template-columns:1fr}nav button{font-size:9px;letter-spacing:-.04em;padding:3px 0}nav svg{width:16px;height:16px}}
 .seat-callout,.pill.seat{box-shadow:0 0 0 2px #c4261d}
 pre{background:#f6f1e3;color:#0e0c0a;border:2px solid #17140f}
+.pace-sticker{display:flex;gap:8px;align-items:center;align-self:flex-start;flex-wrap:wrap}
+.pace-sticker[hidden]{display:none}
+.pace-words,.heat-band{display:inline-flex;align-items:center;gap:6px;border:2px solid #15120e;padding:3px 8px;background-color:#e4d7b6;background-image:var(--grain),var(--paper-tint),var(--paper-1);background-size:auto,cover,cover;box-shadow:2px 3px 8px rgba(0,0,0,.35);font-family:"Special Elite","Courier New",monospace;font-size:12px;font-weight:700;color:#15120e;line-height:1.2}
+.pace-words{transform:rotate(-1.1deg)}
+.heat-band{position:relative;transform:rotate(.8deg)}
+.heat-band.hot{color:#f6efe2;background-color:#6e1c22;background-image:var(--grain),linear-gradient(rgba(110,28,34,.42),rgba(110,28,34,.42)),var(--card-oxblood);border-color:#1a0c0e}
+.mythic-lock{font-family:"IM Fell English",serif;font-style:italic}
+.upkeep-bill .row{justify-content:space-between}
+.parish-books{margin-top:16px}
+.pace-words-line{margin:8px 0}
 @media(max-width:699px){
+  .res[data-res=words] .rl{display:none}
+  .res[data-res=words]{padding:0 5px}
   header{margin:3px 4px 0;padding:3px 4px;gap:3px;align-items:center;height:calc(44px + var(--safe-t));max-height:calc(48px + var(--safe-t));flex-wrap:nowrap}
   .mast{max-width:108px;flex:0 0 auto;overflow:hidden}
   header .name{display:none}

@@ -4,8 +4,9 @@ export const CONFIG = {
   rulesVersion: 'rules-0.7-solo-start',
   worldEpoch: Date.UTC(2026, 0, 1),          // world day 0 (UTC)
   launchAt: Date.UTC(2026, 11, 18),           // anomaly ready timestamp at launch
-  // launch variety: [cumulative share, min weeks, max weeks] already unclaimed at launch
-  launchStagger: [[0.55, 0, 0.9], [0.8, 1, 1.9], [0.92, 2, 3.9], [0.975, 4, 7.9], [0.995, 8, 11.9], [1, 12, 13]],
+  // launch variety: [cumulative share, min weeks, max weeks] already unclaimed at launch.
+  // Common, Uncommon, and an occasional Rare. Epic begins at 4 weeks, so day one stays under that.
+  launchStagger: [[0.58, 0, 0.85], [0.88, 1, 1.85], [1, 2, 3.35]],
   cooldownDays: 7,
   claimRadiusM: 100,
   maxAccuracyM: 60,
