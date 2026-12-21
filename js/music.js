@@ -9,14 +9,15 @@ export const MUSIC_START_FADE_MS = 1500;
 export const MUSIC_CROSSFADE_MS = MUSIC_FADE_IN_MS;
 export const MUSIC_TRACKS = {
   main: 'assets/audio/main-theme.mp3',
-  parish: 'assets/audio/parish-minigame.mp3',
+  // The Back-Game. Query string busts HTTP caches of the previous Parish Board MP3.
+  parish: 'assets/audio/parish-minigame.mp3?v=2',
 };
 
 export function trackIdForScene(scene) {
   return scene === 'parish' ? 'parish' : 'main';
 }
 
-// Setup and the coin toss stay on the hall theme. Only the 3×3 board uses the mini-game loop.
+// Setup and the coin toss stay on the hall theme. Only the 3×3 board uses The Back-Game loop.
 export function sceneForParishPhase(phase) {
   return phase === 'play' || phase === 'done' ? 'parish' : 'main';
 }
