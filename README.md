@@ -16,7 +16,7 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/memdb.js` | In-memory store with the same API, used by tests and the offline demo |
 | `js/map.js` | Canvas parish survey drawn from open data (no tile server) |
 | `js/cartography.js` | Close-zoom ink symbols, ambient landmarks, and survey classification |
-| `js/art.js` | Sigils and tier marks |
+| `js/art.js` | West Yorkshire cult emblems, hall badges, and tier marks |
 | `js/admin.js` | Keeper's book: site review, coverage, landmark import, test rivals |
 | `js/parish.js` | The Parish Board: 3×3 Polaroid-flip rules, Weird Spots, Conversion Chains, Parish Tricks |
 | `js/parish-ui.js` | Practice table for The Parish Board (test matches, nothing taken) |
@@ -83,7 +83,7 @@ A development fixture, **Prepare a test Priest**, is on the Settings and Admin s
 Practice matches stay safe: no followers, contests, or the tin are touched. Parish Tricks sit on individual followers, each with a dry local reason. Common followers never carry a trick. Uncommon plates have about a 35% chance, Rare 65%, Epic 85%, and Legendary or Mythic always carry one. The trick itself is drawn from the follower's seed, so existing saves migrate cleanly. A trick is used once a match, and only while that follower is in the hand or on the board. Cards that carry a trick show a blood-splat mark; hover or tap it to read the move and, on your turn, arm it.
 
 ## Founding and a solo start
-A new cult begins with a chosen leader and nobody else. At founding you pick one of twelve named leaders, then roll Devotion, Charm, Menace, Occult and Starting Cash one at a time. You get exactly one reroll, usable on any single rolled stat, including cash. Starting cash is a 1970s kitty between £30 and £180. Existing saves keep every follower they already have.
+A new cult begins with a chosen leader and nobody else. At founding you pick one of twelve named leaders, then roll Devotion, Charm, Menace, Occult and Starting Cash one at a time. You get exactly one reroll, usable on any single rolled stat, including cash. Starting cash is a 1970s kitty between £30 and £180. You then choose a West Yorkshire cult symbol and separate background and foreground colours, including black and white. The Hall badge can be edited later. Existing saves that only stored a single colour still show a high-contrast badge. Existing saves keep every follower they already have.
 
 ## Pavement recruitment
 Going to look at a ready unclaimed spot opens a short conversation. The prospect speaks first. You answer with a line tied to Devotion, Charm, Menace or Occult, or you slip them Hard Cash when the tin can stand it (£15–£40, depending on the prospect). The chance of them joining is worked out under the hood from the speaker's stats, any cash offered, and how well the line matches what they just said. The dialogue choices never show a percentage. A near miss leaves them wavering for one more beat. Failure or walking away puts the spot on a five-hour cooldown. The leader can recruit alone; a follower may speak instead once someone has joined. Any living follower can be renamed from their card, and the new name is kept in the save.

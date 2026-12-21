@@ -3,6 +3,7 @@ import { CONFIG, STAT_LABELS } from './config.js';
 import * as E from './engine.js';
 import * as G from './game.js';
 import { portraitHTML, resolvePortrait } from './portraits.js';
+import { cultEmblem } from './art.js';
 import {
   EDGE_LEGEND, EDGE_ORDER, WEIRD_SPOTS,
   buildHand, swapIntoHand, createMatch, startPlay, placeCard, chooseAiTurn, applyAiTurn,
@@ -326,6 +327,7 @@ function rivalCard(cult, selected) {
   const label = `${cult.name}${leader ? ', kept by ' + leader : ''}${total != null ? ', hand total ' + total : ''}`;
   return `<button type="button" class="pb-rival" data-rival="${esc(cult.uid)}" aria-pressed="${pressed}" style="--hall:${esc(cult.color)}" aria-label="${esc(label)}">
     <span class="pb-rival-plate">${leaderPlate(cult)}</span>
+    <span class="pb-rival-emblem">${cultEmblem(cult, 28)}</span>
     <span class="pb-rival-copy">
       <b>${esc(cult.name)}</b>
       <span class="tiny mute">${esc(leader)}</span>

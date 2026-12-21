@@ -120,6 +120,28 @@ header .name{font-family:"Anton",sans-serif;font-size:12px;white-space:nowrap;ov
 #hSub[hidden]{display:none}
 header .grow,.mast{min-width:0}
 #hSigil{display:none}
+#hSigil:not([hidden]){display:inline-grid;place-items:center;flex:none}
+.cult-emblem{display:inline-grid;place-items:center;flex:none;box-sizing:border-box;background:var(--emblem-bg,#d8b46a);color:var(--emblem-fg,#141210);border:1.75px solid #141210;overflow:hidden;vertical-align:middle}
+.cult-emblem.is-light{border-width:2px}
+.cult-emblem .sigil-mark,.sigil-mark{display:block;color:inherit}
+.cult-emblem .sigil-mark{color:var(--emblem-fg,#141210)}
+.sigil-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:6px;margin:6px 0 10px}
+.sigil-grid button{min-height:54px;padding:4px;display:grid;place-items:center;box-shadow:2px 2px 0 #15120e}
+.sigil-grid button[aria-pressed=true]{outline:3px solid #9e1e18;outline-offset:1px;border-color:#9e1e18}
+.emblem-preview{display:flex;align-items:center;gap:12px;margin:8px 0 12px;padding:10px;border:2px solid #17140f;background:#f6f1e3;position:sticky;top:0;z-index:3}
+.emblem-preview b{font-family:"IM Fell English",serif;font-size:20px;font-weight:400}
+.emblem-swatches{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.emblem-swatch{width:36px;height:36px;min-height:36px;padding:0;box-shadow:1px 1px 0 #15120e;border:2px solid #141210}
+.emblem-swatch[aria-pressed=true]{outline:3px solid #9e1e18;outline-offset:2px}
+.emblem-swap{min-height:36px;height:36px;padding:0 10px;font-size:11px}
+.hall-badge-row{align-items:center;gap:8px;flex-wrap:wrap}
+.hall-badge-row h1{flex:1 1 8em;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.hall-edit-badge{min-height:28px;height:28px;padding:0 8px;font-size:10px;box-shadow:1px 1px 0 #17140f;flex:none}
+.sigil-grid button,.emblem-swatch,.emblem-swap,.hall-edit-badge{position:relative}
+.sigil-grid button::after,.emblem-swatch::after,.emblem-swap::after,.hall-edit-badge::after{content:none!important}
+.sigil-grid button,.emblem-swatch{transform:none!important}
+.stand-emblem{display:inline-flex;align-items:flex-start;gap:6px}
+.pb-rival-emblem{flex:none}
 #statsBtn{flex:none;min-height:24px;height:24px;padding:0 7px;font-size:10px;box-shadow:1px 1px 0 #17140f}
 #statsBtn[aria-expanded=true]{background:#17140f;color:#f1ead8}
 .music-btn{flex:none;min-height:24px;height:24px;padding:0 7px;font-size:10px;box-shadow:1px 1px 0 #17140f;background:#f6f1e3;color:#0e0c0a}
@@ -395,7 +417,7 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .pb-weird-inline{color:#b3231c}
 .pb-rivals{display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px}
 @media(min-width:700px){.pb-rivals{grid-template-columns:1fr 1fr}}
-.pb-rival{text-align:left;min-height:96px;border-color:#0e0c0a;display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:center;padding:10px 10px 10px 8px;background:#f6f1e3;color:#0e0c0a;text-transform:none;letter-spacing:0;font-family:"Courier Prime",monospace;overflow:visible}
+.pb-rival{text-align:left;min-height:96px;border-color:#0e0c0a;display:grid;grid-template-columns:72px 28px minmax(0,1fr);gap:10px;align-items:center;padding:10px 10px 10px 8px;background:#f6f1e3;color:#0e0c0a;text-transform:none;letter-spacing:0;font-family:"Courier Prime",monospace;overflow:visible}
 .pb-rival[aria-pressed=true]{outline:3px solid #b3231c;outline-offset:-3px}
 .pb-rival-plate,.pb-facing-plate{display:block;flex:none}
 .pb-rival-plate .polaroid{width:72px;padding:4px 4px 12px}
@@ -430,7 +452,7 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .pb-five-total{font-family:"Anton",sans-serif;font-weight:400;font-size:20px;letter-spacing:.02em;line-height:1.1;white-space:nowrap}
 .pb-strength{margin:6px 0 0;font-family:"Special Elite",monospace;font-size:14px;line-height:1.3;color:#0e0c0a;font-weight:700;overflow-wrap:anywhere}
 @media(max-width:389px){
-  .pb-rival{grid-template-columns:64px minmax(0,1fr);gap:8px;min-height:88px;padding:8px}
+  .pb-rival{grid-template-columns:64px 28px minmax(0,1fr);gap:8px;min-height:88px;padding:8px}
   .pb-rival-plate .polaroid{width:64px}
   .pb-rival-plate .polaroid img,.pb-rival-plate .plate-lost{width:56px;height:72px}
   .pb-facing{grid-template-columns:72px minmax(0,1fr)}
@@ -856,6 +878,8 @@ pre{background:#f6f1e3;color:#0e0c0a;border:2px solid #17140f}
   .ransom{flex-wrap:nowrap;margin:0}
   .ransom .r1{font-size:14px}.ransom .r2{font-size:13px}.ransom .r4{font-size:12px}
   #hBadges{display:none}
+  #hSigil:not([hidden]){display:inline-grid}
+  #hSigil .cult-emblem{width:22px!important;height:22px!important}
   #hBadges .pill{max-width:none;padding:1px 5px;font-size:9px}
   .map-hud,.ticker,.key-dock{left:14px}
   .map-hud{width:min(340px,calc(100% - 28px))}

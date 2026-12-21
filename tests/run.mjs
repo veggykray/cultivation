@@ -31,6 +31,10 @@ import { landmarkTier, SEAT_IDS, classifyAll, landmarkPerk } from '../js/landmar
 import { isPriest, qualifyPromotion } from '../js/orders.js';
 import { FAITHS, validateFaithCatalogue, faithEffects } from '../js/faiths.js';
 import {
+  SIGILS, SIGIL_LIBRARY, EMBLEM_PALETTE, EMBLEM_INK, EMBLEM_CREAM,
+  sigilSVG, cultEmblem, emblemColors, contrastFg, sigilName, normalizeSigil,
+} from '../js/art.js';
+import {
   MUSIC_MUTE_KEY, MUSIC_TRACKS, MUSIC_VOLUME, MUSIC_CROSSFADE_MS,
   MUSIC_FADE_OUT_MS, MUSIC_FADE_IN_MS, MUSIC_START_FADE_MS,
   musicFadeInGain, musicFadeOutGain,
@@ -1484,7 +1488,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-44/);
+  assert.match(sw, /cultivation-phone-45/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1495,7 +1499,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-44/);
+  assert.match(sw, /cultivation-phone-45/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1519,7 +1523,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-44/);
+  assert.match(sw, /cultivation-phone-45/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2023,7 +2027,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-44/);
+  assert.match(sw, /cultivation-phone-45/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2135,7 +2139,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-44/);
+  assert.match(sw, /cultivation-phone-45/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2206,7 +2210,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-44/);
+  assert.match(sw, /cultivation-phone-45/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2363,7 +2367,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-44/);
+  assert.match(sw, /cultivation-phone-45/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2387,7 +2391,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-44/);
+  assert.match(sw, /cultivation-phone-45/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2705,7 +2709,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-44/);
+  assert.match(sw, /cultivation-phone-45/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3364,7 +3368,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-44/);
+  assert.match(sw, /cultivation-phone-45/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -3891,7 +3895,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
   const prices = WEAPONS.map(w => w.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-44/);
+  assert.match(sw, /cultivation-phone-45/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4170,7 +4174,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-44/);
+  assert.match(sw, /cultivation-phone-45/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4428,7 +4432,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-44/);
+  assert.match(sw, /cultivation-phone-45/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -4624,6 +4628,255 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
     assert.ok(phone.deptWidth > 240, 'phone department cards should stay tappable');
     assert.ok(phone.photos.includes('assets/properties/allotment-shed.jpg'));
     assert.ok(phone.photos.includes('assets/vehicles/raleigh-twenty.jpg'));
+    ws.close();
+  } finally {
+    stop();
+  }
+});
+await t('emblem: twenty-eight West Yorkshire symbols render, and old colour-only saves keep contrast', async () => {
+  const wanted = [
+    'White Rose', 'Emley Moor Mast', 'Stoodley Pike', 'Halifax Gibbet', 'Mill Chimney', 'Pit Winding Wheel',
+    'Swaledale Ram', 'Barghest', 'Stone Viaduct', 'Chapel Bell', "Weaver's Shuttle", 'Flat Cap', 'Standing Stone',
+    'All-Seeing Rose', 'Chapel Lantern', 'Moorland Crow', 'Canal Lock', 'Tallow Candle', 'Moth', 'Serpent',
+    'Crescent & Eye', 'Spiral Cairn', 'Crossed Keys', 'Stag Antlers', 'Bracken Fern', 'Whippet', 'Chalice',
+    'Sunburst / Eclipse',
+  ];
+  assert.ok(SIGILS >= 28);
+  assert.equal(SIGIL_LIBRARY.length, SIGILS);
+  assert.deepEqual(SIGIL_LIBRARY.map(s => s.name), wanted);
+  const keys = new Set();
+  for (const mark of SIGIL_LIBRARY) {
+    assert.equal(typeof mark.id, 'number');
+    assert.ok(mark.svg && mark.svg.length > 40, mark.name);
+    assert.match(sigilSVG(mark.id, '#f6f1e3', 32), /<svg[\s\S]+<\/svg>/);
+    assert.match(sigilSVG(mark.id, '#f6f1e3', 80), /viewBox="0 0 100 100"/);
+    const badge = cultEmblem({ sigil: mark.id, sigilBg: '#8b1e1e', sigilFg: '#f6f1e3' }, 36);
+    assert.match(badge, /cult-emblem/);
+    assert.match(badge, /<svg/);
+    keys.add(mark.key);
+  }
+  assert.equal(keys.size, SIGILS);
+  for (const oldId of [0, 1, 2, 3, 4, 5, 6, 7]) {
+    assert.equal(normalizeSigil(oldId), oldId);
+    assert.ok(sigilName(oldId));
+    assert.match(cultEmblem({ sigil: oldId, color: '#d3a254' }, 28), /cult-emblem/);
+  }
+  const palette = EMBLEM_PALETTE.map(c => c.hex);
+  assert.ok(palette.includes(EMBLEM_INK));
+  assert.ok(palette.includes(EMBLEM_CREAM));
+  assert.equal(contrastFg('#f6f1e3'), EMBLEM_INK);
+  assert.equal(contrastFg('#141210'), EMBLEM_CREAM);
+  const oldSave = emblemColors({ sigil: 3, color: '#d3a254' });
+  assert.equal(oldSave.bg, '#d3a254');
+  assert.equal(oldSave.fg, EMBLEM_INK);
+  const darkOld = emblemColors({ sigil: 1, color: '#8e2a3a' });
+  assert.equal(darkOld.fg, EMBLEM_CREAM);
+  const db = createMemoryDB({ clock });
+  const made = await G.createCult(db, 'badge-u', {
+    name: 'Order of the Badge', leaderName: 'Ann', sigil: 21, sigilBg: '#141210', sigilFg: '#f6f1e3', hq: 'halifax-calderdale',
+  }, now);
+  assert.ok(made.ok);
+  assert.equal(made.cult.sigil, 21);
+  assert.equal(made.cult.sigilBg, '#141210');
+  assert.equal(made.cult.sigilFg, '#f6f1e3');
+  assert.equal(made.cult.color, '#141210');
+  const swapped = await G.updateCultEmblem(db, 'badge-u', { sigil: 0, sigilBg: '#f6f1e3', sigilFg: '#141210' });
+  assert.ok(swapped.ok);
+  assert.equal(swapped.cult.sigil, 0);
+  assert.equal(swapped.cult.sigilBg, '#f6f1e3');
+  assert.equal(swapped.cult.sigilFg, '#141210');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(app, /Background/);
+  assert.match(app, /Foreground/);
+  assert.match(app, /emblemSwap/);
+  assert.match(app, /Edit badge/);
+  assert.match(app, /cultEmblem\(/);
+  assert.match(html, /\.cult-emblem/);
+  assert.match(html, /\.emblem-swatch/);
+  assert.match(sw, /cultivation-phone-45/);
+});
+await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify the cult emblem customiser');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-emblem-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    await evalJs(`document.querySelector('[data-leader="arthur-sutcliffe"]')?.click()`);
+    await delay(180);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    for (const stat of ['devotion', 'charm', 'menace', 'occult', 'cash']) {
+      await evalJs(`document.querySelector('[data-roll="${stat}"]')?.click()`);
+      await delay(80);
+    }
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(250);
+    const founding = await evalJs(`(() => {
+      const text = document.getElementById('modalBody')?.innerText || '';
+      const symbols = [...document.querySelectorAll('[data-sig]')];
+      const bg = [...document.querySelectorAll('[data-bg]')].map(b => b.dataset.bg);
+      const fg = [...document.querySelectorAll('[data-fg]')].map(b => b.dataset.fg);
+      const preview = document.querySelector('#emblemPreview .cult-emblem');
+      return {
+        text,
+        symbols: symbols.length,
+        names: symbols.map(b => b.getAttribute('aria-label')),
+        bg, fg,
+        swap: !!document.getElementById('emblemSwap'),
+        previewBg: preview ? getComputedStyle(preview).getPropertyValue('--emblem-bg').trim() : '',
+        previewFg: preview ? getComputedStyle(preview).getPropertyValue('--emblem-fg').trim() : '',
+        previewSize: preview ? preview.getBoundingClientRect().width : 0,
+      };
+    })()`);
+    assert.ok(founding.symbols >= 28, 'founding should offer 28+ symbols');
+    assert.ok(founding.names.includes('White Rose'));
+    assert.ok(founding.names.includes('Emley Moor Mast'));
+    assert.ok(founding.names.includes('Spiral Cairn'));
+    assert.match(founding.text, /Background/);
+    assert.match(founding.text, /Foreground/);
+    assert.ok(founding.bg.includes('#141210') && founding.bg.includes('#f6f1e3'));
+    assert.ok(founding.fg.includes('#141210') && founding.fg.includes('#f6f1e3'));
+    assert.equal(founding.swap, true);
+    assert.ok(founding.previewSize >= 64);
+    await evalJs(`document.querySelector('[data-sig="21"]')?.click()`);
+    await delay(120);
+    await evalJs(`document.querySelector('[data-bg="#141210"]')?.click()`);
+    await delay(120);
+    await evalJs(`document.querySelector('[data-fg="#f6f1e3"]')?.click()`);
+    await delay(120);
+    const afterPick = await evalJs(`(() => {
+      const preview = document.querySelector('#emblemPreview .cult-emblem');
+      return {
+        name: document.querySelector('#emblemPreview b')?.textContent || '',
+        bg: preview ? getComputedStyle(preview).getPropertyValue('--emblem-bg').trim() : '',
+        fg: preview ? getComputedStyle(preview).getPropertyValue('--emblem-fg').trim() : '',
+      };
+    })()`);
+    assert.equal(afterPick.name, 'Spiral Cairn');
+    assert.equal(afterPick.bg, '#141210');
+    assert.equal(afterPick.fg, '#f6f1e3');
+    await evalJs(`document.getElementById('emblemSwap')?.click()`);
+    await delay(120);
+    const swapped = await evalJs(`(() => {
+      const preview = document.querySelector('#emblemPreview .cult-emblem');
+      return {
+        bg: preview ? getComputedStyle(preview).getPropertyValue('--emblem-bg').trim() : '',
+        fg: preview ? getComputedStyle(preview).getPropertyValue('--emblem-fg').trim() : '',
+        light: preview?.classList.contains('is-light') || false,
+      };
+    })()`);
+    assert.equal(swapped.bg, '#f6f1e3');
+    assert.equal(swapped.fg, '#141210');
+    assert.equal(swapped.light, true);
+    await evalJs(`(() => { const el = document.getElementById('cName'); if (el) el.value = 'The Tuesday Committee'; })()`);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(800);
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(250);
+    const hall = await evalJs(`(() => {
+      const cult = window.__cv.S.cult;
+      const badge = document.querySelector('#cultBody .cult-emblem');
+      const header = document.querySelector('#hSigil .cult-emblem');
+      return {
+        sigil: cult?.sigil, bg: cult?.sigilBg, fg: cult?.sigilFg, color: cult?.color,
+        hallBg: badge ? getComputedStyle(badge).getPropertyValue('--emblem-bg').trim() : '',
+        hallFg: badge ? getComputedStyle(badge).getPropertyValue('--emblem-fg').trim() : '',
+        header: !!header,
+        edit: !!document.getElementById('editBadge'),
+        title: badge?.getAttribute('title') || '',
+      };
+    })()`);
+    assert.equal(hall.sigil, 21);
+    assert.equal(hall.bg, '#f6f1e3');
+    assert.equal(hall.fg, '#141210');
+    assert.equal(hall.color, '#f6f1e3');
+    assert.equal(hall.hallBg, '#f6f1e3');
+    assert.equal(hall.hallFg, '#141210');
+    assert.equal(hall.header, true);
+    assert.equal(hall.edit, true);
+    assert.equal(hall.title, 'Spiral Cairn');
+    await evalJs(`(async () => {
+      const cv = window.__cv;
+      await cv.S.db.doc('cults/' + cv.S.uid).update({ color: '#8e2a3a', sigil: 4 });
+      const cult = (await cv.S.db.doc('cults/' + cv.S.uid).get()).data();
+      delete cult.sigilBg; delete cult.sigilFg;
+      await cv.S.db.doc('cults/' + cv.S.uid).set(cult);
+    })()`);
+    await delay(300);
+    await evalJs(`document.querySelector('[data-tab="map"]')?.click()`);
+    await delay(80);
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(250);
+    const legacy = await evalJs(`(() => {
+      const badge = document.querySelector('#cultBody .cult-emblem');
+      return {
+        bg: badge ? getComputedStyle(badge).getPropertyValue('--emblem-bg').trim() : '',
+        fg: badge ? getComputedStyle(badge).getPropertyValue('--emblem-fg').trim() : '',
+        svg: !!badge?.querySelector('svg'),
+      };
+    })()`);
+    assert.equal(legacy.bg, '#8e2a3a');
+    assert.equal(legacy.fg, '#f6f1e3');
+    assert.equal(legacy.svg, true);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await delay(200);
+    await evalJs(`document.getElementById('editBadge')?.click()`);
+    await delay(200);
+    const phone = await evalJs(`(() => {
+      const grid = document.querySelector('.sigil-grid');
+      const preview = document.querySelector('#emblemPreview .cult-emblem');
+      return {
+        symbols: document.querySelectorAll('[data-sig]').length,
+        bg: document.querySelectorAll('[data-bg]').length,
+        fg: document.querySelectorAll('[data-fg]').length,
+        gridWidth: grid ? grid.getBoundingClientRect().width : 0,
+        preview: preview ? preview.getBoundingClientRect().width : 0,
+        swap: !!document.getElementById('emblemSwap'),
+      };
+    })()`);
+    assert.ok(phone.symbols >= 28);
+    assert.ok(phone.bg >= 12);
+    assert.ok(phone.fg >= 12);
+    assert.ok(phone.gridWidth > 240);
+    assert.ok(phone.preview >= 64);
+    assert.equal(phone.swap, true);
     ws.close();
   } finally {
     stop();

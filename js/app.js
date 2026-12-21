@@ -5,7 +5,7 @@ import * as E from './engine.js';
 import * as G from './game.js';
 import { createMemoryDB } from './memdb.js';
 import { MapView } from './map.js';
-import { sigilSVG, tierIconSVG, SIGILS } from './art.js';
+import { sigilSVG, tierIconSVG, SIGILS, SIGIL_LIBRARY, EMBLEM_PALETTE, cultEmblem, emblemColors, sigilName } from './art.js';
 import { portraitHTML, loadManifest } from './portraits.js';
 import { renderAdmin, adminClick, adminChange } from './admin.js';
 import { TURF_INTENTS, groupScore, hostilityLabel, leanStat } from './rivals.js';
@@ -401,7 +401,13 @@ function renderHeader() {
   if (S.cult) b.push(`<span class="pill" title="How the party is travelling">${esc(travelBadge(S.cult))}</span>`);
   $('hBadges').innerHTML = b.join('');
   renderResources();
-  if (!c) { $('hSub').hidden = false; return; }
+  const sigilSlot = $('hSigil');
+  if (!c) {
+    $('hSub').hidden = false;
+    if (sigilSlot) { sigilSlot.hidden = true; sigilSlot.innerHTML = ''; }
+    return;
+  }
+  if (sigilSlot) { sigilSlot.hidden = false; sigilSlot.innerHTML = cultEmblem(c, 28); }
   $('hName').textContent = c.name;
   const used = c.lastActionDay === today();
   const midnight = (today() + 1) * E.DAY + CONFIG.worldEpoch;
@@ -597,7 +603,7 @@ function anchorSheet(a) {
   const rival = hold && !hold.mine && hold.ai ? S.cults[hold.uid] : null;
   const distLabel = d == null ? 'not on the map yet' : inRange ? 'the party is here' : (d < 1000 ? d + ' m' : (d / 1000).toFixed(1) + ' km') + ' off';
   setScene(encounterScene(a), { lock: true });
-  sheet(`${spotBanner(a)}<div class="row" style="align-items:flex-start;gap:14px"><div aria-hidden="true">${sigilSVG(E.hash(a.id) % 8, hold?.color || (st.ready ? t.color : '#6b5f4b'), 64)}</div><div class="grow">
+  sheet(`${spotBanner(a)}<div class="row" style="align-items:flex-start;gap:14px"><div aria-hidden="true">${sigilSVG(E.hash(a.id) % SIGILS, hold?.color || (st.ready ? t.color : '#6b5f4b'), 64)}</div><div class="grow">
     <h2 style="margin:0">${esc(a.name)}</h2><div class="mute small">${esc(buildingTypeLabel(a))} · ${esc(a.town || settName(a.settlement))} · built ${esc(a.built || 'before 1940')}</div>
     ${a.note ? `<p class="small" style="margin:6px 0 0">${esc(a.note)}</p>` : ''}
     <div class="row" style="margin-top:6px"><span class="pill">${esc(landmarkLabel(a.landmarkTier || landmarkTier(a)))}</span>${st.ready ? `<span class="pill">${tierIconSVG(t, 15)} ${t.name} if you go now</span>` : `<span class="pill">Quiet · back in ${fmtDur(st.cooldownLeft)}</span>`}<span class="pill">${esc(distLabel)}</span>${hold ? `<span class="pill" style="border-color:${esc(hold.color)}">${hold.mine ? 'Yours' : esc(hold.name)}</span>` : ''}</div>
@@ -882,7 +888,7 @@ function goToHq(h) {
 }
 function hqSheet(h) {
   const cs = h.ids.map(id => S.cults[id]).filter(Boolean);
-  sheet(`<h3>${esc(settName(h.id))}</h3><p class="tiny mute">A cult names a town, never a street. That's as close as anyone else gets.</p><div class="list">${cs.map(c => `<div class="row"><span>${sigilSVG(c.sigil, c.color, 30)}</span><span class="grow"><b>${esc(c.name)}</b>${c.ai ? ' <span class="pill">rival</span>' : ''}<br><span class="tiny mute">${c.ai ? esc(c.leader?.name || '') + ' · ' : ''}Rank ${E.rankOf(c.xp)} · spots ${c.anchorsHeld ?? '—'} · followers ${c.uid === S.uid ? living().length : (c.roll ?? '—')}</span></span>${c.uid === S.uid ? '<span class="pill">You</span>' : c.ai ? `<button data-scout="${esc(c.uid)}">Scout</button>` : `<button data-profile="${esc(c.uid)}">Have a look</button>`}</div>`).join('')}</div>`);
+  sheet(`<h3>${esc(settName(h.id))}</h3><p class="tiny mute">A cult names a town, never a street. That's as close as anyone else gets.</p><div class="list">${cs.map(c => `<div class="row"><span>${cultEmblem(c, 30)}</span><span class="grow"><b>${esc(c.name)}</b>${c.ai ? ' <span class="pill">rival</span>' : ''}<br><span class="tiny mute">${c.ai ? esc(c.leader?.name || '') + ' · ' : ''}Rank ${E.rankOf(c.xp)} · spots ${c.anchorsHeld ?? '—'} · followers ${c.uid === S.uid ? living().length : (c.roll ?? '—')}</span></span>${c.uid === S.uid ? '<span class="pill">You</span>' : c.ai ? `<button data-scout="${esc(c.uid)}">Scout</button>` : `<button data-profile="${esc(c.uid)}">Have a look</button>`}</div>`).join('')}</div>`);
   $('sheetBody').onclick = e => { const s = e.target.closest('[data-scout]'); const b = e.target.closest('[data-profile]'); if (s) openScout(s.dataset.scout); else if (b) rivalProfile(b.dataset.profile); };
 }
 
@@ -1209,7 +1215,7 @@ function renderCult() {
   $('cultBody').innerHTML = `${hallBanner(c)}<div class="hall-head">
     <div class="hall-leader">${portraitHTML({ name: c.leader.name, rarity: c.leader.rarity || 'uncommon', portrait: c.leader.portrait, portraitPath: c.leader.portraitPath, portraitProvider: c.leader.portraitProvider, gender: c.leader.gender }, { eager: true })}</div>
     <div class="hall-head-copy">
-      <div class="row">${sigilSVG(c.sigil, c.color, 36)}<h1 style="margin:0">${esc(c.name)}</h1></div>
+      <div class="row hall-badge-row">${cultEmblem(c, 36)}<h1 style="margin:0">${esc(c.name)}</h1><button type="button" class="hall-edit-badge" id="editBadge">Edit badge</button></div>
       <p class="hall-kept">Kept by ${esc(c.leader.name)} · ${esc(town)}</p>
       ${c.leader.stats ? `<div class="hall-stats" aria-label="Leader stats"><span class="hall-stat"><b>DEV</b> ${statsNow.devotion}</span><span class="hall-stat"><b>CHM</b> ${c.leader.stats.charm}</span><span class="hall-stat"><b>MEN</b> ${statsNow.menace}</span><span class="hall-stat"><b>OCC</b> ${statsNow.occult}</span></div>` : ''}
       ${hallCapHTML(c, living())}
@@ -1265,6 +1271,7 @@ $('cultBody').addEventListener('click', async e => {
   }
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.id === 'expandHall') { const r = await G.expandHall(S.db, S.uid, now()); toast(r.ok ? `The hall now holds ${r.next.to}.` : r.msg); return; }
+  if (b.id === 'editBadge') return openEmblemEditor();
   if (b.id === 'openYard') { go('yard'); return; }
   if (b.id === 'openBases') { S.yardTab = 'bases'; go('yard'); return; }
   if (b.id === 'openConv' || b.id === 'openFaiths') return openFaithDirectory(b.id === 'openConv');
@@ -1523,7 +1530,7 @@ function standCard(c) {
     if (recentLines.length === 2) break;
   }
   const recent = recentLines.map(text => `<div class="tiny mute">${esc(text)}</div>`).join('') || '<div class="tiny mute">No recent activity yet.</div>';
-  return `<article class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'uncommon', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider })}</div><div><div class="row" style="gap:6px">${sigilSVG(c.sigil, c.color, 28)}<b>${esc(c.name)}</b>${mine ? '<span class="pill">You</span>' : ''}</div><div class="tiny mute">${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><div class="row" style="margin-top:6px"><span class="pill">Spots ${holds}</span><span class="pill">Followers ${roll}</span><span class="pill">Notoriety ${c.notoriety || c.reputation || 0}</span></div>${host == null ? '' : `<div class="attr"><span class="small">Hostility</span><span class="bar" title="${esc(hostilityLabel(host))}"><i style="width:${Math.max(4, Math.min(100, host))}%;background:${c.color || 'var(--wine)'}"></i></span><b>${host}</b></div><div class="tiny mute host-stamp">${esc(hostilityLabel(host))}</div>`}${recent}<div class="acts">${mine ? `<button data-fort="1">Fortify</button><button data-rt="board">Standings</button><button id="standMap">Map</button>` : `<button data-scout="${esc(c.uid)}">Scout</button><button class="primary" data-qcontest="${esc(c.uid)}">Contest</button><button data-showhall="${esc(c.uid)}">On the map</button>`}</div></div></article>`;
+  return `<article class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'uncommon', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider })}</div><div><div class="row" style="gap:6px">${cultEmblem(c, 28)}<b>${esc(c.name)}</b>${mine ? '<span class="pill">You</span>' : ''}</div><div class="tiny mute">${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><div class="row" style="margin-top:6px"><span class="pill">Spots ${holds}</span><span class="pill">Followers ${roll}</span><span class="pill">Notoriety ${c.notoriety || c.reputation || 0}</span></div>${host == null ? '' : `<div class="attr"><span class="small">Hostility</span><span class="bar" title="${esc(hostilityLabel(host))}"><i style="width:${Math.max(4, Math.min(100, host))}%;background:${c.color || 'var(--wine)'}"></i></span><b>${host}</b></div><div class="tiny mute host-stamp">${esc(hostilityLabel(host))}</div>`}${recent}<div class="acts">${mine ? `<button data-fort="1">Fortify</button><button data-rt="board">Standings</button><button id="standMap">Map</button>` : `<button data-scout="${esc(c.uid)}">Scout</button><button class="primary" data-qcontest="${esc(c.uid)}">Contest</button><button data-showhall="${esc(c.uid)}">On the map</button>`}</div></div></article>`;
 }
 function renderRivals() {
   if (!S.cult) { $('rivalsBody').innerHTML = ''; return; }
@@ -1532,11 +1539,11 @@ function renderRivals() {
   const ais = Object.values(S.cults).filter(c => c.ai).sort((a, b) => (b.anchorsHeld || 0) - (a.anchorsHeld || 0) || a.name.localeCompare(b.name));
   const humans = Object.values(S.cults).filter(c => c.uid !== S.uid && !c.ai && !(S.cult.blocked || []).includes(c.uid));
   let body = '';
-  if (S.rivalsTab === 'standings') body = `${ais.length ? [S.cult, ...ais].map(standCard).join('') : '<p>The rival cults are still getting ready.</p>'}${humans.length ? `<h3>Other player cults</h3><div class="list">${humans.map(c => `<div class="row"><span>${sigilSVG(c.sigil, c.color, 32)}</span><span class="grow"><b>${esc(c.name)}</b><br><span class="tiny mute">${esc(settName(c.hq))} · rating ${c.rating}</span></span><button data-profile="${esc(c.uid)}">Have a look</button><button class="primary" data-challenge="${esc(c.uid)}" ${c.challengesOff ? 'disabled' : ''}>Challenge them</button></div>`).join('')}</div>` : ''}`;
+  if (S.rivalsTab === 'standings') body = `${ais.length ? [S.cult, ...ais].map(standCard).join('') : '<p>The rival cults are still getting ready.</p>'}${humans.length ? `<h3>Other player cults</h3><div class="list">${humans.map(c => `<div class="row"><span>${cultEmblem(c, 32)}</span><span class="grow"><b>${esc(c.name)}</b><br><span class="tiny mute">${esc(settName(c.hq))} · rating ${c.rating}</span></span><button data-profile="${esc(c.uid)}">Have a look</button><button class="primary" data-challenge="${esc(c.uid)}" ${c.challengesOff ? 'disabled' : ''}>Challenge them</button></div>`).join('')}</div>` : ''}`;
   else if (S.rivalsTab === 'inbox') body = `<h3>Sent to you</h3>${inbox.map(c => `<div class="box" style="margin-bottom:8px"><b>${esc(cultName(c.from))}</b> wants a ${c.ranked ? `<b>ranked</b> contest. Up to <b>${c.stake}</b> of your followers could change cults` : 'practice, with nothing taken'}. <span class="tiny mute">Goes cold in ${fmtDur(c.expiresAt - now())}.</span><div class="row" style="margin-top:8px"><button class="primary" data-accept="${c.id}">Pick a hand</button><button data-decline="${c.id}">Not tonight</button></div></div>`).join('') || '<p class="mute">No challenges waiting.</p>'}
     <h3>You sent</h3>${out.map(c => `<div class="row"><span class="grow">To ${esc(cultName(c.to))} · ${c.ranked ? 'ranked, up to ' + c.stake : 'practice'} · goes cold in ${fmtDur(c.expiresAt - now())}</span><button data-cancel="${c.id}">Withdraw</button></div>`).join('') || '<p class="mute">No challenges sent.</p>'}`;
   else if (S.rivalsTab === 'history') body = `<div class="list">${hist.map(c => { const R = c.result; const won = R?.winner === S.uid, lost = R?.loser === S.uid; return `<div class="row"><span class="grow"><b>${esc(cultName(c.from === S.uid ? c.to : c.from))}</b> · ${c.ranked ? 'ranked' : 'practice'}<br><span class="tiny mute">${new Date(c.createdAt).toLocaleString('en-GB')} · ${c.status}${R ? ` · ${won ? 'you won' : lost ? 'you lost' : 'draw'} (${R.tier})${R.transfers.length ? ` · ${R.transfers.length} changed cults` : ''}` : ''}</span></span>${R ? `<button data-battle="${c.id}">The result</button>` : ''}</div>`; }).join('') || '<p class="mute">No past battles yet.</p>'}</div>`;
-  else { const all = Object.values(S.cults); const by = S.lbSort || 'anchorsHeld'; const lbLabels = { anchorsHeld: 'spots', roll: 'followers', notoriety: 'notoriety', rating: 'rating' }; body = `<div class="tabs2">${[['anchorsHeld', 'spots'], ['roll', 'followers'], ['notoriety', 'notoriety'], ['rating', 'rating']].map(([k, l]) => `<button data-lb="${k}" aria-pressed="${by === k}">${l}</button>`).join('')}</div><div class="scroll"><table><thead><tr><th>#</th><th>Cult</th><th>Town</th><th>${esc(lbLabels[by] || by)}</th></tr></thead><tbody>${all.sort((a, b) => ((b.uid === S.uid ? turfCount(b.uid) : b[by]) || 0) - ((a.uid === S.uid ? turfCount(a.uid) : a[by]) || 0)).map((c, i) => `<tr><td>${i + 1}</td><td>${esc(c.name)}${c.uid === S.uid ? ' (you)' : ''}</td><td>${esc(settName(c.hq))}</td><td>${c.uid === S.uid && by === 'anchorsHeld' ? turfCount(c.uid) : (by === 'roll' && c.uid === S.uid ? living().length : (c[by] || 0))}</td></tr>`).join('')}</tbody></table></div><p class="tiny mute">The town is the one the cult declared. It is never a player's real location.</p>`; }
+  else { const all = Object.values(S.cults); const by = S.lbSort || 'anchorsHeld'; const lbLabels = { anchorsHeld: 'spots', roll: 'followers', notoriety: 'notoriety', rating: 'rating' }; body = `<div class="tabs2">${[['anchorsHeld', 'spots'], ['roll', 'followers'], ['notoriety', 'notoriety'], ['rating', 'rating']].map(([k, l]) => `<button data-lb="${k}" aria-pressed="${by === k}">${l}</button>`).join('')}</div><div class="scroll"><table><thead><tr><th>#</th><th>Cult</th><th>Town</th><th>${esc(lbLabels[by] || by)}</th></tr></thead><tbody>${all.sort((a, b) => ((b.uid === S.uid ? turfCount(b.uid) : b[by]) || 0) - ((a.uid === S.uid ? turfCount(a.uid) : a[by]) || 0)).map((c, i) => `<tr><td>${i + 1}</td><td><span class="stand-emblem">${cultEmblem(c, 22)}${esc(c.name)}${c.uid === S.uid ? ' (you)' : ''}</span></td><td>${esc(settName(c.hq))}</td><td>${c.uid === S.uid && by === 'anchorsHeld' ? turfCount(c.uid) : (by === 'roll' && c.uid === S.uid ? living().length : (c[by] || 0))}</td></tr>`).join('')}</tbody></table></div><p class="tiny mute">The town is the one the cult declared. It is never a player's real location.</p>`; }
   $('rivalsBody').innerHTML = `${sceneBanner('alley')}<button type="button" class="primary pb-playbtn" data-parish="1">Play Parish Board</button><p class="tiny mute" style="margin:-6px 0 12px">Practice match. No cooldown, and no follower changes cults.</p><h1>Rival Cults</h1><p class="small mute">Four rival cults are already active across the valley. They recruit followers, race you to landmarks, and will challenge any spot you leave undefended. They can't wipe out your followers while you're away.</p><div class="tabs2">${[['standings', 'Rival Cults'], ['inbox', `Challenges${inbox.length ? ' (' + inbox.length + ')' : ''}`], ['history', 'Past Battles'], ['board', 'Standings']].map(([k, l]) => `<button data-rt="${k}" aria-pressed="${S.rivalsTab === k}">${l}</button>`).join('')}</div>${body}`;
   bindSceneFades($('rivalsBody'));
   const sm = $('standMap'); if (sm) sm.onclick = () => go('map');
@@ -1642,7 +1649,7 @@ async function rivalProfile(uid) {
   const n = (await S.db.collection('members').where('owner', '==', uid).get()).docs.filter(d => d.data().status !== 'deceased').length;
   const band = n < 8 ? 'small (under 8)' : n < 15 ? 'modest (8–14)' : n < 25 ? 'large (15–24)' : 'vast (25+)';
   closeSheet();
-  modal(`<div class="row">${sigilSVG(c.sigil, c.color, 64)}<div><h2 style="margin:0">${esc(c.name)}</h2><div class="small mute">Kept by ${esc(c.leader.name)} · ${esc(settName(c.hq))}</div></div></div>
+  modal(`<div class="row">${cultEmblem(c, 64)}<div><h2 style="margin:0">${esc(c.name)}</h2><div class="small mute">Kept by ${esc(c.leader.name)} · ${esc(settName(c.hq))}</div></div></div>
   <p>${esc(c.bio || 'They have not written any public lore.')}</p><div class="row small"><span class="pill">${today() - c.foundedDay} days since founding</span><span class="pill">Rank ${E.rankOf(c.xp)}</span><span class="pill">Rating ${c.rating}</span><span class="pill">${c.wins || 0}–${c.losses || 0}–${c.draws || 0}</span><span class="pill">Followers: ${band}</span><span class="pill">${(c.doctrines || []).map(id => DOCTRINES.find(d => d.id === id)?.name).join(', ')}</span></div>
   <p class="tiny mute">You cannot see their followers or their contest hand. This is the public profile.</p>
   <div class="row" style="margin-top:10px"><button class="primary" id="pfCh" ${c.challengesOff ? 'disabled' : ''}>Challenge this cult</button>${c.npc ? '' : '<button id="pfBlock">Block this cult</button><button id="pfReport">Report this cult</button>'}</div>`);
@@ -1778,14 +1785,54 @@ function leaderCardHTML(leader, selected) {
 function foundingStatLabel(stat) {
   return stat === 'cash' ? 'Starting Cash (£)' : STAT_LABELS[stat];
 }
+function emblemDraft(src = {}) {
+  const colors = emblemColors(src);
+  return { sigil: Number.isFinite(+src.sigil) ? (+src.sigil | 0) : 0, sigilBg: colors.bg, sigilFg: colors.fg, color: colors.bg };
+}
+function emblemCustomiserHTML(st, { previewSize = 80 } = {}) {
+  const preview = { sigil: st.sigil, sigilBg: st.sigilBg, sigilFg: st.sigilFg, color: st.sigilBg };
+  const swatch = (kind, hex, name, on) => `<button type="button" class="emblem-swatch" data-${kind}="${hex}" aria-label="${kind === 'bg' ? 'Background' : 'Foreground'} ${esc(name)}" title="${esc(name)}" aria-pressed="${on ? 'true' : 'false'}" style="background:${hex}"></button>`;
+  return `<div class="emblem-preview" id="emblemPreview">${cultEmblem(preview, previewSize)}<div><b>${esc(sigilName(st.sigil))}</b><p class="tiny mute" style="margin:4px 0 0">The badge other halls will see.</p></div></div>
+    <p>Cult symbol</p>
+    <div class="sigil-grid">${SIGIL_LIBRARY.map(mark => `<button type="button" data-sig="${mark.id}" aria-pressed="${st.sigil === mark.id ? 'true' : 'false'}" aria-label="${esc(mark.name)}" title="${esc(mark.name)}">${cultEmblem({ ...preview, sigil: mark.id }, 34)}</button>`).join('')}</div>
+    <p>Background</p>
+    <div class="emblem-swatches" role="list">${EMBLEM_PALETTE.map(c => swatch('bg', c.hex, c.name, st.sigilBg === c.hex)).join('')}</div>
+    <div class="row" style="align-items:center;gap:8px"><p style="margin:0">Foreground</p><span class="grow"></span><button type="button" class="emblem-swap" id="emblemSwap">Swap</button></div>
+    <div class="emblem-swatches" role="list">${EMBLEM_PALETTE.map(c => swatch('fg', c.hex, c.name, st.sigilFg === c.hex)).join('')}</div>`;
+}
+function applyEmblemPick(st, btn) {
+  if (btn.dataset.sig != null && btn.dataset.sig !== '') { st.sigil = +btn.dataset.sig; return true; }
+  if (btn.dataset.bg) { st.sigilBg = btn.dataset.bg; st.color = btn.dataset.bg; return true; }
+  if (btn.dataset.fg) { st.sigilFg = btn.dataset.fg; return true; }
+  if (btn.id === 'emblemSwap') { const bg = st.sigilBg; st.sigilBg = st.sigilFg; st.sigilFg = bg; st.color = st.sigilBg; return true; }
+  return false;
+}
+function openEmblemEditor() {
+  if (!S.cult) return;
+  const st = emblemDraft(S.cult);
+  const draw = ({ keepScroll = false } = {}) => {
+    modal(`<h2>Edit badge</h2><p class="small mute">Pick a West Yorkshire mark, then the cloth and the ink.</p>${emblemCustomiserHTML(st, { previewSize: 72 })}<div class="row" style="margin-top:12px"><button type="button" id="badgeCancel">Leave it</button><span class="grow"></span><button type="button" class="primary" id="badgeSave">Keep this badge</button></div>`, { keepScroll });
+    $('modalBody').onclick = async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (applyEmblemPick(st, b)) { draw({ keepScroll: true }); return; }
+      if (b.id === 'badgeCancel') { closeModal(); return; }
+      if (b.id === 'badgeSave') {
+        b.disabled = true;
+        const r = await G.updateCultEmblem(S.db, S.uid, st);
+        if (!r.ok) { toast(r.msg); b.disabled = false; return; }
+        closeModal(); toast('The badge is changed.');
+      }
+    };
+  };
+  draw();
+}
 function onboarding() {
   const st = {
     step: 0, leaderId: CULT_LEADERS[0].id, leaderName: CULT_LEADERS[0].name,
     rolled: { devotion: false, charm: false, menace: false, occult: false, cash: false },
-    rerollStat: null, name: '', sigil: 0, color: '#d3a254', bio: '', lore: '',
+    rerollStat: null, name: '', sigil: 0, sigilBg: '#8b1e1e', sigilFg: '#f6f1e3', color: '#8b1e1e', bio: '', lore: '',
     hq: 'halifax-calderdale', startingZone: 'halifax', doctrine: 'knowledge',
   };
-  const COLORS = ['#d3a254', '#8e2a3a', '#7d9a5e', '#6b8fb3', '#b178d6', '#c9b48a', '#d9735a', '#5aa39a'];
   const draw = ({ keepScroll = false } = {}) => {
     const leader = leaderById(st.leaderId) || CULT_LEADERS[0];
     const rolls = foundingRolls(st);
@@ -1818,8 +1865,7 @@ function onboarding() {
        <div class="found-stats">${rollRows}</div>
        ${allRolled ? `<p class="tiny mute">Locked numbers: Devotion ${rolls.devotion.value}, Charm ${rolls.charm.value}, Menace ${rolls.menace.value}, Occult ${rolls.occult.value}, Starting Cash ${formatCash(rolls.cash.value)}.</p>` : `<p class="tiny mute">Roll ${esc(foundingStatLabel(nextStat))} next.</p>`}`,
       `<h2>Name the cult</h2><label for="cName">Cult name</label><input id="cName" maxlength="40" value="${esc(st.name)}" placeholder="e.g. The Tuesday Committee">
-       <p>Sigil</p><div class="row">${Array.from({ length: SIGILS }, (_, i) => `<button data-sig="${i}" aria-pressed="${st.sigil === i}" style="${st.sigil === i ? 'border-color:var(--amber)' : ''}" aria-label="Sigil ${i + 1}">${sigilSVG(i, st.color, 34)}</button>`).join('')}</div>
-       <p>Colour</p><div class="row">${COLORS.map(c => `<button data-col="${c}" aria-label="Colour ${c}" style="background:${c};width:44px;${st.color === c ? 'outline:3px solid #fff' : ''}"></button>`).join('')}</div>
+       ${emblemCustomiserHTML(st, { previewSize: 80 })}
        <label for="cBio" style="display:block;margin-top:10px">Public lore (rivals see this)</label><textarea id="cBio" maxlength="200" rows="2">${esc(st.bio || leader.bio)}</textarea>`,
       `<h2>What you'll hold to</h2><p class="small mute">Start with one. More doctrine slots open as your cult rises in rank.</p><div class="list">${DOCTRINES.map(d => `<label class="row"><input type="radio" name="doc" value="${d.id}" ${st.doctrine === d.id ? 'checked' : ''} style="width:auto;min-height:0"><span><b>${d.name}</b><br><span class="small mute">${d.text}</span></span></label>`).join('')}</div>
        <label for="cLore" style="display:block;margin-top:8px">A private motto (optional, not scored)</label><input id="cLore" maxlength="200" value="${esc(st.lore)}">
@@ -1828,7 +1874,7 @@ function onboarding() {
        <p class="tiny mute">Only this town's spots begin open. Neighbouring towns stay sealed until you meet their milestones. Other cults see the town and nothing finer.</p>`,
     ];
     setScene(st.step === 0 ? 'moor' : 'alley', { lock: true });
-    modal(`<div class="${st.step === 1 ? '' : ''}" style="max-width:${st.step === 1 ? '920px' : '560px'};margin:0 auto">${st.step === 0 ? sceneBanner('moor', 'Come in out of the rain') : ''}${steps[st.step]}<div class="row" style="margin-top:16px">${st.step ? '<button id="obBack">Back</button>' : ''}<span class="grow"></span><button class="primary" id="obNext">${st.step === steps.length - 1 ? 'Create the cult' : st.step === 0 ? 'Come in' : 'Next'}</button></div><p class="tiny mute">Step ${st.step + 1} of ${steps.length}</p></div>`, { keepScroll, wide: st.step === 1 });
+    modal(`<div class="${st.step === 1 ? '' : ''}" style="max-width:${st.step === 1 ? '920px' : st.step === 3 ? '640px' : '560px'};margin:0 auto">${st.step === 0 ? sceneBanner('moor', 'Come in out of the rain') : ''}${steps[st.step]}<div class="row" style="margin-top:16px">${st.step ? '<button id="obBack">Back</button>' : ''}<span class="grow"></span><button class="primary" id="obNext">${st.step === steps.length - 1 ? 'Create the cult' : st.step === 0 ? 'Come in' : 'Next'}</button></div><p class="tiny mute">Step ${st.step + 1} of ${steps.length}</p></div>`, { keepScroll, wide: st.step === 1 || st.step === 3 });
     $('modalX').hidden = true;
     const grab = () => { st.name = $('cName')?.value ?? st.name; st.bio = $('cBio')?.value ?? st.bio; st.lore = $('cLore')?.value ?? st.lore; const z = document.querySelector('[name=zone]:checked'); if (z) { st.startingZone = z.value; st.hq = zoneById(z.value).hq; } const d = document.querySelector('[name=doc]:checked'); if (d) st.doctrine = d.value; st.leaderName = leader.name; };
     $('modalBody').onclick = async e => {
@@ -1839,8 +1885,7 @@ function onboarding() {
       const rerollBtn = e.target.closest('[data-reroll]');
       if (rerollBtn && !st.rerollStat) { st.rerollStat = rerollBtn.dataset.reroll; draw({ keepScroll: true }); return; }
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.sig) { grab(); st.sigil = +b.dataset.sig; draw({ keepScroll: true }); }
-      if (b.dataset.col) { grab(); st.color = b.dataset.col; draw({ keepScroll: true }); }
+      if (applyEmblemPick(st, b)) { grab(); draw({ keepScroll: true }); return; }
       if (b.id === 'obBack') { grab(); st.step--; draw(); }
       if (b.id === 'obNext') {
         grab();

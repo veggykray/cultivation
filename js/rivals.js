@@ -150,7 +150,7 @@ function makeRivalCult(def, now) {
         gender: plate.gender || genderOfName(def.leaderName),
         portrait: plate.id, portraitPath: plate.path, portraitProvider: plate.provider,
       },
-      sigil: def.sigil, color: def.color,
+      sigil: def.sigil, color: def.color, sigilBg: def.color,
       bio: def.bio, lore: '',
       hq: def.hq, doctrines: [def.doctrine],
       attrs: {
