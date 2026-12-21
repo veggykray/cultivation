@@ -44,14 +44,16 @@ export const CONFIG = {
   rosterBase: 12,
   reserveBase: 6,
   rosterFloor: 5,
-  // ONE HALL, FIFTY SOULS. Living cap starts at 12 and expands 12 → 20 → 35 → 50.
+  // New cults meet on the pavement (cap 6) and buy a base. Old hall tiers stay for legacy saves.
   population: {
-    absoluteCap: 50,
+    absoluteCap: 85,
+    baseCap: 6,
     tiers: [12, 20, 35, 50],
     tierNames: ['Back Room', 'Side Rooms', 'The Long Hall', 'Fifty Souls'],
     expandCost: [200, 350, 550],
-    warnAt: 45,
+    warnAt: 78,
     schemaVersion: 2,
+    propertiesSchema: 1,
   },
   career: {
     xp: [0, 20, 60, 120, 220],

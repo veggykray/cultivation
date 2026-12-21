@@ -25,6 +25,7 @@ import { WEAPONS, buyWeapon, sellWeapon, migrateCultWeapons, weaponBonuses, gear
 import { FOOT, arrivedAt, lerpPos, partyPosFromSave, transportOf, travelBadge, travelDurationMs, travelSpeed } from '../js/travel.js';
 import { CULT_LEADERS, leaderById } from '../js/leaders.js';
 import { occupancy, livingCap, canAdmit, bedsFor } from '../js/halls.js';
+import { PROPERTIES, buyProperty, sellProperty, migrateCultProperties, propertyBonuses, propertyLivingCap, setActiveProperty, cooledHeat } from '../js/properties.js';
 import { TOWN_ZONES, zoneIdForAnchor, zoneIdForHq, neighbourOrder, evaluateTownUnlocks, milestoneForZoneIndex, zoneBounds } from '../js/towns.js';
 import { landmarkTier, SEAT_IDS, classifyAll, landmarkPerk } from '../js/landmarks.js';
 import { isPriest, qualifyPromotion } from '../js/orders.js';
@@ -263,6 +264,9 @@ async function beefHall(db, uid) {
   await db.doc('cults/' + uid).update({
     attrs: { ...cult.attrs, recruitment: 40, resources: 500 },
     hallTier: 3,
+    properties: ['west-riding-manor'],
+    activeProperty: 'west-riding-manor',
+    propertiesSchema: 1,
     leader: { ...cult.leader, stats: { devotion: 30, charm: 30, menace: 30, occult: 30 } },
   });
   for (const m of await G.membersOf(db, uid)) await db.doc('members/' + m.id).update({ stats: { devotion: 30, charm: 30, menace: 30, occult: 30 }, perks: [] });
@@ -294,7 +298,7 @@ async function seedFollowers(db, uid, n = 1) {
   }
 }
 async function openHall(db, uid) {
-  await db.doc('cults/' + uid).update({ hallTier: 3 });
+  await db.doc('cults/' + uid).update({ hallTier: 3, properties: ['west-riding-manor'], activeProperty: 'west-riding-manor', propertiesSchema: 1 });
 }
 async function winPitch(db, uid, spot, pos, when, ids = null, depth = 0) {
   const opened = await G.openEncounter(db, uid, spot, pos, when, ids);
@@ -1480,7 +1484,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-42/);
+  assert.match(sw, /cultivation-phone-43/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1491,7 +1495,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-42/);
+  assert.match(sw, /cultivation-phone-43/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1515,7 +1519,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-42/);
+  assert.match(sw, /cultivation-phone-43/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1606,25 +1610,25 @@ await t('rivals: unknown turf is dropped and empty rival coats are reseeded onto
     assert.ok(held.every(t => anchors.some(a => a.id === t.anchorId)), def.id);
   }
 });
-await t('capacity: hall tiers run 12 → 20 → 35 → 50 and count every living follower', async () => {
-  assert.deepEqual(CONFIG.population.tiers, [12, 20, 35, 50]);
-  assert.equal(CONFIG.population.absoluteCap, 50);
+await t('capacity: new cults start at 6 and the property ladder runs 10 → 85', async () => {
+  assert.equal(CONFIG.population.baseCap, 6);
+  assert.equal(CONFIG.population.absoluteCap, 85);
+  assert.deepEqual(PROPERTIES.map(p => p.cap), [10, 14, 18, 24, 32, 44, 60, 85]);
   const db = createMemoryDB({ clock });
   const made = await G.createCult(db, 'u1', { name: 'Order of Caps', leaderName: 'Ann', startingZone: 'halifax', hq: 'halifax-calderdale' }, now);
   assert.ok(made.ok);
   const cult = await G.getCult(db, 'u1');
   assert.equal(cult.hallId, 'u1');
   assert.equal(cult.controllerAccountId, 'u1');
-  assert.equal(livingCap(cult), 12);
+  assert.deepEqual(cult.properties, []);
+  assert.equal(livingCap(cult), 6);
   const living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased');
-  assert.ok(living.length <= 12);
-  assert.equal(occupancy(cult, living).label, `${living.length} / 12`);
-  await db.doc('cults/u1').update({ hallTier: 1 });
-  assert.equal(livingCap(await G.getCult(db, 'u1')), 20);
-  await db.doc('cults/u1').update({ hallTier: 2 });
-  assert.equal(livingCap(await G.getCult(db, 'u1')), 35);
-  await db.doc('cults/u1').update({ hallTier: 3 });
-  assert.equal(livingCap(await G.getCult(db, 'u1')), 50);
+  assert.ok(living.length <= 6);
+  assert.equal(occupancy(cult, living).label, `${living.length} / 6`);
+  await db.doc('cults/u1').update({ properties: ['allotment-shed'], activeProperty: 'allotment-shed', propertiesSchema: 1 });
+  assert.equal(livingCap(await G.getCult(db, 'u1')), 10);
+  await db.doc('cults/u1').update({ properties: ['west-riding-manor'], activeProperty: 'west-riding-manor', propertiesSchema: 1 });
+  assert.equal(livingCap(await G.getCult(db, 'u1')), 85);
   const extras = [];
   for (let i = 0; i < 50; i++) extras.push({ id: 'x' + i, status: i === 0 ? 'retired' : 'active', slot: i === 1 ? 'reserve' : 'active', lock: i === 2 ? 'c1' : null });
   extras.push({ id: 'dead', status: 'deceased' });
@@ -1633,12 +1637,13 @@ await t('capacity: hall tiers run 12 → 20 → 35 → 50 and count every living
   assert.equal(canAdmit({ hallTier: 3 }, full).ok, true);
   full.push({ id: 'fiftieth', status: 'active' });
   assert.equal(canAdmit({ hallTier: 3 }, full).ok, false);
+  assert.equal(livingCap({ hallTier: 0 }), 12);
 });
 await t('capacity: a full hall refuses recruitment without spending the dice roll', async () => {
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
   const living = await G.membersOf(db, 'u1');
-  for (let i = living.length; i < 12; i++) {
+  for (let i = living.length; i < 6; i++) {
     const m = E.genMember('fill:' + i, { rarity: 'common', day: E.worldDay(now) });
     await db.doc('members/' + m.id).set({ ...m, owner: 'u1', status: 'active', slot: 'reserve', lock: null });
   }
@@ -1668,15 +1673,15 @@ async function readyHallForRooms(db, uid) {
 await t('capacity: The back room adds +2 active spaces per level and lets the hall recruit them', async () => {
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order of Rooms', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
-  await fillLiving(db, 'u1', 12);
+  await fillLiving(db, 'u1', 6);
   await readyHallForRooms(db, 'u1');
   let cult = await G.getCult(db, 'u1');
   let living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
-  assert.equal(living.length, 12);
-  assert.equal(livingCap(cult), 12);
-  assert.equal(E.capacity(cult).active, 12);
-  assert.equal(bedsFor(cult).active, 12);
-  assert.equal(occupancy(cult, living).label, '12 / 12');
+  assert.equal(living.length, 6);
+  assert.equal(livingCap(cult), 6);
+  assert.equal(E.capacity(cult).active, 6);
+  assert.equal(bedsFor(cult).active, 6);
+  assert.equal(occupancy(cult, living).label, '6 / 6');
   assert.equal(canAdmit(cult, living).ok, false);
   assert.equal((await G.openEncounter(db, 'u1', anchor, at(), now)).code, 'full');
 
@@ -1685,11 +1690,11 @@ await t('capacity: The back room adds +2 active spaces per level and lets the ha
   cult = await G.getCult(db, 'u1');
   living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
   assert.equal(cult.rooms.meeting, 1);
-  assert.equal(livingCap(cult), 14);
-  assert.equal(E.capacity(cult).active, 14);
-  assert.equal(E.capacity(cult).living, 14);
-  assert.equal(bedsFor(cult).active, 14);
-  assert.equal(occupancy(cult, living).label, '12 / 14');
+  assert.equal(livingCap(cult), 8);
+  assert.equal(E.capacity(cult).active, 8);
+  assert.equal(E.capacity(cult).living, 8);
+  assert.equal(bedsFor(cult).active, 8);
+  assert.equal(occupancy(cult, living).label, '6 / 8');
   assert.equal(canAdmit(cult, living).ok, true);
 
   const extraSpots = [anchor, ...geo.anchors.filter(a => a.town === 'Halifax' && a.id !== anchor.id)].slice(0, 4);
@@ -1702,9 +1707,9 @@ await t('capacity: The back room adds +2 active spaces per level and lets the ha
   assert.equal(second.member.slot, 'active');
   cult = await G.getCult(db, 'u1');
   living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
-  assert.equal(living.length, 14);
-  assert.equal(living.filter(m => m.slot === 'active').length, 14);
-  assert.equal(occupancy(cult, living).label, '14 / 14');
+  assert.equal(living.length, 8);
+  assert.equal(living.filter(m => m.slot === 'active').length, 8);
+  assert.equal(occupancy(cult, living).label, '8 / 8');
   assert.equal(canAdmit(cult, living).ok, false);
 
   await readyHallForRooms(db, 'u1');
@@ -1713,23 +1718,23 @@ await t('capacity: The back room adds +2 active spaces per level and lets the ha
   cult = await G.getCult(db, 'u1');
   living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
   assert.equal(cult.rooms.meeting, 2);
-  assert.equal(livingCap(cult), 16);
-  assert.equal(E.capacity(cult).active, 16);
-  assert.equal(occupancy(cult, living).label, '14 / 16');
+  assert.equal(livingCap(cult), 10);
+  assert.equal(E.capacity(cult).active, 10);
+  assert.equal(occupancy(cult, living).label, '8 / 10');
   assert.equal(canAdmit(cult, living).ok, true);
   const third = await winPitch(db, 'u1', extraSpots[2], pitchAt(extraSpots[2], now + E.DAY), now + E.DAY);
   assert.ok(third.ok && third.success, third.msg || third.outcome);
   const fourth = await winPitch(db, 'u1', extraSpots[3], pitchAt(extraSpots[3], now + E.DAY), now + E.DAY);
   assert.ok(fourth.ok && fourth.success, fourth.msg || fourth.outcome);
   living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
-  assert.equal(living.length, 16);
-  assert.equal(living.filter(m => m.slot === 'active').length, 16);
-  assert.equal(occupancy(await G.getCult(db, 'u1'), living).label, '16 / 16');
+  assert.equal(living.length, 10);
+  assert.equal(living.filter(m => m.slot === 'active').length, 10);
+  assert.equal(occupancy(await G.getCult(db, 'u1'), living).label, '10 / 10');
 });
 await t('capacity: Reserve quarters adds +2 reserve spaces per level and lets the hall recruit them', async () => {
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order of Quarters', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
-  await fillLiving(db, 'u1', 12);
+  await fillLiving(db, 'u1', 6);
   await readyHallForRooms(db, 'u1');
   let cult = await G.getCult(db, 'u1');
   let living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
@@ -1741,11 +1746,11 @@ await t('capacity: Reserve quarters adds +2 reserve spaces per level and lets th
   cult = await G.getCult(db, 'u1');
   living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
   assert.equal(cult.rooms.quarters, 1);
-  assert.equal(livingCap(cult), 14);
-  assert.equal(E.capacity(cult).active, 12);
+  assert.equal(livingCap(cult), 8);
+  assert.equal(E.capacity(cult).active, 6);
   assert.equal(E.capacity(cult).reserve, 2);
   assert.equal(bedsFor(cult).reserve, 2);
-  assert.equal(occupancy(cult, living).label, '12 / 14');
+  assert.equal(occupancy(cult, living).label, '6 / 8');
   assert.equal(canAdmit(cult, living).ok, true);
 
   const extraSpots = [anchor, ...geo.anchors.filter(a => a.town === 'Halifax' && a.id !== anchor.id)].slice(0, 4);
@@ -1758,9 +1763,9 @@ await t('capacity: Reserve quarters adds +2 reserve spaces per level and lets th
   assert.equal(second.member.slot, 'reserve');
   cult = await G.getCult(db, 'u1');
   living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
-  assert.equal(living.length, 14);
+  assert.equal(living.length, 8);
   assert.equal(living.filter(m => m.slot === 'reserve').length, 2);
-  assert.equal(occupancy(cult, living).label, '14 / 14');
+  assert.equal(occupancy(cult, living).label, '8 / 8');
   assert.equal(canAdmit(cult, living).ok, false);
 
   await readyHallForRooms(db, 'u1');
@@ -1769,9 +1774,9 @@ await t('capacity: Reserve quarters adds +2 reserve spaces per level and lets th
   cult = await G.getCult(db, 'u1');
   living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
   assert.equal(cult.rooms.quarters, 2);
-  assert.equal(livingCap(cult), 16);
+  assert.equal(livingCap(cult), 10);
   assert.equal(E.capacity(cult).reserve, 4);
-  assert.equal(occupancy(cult, living).label, '14 / 16');
+  assert.equal(occupancy(cult, living).label, '8 / 10');
   const third = await winPitch(db, 'u1', extraSpots[2], pitchAt(extraSpots[2], now + E.DAY), now + E.DAY);
   assert.ok(third.ok && third.success, third.msg || third.outcome);
   assert.equal(third.member.slot, 'reserve');
@@ -1779,16 +1784,17 @@ await t('capacity: Reserve quarters adds +2 reserve spaces per level and lets th
   assert.ok(fourth.ok && fourth.success, fourth.msg || fourth.outcome);
   assert.equal(fourth.member.slot, 'reserve');
   living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
-  assert.equal(living.length, 16);
+  assert.equal(living.length, 10);
   assert.equal(living.filter(m => m.slot === 'reserve').length, 4);
-  assert.equal(occupancy(await G.getCult(db, 'u1'), living).label, '16 / 16');
+  assert.equal(occupancy(await G.getCult(db, 'u1'), living).label, '10 / 10');
 });
-await t('capacity: room bonuses still stop at fifty souls', () => {
+await t('capacity: room bonuses still stop at the old fifty-soul ceiling on legacy halls', () => {
   assert.equal(livingCap({ hallTier: 3, rooms: { meeting: 5, quarters: 5 } }), 50);
   assert.equal(bedsFor({ hallTier: 0, rooms: { meeting: 1 } }).active, 14);
   assert.equal(bedsFor({ hallTier: 0, rooms: { quarters: 1 } }).reserve, 2);
   assert.equal(E.capacity({ hallTier: 0, rooms: { meeting: 2 }, xp: 0 }).active, 16);
   assert.equal(E.capacity({ hallTier: 0, rooms: { quarters: 2 }, xp: 0 }).reserve, 4);
+  assert.equal(livingCap({ propertiesSchema: 1, properties: ['west-riding-manor'], rooms: { meeting: 5, quarters: 5 } }), 85);
 });
 await t('careers: a common follower can be assigned, promoted, and ordained Priest', async () => {
   const db = createMemoryDB({ clock });
@@ -2003,7 +2009,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-42/);
+  assert.match(sw, /cultivation-phone-43/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2115,7 +2121,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-42/);
+  assert.match(sw, /cultivation-phone-43/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2186,7 +2192,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-42/);
+  assert.match(sw, /cultivation-phone-43/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2343,7 +2349,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-42/);
+  assert.match(sw, /cultivation-phone-43/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2367,7 +2373,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-42/);
+  assert.match(sw, /cultivation-phone-43/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2685,7 +2691,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-42/);
+  assert.match(sw, /cultivation-phone-43/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3344,7 +3350,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-42/);
+  assert.match(sw, /cultivation-phone-43/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -3871,7 +3877,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
   const prices = WEAPONS.map(w => w.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-42/);
+  assert.match(sw, /cultivation-phone-43/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4118,6 +4124,265 @@ await t('ui: The Yard Gear shelf shows six Polaroids, buys with Cash, and sells 
     assert.equal(phone.navTabs, 6);
     assert.equal(phone.gearVisible, true);
     assert.ok(phone.cardWidth > 200, 'phone gear cards should stay readable');
+    ws.close();
+  } finally {
+    stop();
+  }
+});
+await t('bases: all 8 properties and Polaroid paths are in the book', () => {
+  assert.equal(PROPERTIES.length, 8);
+  const expect = [
+    ['allotment-shed', 'Damp Allotment Shed', 65, 10, 'assets/properties/allotment-shed.jpg'],
+    ['lockup-garage', 'Corrugated Lock-Up Garage', 160, 14, 'assets/properties/lockup-garage.jpg'],
+    ['static-caravan', '1968 Sprite Static Caravan', 340, 18, 'assets/properties/static-caravan.jpg'],
+    ['moorland-yurt', 'Canvas Moorland Yurt', 580, 24, 'assets/properties/moorland-yurt.jpg'],
+    ['back-to-back-terrace', 'Derelict Back-to-Back Terrace', 1450, 32, 'assets/properties/back-to-back-terrace.jpg'],
+    ['methodist-chapel', 'Disused Methodist Chapel', 3200, 44, 'assets/properties/methodist-chapel.jpg'],
+    ['pennine-farmhouse', 'Isolated Pennine Farmhouse', 6500, 60, 'assets/properties/pennine-farmhouse.jpg'],
+    ['west-riding-manor', 'Decaying West Riding Manor', 14500, 85, 'assets/properties/west-riding-manor.jpg'],
+  ];
+  for (const [id, name, price, cap, photo] of expect) {
+    const p = PROPERTIES.find(x => x.id === id);
+    assert.ok(p, id);
+    assert.equal(p.name, name);
+    assert.equal(p.price, price);
+    assert.equal(p.cap, cap);
+    assert.equal(p.photo, photo);
+    const file = new URL('../' + photo, import.meta.url);
+    assert.ok(fs.existsSync(file), photo);
+    const buf = fs.readFileSync(file);
+    assert.equal(buf[0], 0xff); assert.equal(buf[1], 0xd8);
+  }
+  const prices = PROPERTIES.map(p => p.price);
+  assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /cultivation-phone-43/);
+  assert.match(sw, /js\/properties\.js/);
+  for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
+});
+await t('bases: buying spends Cash, raises capacity, and 60% resale never drops followers', async () => {
+  const poor = buyProperty({ uid: 'u1', attrs: { resources: 20 }, properties: [], propertiesSchema: 1 }, 'allotment-shed');
+  assert.equal(poor.ok, false);
+  assert.equal(poor.code, 'tin');
+  const bought = buyProperty({ uid: 'u1', attrs: { resources: 200 }, properties: [], propertiesSchema: 1, hallTier: 0 }, 'allotment-shed');
+  assert.equal(bought.ok, true);
+  assert.equal(bought.cult.attrs.resources, 135);
+  assert.deepEqual(bought.cult.properties, ['allotment-shed']);
+  assert.equal(bought.cult.activeProperty, 'allotment-shed');
+  assert.equal(livingCap(bought.cult), 10);
+  assert.equal(resaleValue(65), 39);
+  const sold = sellProperty(bought.cult, 'allotment-shed');
+  assert.equal(sold.ok, true);
+  assert.equal(sold.refund, 39);
+  assert.equal(sold.cult.attrs.resources, 174);
+  assert.deepEqual(sold.cult.properties, []);
+  assert.equal(livingCap(sold.cult), 6);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Bases', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 400 }, properties: [], propertiesSchema: 1 });
+  const hallBuy = await G.buyHallProperty(db, 'u1', 'lockup-garage', now);
+  assert.ok(hallBuy.ok, hallBuy.msg);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 240);
+  assert.equal(livingCap(await G.getCult(db, 'u1')), 14);
+  await seedFollowers(db, 'u1', 8);
+  const hallSell = await G.sellHallProperty(db, 'u1', 'lockup-garage', now);
+  assert.ok(hallSell.ok, hallSell.msg);
+  assert.equal(hallSell.refund, 96);
+  const after = await G.getCult(db, 'u1');
+  const kept = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(kept.length, 8);
+  assert.equal(livingCap(after), 6);
+  assert.equal(after.overCapGrandfathered, true);
+  assert.equal(canAdmit(after, kept).ok, false);
+});
+await t('bases: best owned property sets capacity, HQ perks apply, and old saves keep their people', async () => {
+  const both = {
+    propertiesSchema: 1,
+    properties: ['allotment-shed', 'moorland-yurt'],
+    activeProperty: 'allotment-shed',
+    leader: { stats: { devotion: 4, charm: 3, menace: 2, occult: 3 } },
+  };
+  assert.equal(propertyLivingCap(both), 24);
+  assert.equal(livingCap(both), 24);
+  const switched = setActiveProperty(both, 'moorland-yurt');
+  assert.equal(switched.ok, true);
+  assert.equal(propertyBonuses(switched.cult).occult, 1);
+  const chapel = { propertiesSchema: 1, properties: ['methodist-chapel'], activeProperty: 'methodist-chapel', leader: { stats: { devotion: 4, charm: 3, menace: 2, occult: 3 } } };
+  assert.equal(propertyBonuses(chapel).devotion, 2);
+  const manor = { propertiesSchema: 1, properties: ['west-riding-manor'], activeProperty: 'west-riding-manor', leader: { stats: { devotion: 4, charm: 3, menace: 2, occult: 3 } } };
+  assert.equal(propertyBonuses(manor).devotion, 2);
+  assert.equal(propertyBonuses(manor).occult, 2);
+  const farm = { propertiesSchema: 1, properties: ['pennine-farmhouse'], activeProperty: 'pennine-farmhouse' };
+  assert.equal(propertyBonuses(farm).dailyHeatCool, 1);
+  assert.equal(cooledHeat(farm, 4), 3);
+  const db = createMemoryDB({ clock });
+  await db.doc('cults/old-base').set({
+    uid: 'old-base', name: 'Old Base', leader: { name: 'Ann', archetype: 'mystic', rarity: 'rare' },
+    attrs: { faith: 10, resources: 200, mystery: 8, recruitment: 6, chaos: 0, doubt: 0 },
+    hq: 'halifax-calderdale', doctrines: ['knowledge'], rooms: {}, xp: 0, foundedDay: 0, cashSchema: 1, vehicles: [], hallTier: 0,
+  });
+  for (let i = 0; i < 8; i++) {
+    const m = E.genMember('old-base-' + i, { rarity: 'common', day: 0 });
+    await db.doc('members/' + m.id).set({ ...m, owner: 'old-base', hallId: 'old-base', status: 'active', slot: 'active', lock: null });
+  }
+  const mig = await G.migrateHallSave(db, 'old-base', now, geo.anchors);
+  assert.ok(mig.ok);
+  assert.equal(mig.living, 8);
+  const oldCult = await G.getCult(db, 'old-base');
+  assert.equal(oldCult.propertiesSchema, 1);
+  assert.deepEqual(oldCult.properties, []);
+  assert.ok((oldCult.legacyLivingCap || 0) >= 12);
+  assert.equal(livingCap(oldCult), 12);
+  assert.equal((await G.membersOf(db, 'old-base')).length, 8);
+  const again = migrateCultProperties(oldCult, { livingCount: 8, legacyCap: 12 });
+  assert.equal(again.changed, false);
+});
+await t('bases: Hall shows the headquarters Polaroid, and daily heat cools at the farmhouse', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Heat', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await db.doc('cults/u1').update({
+    attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 8000 },
+    properties: [], propertiesSchema: 1, notoriety: 6, lastSeenDay: E.worldDay(now),
+  });
+  const bought = await G.buyHallProperty(db, 'u1', 'pennine-farmhouse', now);
+  assert.ok(bought.ok, bought.msg);
+  const cult = await G.getCult(db, 'u1');
+  assert.equal(cult.activeProperty, 'pennine-farmhouse');
+  assert.equal(livingCap(cult), 60);
+  await G.lifeTick(db, 'u1', now + E.DAY);
+  assert.equal((await G.getCult(db, 'u1')).notoriety, 5);
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /data-yard-tab="bases"/);
+  assert.match(app, /Headquarters:/);
+  assert.match(app, /hallBanner/);
+});
+await t('ui: The Yard Bases shelf shows eight Polaroids, buys with Cash, and sells back at 60%', async () => {
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify the Bases shelf');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-yard-bases-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    await finishOnboardingUi(evalJs);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!window.__cv?.S?.cult`)) break;
+      await delay(120);
+    }
+    await evalJs(`(async () => {
+      const cv = window.__cv;
+      const cult = cv.S.cult;
+      await cv.S.db.doc('cults/' + cv.S.uid).update({ attrs: { ...cult.attrs, resources: 220 }, cashSchema: 1, properties: [], propertiesSchema: 1 });
+    })()`);
+    await delay(250);
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(200);
+    const hallEmpty = await evalJs(`document.getElementById('cultBody')?.innerText || ''`);
+    assert.match(hallEmpty, /Headquarters:/);
+    assert.match(hallEmpty, /No owned base|pavement/i);
+    assert.match(hallEmpty, /0 \/ 6|\/ 6/);
+    await evalJs(`document.querySelector('[data-tab="yard"]')?.click()`);
+    await delay(200);
+    await evalJs(`document.querySelector('[data-yard-tab="bases"]')?.click()`);
+    await delay(200);
+    const bases = await evalJs(`(() => {
+      const cards = [...document.querySelectorAll('#yardBody .prop-card')];
+      return {
+        count: cards.length,
+        names: cards.map(c => c.querySelector('h2')?.textContent || ''),
+        prices: cards.map(c => c.querySelector('.veh-price')?.textContent || ''),
+        photos: cards.map(c => c.querySelector('img')?.getAttribute('src') || ''),
+        tab: document.querySelector('[data-yard-tab="bases"]')?.getAttribute('aria-pressed'),
+        navTabs: document.querySelector('nav')?.querySelectorAll('button').length || 0,
+      };
+    })()`);
+    assert.equal(bases.count, 8);
+    assert.equal(bases.tab, 'true');
+    assert.equal(bases.navTabs, 6);
+    assert.equal(bases.names[0], 'Damp Allotment Shed');
+    assert.equal(bases.prices[0], '£65');
+    assert.equal(bases.prices.at(-1), '£14,500');
+    assert.ok(bases.photos.includes('assets/properties/allotment-shed.jpg'));
+    assert.ok(bases.photos.includes('assets/properties/west-riding-manor.jpg'));
+    await evalJs(`document.querySelector('[data-buy-prop="allotment-shed"]')?.click()`);
+    await delay(300);
+    const owned = await evalJs(`(() => {
+      const sell = document.querySelector('[data-sell-prop="allotment-shed"]');
+      return { label: sell?.textContent || '', stamp: document.querySelector('.yard-stamp')?.textContent || '', properties: window.__cv.S.cult.properties, cap: window.__cv.S.cult };
+    })()`);
+    assert.match(owned.label, /Sell for £39 \(60%\)/);
+    assert.match(owned.stamp, /HEADQUARTERS/);
+    assert.deepEqual(owned.properties, ['allotment-shed']);
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(250);
+    const hall = await evalJs(`(() => ({
+      text: document.getElementById('cultBody')?.innerText || '',
+      photo: document.querySelector('#cultBody .scene-banner img')?.getAttribute('src') || '',
+    }))()`);
+    assert.match(hall.text, /Damp Allotment Shed/);
+    assert.match(hall.text, /\/ 10/);
+    assert.equal(hall.photo, 'assets/properties/allotment-shed.jpg');
+    await evalJs(`document.getElementById('statsBtn')?.click()`);
+    await delay(150);
+    const stats = await evalJs(`document.getElementById('statsPop')?.innerText || ''`);
+    assert.match(stats, /Base/i);
+    assert.match(stats, /Damp Allotment Shed/);
+    await evalJs(`document.querySelector('[data-tab="yard"]')?.click()`);
+    await delay(150);
+    await evalJs(`document.querySelector('[data-yard-tab="bases"]')?.click()`);
+    await delay(150);
+    await evalJs(`document.querySelector('[data-sell-prop="allotment-shed"]')?.click()`);
+    await delay(300);
+    const sold = await evalJs(`(() => ({ properties: window.__cv.S.cult.properties, buy: !!document.querySelector('[data-buy-prop="allotment-shed"]') }))()`);
+    assert.deepEqual(sold.properties, []);
+    assert.equal(sold.buy, true);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await delay(200);
+    const phone = await evalJs(`(() => {
+      const cards = [...document.querySelectorAll('#yardBody .prop-card')];
+      const nav = document.querySelector('nav');
+      const basesBtn = document.querySelector('[data-yard-tab="bases"]');
+      const box = cards[0]?.getBoundingClientRect();
+      return {
+        count: cards.length,
+        navTabs: nav ? nav.querySelectorAll('button').length : 0,
+        basesVisible: !!(basesBtn && basesBtn.getBoundingClientRect().width > 40),
+        cardWidth: box ? box.width : 0,
+      };
+    })()`);
+    assert.equal(phone.count, 8);
+    assert.equal(phone.navTabs, 6);
+    assert.equal(phone.basesVisible, true);
+    assert.ok(phone.cardWidth > 200, 'phone base cards should stay readable');
     ws.close();
   } finally {
     stop();

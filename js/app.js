@@ -17,6 +17,7 @@ import { VEHICLES, fleetSummary, formatCash, ownsVehicle, resaleValue } from './
 import { WEAPONS, effectiveLeaderStats, gearContestBonus, gearSummary, ownsWeapon } from './weapons.js';
 import { arrivedAt, lerpPos, partyPosFromSave, travelBadge, travelDurationMs, travelSeats, travelSpeed } from './travel.js';
 import { occupancy, nextHallTier } from './halls.js';
+import { PROPERTIES, ownsProperty, propertySummary } from './properties.js';
 import { TOWN_ZONES, zoneById, zoneIdForAnchor, zoneBounds, unlockedZonesOf, lockReason, startingZoneOf } from './towns.js';
 import { landmarkTier, landmarkLabel, landmarkPerk, heldLandmarkEffects, claimDcBonus } from './landmarks.js';
 import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked } from './orders.js';
@@ -147,6 +148,11 @@ function sceneBanner(key, caption, meta = '') {
   const cap = caption || SCENE_CAPTION[scene] || '';
   const src = sceneSrc(scene);
   return `<figure class="scene-banner photo-zoom" data-photo-src="${esc(src)}" data-photo-caption="${esc(cap)}" data-photo-meta="${esc(meta)}" role="button" tabindex="0" aria-label="Enlarge photograph: ${esc(cap)}"><img src="${src}" alt="${esc(cap)}" decoding="async" loading="eager" onload="this.classList.add('in')"><figcaption>${esc(cap)}</figcaption></figure>`;
+}
+function hallBanner(cult) {
+  const hq = propertySummary(cult || {});
+  if (!hq.photo) return sceneBanner('hall');
+  return `<figure class="scene-banner photo-zoom" data-photo-src="${esc(hq.photo)}" data-photo-caption="${esc(hq.name)}" data-photo-meta="${esc(hq.line)}" role="button" tabindex="0" aria-label="Enlarge photograph: ${esc(hq.name)}"><img src="${esc(hq.photo)}" alt="${esc(hq.name)}" decoding="async" loading="eager" onload="this.classList.add('in')"><figcaption>${esc(hq.name)}</figcaption></figure>`;
 }
 function spotBanner(anchor, caption) {
   const key = encounterScene(anchor);
@@ -308,19 +314,26 @@ const RES_HELP = {
   rank: 'Rank rises with cult XP from daily actions, visiting spots, and contests. Higher rank opens more doctrine slots.',
   name: 'Notoriety is how widely the cult is talked about. Contests, held spots, and flashed heavy gear raise it.',
   menace: 'Menace is how hard the hall can lean. Owned gear in the boot adds to the leader\'s Menace.',
-  occult: 'Occult is how well the hall can show the uncanny. The Yorkshire Hedge Billhook adds +1.',
+  occult: 'Occult is how well the hall can show the uncanny. The Yorkshire Hedge Billhook adds +1. A moorland yurt adds +1, and the West Riding Manor adds +2.',
   gear: 'Gear is what sits in the boot: cues, iron, blades, and worse. It raises Menace, and the billhook raises Occult.',
+  devotion: 'Devotion is how tightly the hall holds the rite. A disused Methodist chapel or the West Riding Manor adds +2.',
+  base: 'The current headquarters. Buy a base in The Yard, under Bases. Capacity follows the best owned property.',
   errand: 'Daily action is the one proper job the cult can do today. Visiting a spot on the map does not spend it.',
   chaos: 'Chaos is how many outsiders have noticed the cult. Lower is safer; secrecy keeps it down.',
   doubt: 'Doubt is how many of your own followers are unconvinced. Lower is better; rites settle it.',
-  cap: 'Hall capacity is how many living followers this hall can hold. Expand the hall to raise it from 12 towards 50. The back room adds 2 active spaces per level, and Reserve quarters adds 2 reserve spaces per level.',
+  cap: 'Hall capacity is how many living followers this hall can hold. A new cult starts at 6 on the pavement. Buy a base in The Yard to raise it, up to 85 at the West Riding Manor. The back room adds 2 active spaces per level, and Reserve quarters adds 2 reserve spaces per level.',
 };
 let lastRes = null;
 function gearStatLabel(c, key) {
   const stats = effectiveLeaderStats(c);
   const base = Number(c?.leader?.stats?.[key]) || 0;
-  const extra = key === 'menace' ? stats.gearMenace : stats.gearOccult;
-  return extra ? `${stats[key]} (${base} + gear ${extra})` : String(stats[key] || base);
+  const bits = [];
+  if (key === 'menace' && stats.gearMenace) bits.push(`gear ${stats.gearMenace}`);
+  if (key === 'occult' && stats.gearOccult) bits.push(`gear ${stats.gearOccult}`);
+  if (key === 'occult' && stats.propertyOccult) bits.push(`base ${stats.propertyOccult}`);
+  if (key === 'devotion' && stats.propertyDevotion) bits.push(`base ${stats.propertyDevotion}`);
+  if (!bits.length) return String((key === 'devotion' || key === 'occult' || key === 'menace' ? stats[key] : stats[key]) || base);
+  return `${stats[key]} (${base} + ${bits.join(' + ')})`;
 }
 function resourceItems() {
   const c = S.cult, a = c.attrs || {}, used = c.lastActionDay === today();
@@ -333,9 +346,11 @@ function resourceItems() {
     { id: 'pull', label: 'Recruitment', value: a.recruitment ?? 0 },
     { id: 'rank', label: 'Rank', value: E.rankOf(c.xp) },
     { id: 'name', label: 'Notoriety', value: c.notoriety ?? c.reputation ?? 0 },
+    { id: 'devotion', label: 'Devotion', value: gearStatLabel(c, 'devotion') },
     { id: 'menace', label: 'Menace', value: gearStatLabel(c, 'menace') },
     { id: 'occult', label: 'Occult', value: gearStatLabel(c, 'occult') },
     { id: 'gear', label: 'Gear', value: gearSummary(c).count ? `${gearSummary(c).count} · ${gearSummary(c).line}` : 'None' },
+    { id: 'base', label: 'Base', value: propertySummary(c).name },
     { id: 'errand', label: 'Daily action', value: used ? 'Spent' : 'Ready' },
     { id: 'chaos', label: 'Chaos', value: a.chaos ?? 0 },
     { id: 'doubt', label: 'Doubt', value: a.doubt ?? 0 },
@@ -892,7 +907,7 @@ function capacityMeter(cult, members) {
   return `<div class="cap-meter" role="meter" aria-valuemin="0" aria-valuemax="${occ.living}" aria-valuenow="${occ.count}" aria-label="Hall capacity ${occ.label}">
     <div class="row"><b>Hall capacity</b><span class="grow"></span><b>${esc(occ.label)}</b></div>
     <div class="bar"><i style="width:${pct}%;background:${occ.full ? 'var(--wine)' : 'var(--brass)'}"></i></div>
-    <p class="tiny mute" style="margin:6px 0 0">One hall, fifty souls. Every living follower counts, including reserve, recovering, and those locked for a contest. The leader is separate. The back room and Reserve quarters add spaces on top of the hall size.${occ.full ? ' The hall is full. Retire someone, expand the hall, or build those rooms before taking anyone else in.' : ''}</p>
+    <p class="tiny mute" style="margin:6px 0 0">Capacity follows the best owned base, from 6 on the pavement up to 85 at the manor. Every living follower counts, including reserve, recovering, and those locked for a contest. The leader is separate. The back room and Reserve quarters add spaces on top.${occ.full ? ' The hall is full. Retire someone, buy a bigger base, or build those rooms before taking anyone else in.' : ''}</p>
   </div>`;
 }
 function renderCards() {
@@ -1043,16 +1058,20 @@ function renderCult() {
   const faith = c.faithId ? faithById(c.faithId) : null;
   const priests = priestsOf(living());
   const nextHall = nextHallTier(c);
-  $('cultBody').innerHTML = `${sceneBanner('hall')}
+  const hq = propertySummary(c);
+  const statsNow = effectiveLeaderStats(c);
+  $('cultBody').innerHTML = `${hallBanner(c)}
   <div class="row" style="gap:16px;align-items:flex-start"><div style="width:132px">${portraitHTML({ name: c.leader.name, rarity: c.leader.rarity || 'uncommon', portrait: c.leader.portrait, portraitPath: c.leader.portraitPath, portraitProvider: c.leader.portraitProvider, gender: c.leader.gender })}</div>
   <div class="grow"><div class="row">${sigilSVG(c.sigil, c.color, 44)}<h1 style="margin:0">${esc(c.name)}</h1></div>
   <p class="small" style="margin:4px 0">Kept by <b>${esc(c.leader.name)}</b>${c.leader.epithet ? `, ${esc(c.leader.epithet)}` : ''} · starting town ${esc(zoneById(startingZoneOf(c)).name)} · founded ${day - c.foundedDay} days ago</p>
-  ${c.leader.stats ? `<p class="tiny mute">Leader · Devotion ${c.leader.stats.devotion} · Charm ${c.leader.stats.charm} · Menace ${effectiveLeaderStats(c).menace}${effectiveLeaderStats(c).gearMenace ? ` (${c.leader.stats.menace} + gear ${effectiveLeaderStats(c).gearMenace})` : ''} · Occult ${effectiveLeaderStats(c).occult}${effectiveLeaderStats(c).gearOccult ? ` (${c.leader.stats.occult} + gear ${effectiveLeaderStats(c).gearOccult})` : ''}${c.leader.mugshot ? ` · ${esc(c.leader.mugshot)}` : ''}</p>` : ''}
+  <p class="small"><b>Headquarters:</b> ${esc(hq.name)}${hq.hq ? ` · ${esc(hq.line)}` : ' · meeting on the pavement, or in a borrowed back room'}</p>
+  ${c.leader.stats ? `<p class="tiny mute">Leader · Devotion ${statsNow.devotion}${statsNow.propertyDevotion ? ` (${c.leader.stats.devotion} + base ${statsNow.propertyDevotion})` : ''} · Charm ${c.leader.stats.charm} · Menace ${statsNow.menace}${statsNow.gearMenace ? ` (${c.leader.stats.menace} + gear ${statsNow.gearMenace})` : ''} · Occult ${statsNow.occult}${statsNow.gearOccult || statsNow.propertyOccult ? ` (${c.leader.stats.occult}${statsNow.gearOccult ? ` + gear ${statsNow.gearOccult}` : ''}${statsNow.propertyOccult ? ` + base ${statsNow.propertyOccult}` : ''})` : ''}${c.leader.mugshot ? ` · ${esc(c.leader.mugshot)}` : ''}</p>` : ''}
   <p class="tiny mute">Active gear · ${esc(gearSummary(c).list)} · ${esc(gearSummary(c).line)}</p>
   <p class="small">${faith ? `<b>${esc(faith.name)}</b> · ${esc(faith.inspiration)}` : esc(priests.length ? 'Independent' : unalignedLabel())}${priests.length ? ` · Priest: ${esc(priests[0].name)}` : ''}</p>
   ${capacityMeter(c, living())}
-  ${nextHall ? `<p class="small"><button id="expandHall" ${c.attrs.resources < nextHall.cost ? 'disabled' : ''}>Expand the hall to ${nextHall.to} (${formatCash(nextHall.cost)})</button></p>` : '<p class="tiny mute">The hall has reached fifty souls.</p>'}
-  <p class="small"><button class="primary" id="openYard">The Yard · ${fleetSummary(c).count} of ${VEHICLES.length} motors · ${gearSummary(c).count} of ${WEAPONS.length} in the boot</button></p>
+  ${nextHall ? `<p class="small"><button id="expandHall" ${c.attrs.resources < nextHall.cost ? 'disabled' : ''}>Expand the hall to ${nextHall.to} (${formatCash(nextHall.cost)})</button></p>` : `<p class="tiny mute">${hq.hq ? `The hall meets at ${esc(hq.name)}.` : 'Buy a base in The Yard when the pavement gets crowded.'}</p>`}
+  <p class="small"><button class="primary" id="openYard">The Yard · ${fleetSummary(c).count} of ${VEHICLES.length} motors · ${gearSummary(c).count} of ${WEAPONS.length} in the boot · ${hq.count} of ${PROPERTIES.length} bases</button></p>
+  <p class="small"><button id="openBases">Bases · ${esc(hq.name)}</button></p>
   <p class="small mute" style="margin:0">${esc(c.bio)}</p>
   <div style="margin-top:8px" class="small">Rank ${rank} · ${c.xp} XP${nextXp ? ` · ${nextXp - c.xp} to rank ${rank + 1}` : ''}</div><div class="bar"><i style="width:${nextXp ? Math.min(100, (c.xp - CONFIG.rankXp[rank]) / (nextXp - CONFIG.rankXp[rank]) * 100) : 100}%"></i></div></div></div>
   <div class="box" style="margin-top:14px">${Object.keys(ATTR_HELP).map(k => `<div class="attr"><span class="small">${k === 'resources' ? 'Cash' : k[0].toUpperCase() + k.slice(1)}</span><span class="bar" title="${ATTR_HELP[k]}"><i style="width:${Math.min(100, k === 'resources' ? (c.attrs[k] || 0) / 25 : c.attrs[k] * 2.5)}%;background:${['chaos', 'doubt'].includes(k) ? 'var(--wine)' : 'var(--brass)'}"></i></span><b>${k === 'resources' ? formatCash(c.attrs[k]) : c.attrs[k]}</b></div>`).join('')}
@@ -1082,6 +1101,7 @@ $('cultBody').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.id === 'expandHall') { const r = await G.expandHall(S.db, S.uid, now()); toast(r.ok ? `The hall now holds ${r.next.to}.` : r.msg); return; }
   if (b.id === 'openYard') { go('yard'); return; }
+  if (b.id === 'openBases') { S.yardTab = 'bases'; go('yard'); return; }
   if (b.id === 'openConv' || b.id === 'openFaiths') return openFaithDirectory(b.id === 'openConv');
   if (b.dataset.act === 'train') return trainPicker();
   if (b.dataset.act === 'event') return eventPicker();
@@ -1091,7 +1111,7 @@ $('cultBody').addEventListener('click', async e => {
 });
 $('cultBody').addEventListener('change', async e => { if (e.target.id === 'chOff') await S.db.doc('cults/' + S.uid).update({ challengesOff: !e.target.checked }); });
 function yardTab() {
-  return S.yardTab === 'gear' ? 'gear' : 'motors';
+  return S.yardTab === 'gear' || S.yardTab === 'bases' ? S.yardTab : 'motors';
 }
 function renderYard() {
   const c = S.cult; const body = $('yardBody'); if (!body) return;
@@ -1100,10 +1120,43 @@ function renderYard() {
   const fleet = fleetSummary(c);
   const gear = gearSummary(c);
   const tab = yardTab();
+  const bases = propertySummary(c);
   const tabs = `<div class="tabs2 yard-tabs" role="tablist" aria-label="Yard shelves">
     <button type="button" data-yard-tab="motors" aria-pressed="${tab === 'motors'}">Motors</button>
     <button type="button" data-yard-tab="gear" aria-pressed="${tab === 'gear'}">Gear</button>
+    <button type="button" data-yard-tab="bases" aria-pressed="${tab === 'bases'}">Bases</button>
   </div>`;
+  if (tab === 'bases') {
+    body.innerHTML = `${bases.photo ? `<figure class="scene-banner photo-zoom" data-photo-src="${esc(bases.photo)}" data-photo-caption="${esc(bases.name)}" data-photo-meta="${esc(bases.line)}" role="button" tabindex="0" aria-label="Enlarge photograph: ${esc(bases.name)}"><img src="${esc(bases.photo)}" alt="${esc(bases.name)}" decoding="async" loading="eager"><figcaption>${esc(bases.name)}</figcaption></figure>` : sceneBanner('hall', 'The pavement, and a borrowed back room')}
+    <h1>The Yard</h1>
+    ${tabs}
+    <p>Deeds, padlocks, and Polaroids of places a circle can meet. Cash in the tin: <b>${formatCash(cash)}</b>. An old base can go back at 60% if the next step up needs the money. Nobody already inside is turned out.</p>
+    <div class="box yard-summary"><b>${bases.count} of ${bases.total} on the books</b><p class="small" style="margin:6px 0 0">Headquarters: <b>${esc(bases.name)}</b></p><p class="small" style="margin:6px 0 0">${esc(bases.line)}</p></div>
+    <div class="yard-grid">${PROPERTIES.map(p => {
+      const owned = ownsProperty(c, p.id);
+      const active = c.activeProperty === p.id || (!c.activeProperty && bases.hq?.id === p.id);
+      const canBuy = !owned && cash >= p.price;
+      const refund = resaleValue(p.price);
+      return `<article class="veh-card prop-card${owned ? ' owned' : ''}${active ? ' hq' : ''}">
+        <figure class="polaroid veh-polaroid photo-zoom" data-photo-src="${esc(p.photo)}" data-photo-caption="${esc(p.name)}" data-photo-meta="${esc(formatCash(p.price))}" role="button" tabindex="0" aria-label="Enlarge photograph: ${esc(p.name)}">
+          <img src="${esc(p.photo)}" alt="${esc(p.name)}" decoding="async" loading="eager">
+          <figcaption class="plab">${esc(p.name)}</figcaption>
+        </figure>
+        <div class="veh-meta">
+          <h2>${esc(p.name)}</h2>
+          <p class="veh-price">${formatCash(p.price)}</p>
+          <p class="small">${esc(p.blurb)}</p>
+          <p><span class="pill">${esc(p.effect)}</span></p>
+          <p class="tiny mute">Follower cap ${p.cap}</p>
+          ${owned ? `<p class="yard-stamp">${active ? 'HEADQUARTERS' : 'ON THE BOOKS'}</p>
+            ${active ? '' : `<button data-hq-prop="${esc(p.id)}">Meet here</button>`}
+            <button class="wine" data-sell-prop="${esc(p.id)}">Sell for ${formatCash(refund)} (60%)</button>` : `<button class="primary" data-buy-prop="${esc(p.id)}" ${canBuy ? '' : 'disabled'}>Buy (${formatCash(p.price)})</button>`}
+        </div>
+      </article>`;
+    }).join('')}</div>`;
+    bindSceneFades(body);
+    return;
+  }
   if (tab === 'gear') {
     body.innerHTML = `${sceneBanner('alley', 'The Boot')}
     <h1>The Yard</h1>
@@ -1161,7 +1214,32 @@ function renderYard() {
 $('yardBody')?.addEventListener('click', async e => {
   const tabBtn = e.target.closest('[data-yard-tab]');
   if (tabBtn) {
-    S.yardTab = tabBtn.dataset.yardTab === 'gear' ? 'gear' : 'motors';
+    const next = tabBtn.dataset.yardTab;
+    S.yardTab = next === 'gear' || next === 'bases' ? next : 'motors';
+    renderYard();
+    return;
+  }
+  const buyProp = e.target.closest('[data-buy-prop]');
+  if (buyProp && !buyProp.disabled) {
+    buyProp.disabled = true;
+    const r = await G.buyHallProperty(S.db, S.uid, buyProp.dataset.buyProp, now());
+    toast(r.ok ? `${r.property.name} is the headquarters now.` : r.msg);
+    renderYard();
+    return;
+  }
+  const sellProp = e.target.closest('[data-sell-prop]');
+  if (sellProp && !sellProp.disabled) {
+    sellProp.disabled = true;
+    const r = await G.sellHallProperty(S.db, S.uid, sellProp.dataset.sellProp, now());
+    toast(r.ok ? `${r.property.name} went for ${formatCash(r.refund)}.` : r.msg);
+    renderYard();
+    return;
+  }
+  const hqProp = e.target.closest('[data-hq-prop]');
+  if (hqProp && !hqProp.disabled) {
+    hqProp.disabled = true;
+    const r = await G.setHallProperty(S.db, S.uid, hqProp.dataset.hqProp, now());
+    toast(r.ok ? `${r.property.name} is the headquarters now.` : r.msg);
     renderYard();
     return;
   }

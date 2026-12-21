@@ -4,6 +4,8 @@
 import { RIVAL_CULTS } from './flavour.js';
 import { migrateCultCash } from './vehicles.js';
 import { migrateCultWeapons } from './weapons.js';
+import { migrateCultProperties } from './properties.js';
+import { oldHallLivingCap } from './halls.js';
 
 export function parseOldAnchorId(id) {
   const m = /^a-(-?\d+)-(-?\d+)$/.exec(String(id || ''));
@@ -146,8 +148,14 @@ export async function migrateSavedCash(db) {
     const cult = doc.data();
     const mig = migrateCultCash(cult);
     const gear = migrateCultWeapons(mig.cult);
-    if (!mig.changed && !gear.changed) continue;
-    await db.doc('cults/' + (cult.uid || doc.id)).update({ attrs: mig.cult.attrs, vehicles: mig.cult.vehicles, weapons: gear.cult.weapons, cashSchema: mig.cult.cashSchema });
+    const prop = migrateCultProperties(gear.cult, { legacyCap: oldHallLivingCap(gear.cult) });
+    if (!mig.changed && !gear.changed && !prop.changed) continue;
+    await db.doc('cults/' + (cult.uid || doc.id)).update({
+      attrs: mig.cult.attrs, vehicles: mig.cult.vehicles, weapons: gear.cult.weapons, cashSchema: mig.cult.cashSchema,
+      properties: prop.cult.properties, activeProperty: prop.cult.activeProperty, propertiesSchema: prop.cult.propertiesSchema,
+      ...(Number.isFinite(prop.cult.legacyLivingCap) ? { legacyLivingCap: prop.cult.legacyLivingCap } : {}),
+      ...(prop.cult.overCapGrandfathered ? { overCapGrandfathered: true } : {}),
+    });
     n++;
   }
   return { ok: true, migrated: n };

@@ -7,6 +7,7 @@ import { RIVAL_CULTS, SIGNATURES, genderOfName } from './flavour.js';
 import * as E from './engine.js';
 import { CASH_SCHEMA, addCash, formatCash, vehicleBonuses } from './vehicles.js';
 import { gearContestBonus, gearDefenceBonus, heatChronicle, weaponHeat } from './weapons.js';
+import { cooledHeat, propertyHeatResist } from './properties.js';
 
 export { RIVAL_CULTS };
 
@@ -823,8 +824,8 @@ export function applyContest(world, opts) {
   }
   rival.hostility = E.clamp((rival.hostility || 0) + (win ? 3 : 8), 0, 100);
   rival.notoriety = Math.min(100, (rival.notoriety || 0) + (win ? 0 : 1));
-  if (player) player.notoriety = Math.min(100, (player.notoriety || 0) + (win ? Math.max(0, 2 - (vehicleBonuses(player).notorietyResist || 0)) : 0));
-  const heat = weaponHeat(player);
+  if (player) player.notoriety = Math.min(100, (player.notoriety || 0) + (win ? Math.max(0, 2 - (vehicleBonuses(player).notorietyResist || 0) - propertyHeatResist(player)) : 0));
+  const heat = cooledHeat(player, weaponHeat(player));
   if (player && heat) player.notoriety = Math.min(100, (player.notoriety || 0) + heat);
   const heatNote = heat ? heatChronicle(player) : '';
   const text = contestText({ win, intent: opts.intent, tier, place, rival, nicked, flipped, poached, lostTin: !win && player?.attrs }) + (heatNote ? ` ${heatNote}` : '');
