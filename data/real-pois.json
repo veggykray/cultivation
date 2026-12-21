@@ -349,6 +349,146 @@
       "lng": -1.856944,
       "built": "1871",
       "note": "Gothic Revival mansion completed in 1871 on the site of a hall recorded in 1614, now Calderdale Register Office."
+    },
+    {
+      "id": "denby-dale-viaduct",
+      "name": "Denby Dale Viaduct",
+      "category": "castle",
+      "town": "Denby Dale",
+      "lat": 53.57064,
+      "lng": -1.66119,
+      "built": "1884",
+      "note": "Grade II railway viaduct of 1884, carrying the Penistone line across the Dearne on a long curve of stone arches."
+    },
+    {
+      "id": "emley-moor-transmitting-station",
+      "name": "Emley Moor Transmitting Station",
+      "category": "castle",
+      "town": "Emley Moor",
+      "lat": 53.61194,
+      "lng": -1.66444,
+      "built": "1969-1971",
+      "note": "Grade II concrete television tower of 1969-1971, 319 metres high, raised after the 1969 mast collapse and still the 1970s landmark of the West Riding skyline."
+    },
+    {
+      "id": "dumb-steeple-cooper-bridge",
+      "name": "The Dumb Steeple",
+      "category": "castle",
+      "town": "Kirkheaton",
+      "lat": 53.64025,
+      "lng": -1.66479,
+      "built": "18th century",
+      "note": "Stone guide post and tower near Cooper Bridge, a wayside mark for travellers between Huddersfield, Dewsbury and Wakefield."
+    },
+    {
+      "id": "hagg-wood-holmfirth",
+      "name": "Hagg Wood, Holmfirth",
+      "category": "woods",
+      "town": "Holmfirth",
+      "lat": 53.59101,
+      "lng": -1.77695,
+      "built": "Historic woodland",
+      "note": "Old wood on the Holmfirth hillside, one of the clough woods that still darken the Holme Valley after rain."
+    },
+    {
+      "id": "honley-wood",
+      "name": "Honley Wood",
+      "category": "woods",
+      "town": "Holmfirth",
+      "lat": 53.60119,
+      "lng": -1.81963,
+      "built": "Ancient woodland",
+      "note": "Ancient wooded slope above Honley and the Holme, a local nature reserve of oak and the usual damp quiet."
+    },
+    {
+      "id": "holme-styes-wood",
+      "name": "Holme Styes Wood",
+      "category": "woods",
+      "town": "Holme",
+      "lat": 53.54188,
+      "lng": -1.79301,
+      "built": "Historic woodland",
+      "note": "Wooded clough at Holme Styes, south of Holmfirth, where the valley narrows towards the reservoirs."
+    },
+    {
+      "id": "shepley-mill-wood",
+      "name": "Shepley Mill Wood",
+      "category": "woods",
+      "town": "Shepley",
+      "lat": 53.59391,
+      "lng": -1.70905,
+      "built": "Historic woodland",
+      "note": "Wood beside the old mill at Shepley, a strip of cover between the village and the Denby Dale lanes."
+    },
+    {
+      "id": "deffer-wood",
+      "name": "Deffer Wood",
+      "category": "woods",
+      "town": "Denby Dale",
+      "lat": 53.57543,
+      "lng": -1.60756,
+      "built": "Ancient woodland",
+      "note": "Ancient wood east of Denby Dale, a scheduled and much-walked block of oak on the Barnsley edge of Kirklees."
+    },
+    {
+      "id": "crow-nest-woods-dewsbury",
+      "name": "Crow Nest Park Woods, Dewsbury",
+      "category": "woods",
+      "town": "Dewsbury",
+      "lat": 53.6864,
+      "lng": -1.6418,
+      "built": "1880s park; older woodland",
+      "note": "Wooded slopes of Crow Nest Park, the old estate grounds given to Dewsbury and still the town's proper walk under the trees."
+    },
+    {
+      "id": "sparrow-wood",
+      "name": "Sparrow Wood",
+      "category": "woods",
+      "town": "Dewsbury",
+      "lat": 53.67766,
+      "lng": -1.63157,
+      "built": "Historic woodland",
+      "note": "Local nature reserve wood at Dewsbury, a surviving green hollow among the Heavy Woollen streets."
+    },
+    {
+      "id": "community-of-the-resurrection",
+      "name": "Community of the Resurrection, Mirfield",
+      "category": "manor",
+      "town": "Mirfield",
+      "lat": 53.68248,
+      "lng": -1.71437,
+      "built": "1892 onwards",
+      "note": "Anglican religious house founded in 1892, with the college and church on Stocks Bank Road above Mirfield station."
+    },
+    {
+      "id": "bagshaw-museum",
+      "name": "Bagshaw Museum, Batley",
+      "category": "manor",
+      "town": "Batley",
+      "lat": 53.72791,
+      "lng": -1.64534,
+      "built": "1875",
+      "note": "Grade II* villa of 1875, The Woodlands, built for George Sheard and opened as Bagshaw Museum in Wilton Park in 1911."
+    },
+    {
+      "id": "oakwell-hall",
+      "name": "Oakwell Hall",
+      "category": "manor",
+      "town": "Birstall",
+      "lat": 53.74001,
+      "lng": -1.67193,
+      "built": "1583",
+      "note": "Grade I Elizabethan hall of 1583 at Birstall, later a museum, with the gardens and the old Oakwell lanes still around it."
+    },
+    {
+      "id": "old-thornhill-hall",
+      "name": "Old Thornhill Hall",
+      "category": "manor",
+      "town": "Thornhill",
+      "lat": 53.66616,
+      "lng": -1.61359,
+      "built": "Medieval / 16th century",
+      "note": "Ruined hall of the Thornhill and Savile families beside the parish church, older than the later Rectory Park house."
     }
   ]
 }

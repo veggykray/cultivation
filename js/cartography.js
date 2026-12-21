@@ -166,6 +166,25 @@ export const AMBIENT_LANDMARKS = [
   { id: 'lm-cragg-woods', name: 'Cragg Vale Woods', kind: 'woods', E: 400362, N: 423397 },
   { id: 'lm-booth-wood', name: 'Booth Wood Moor', kind: 'woods', E: 403138, N: 416834 },
   { id: 'lm-norland-moor', name: 'Norland Moor', kind: 'woods', E: 406700, N: 422623 },
+  { id: 'lm-holmfirth-trinity', name: 'Holy Trinity, Holmfirth', kind: 'church', E: 414289, N: 408187 },
+  { id: 'lm-meltham-bart', name: 'St Bartholomew, Meltham', kind: 'church', E: 409936, N: 410638 },
+  { id: 'lm-kirkburton-hallows', name: 'All Hallows, Kirkburton', kind: 'church', E: 419798, N: 412500 },
+  { id: 'lm-dewsbury-minster', name: 'Dewsbury Minster', kind: 'church', E: 424577, N: 421526 },
+  { id: 'lm-thornhill-michael', name: 'St Michael, Thornhill', kind: 'church', E: 425326, N: 418860 },
+  { id: 'lm-batley-allsaints', name: 'All Saints, Batley', kind: 'church', E: 424129, N: 424468 },
+  { id: 'lm-mirfield-mary', name: 'St Mary, Mirfield', kind: 'church', E: 421153, N: 420418 },
+  { id: 'lm-holmfirth-hall', name: 'Holmfirth Civic Hall', kind: 'parish', E: 414252, N: 408436 },
+  { id: 'lm-dewsbury-hall', name: 'Dewsbury Town Hall', kind: 'parish', E: 424747, N: 421732 },
+  { id: 'lm-batley-hall', name: 'Batley Town Hall', kind: 'parish', E: 424307, N: 424229 },
+  { id: 'lm-kirkburton-lodge', name: 'Kirkburton Lodge', kind: 'masonic', E: 419860, N: 412534 },
+  { id: 'lm-victoria-mills', name: 'Victoria Mills, Holmfirth', kind: 'mill', E: 413446, N: 407712 },
+  { id: 'lm-holmbridge-mill', name: 'Holmbridge Mill', kind: 'mill', E: 412136, N: 406665 },
+  { id: 'lm-denby-viaduct', name: 'Denby Dale Viaduct', kind: 'castle', E: 422535, N: 408279 },
+  { id: 'lm-emley-tower', name: 'Emley Moor Tower', kind: 'castle', E: 422298, N: 412873 },
+  { id: 'lm-holmfirth-yard', name: 'Holmfirth Burial Ground', kind: 'graveyard', E: 414333, N: 408311 },
+  { id: 'lm-dewsbury-yard', name: 'Dewsbury Cemetery', kind: 'graveyard', E: 423103, N: 421115 },
+  { id: 'lm-hagg-wood', name: 'Hagg Wood', kind: 'woods', E: 414862, N: 410515 },
+  { id: 'lm-honley-wood', name: 'Honley Wood', kind: 'woods', E: 412034, N: 411640 },
 ];
 
 export const WATERWAYS = [
@@ -180,6 +199,13 @@ export const WATERWAYS = [
   ]},
   { id: 'calder-hebble', name: 'Calder and Hebble', kind: 'canal', pts: [
     [408200, 423620], [409452, 423095], [410532, 421072], [414400, 422400], [417489, 420614],
+    [420273, 419682], [422887, 420081], [424517, 421670],
+  ]},
+  { id: 'holme', name: 'River Holme', kind: 'river', pts: [
+    [412146, 406734], [413187, 407522], [414201, 408215], [414852, 409725], [415044, 411131], [413860, 412403],
+  ]},
+  { id: 'dearne', name: 'River Dearne', kind: 'river', pts: [
+    [422687, 408342], [420185, 410912], [419830, 412687], [418600, 415200],
   ]},
   { id: 'colne', name: 'River Colne', kind: 'river', pts: [
     [410151, 414173], [412400, 415200], [414311, 416520], [416200, 418200], [417469, 420648],
@@ -201,4 +227,11 @@ export const LAND_WASHES = [
   { kind: 'moor', E: 397603, N: 424688, r: 720 },
   { kind: 'moor', E: 403527, N: 418792, r: 580 },
   { kind: 'water', E: 405371, N: 430409, r: 280 },
+  { kind: 'moor', E: 410774, N: 405945, r: 980 },
+  { kind: 'moor', E: 422566, N: 413587, r: 860 },
+  { kind: 'woods', E: 412034, N: 411640, r: 620 },
+  { kind: 'woods', E: 414862, N: 410515, r: 540 },
+  { kind: 'woods', E: 423754, N: 421165, r: 480 },
+  { kind: 'woods', E: 426083, N: 408830, r: 700 },
+  { kind: 'water', E: 412146, N: 406734, r: 260 },
 ];

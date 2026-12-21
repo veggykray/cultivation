@@ -77,11 +77,27 @@ export class MapView {
     this._fitBox = { w: this.w, h: this.h2 }; this.userMoved = false;
     this.dirty = true;
   }
-  centerOn(E, N, s) { this.view.E = E; this.view.N = N; if (s) this.view.s = s; this.userMoved = true; this.dirty = true; }
+  centerOn(E, N, s) { this.view.E = E; this.view.N = N; if (s) this.view.s = s; this.clampView(); this.userMoved = true; this.dirty = true; }
   toScreen(E, N) { const v = this.view; return [(E - v.E) * v.s + this.w / 2, -(N - v.N) * v.s + this.h2 / 2]; }
   toWorld(x, y) { const v = this.view; return { E: (x - this.w / 2) / v.s + v.E, N: -(y - this.h2 / 2) / v.s + v.N }; }
-  pan(dx, dy) { this.view.E -= dx / this.view.s; this.view.N += dy / this.view.s; this.userMoved = true; this.dirty = true; }
-  zoomAt(x, y, f) { const before = this.toWorld(x, y); this.view.s = Math.max(0.004, Math.min(1.2, this.view.s * f)); const after = this.toWorld(x, y); this.view.E += before.E - after.E; this.view.N += before.N - after.N; this.userMoved = true; this.dirty = true; }
+  playableBox() {
+    const rings = [...(this.geo.regions.calderdale || []), ...(this.geo.regions.hudFootprint || [])];
+    const pts = rings.flat();
+    if (!pts.length) return { minE: 388000, maxE: 429000, minN: 404000, maxN: 437000 };
+    return {
+      minE: Math.min(...pts.map(p => p[0])), maxE: Math.max(...pts.map(p => p[0])),
+      minN: Math.min(...pts.map(p => p[1])), maxN: Math.max(...pts.map(p => p[1])),
+    };
+  }
+  clampView() {
+    if (!this.view) return;
+    const b = this.playableBox();
+    const pad = 2200;
+    this.view.E = Math.min(b.maxE + pad, Math.max(b.minE - pad, this.view.E));
+    this.view.N = Math.min(b.maxN + pad, Math.max(b.minN - pad, this.view.N));
+  }
+  pan(dx, dy) { this.view.E -= dx / this.view.s; this.view.N += dy / this.view.s; this.clampView(); this.userMoved = true; this.dirty = true; }
+  zoomAt(x, y, f) { const before = this.toWorld(x, y); this.view.s = Math.max(0.004, Math.min(1.2, this.view.s * f)); const after = this.toWorld(x, y); this.view.E += before.E - after.E; this.view.N += before.N - after.N; this.clampView(); this.userMoved = true; this.dirty = true; }
   zoomBy(f) { this.zoomAt(this.w / 2, this.h2 / 2, f); }
   down(e) { this.c.setPointerCapture(e.pointerId); this.pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY, x0: e.offsetX, y0: e.offsetY }); this.moved = false; }
   move(e) {
@@ -135,6 +151,22 @@ export class MapView {
       g.globalAlpha = w.kind === 'canal' ? 0.34 : 0.4;
       g.stroke();
     }
+    g.restore();
+  }
+  drawRails() {
+    const rails = this.geo.railways; if (!rails?.length) return;
+    const g = this.g, s = this.view.s;
+    g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
+    g.strokeStyle = '#3a2a18'; g.globalAlpha = s > 0.04 ? 0.38 : 0.22;
+    g.lineWidth = Math.max(0.7, Math.min(1.5, s * 7));
+    g.setLineDash(s > 0.05 ? [5, 3] : [3, 2]);
+    for (const r of rails) {
+      if (!r.pts?.length) continue;
+      g.beginPath();
+      r.pts.forEach(([E, N], i) => { const [x, y] = this.toScreen(E, N); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+      g.stroke();
+    }
+    g.setLineDash([]);
     g.restore();
   }
   drawRoads() {
@@ -310,6 +342,7 @@ export class MapView {
     this.ring(this.geo.regions.hudFootprint, '#d4c09444', '#3a2a18', [6, 3]);
     this.drawWashes();
     this.drawRoads();
+    this.drawRails();
     this.drawWater();
     this.drawGrid();
     this.drawOpenZones(st.zones || []);
