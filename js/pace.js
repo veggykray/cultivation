@@ -39,6 +39,8 @@ export function paceDefaults(day) {
     approachesSpent: 0,
     lastUpkeepDay: day,
     layLowDay: null,
+    travelHoursDay: day,
+    travelHoursUsed: 0,
   };
 }
 

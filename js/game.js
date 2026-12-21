@@ -17,7 +17,10 @@ import {
   gatedRarity, spendApproaches, notorietyBand, bribeMultiplier, advanceUpkeepDay, applyUpkeepWeeks,
   resolveRaidDay, releaseRecovering, layLowPlan, roofFundPlan, paceDefaults, UPKEEP_SHORT_LINE, APPROACHES_EMPTY,
 } from './pace.js';
-import { travelBadge } from './travel.js';
+import {
+  travelBadge, spendTravelHours, journeyHours, requiredVehicleTier, tierNotice, vehicleAllowsAnchor,
+  isMoorlandAnchor, moorlandRarity, moorlandCashBonus,
+} from './travel.js';
 import { SIGILS, emblemColors, normalizeSigil } from './art.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -250,13 +253,16 @@ async function admitAnomalyMember(db, uid, cult, anchor, stranger, hap, now, ext
   const attrs = { ...cult.attrs };
   const fx = hap?.effect || {};
   for (const k of ['mystery', 'faith']) if (fx[k]) attrs[k] = E.clamp((attrs[k] || 0) + fx[k], 0, 100);
+  let moorBonus = 0;
   if (fx.resources || hap) {
     const extra = hap ? (vehicleBonuses(cult).happeningCash || 0) : 0;
-    if (fx.resources || extra) attrs.resources = addCash(attrs.resources, (fx.resources || 0) + extra);
+    const base = (fx.resources || 0) + extra;
+    moorBonus = isMoorlandAnchor(anchor) ? moorlandCashBonus(base) : 0;
+    if (base || moorBonus) attrs.resources = addCash(attrs.resources, base + moorBonus);
   }
   const xp = 6 + (cult.doctrines.includes('veil') ? 5 : 0) + E.rarityIndex(stranger.rarity) * 2 + (fx.xp || 0) + (extra.crit ? CONFIG.encounter.critXp : 0);
   const patch = { discoveries: (cult.discoveries || 0) + 1, xp: (cult.xp || 0) + xp };
-  if (fx.resources || fx.mystery || fx.faith) patch.attrs = attrs;
+  if (fx.resources || fx.mystery || fx.faith || moorBonus) patch.attrs = attrs;
   await db.doc(`cults/${uid}`).update(patch);
   await tref.set({
     anchorId: anchor.id, holder: uid,
@@ -292,6 +298,10 @@ export async function openEncounter(db, uid, anchor, pos, now, anchorIds = null)
   if (!pc.ok) return err(pc.code, pc.msg);
   const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
   if (!zoneOpen(cult, anchor)) return err('sealed', `${anchor.town || 'That town'} is still sealed. Open the neighbouring town before visiting this spot.`);
+  if (!vehicleAllowsAnchor(cult, anchor)) {
+    const need = requiredVehicleTier(anchor, cult);
+    return err('vehicle', tierNotice(need), { tier: need });
+  }
   const livingCheck = await livingOfHall(db, uid);
   const room = canAdmit(cult, livingCheck);
   if (!room.ok) return err(room.code, room.msg);
@@ -322,7 +332,7 @@ export async function openEncounter(db, uid, anchor, pos, now, anchorIds = null)
     const used = usedPortraitIds(living);
     let hap = null;
     if (Array.isArray(anchorIds) && anchorIds.length) hap = E.activeHappenings(anchorIds, now).find(h => h.anchorId === anchor.id) || null;
-    const gate = gatedRarity(st.tier.id, hap, cult, livingCheck);
+    const gate = gatedRarity(moorlandRarity(st.tier.id, anchor), hap, cult, livingCheck);
     const rarity = gate.rarity;
     let stranger = E.genMember(E.encounterSeed(anchor.id, st.cycle), {
       id: mid, rarity, day, usedPortraits: used,
@@ -541,6 +551,15 @@ export async function dailyAction(db, uid, kind, opts, now) {
     if (res.error) return err('invalid', res.error);
     const held = await heldAnchorsFor(db, uid);
     applyHallBonuses(res, cult, livingNow, held);
+    if (kind === 'gather' && opts?.moorland) {
+      const gained = (res.effects || []).filter(([k, v]) => k === 'resources' && v > 0).reduce((sum, [, v]) => sum + v, 0);
+      const bonus = moorlandCashBonus(gained);
+      if (bonus) {
+        res.attrs.resources = addCash(res.attrs.resources, bonus);
+        res.effects = [...(res.effects || []), ['resources', bonus]];
+        res.text = `${res.text || ''} Up on the moor the haul was heavier than the valley allows.`.trim();
+      }
+    }
     const patch = { attrs: res.attrs, xp: (cult.xp || 0) + res.xp, lastActionDay: day };
     if (res.upgrade) patch.rooms = { ...(cult.rooms || {}), [res.upgrade]: ((cult.rooms || {})[res.upgrade] || 0) + 1 };
     let recruited = null;
@@ -1164,6 +1183,11 @@ export async function migrateHallSave(db, uid, now, anchors = []) {
     patch.approachesSpent = 0;
     paceMissing = true;
   }
+  if (!Number.isFinite(cult.travelHoursUsed) || !Number.isFinite(cult.travelHoursDay)) {
+    patch.travelHoursDay = dayNow;
+    patch.travelHoursUsed = 0;
+    paceMissing = true;
+  }
   if (cult.schemaVersion !== 2 || !cult.hallId || cashMig.changed || gearMig.changed || propMig.changed || !cult.leader?.stats || paceMissing) await db.doc(`cults/${uid}`).update(patch);
   await db.doc(`accounts/${uid}`).set(accountDoc(uid, uid));
   for (const m of members) {
@@ -1283,6 +1307,22 @@ export async function saveMapPos(db, uid, mapPos) {
   const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
   await db.doc(`cults/${uid}`).update({ mapPos: { E: mapPos.E, N: mapPos.N } });
   return { ok: true, mapPos: { E: mapPos.E, N: mapPos.N } };
+}
+
+export async function commitJourney(db, uid, from, to, now) {
+  const cult = await getCult(db, uid);
+  if (!cult) return err('no_cult', 'Create your cult first.');
+  const day = E.worldDay(now);
+  const cost = journeyHours(from, to, cult);
+  const plan = spendTravelHours(cult, day, cost);
+  if (!plan.ok) return err('daylight', plan.msg, { cost, left: plan.left, budget: plan.budget });
+  if (cost > 0) {
+    await db.doc(`cults/${uid}`).update({
+      travelHoursDay: plan.travelHoursDay,
+      travelHoursUsed: plan.travelHoursUsed,
+    });
+  }
+  return { ok: true, ...plan };
 }
 
 export async function migrateSavedCash(db) {

@@ -146,6 +146,24 @@ export const CONFIG = {
     rivalHome: 1.08,
     reachM: 25000,
   },
+  // Shared-clock daylight. One budget for the cult, reset with the same world day as approaches.
+  travel: {
+    hoursPerDay: 12,
+    footPerKm: 1.2,
+    footMin: 0.25,
+    bikePerKm: 0.45,
+    bikeMin: 0.2,
+    lightPerKm: 0.22,
+    lightMin: 0.15,
+    motorMin: 0.15,
+    motorSlow: 0.14,
+    motorFast: 0.10,
+    motorSlowSpeed: 3.25,
+    motorFastSpeed: 7.2,
+    footReachM: 2500,
+    moorCash: 0.35,
+    moorRaritySteps: 1,
+  },
   // Parish Board practice matches. Test play only: no transfers, no ranked lockouts.
   parish: {
     board: 3,
