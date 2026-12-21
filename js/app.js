@@ -1486,6 +1486,13 @@ export function renderTicker() {
         </div>
       </div>`;
 }
+function digestLineHTML(d) {
+  const text = String(d?.text || '');
+  const m = /^(.*) \(([^)]+)\)\.$/.exec(text);
+  if (!m) return `<div class="small digest-line">${esc(text)}</div>`;
+  const fx = m[2].split(', ').map(part => esc(part).replace(/ /g, '&nbsp;')).join(', ');
+  return `<div class="small digest-line">${esc(m[1])}.<span class="digest-fx">(${fx}).</span></div>`;
+}
 function maybeDigest() {
   const meta = S.rivalMeta;
   if (!meta?.digest?.length || !S.cult) return;
@@ -1493,7 +1500,7 @@ function maybeDigest() {
   if ($('modal').classList.contains('on')) return;
   ls.set('digestSeen', meta.digestTick);
   setScene('moor', { lock: true });
-  modal(`${sceneBanner('moor', 'See rival cults')}<h2>While you were away…</h2><div class="list">${meta.digest.map(d => `<div class="small">${esc(d.text)}</div>`).join('')}</div><p class="tiny mute">Rival actions while you were away are capped: they can take one spot and recruit one wavering follower, then they stop.</p><button class="primary" id="digestOk">See rival cults</button>`);
+  modal(`${sceneBanner('moor', 'See rival cults')}<h2>While you were away…</h2><div class="list digest-list">${meta.digest.map(d => digestLineHTML(d)).join('')}</div><p class="tiny mute">Rival actions while you were away are capped: they can take one spot and recruit one wavering follower, then they stop.</p><button class="primary" id="digestOk">See rival cults</button>`);
   $('digestOk').onclick = () => { closeModal(); go('rivals'); };
 }
 export function renderAll() {
