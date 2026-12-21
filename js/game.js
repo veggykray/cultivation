@@ -57,7 +57,7 @@ async function heldAnchorsFor(db, uid, anchors = []) {
   return turf.map(t => byId.get(t.anchorId) || { id: t.anchorId, name: t.name, town: t.town, category: t.category }).filter(Boolean);
 }
 
-function hallPitchBonus(cult, members, held) {
+export function hallPitchBonus(cult, members, held) {
   const priest = priestsOf(members).length > 0;
   const faith = faithEffects(cult?.faithId, { priestPresent: priest });
   const land = heldLandmarkEffects(held);

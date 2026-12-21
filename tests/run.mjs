@@ -244,8 +244,8 @@ const anchor = geo.anchors.find(a => a.town === 'Halifax' && a.category === 'chu
 const at = (dx = 0) => ({ E: anchor.E + dx, N: anchor.N, accuracy: 8, at: now });
 async function beefHall(db, uid) {
   const cult = await G.getCult(db, uid);
-  await db.doc('cults/' + uid).update({ attrs: { ...cult.attrs, recruitment: 20, resources: 20 }, hallTier: 3 });
-  for (const m of await G.membersOf(db, uid)) await db.doc('members/' + m.id).update({ stats: { devotion: 12, charm: 12, menace: 12, occult: 12 }, perks: [] });
+  await db.doc('cults/' + uid).update({ attrs: { ...cult.attrs, recruitment: 40, resources: 20 }, hallTier: 3 });
+  for (const m of await G.membersOf(db, uid)) await db.doc('members/' + m.id).update({ stats: { devotion: 30, charm: 30, menace: 30, occult: 30 }, perks: [] });
 }
 async function openHall(db, uid) {
   await db.doc('cults/' + uid).update({ hallTier: 3 });
@@ -628,7 +628,10 @@ await t('ui: recruitment odds sit on the approach boxes, and photos open a light
   assert.doesNotMatch(app, /id="oddsBox"/);
   assert.doesNotMatch(app, /oddsBox/);
   assert.match(app, /\$\{esc\(a\.label\)\} \(\$\{pct\}%\)/);
-  assert.match(app, /approach: a\.id, sweetener: p\.sweetener/);
+  assert.match(app, /function pitchOdds\(/);
+  assert.match(app, /dcBonus: claimDcBonus\(S\.pitch\?\.anchor, CONFIG\.landmarks\)/);
+  assert.match(app, /pitchBonus: G\.hallPitchBonus\(S\.cult, living\(\), heldMineAnchors\(\)\)/);
+  assert.match(app, /pitchOdds\(m, a\.id, p\.sweetener, rec\)\.chancePct/);
   assert.match(html, /id="lightbox"/);
   assert.match(html, /id="lightboxX"/);
   assert.match(app, /openLightbox/);
@@ -720,13 +723,15 @@ await t('encounter: odds, modifiers, crits, flops, and near misses', () => {
   const cult = { attrs: { recruitment: 9 } };
   const odds = E.encounterOdds({ recruiter, cult, stranger, approach: 'charm', sweetener: true });
   assert.equal(odds.stat, 10);
-  assert.equal(odds.hall, 4);
+  assert.equal(odds.hall, 3);
   assert.equal(odds.sweet, 2);
-  assert.equal(odds.mods, 16);
+  assert.equal(odds.mods, 15);
   assert.equal(odds.dc, CONFIG.encounter.dcBase.rare + 3);
   assert.equal(odds.need, odds.dc - odds.mods);
   assert.match(odds.needText, /Need /);
   assert.ok(odds.chancePct >= 0 && odds.chancePct <= 100);
+  assert.equal(odds.chance, E.chanceOn2d6(odds.need));
+  assert.equal(odds.chancePct, Math.round(odds.chance * 100));
   assert.match(E.temperamentClue(stranger), /Menace/);
   assert.match(E.temperamentClue(stranger), /Charm/);
   const crit = E.resolveEncounterRoll({ dice: [6, 6], mods: 0, dc: 30 });
@@ -747,6 +752,142 @@ await t('encounter: odds, modifiers, crits, flops, and near misses', () => {
     { id: 'c', status: 'active', slot: 'pending', lifespan: 9000, bornDay: 0, stats: { devotion: 9, charm: 9, menace: 9, occult: 9 }, perks: [] },
   ], 'charm', 1);
   assert.equal(best.id, 'b');
+});
+await t('encounter: 2d6 displayed odds match the true success chance, including snake-eyes and boxcars', () => {
+  const trueChance = need => {
+    let hits = 0;
+    for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) {
+      const sum = a + b;
+      const resolved = E.resolveEncounterRoll({ dice: [a, b], mods: 0, dc: need });
+      if (resolved.success) hits++;
+      if (sum === 2) assert.equal(resolved.success, false);
+      if (sum === 12) assert.equal(resolved.success, true);
+    }
+    return hits / 36;
+  };
+  for (let need = -2; need <= 15; need++) {
+    const chance = E.chanceOn2d6(need);
+    assert.equal(chance, trueChance(need), 'need ' + need);
+    assert.equal(Math.round(chance * 100), Math.round(trueChance(need) * 100));
+  }
+  assert.equal(Math.round(E.chanceOn2d6(3) * 100), 97);
+  assert.equal(Math.round(E.chanceOn2d6(6) * 100), 72);
+  assert.equal(Math.round(E.chanceOn2d6(7) * 100), 58);
+  assert.equal(Math.round(E.chanceOn2d6(8) * 100), 42);
+  const stranger = { rarity: 'common', stats: { devotion: 2, charm: 2, menace: 2, occult: 2 } };
+  const recruiter = { stats: { devotion: 3, charm: 5, menace: 2, occult: 2 }, perks: [] };
+  const cult = { attrs: { recruitment: 7 } };
+  const odds = E.encounterOdds({ recruiter, cult, stranger, approach: 'charm', dcBonus: 2, pitchBonus: 1 });
+  assert.equal(odds.dc, CONFIG.encounter.dcBase.common + 2 + 2);
+  assert.equal(odds.mods, 5 + E.hallRecruitBonus(cult) + 1);
+  assert.equal(odds.chance, E.chanceOn2d6(odds.need));
+  assert.equal(odds.chancePct, Math.round(E.chanceOn2d6(odds.dc - odds.mods) * 100));
+});
+await t('encounter: recruitment odds stay risky and scale with rarity', () => {
+  const makeStarters = uid => {
+    const starters = [];
+    for (let i = 0; i < 5; i++) {
+      starters.push({
+        ...E.genMember(`starter:${uid}:${i}`, { rarity: i === 0 ? 'uncommon' : 'common', day: 0, shape: E.starterShapeFor(i) }),
+        status: 'active', slot: 'active', lifespan: 9000, bornDay: 0,
+      });
+    }
+    return starters;
+  };
+  const hall = { attrs: { recruitment: 7 } };
+  const mean = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
+  const bestPcts = (starters, rarity) => {
+    const out = [];
+    for (let i = 0; i < 80; i++) {
+      const stranger = E.genMember(`odds-curve:${rarity}:${i}`, { rarity, day: 0 });
+      let best = 0;
+      for (const approach of STAT_KEYS) {
+        const rec = E.bestRecruiter(starters, approach, 1);
+        const odds = E.encounterOdds({ recruiter: rec, cult: hall, stranger, approach });
+        assert.equal(odds.chance, E.chanceOn2d6(odds.need));
+        assert.equal(odds.chancePct, Math.round(odds.chance * 100));
+        if (odds.chancePct > best) best = odds.chancePct;
+      }
+      out.push(best);
+    }
+    return out;
+  };
+  const avgPctsFor = (starters, rarity) => {
+    const out = [];
+    for (let i = 0; i < 80; i++) {
+      const stranger = E.genMember(`odds-curve:${rarity}:${i}`, { rarity, day: 0 });
+      const rec = starters[i % starters.length];
+      const approach = STAT_KEYS[i % STAT_KEYS.length];
+      out.push(E.encounterOdds({ recruiter: rec, cult: hall, stranger, approach }).chancePct);
+    }
+    return out;
+  };
+  const seeds = ['odds-a', 'odds-b', 'odds-c', 'odds-d', 'odds-e', 'odds-f'];
+  const commonGoods = [], uncommonGoods = [], rareGoods = [], avgCommons = [];
+  for (const uid of seeds) {
+    const starters = makeStarters(uid);
+    const common = bestPcts(starters, 'common');
+    const uncommon = bestPcts(starters, 'uncommon');
+    const rare = bestPcts(starters, 'rare');
+    commonGoods.push(mean(common));
+    uncommonGoods.push(mean(uncommon));
+    rareGoods.push(mean(rare));
+    avgCommons.push(mean(avgPctsFor(starters, 'common')));
+    assert.ok(mean(common) < 90, uid + ' common pitches still too easy: ' + mean(common));
+    assert.ok(mean(uncommon) < 90, uid + ' uncommon pitches still too easy: ' + mean(uncommon));
+    assert.ok(common.every(p => p < 97), uid + ' still locks a common pitch at 97%');
+  }
+  const commonGood = mean(commonGoods);
+  const uncommonGood = mean(uncommonGoods);
+  assert.ok(commonGood >= 55 && commonGood <= 75, 'common good-match odds drifted: ' + commonGood);
+  assert.ok(uncommonGood >= 50 && uncommonGood <= 75, 'uncommon good-match odds drifted: ' + uncommonGood);
+  assert.ok(mean(avgCommons) < commonGood, 'average common match should be worse than a good match');
+  assert.ok(mean(avgCommons) <= 45, 'average common match is still too generous: ' + mean(avgCommons));
+  assert.ok(mean(rareGoods) < commonGood, 'rare prospects should be tougher than commons');
+  const starters = makeStarters('odds-a');
+  const pcts = {
+    rare: bestPcts(starters, 'rare'),
+    epic: bestPcts(starters, 'epic'),
+    legendary: bestPcts(starters, 'legendary'),
+    mythic: bestPcts(starters, 'mythic'),
+  };
+  assert.ok(mean(pcts.rare) > mean(pcts.epic));
+  assert.ok(mean(pcts.epic) >= mean(pcts.legendary));
+  assert.ok(mean(pcts.legendary) >= mean(pcts.mythic));
+
+  const rareSpec = { stats: { devotion: 3, charm: 8, menace: 3, occult: 4 }, perks: [{ fx: { charm: 1 } }] };
+  const epicSpec = { stats: { devotion: 4, charm: 10, menace: 4, occult: 5 }, perks: [{ fx: { charm: 3 } }] };
+  const legSpec = { stats: { devotion: 6, charm: 12, menace: 5, occult: 7 }, perks: [{ fx: { charm: 2 } }] };
+  const mythSpec = { stats: { devotion: 7, charm: 14, menace: 6, occult: 8 }, perks: [{ fx: { charm: 3 } }] };
+  const specialistMean = (recruiter, recVal, rarity) => {
+    const cult = { attrs: { recruitment: recVal } };
+    let sum = 0;
+    for (let i = 0; i < 80; i++) {
+      const stranger = E.genMember(`odds-spec:${rarity}:${i}`, { rarity, day: 0 });
+      sum += E.encounterOdds({ recruiter, cult, stranger, approach: 'charm' }).chancePct;
+    }
+    return sum / 80;
+  };
+  const rareOdds = specialistMean(rareSpec, 12, 'rare');
+  const epicOdds = specialistMean(epicSpec, 14, 'epic');
+  const legOdds = specialistMean(legSpec, 16, 'legendary');
+  const mythOdds = specialistMean(mythSpec, 18, 'mythic');
+  assert.ok(rareOdds >= 35 && rareOdds <= 58, 'rare specialist odds drifted: ' + rareOdds);
+  assert.ok(epicOdds >= 35 && epicOdds <= 58, 'epic specialist odds drifted: ' + epicOdds);
+  assert.ok(legOdds >= 17 && legOdds <= 42, 'legendary specialist odds drifted: ' + legOdds);
+  assert.ok(mythOdds >= 17 && mythOdds <= 42, 'mythic specialist odds drifted: ' + mythOdds);
+
+  const easy = { rarity: 'common', stats: { devotion: 2, charm: 1, menace: 2, occult: 2 } };
+  const starterBest = E.bestRecruiter(starters, 'charm', 1);
+  const starterEasy = E.encounterOdds({ recruiter: starterBest, cult: hall, stranger: easy, approach: 'charm' });
+  assert.ok(starterEasy.chancePct < 97, 'a starter should not lock the easiest common at 97%');
+  const god = { stats: { devotion: 12, charm: 12, menace: 12, occult: 12 }, perks: [] };
+  const godEasy = E.encounterOdds({ recruiter: god, cult: { attrs: { recruitment: 20 } }, stranger: easy, approach: 'charm' });
+  assert.equal(godEasy.chancePct, 97);
+  assert.ok(CONFIG.recruit.cap <= 0.7);
+  assert.ok(CONFIG.encounter.dcBase.rare > CONFIG.encounter.dcBase.common);
+  assert.ok(CONFIG.encounter.dcBase.legendary > CONFIG.encounter.dcBase.rare);
+  assert.ok(CONFIG.encounter.hallBonusDiv >= 3);
 });
 await t('encounter: join reasons are a large distinct pool for each approach', () => {
   const stats = ['devotion', 'charm', 'menace', 'occult'];
@@ -1224,7 +1365,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-32/);
+  assert.match(sw, /cultivation-phone-33/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1235,7 +1376,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-32/);
+  assert.match(sw, /cultivation-phone-33/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1259,7 +1400,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-32/);
+  assert.match(sw, /cultivation-phone-33/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1716,7 +1857,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-32/);
+  assert.match(sw, /cultivation-phone-33/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -1828,7 +1969,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-32/);
+  assert.match(sw, /cultivation-phone-33/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -1899,7 +2040,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-32/);
+  assert.match(sw, /cultivation-phone-33/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2055,7 +2196,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-32/);
+  assert.match(sw, /cultivation-phone-33/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2079,7 +2220,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-32/);
+  assert.match(sw, /cultivation-phone-33/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {

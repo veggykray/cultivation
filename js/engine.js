@@ -460,7 +460,7 @@ export function recruiterStat(m, stat) {
 }
 export function hallRecruitBonus(cult) {
   const rec = Number(cult?.attrs?.recruitment) || 0;
-  return Math.max(0, Math.floor(rec / (CONFIG.encounter.hallBonusDiv || 2)));
+  return Math.max(0, Math.floor(rec / (CONFIG.encounter.hallBonusDiv || 3)));
 }
 export function eligibleRecruiters(members, day) {
   return (members || []).filter(m => m && m.status !== 'deceased' && m.status !== 'retired' && !lifeState(m, day).dead && !m.lock && m.slot !== 'pending');

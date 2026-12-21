@@ -14,7 +14,7 @@ import { buildingSubtitle, buildingTypeLabel, spotPlace, spotSceneKey } from './
 import { migrateSavedAnchors } from './migrate.js';
 import { occupancy, nextHallTier } from './halls.js';
 import { TOWN_ZONES, zoneById, zoneIdForAnchor, zoneBounds, unlockedZonesOf, lockReason, startingZoneOf } from './towns.js';
-import { landmarkTier, landmarkLabel, landmarkPerk, heldLandmarkEffects } from './landmarks.js';
+import { landmarkTier, landmarkLabel, landmarkPerk, heldLandmarkEffects, claimDcBonus } from './landmarks.js';
 import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked } from './orders.js';
 import { FAITHS, FAITH_GROUPS, faithById, faithEffects, faithSigilSVG, unalignedLabel } from './faiths.js';
 import { wantsFreshStart, stripFreshParam, wipeLocalSave, wipeIndexedSave } from './save.js';
@@ -540,10 +540,21 @@ function pitchState() {
   if (!S.pitch) S.pitch = { approach: 'charm', recruiterId: null, sweetener: false, rolling: false };
   return S.pitch;
 }
+function pitchOdds(stranger, approach, sweetener, recruiter) {
+  return E.encounterOdds({
+    recruiter,
+    cult: S.cult,
+    stranger,
+    approach,
+    sweetener,
+    dcBonus: claimDcBonus(S.pitch?.anchor, CONFIG.landmarks),
+    pitchBonus: G.hallPitchBonus(S.cult, living(), heldMineAnchors()),
+  });
+}
 function currentOdds(stranger) {
   const st = pitchState();
   const rec = living().find(m => m.id === st.recruiterId) || E.bestRecruiter(living(), st.approach, today());
-  return { rec, odds: E.encounterOdds({ recruiter: rec, cult: S.cult, stranger, approach: st.approach, sweetener: st.sweetener }) };
+  return { rec, odds: pitchOdds(stranger, st.approach, st.sweetener, rec) };
 }
 function openPitch(anchor, opened) {
   const stranger = opened.stranger || opened.encounter?.stranger;
@@ -577,7 +588,7 @@ function drawPitch() {
   const hap = p.happening || (enc.hap ? { text: enc.hap.text } : null);
   const recs = pitchRecruiters();
   const approachBtns = E.APPROACHES.map(a => {
-    const pct = E.encounterOdds({ recruiter: rec, cult: S.cult, stranger: m, approach: a.id, sweetener: p.sweetener }).chancePct;
+    const pct = pitchOdds(m, a.id, p.sweetener, rec).chancePct;
     return `<button class="act pitch-act" data-approach="${a.id}" aria-pressed="${p.approach === a.id}" title="${esc(a.hint)}" ${near || rolled ? 'disabled' : ''}><b>${esc(a.label)} (${pct}%)</b><span class="tiny">They resist with ${STAT_LABELS[a.stat]} ${s[a.stat]}</span></button>`;
   }).join('');
   const recCard = rec ? `<div class="row" style="align-items:flex-start;gap:10px"><div class="pitch-rec">${portraitHTML(rec)}</div><div class="grow"><b>${esc(rec.name)}</b><div class="tiny mute">${esc(rec.role)} · ${STAT_LABELS[p.approach]} ${E.recruiterStat(rec, p.approach)}</div><div class="stats">${statLine(rec)}</div></div>${near || rolled ? '' : '<button id="swapRec">Swap</button>'}</div>` : '<p class="banner">Nobody among the active followers or reserve can make the pitch.</p>';
