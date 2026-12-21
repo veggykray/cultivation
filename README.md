@@ -1,6 +1,6 @@
 # Cultivation
 
-A deadpan 1970s West Yorkshire folk-horror game, played on the pavements of Calderdale and Huddersfield. You keep a hall, notice when a street has gone odd, take in shifty locals on 1970s Polaroid plates, run one errand a day, and contest other halls for the ones worth keeping.
+A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of Calderdale and Huddersfield. You keep a hall, notice when a street has gone odd, take in shifty locals on 1970s Polaroid plates, run one errand a day, and contest other halls for the ones worth keeping.
 
 **Status:** Solo start, named leaders, and conversational recruitment (rules `rules-0.7-solo-start`). The contest scorer is a stand-in until the proper card rules are copied up. Daughter halls come in Part 2.
 
@@ -22,7 +22,8 @@ A deadpan 1970s West Yorkshire folk-horror game, played on the pavements of Cald
 | `js/parish-ui.js` | Practice table for The Parish Board (test matches, nothing taken) |
 | `js/music.js` | Looping hall music, Parish Board track, mute toggle, and crossfade |
 | `js/dispatch.js` | Map notice helpers: happening dispatches, cycling, and jump-to-place |
-| `js/vehicles.js` | Hard Cash formatting, save migration, and the twelve 1970s yard motors |
+| `js/vehicles.js` | Hard Cash formatting, save migration, 60% resale, and the sixteen 1970s yard motors |
+| `js/travel.js` | Map walking, travel badges, and pace by the best ride in The Yard |
 | `js/leaders.js` | The twelve named Cult Leaders, portraits, and mugshot custody refs |
 | `assets/vehicles/` | Polaroid plates of the yard motors |
 | `assets/leaders/` | Twelve 480×640 leader portraits: eight Polaroids and four police mugshots |
@@ -101,15 +102,15 @@ Going to look at a ready unclaimed spot opens a short conversation. The prospect
 - Plates in `assets/portraits/` are original generated images made for this game, in a 1970s Polaroid style, and are keyed by `data/portraits.json`.
 
 ## On a phone
-Open the page over https (or add it to the home screen). The crosshair on the map chooses **Tap to stroll** or the phone's GPS. Stroll plays from the sofa, or from outside Calderdale: tap a pavement and the hall walks it. GPS asks once, shows whether it was allowed, and only counts when you are actually stood there. Asset URLs are relative, so the same build works at `/` and at `https://veggykray.github.io/cultivation/`.
+Open the page over https (or add it to the home screen). The whole game is played on the West Yorkshire map. The party starts on foot at the hall, then walks or rides to a tapped spot along a dashed ink line. The crosshair finds the party again. Asset URLs are relative, so the same build works at `/` and at `https://veggykray.github.io/cultivation/`.
 
 ## The Parish Board
 On the Rivals tab, **Play Parish Board** opens a practice 3×3 Polaroid match against any AI hall. Your real followers fill the hand (stand-ins pad a short roster). Starting followers lean on different edges: Devotion, Charm, Menace, Occult, or a diagonal pair. Top is Devotion, right Charm, bottom Menace, left Occult. One square is a Weird Spot with +2 to one edge. Two or more flips from a single laying start a Conversion Chain. Practice matches take nothing and ignore contest cooldowns. On a wide screen the table sits as your hand, the board, and the rival hand; on a phone the rival sits above the board and your Polaroids sit below. Hover a hand card to select it, then hover an empty square to place.
 
 ## Other halls
-Four rival cults share the valley. They hold spots, recruit, race you to landmarks, and now and then challenge a spot or a wavering follower. Each rival starts with one spot and claims new ground slowly, and early on they stay close to the number of spots you hold. Time away is caught up in a short digest and then capped: they cannot wipe out your followers while you are away. Contest a coloured ring to take the spot, nick Cash, or recruit one of their followers. The Yard holds twelve dodgy 1970s motors, priced from £45 to £2,400. Devotion, Charm, Menace and Occult all count, and so do perks and liabilities. Tap a rival-held spot to see that hall's Polaroid card, then tap the card for the scout notes.
+Four rival cults share the valley. They hold spots, recruit, race you to landmarks, and now and then challenge a spot or a wavering follower. Each rival starts with one spot and claims new ground slowly, and early on they stay close to the number of spots you hold. Time away is caught up in a short digest and then capped: they cannot wipe out your followers while you are away. Contest a coloured ring to take the spot, nick Cash, or recruit one of their followers. The Yard holds sixteen dodgy 1970s rides, priced from a £14 Raleigh Twenty up to a £2,400 Bedford VAL Coach. Any owned motor can be sold back for 60% of its price. Devotion, Charm, Menace and Occult all count, and so do perks and liabilities. Tap a rival-held spot to see that hall's Polaroid card, then tap the card for the scout notes.
 
 ## Known limits
-- A page that is not https cannot read the phone's GPS. Tap to stroll still plays the whole valley.
+- The party walks the parish map. There is no real-world GPS gate.
 - There is no separate game server: rules run on each player's device against the shared store, so it suits people you trust.
 - Coverage: 179 settlements and 190 verified historic anchors (141 pre-1940 buildings plus 49 woods, castles and manors), including the Holme Valley, Denby Dale and the Heavy Woollen towns south and east of Huddersfield. 18 audit names are unplaced (see the keeper's book). Spawn points are real churches, mills, town halls, graveyards, Masonic halls, woods, castles and towers, and historic manors, not procedural road points.

@@ -10,7 +10,8 @@ import { zoneIdForHq, zoneIdForAnchor, zoneOpen, evaluateTownUnlocks, zoneById }
 import { landmarkTier, claimDcBonus, heldLandmarkEffects } from './landmarks.js';
 import { DEPARTMENTS, departmentById, defaultCareerFields, qualifyPromotion, qualifyAppoint, careerRankIndex, careerTitle, isPriest, priestsOf, awardCareerXp, departmentUnlocked } from './orders.js';
 import { faithById, faithEffects, unalignedLabel } from './faiths.js';
-import { CASH_SCHEMA, CASH_UNIT, addCash, buyVehicle as purchaseVehicle, formatCash, migrateCultCash, vehicleBonuses } from './vehicles.js';
+import { CASH_SCHEMA, CASH_UNIT, addCash, buyVehicle as purchaseVehicle, sellVehicle as disposeVehicle, formatCash, migrateCultCash, vehicleBonuses } from './vehicles.js';
+import { travelBadge } from './travel.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const err = (code, msg, extra = {}) => ({ ok: false, code, msg, ...extra });
@@ -157,7 +158,7 @@ export async function createCult(db, uid, draft, now) {
     xp: 0, reputation: 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0,
     rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: null, lastSeenDay: day,
     challengesOff: false, blocked: [], presets: {}, world: 'yorkshire-1970s', rulesVersion: CONFIG.rulesVersion,
-    vehicles: [], cashSchema: CASH_SCHEMA,
+    vehicles: [], cashSchema: CASH_SCHEMA, mapPos: null,
     ...defaultHallFields(uid, { startingZone, unlockedZones: [startingZone] }),
   };
   await db.doc(`cults/${uid}`).set(cult);
@@ -1018,8 +1019,24 @@ export async function buyHallVehicle(db, uid, vehicleId, now) {
   const bought = purchaseVehicle(cult, vehicleId);
   if (!bought.ok) return err(bought.code, bought.msg);
   await db.doc(`cults/${uid}`).update({ attrs: bought.cult.attrs, vehicles: bought.cult.vehicles, cashSchema: bought.cult.cashSchema });
-  await chronicle(db, uid, now, `${bought.vehicle.name} was bought for the yard at ${formatCash(bought.spent)}.`, 'yard');
+  await chronicle(db, uid, now, `${bought.vehicle.name} was bought for the yard at ${formatCash(bought.spent)}. The party now travels as ${travelBadge(bought.cult)}.`, 'yard');
   return { ok: true, vehicle: bought.vehicle, cash: bought.cult.attrs.resources };
+}
+
+export async function sellHallVehicle(db, uid, vehicleId, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const sold = disposeVehicle(cult, vehicleId);
+  if (!sold.ok) return err(sold.code, sold.msg);
+  await db.doc(`cults/${uid}`).update({ attrs: sold.cult.attrs, vehicles: sold.cult.vehicles, cashSchema: sold.cult.cashSchema });
+  await chronicle(db, uid, now, `${sold.vehicle.name} left the yard for ${formatCash(sold.refund)}. The party now travels as ${travelBadge(sold.cult)}.`, 'yard');
+  return { ok: true, vehicle: sold.vehicle, refund: sold.refund, cash: sold.cult.attrs.resources };
+}
+
+export async function saveMapPos(db, uid, mapPos) {
+  if (!db || !uid || !mapPos || !Number.isFinite(mapPos.E) || !Number.isFinite(mapPos.N)) return { ok: false };
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  await db.doc(`cults/${uid}`).update({ mapPos: { E: mapPos.E, N: mapPos.N } });
+  return { ok: true, mapPos: { E: mapPos.E, N: mapPos.N } };
 }
 
 export async function migrateSavedCash(db) {
