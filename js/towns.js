@@ -45,6 +45,27 @@ export const TOWN_ZONES = [
     blurb: 'The canal town, Elland, and the hill villages between the two.',
     towns: ['Sowerby Bridge', 'Elland', 'Sowerby', 'Greetland', 'West Vale', 'Barkisland', 'Ripponden', 'Rishworth', 'Mill Bank', 'Stainland', 'Luddenden', 'Luddenden Dean', 'Midgley'],
   },
+  {
+    id: 'holmfirth',
+    name: 'Holmfirth & the Holme Valley',
+    hq: 'holmfirth-kirklees',
+    blurb: 'The Holme, the mill bottoms, and the hill churches south of Honley.',
+    towns: ['Holmfirth', 'Meltham', 'Holmbridge', 'Holme', 'New Mill', 'Brockholes', 'Thongsbridge', 'Netherthong', 'Upperthong', 'Hinchliffe Mill', 'Wooldale', 'Hepworth', 'Wilshaw', 'Hade Edge', 'Scholes, Holme Valley'],
+  },
+  {
+    id: 'kirkburton',
+    name: 'Kirkburton & Denby Dale',
+    hq: 'kirkburton-kirklees',
+    blurb: 'All Hallows, the Dearne villages, and the tower on Emley Moor.',
+    towns: ['Kirkburton', 'Denby Dale', 'Shepley', 'Skelmanthorpe', 'Emley', 'Emley Moor', 'Shelley', 'Highburton', 'Clayton West', 'Scissett', 'Birds Edge', 'Flockton', 'Grange Moor', 'Upper Cumberworth', 'Lower Cumberworth', 'Thurstonland', 'Stocksmoor'],
+  },
+  {
+    id: 'dewsbury',
+    name: 'Mirfield & Dewsbury',
+    hq: 'dewsbury-kirklees',
+    blurb: 'The Calder east of Cooper Bridge, the minster, and the Heavy Woollen towns.',
+    towns: ['Mirfield', 'Dewsbury', 'Thornhill', 'Thornhill Lees', 'Ravensthorpe', 'Batley', 'Heckmondwike', 'Birstall', 'Liversedge', 'Gomersal', 'Cleckheaton', 'Roberttown'],
+  },
 ];
 
 const TOWN_TO_ZONE = new Map();
@@ -68,6 +89,9 @@ export function zoneIdForHq(hq) {
   if (hit) return hit.id;
   if (!hq) return 'halifax';
   if (/halifax/.test(hq)) return 'halifax';
+  if (/holmfirth|holme-valley|meltham|holmbridge|new-mill/.test(hq)) return 'holmfirth';
+  if (/kirkburton|denby|shepley|skelmanthorpe|emley/.test(hq)) return 'kirkburton';
+  if (/dewsbury|mirfield|batley|heckmondwike|thornhill|ravensthorpe/.test(hq)) return 'dewsbury';
   if (/huddersfield|kirklees|honley|linthwaite|kirkheaton/.test(hq)) return 'huddersfield';
   if (/hebden|heptonstall|mytholm/.test(hq)) return 'hebden';
   if (/todmorden/.test(hq)) return 'todmorden';
@@ -112,7 +136,10 @@ export function milestoneForZoneIndex(index, cfg) {
   if (index === 1) return { id: 'zone2', text: `Claim ${t.zone2?.spots ?? 2} spots in your home town, or reach ${t.zone2?.followers ?? 6} followers.` };
   if (index === 2) return { id: 'zone3', text: 'Ordain your first Priest, or claim a Stronghold.' };
   if (index === 3) return { id: 'zone4', text: `Adopt a Faith, or hold ${t.zone4?.spots ?? 5} spots.` };
-  return { id: 'zone5', text: `Hold a Seat of Power, expand the hall to ${t.zone5?.hallTier === 2 ? 35 : 35} followers' rooms, or reach ${t.zone5?.followers ?? 15} followers.` };
+  if (index === 4 || index === 5) return { id: 'zone5', text: `Hold a Seat of Power, expand the hall to ${t.zone5?.hallTier === 2 ? 35 : 35} followers' rooms, or reach ${t.zone5?.followers ?? 15} followers.` };
+  if (index === 6) return { id: 'zone6', text: `Hold ${t.zone6?.spots ?? 8} spots, or reach ${t.zone6?.followers ?? 18} followers.` };
+  if (index === 7) return { id: 'zone7', text: `Hold two Seats of Power, or hold ${t.zone7?.spots ?? 10} spots.` };
+  return { id: 'zone8', text: `Hold two Seats of Power and ${t.zone8?.spots ?? 12} spots, or reach ${t.zone8?.followers ?? 22} followers.` };
 }
 
 export function neighbourOrder(startId) {
@@ -142,6 +169,9 @@ export function evaluateTownUnlocks(cult, ctx = {}) {
     () => faith || spots >= (ctx.cfg?.zone4?.spots ?? 5),
     () => seat || hallTier >= (ctx.cfg?.zone5?.hallTier ?? 2) || living >= (ctx.cfg?.zone5?.followers ?? 15),
     () => seat && (hallTier >= 2 || living >= 15),
+    () => spots >= (ctx.cfg?.zone6?.spots ?? 8) || living >= (ctx.cfg?.zone6?.followers ?? 18),
+    () => held.filter(a => (a.landmarkTier || ctx.tierOf?.(a)) === 'seat').length >= 2 || spots >= (ctx.cfg?.zone7?.spots ?? 10),
+    () => (held.filter(a => (a.landmarkTier || ctx.tierOf?.(a)) === 'seat').length >= 2 && spots >= (ctx.cfg?.zone8?.spots ?? 12)) || living >= (ctx.cfg?.zone8?.followers ?? 22),
   ];
   for (let i = 1; i < order.length; i++) {
     const ok = checks[Math.min(i - 1, checks.length - 1)]();

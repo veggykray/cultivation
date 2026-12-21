@@ -1,4 +1,4 @@
-// Three-tier landmark hierarchy over the 133 verified spots.
+// Three-tier landmark hierarchy over the verified spots.
 // Coordinates, names, dates and categories stay on the geo records.
 
 export const SEAT_IDS = [
@@ -10,6 +10,8 @@ export const SEAT_IDS = [
   'p-hardcastle-crags',
   'b-huddersfield-town-hall',
   'b-huddersfield-st-peter',
+  'b-dewsbury-minster',
+  'p-emley-moor-transmitting-station',
 ];
 
 export const SEAT_PERKS = {
@@ -63,6 +65,19 @@ export const SEAT_PERKS = {
     name: 'St Peter\'s Rite',
     text: 'While you hold St Peter\'s, Huddersfield, rites settle Doubt more readily.',
     dailyFaith: 1,
+  },
+  'b-dewsbury-minster': {
+    id: 'dewsbury-bells',
+    name: 'The Minster Bells',
+    text: 'While you hold Dewsbury Minster, ordaining a Priest is easier and the hall gains +1 Faith each day.',
+    dailyFaith: 1,
+    priestEase: true,
+  },
+  'p-emley-moor-transmitting-station': {
+    id: 'emley-mast',
+    name: 'The Moor Mast',
+    text: 'While you hold Emley Moor Transmitting Station, nearby spots are harder for rivals to take.',
+    turfDefence: 0.08,
   },
 };
 
