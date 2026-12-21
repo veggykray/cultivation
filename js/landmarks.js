@@ -97,7 +97,7 @@ export function landmarkLabel(tier) {
 export function strongholdBonus(anchor) {
   const cat = anchor?.category || anchor?.kind;
   if (cat === 'masonic') return { id: 'lodge-mystery', name: 'Lodge Quiet', text: 'Masonic halls raise Mystery and Occult work while held.', researchMystery: 1 };
-  if (cat === 'mill') return { id: 'mill-resources', name: 'Mill Stores', text: 'Historic mills add +1 Resources when you gather.', gatherResources: 1 };
+  if (cat === 'mill') return { id: 'mill-resources', name: 'Mill Stores', text: 'Historic mills add +£25 Cash when you gather.', gatherResources: 1 };
   if (cat === 'manor') return { id: 'manor-care', name: 'Manor Care', text: 'Historic manors help follower loyalty and care.', careAllegiance: 1 };
   if (cat === 'town_hall') return { id: 'hall-influence', name: 'Town Hall Influence', text: 'Town halls help recruitment and standing.', recruitment: 1 };
   if (cat === 'castle') return { id: 'castle-defence', name: 'Castle Watch', text: 'Castles and towers strengthen defence of nearby spots.', turfDefence: 0.05 };
@@ -108,7 +108,7 @@ export function landmarkPerk(anchor) {
   const tier = landmarkTier(anchor);
   if (tier === 'seat') return SEAT_PERKS[anchor.id] || { id: 'seat', name: 'Seat of Power', text: 'A crown landmark of the valley.' };
   if (tier === 'stronghold') return strongholdBonus(anchor);
-  return { id: 'parish', name: 'Parish Spot', text: 'Everyday recruitment, steady Faith and Resources, and a fair claim.' };
+  return { id: 'parish', name: 'Parish Spot', text: 'Everyday recruitment, steady Faith and Cash, and a fair claim.' };
 }
 
 export function claimDcBonus(anchor, cfg) {
