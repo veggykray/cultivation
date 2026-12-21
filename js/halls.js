@@ -1,6 +1,8 @@
-// Hall identity, living-follower count, and the 12 → 20 → 35 → 50 capacity ladder.
-// The back room and Reserve quarters add living beds on top of that ladder, up to fifty souls.
+// Hall identity, living-follower count, and capacity from the owned base.
+// New cults start on the pavement at 6. The best owned property sets the ceiling.
+// The back room and Reserve quarters still add living beds. Old saves keep a legacy floor.
 import { CONFIG } from './config.js';
+import { BASE_FOLLOWER_CAP, PROPERTY_ABSOLUTE_CAP, propertyLivingCap, usesPropertyLadder } from './properties.js';
 
 export const SCHEMA_VERSION = CONFIG.population?.schemaVersion || 2;
 
@@ -31,14 +33,26 @@ export function roomLivingBonus(cult) {
   return 2 * (rooms.meeting || 0) + 2 * (rooms.quarters || 0);
 }
 
-export function livingCap(cult) {
+export function oldHallLivingCap(cult) {
   const tiers = CONFIG.population?.tiers || [12, 20, 35, 50];
-  const abs = CONFIG.population?.absoluteCap || 50;
+  const abs = 50;
   const cap = tiers[hallTierOf(cult)] ?? tiers[0];
   return Math.min(abs, cap + roomLivingBonus(cult));
 }
 
+export function livingCap(cult) {
+  const rooms = roomLivingBonus(cult);
+  if (usesPropertyLadder(cult)) {
+    const abs = CONFIG.population?.absoluteCap || PROPERTY_ABSOLUTE_CAP;
+    const prop = propertyLivingCap(cult);
+    const legacy = Number.isFinite(cult?.legacyLivingCap) ? cult.legacyLivingCap : 0;
+    return Math.min(abs, Math.max(prop + rooms, legacy, BASE_FOLLOWER_CAP));
+  }
+  return oldHallLivingCap(cult);
+}
+
 export function nextHallTier(cult) {
+  if (usesPropertyLadder(cult)) return null;
   const tier = hallTierOf(cult);
   if (tier >= 3) return null;
   const costs = CONFIG.population?.expandCost || [8, 14, 22];
@@ -50,14 +64,19 @@ export function nextHallTier(cult) {
 export function bedsFor(cult) {
   const living = livingCap(cult);
   const rooms = cult?.rooms || {};
-  const activeWant = (CONFIG.rosterBase || 12) + 2 * (rooms.meeting || 0);
-  const reserveWant = (CONFIG.reserveBase || 6) + 2 * (rooms.quarters || 0);
+  const extraReserve = 2 * (rooms.quarters || 0);
+  let activeWant = (CONFIG.rosterBase || 12) + 2 * (rooms.meeting || 0);
+  if (extraReserve) activeWant = Math.min(activeWant, Math.max(0, living - extraReserve));
+  const reserveWant = (CONFIG.reserveBase || 6) + extraReserve;
   let active = Math.min(living, activeWant);
   let reserve = Math.min(Math.max(0, living - active), reserveWant);
   if (active + reserve < living) {
     const spare = living - active - reserve;
     reserve += spare;
   }
+  const abs = usesPropertyLadder(cult)
+    ? (CONFIG.population?.absoluteCap || PROPERTY_ABSOLUTE_CAP)
+    : 50;
   return {
     living,
     active,
@@ -65,7 +84,7 @@ export function bedsFor(cult) {
     protectedSlots: (CONFIG.protectedStarters || 3) + (rooms.reliquary || 0),
     doctrineSlots: null,
     hallTier: hallTierOf(cult),
-    absoluteCap: CONFIG.population?.absoluteCap || 50,
+    absoluteCap: abs,
     overCap: false,
   };
 }
@@ -83,15 +102,16 @@ export function occupancy(cult, members) {
     overCap: count > cap.living,
     grandfathered,
     label: `${count} / ${cap.living}`,
-    warn: count >= (CONFIG.population?.warnAt || 45) || count >= cap.living,
+    warn: count >= (CONFIG.population?.warnAt || 78) || count >= cap.living,
   };
 }
 
 export function canAdmit(cult, members, n = 1) {
   const occ = occupancy(cult, members);
-  if (occ.grandfathered && occ.overCap) return { ok: false, code: 'over_cap', msg: `This hall is over its living cap (${occ.label}). Retire someone, expand the hall, or build The back room or Reserve quarters, before taking anyone else in.`, occ };
-  if (occ.count + n > occ.living) return { ok: false, code: 'full', msg: `The hall is full (${occ.label}). Retire a follower, expand the hall, or build The back room or Reserve quarters, before taking anyone else in.`, occ };
-  if (occ.count + n > (CONFIG.population?.absoluteCap || 50)) return { ok: false, code: 'ceiling', msg: 'One hall, fifty souls. This hall cannot take another living follower.', occ };
+  const abs = occ.absoluteCap;
+  if (occ.grandfathered && occ.overCap) return { ok: false, code: 'over_cap', msg: `This hall is over its living cap (${occ.label}). Retire someone, buy a bigger base, or build The back room or Reserve quarters, before taking anyone else in.`, occ };
+  if (occ.count + n > occ.living) return { ok: false, code: 'full', msg: `The hall is full (${occ.label}). Retire a follower, buy a bigger base, or build The back room or Reserve quarters, before taking anyone else in.`, occ };
+  if (occ.count + n > abs) return { ok: false, code: 'ceiling', msg: `This hall cannot take another living follower past ${abs}.`, occ };
   return { ok: true, occ };
 }
 

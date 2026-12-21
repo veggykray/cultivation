@@ -1,6 +1,7 @@
 // Hard Cash gear from the back of The Yard: six 1970s West Yorkshire weapons,
 // bought with pounds and sold on at 60%.
 import { clampCash, formatCash, resaleValue } from './vehicles.js';
+import { propertyBonuses } from './properties.js';
 
 export const WEAPONS = [
   {
@@ -129,11 +130,12 @@ export function heatChronicle(cult) {
 
 export function gearContestBonus(cult, weights = {}) {
   const gear = weaponBonuses(cult);
-  return Math.round((gear.menace * (weights.menace || 0) + gear.occult * (weights.occult || 0)) * 10);
+  const hq = propertyBonuses(cult);
+  return Math.round((gear.menace * (weights.menace || 0) + (gear.occult + hq.occult) * (weights.occult || 0) + hq.devotion * (weights.devotion || 0)) * 10);
 }
 
 export function gearDefenceBonus(cult) {
-  return gearContestBonus(cult, { menace: 0.5, occult: 0.15 });
+  return gearContestBonus(cult, { menace: 0.5, occult: 0.15, devotion: 0.2 });
 }
 
 export function gearSummary(cult) {
@@ -157,28 +159,32 @@ export function gearSummary(cult) {
 export function effectiveLeaderStats(cult) {
   const s = cult?.leader?.stats || {};
   const gear = weaponBonuses(cult);
+  const hq = propertyBonuses(cult);
   return {
-    devotion: Number(s.devotion) || 0,
+    devotion: (Number(s.devotion) || 0) + hq.devotion,
     charm: Number(s.charm) || 0,
     menace: (Number(s.menace) || 0) + gear.menace,
-    occult: (Number(s.occult) || 0) + gear.occult,
+    occult: (Number(s.occult) || 0) + gear.occult + hq.occult,
     gearMenace: gear.menace,
     gearOccult: gear.occult,
+    propertyDevotion: hq.devotion,
+    propertyOccult: hq.occult,
   };
 }
 
 export function speakerWithGear(speaker, cult, baseStats = null) {
   if (!speaker) return speaker;
   const gear = weaponBonuses(cult);
+  const hq = propertyBonuses(cult);
   const stats = baseStats || speaker.stats || {};
   return {
     ...speaker,
     isLeader: true,
     stats: {
-      devotion: Number(stats.devotion) || 0,
+      devotion: (Number(stats.devotion) || 0) + hq.devotion,
       charm: Number(stats.charm) || 0,
       menace: (Number(stats.menace) || 0) + gear.menace,
-      occult: (Number(stats.occult) || 0) + gear.occult,
+      occult: (Number(stats.occult) || 0) + gear.occult + hq.occult,
     },
   };
 }

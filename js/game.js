@@ -5,13 +5,14 @@ import { LEADER_PORTRAIT_PROVIDER, leaderById, leaderByName, defaultLeaderStats 
 import * as E from './engine.js';
 import { assignPortraitAsync } from './portraits.js';
 import { planRivalSync, applyContest, applyFortify } from './rivals.js';
-import { occupancy, canAdmit, slotForLiving, defaultHallFields, accountDoc, livingMembers, nextHallTier, hallIdOf, isLiving } from './halls.js';
+import { occupancy, canAdmit, slotForLiving, defaultHallFields, accountDoc, livingMembers, nextHallTier, hallIdOf, isLiving, oldHallLivingCap } from './halls.js';
 import { zoneIdForHq, zoneIdForAnchor, zoneOpen, evaluateTownUnlocks, zoneById } from './towns.js';
 import { landmarkTier, claimDcBonus, heldLandmarkEffects } from './landmarks.js';
 import { DEPARTMENTS, departmentById, defaultCareerFields, qualifyPromotion, qualifyAppoint, careerRankIndex, careerTitle, isPriest, priestsOf, awardCareerXp, departmentUnlocked } from './orders.js';
 import { faithById, faithEffects, unalignedLabel } from './faiths.js';
 import { CASH_SCHEMA, CASH_UNIT, addCash, buyVehicle as purchaseVehicle, sellVehicle as disposeVehicle, formatCash, migrateCultCash, vehicleBonuses } from './vehicles.js';
 import { buyWeapon as purchaseWeapon, sellWeapon as disposeWeapon, gearSummary, heatChronicle, migrateCultWeapons, speakerWithGear, weaponHeat } from './weapons.js';
+import { buyProperty as purchaseProperty, sellProperty as disposeProperty, setActiveProperty as chooseActiveProperty, cooledHeat, defaultPropertyFields, migrateCultProperties, propertySummary } from './properties.js';
 import { travelBadge } from './travel.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -160,6 +161,7 @@ export async function createCult(db, uid, draft, now) {
     rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: null, lastSeenDay: day,
     challengesOff: false, blocked: [], presets: {}, world: 'yorkshire-1970s', rulesVersion: CONFIG.rulesVersion,
     vehicles: [], weapons: [], cashSchema: CASH_SCHEMA, mapPos: null,
+    ...defaultPropertyFields(),
     ...defaultHallFields(uid, { startingZone, unlockedZones: [startingZone] }),
   };
   await db.doc(`cults/${uid}`).set(cult);
@@ -373,7 +375,7 @@ async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recr
   });
   const spend = bribe;
   const lastRecruitLines = { ...(cult.lastRecruitLines || {}), [avoidKey]: outcomeLine };
-  const heat = useApproach === 'menace' ? weaponHeat(cult) : 0;
+  const heat = cooledHeat(cult, useApproach === 'menace' ? weaponHeat(cult) : 0);
   const heatNote = heat ? heatChronicle(cult) : '';
   const nextNotoriety = heat ? Math.min(100, (cult.notoriety || 0) + heat) : (cult.notoriety || 0);
   cult = {
@@ -554,6 +556,11 @@ export async function lifeTick(db, uid, now) {
     out.away = day - cult.lastSeenDay;
     const patch = { lastSeenDay: day };
     if (out.away > CONFIG.graceDaysWelcomeBack) patch.attrs = { ...cult.attrs, doubt: Math.min(100, (cult.attrs.doubt || 0) + 2) };
+    const cool = propertySummary(cult).bonuses.dailyHeatCool || 0;
+    if (cool && (cult.notoriety || 0) > 0) {
+      patch.notoriety = Math.max(0, (cult.notoriety || 0) - cool * out.away);
+      out.heatCooled = (cult.notoriety || 0) - patch.notoriety;
+    }
     await db.doc(`cults/${uid}`).update(patch);
   }
   await refreshTownUnlocks(db, uid, now);
@@ -998,10 +1005,18 @@ export async function migrateHallSave(db, uid, now, anchors = []) {
   }
   const gearMig = migrateCultWeapons({ ...cult, ...patch });
   if (gearMig.changed) patch.weapons = gearMig.cult.weapons;
+  const propMig = migrateCultProperties({ ...cult, ...patch }, { livingCount: living.length, legacyCap: oldHallLivingCap(cult) });
+  if (propMig.changed) {
+    patch.properties = propMig.cult.properties;
+    patch.activeProperty = propMig.cult.activeProperty;
+    patch.propertiesSchema = propMig.cult.propertiesSchema;
+    if (Number.isFinite(propMig.cult.legacyLivingCap)) patch.legacyLivingCap = propMig.cult.legacyLivingCap;
+    if (propMig.cult.overCapGrandfathered) patch.overCapGrandfathered = true;
+  }
   if (!cult.leader?.stats) {
     patch.leader = { ...(cult.leader || {}), stats: defaultLeaderStats(cult) };
   }
-  if (cult.schemaVersion !== 2 || !cult.hallId || cashMig.changed || gearMig.changed || !cult.leader?.stats) await db.doc(`cults/${uid}`).update(patch);
+  if (cult.schemaVersion !== 2 || !cult.hallId || cashMig.changed || gearMig.changed || propMig.changed || !cult.leader?.stats) await db.doc(`cults/${uid}`).update(patch);
   await db.doc(`accounts/${uid}`).set(accountDoc(uid, uid));
   for (const m of members) {
     const next = { ...defaultCareerFields(m), hallId: m.hallId || uid };
@@ -1062,6 +1077,57 @@ export async function sellHallWeapon(db, uid, weaponId, now) {
   const gear = gearSummary(sold.cult);
   await chronicle(db, uid, now, `${sold.weapon.name} went back over the counter for ${formatCash(sold.refund)}. The hall now counts ${gear.line}.`, 'yard');
   return { ok: true, weapon: sold.weapon, refund: sold.refund, cash: sold.cult.attrs.resources };
+}
+
+export async function buyHallProperty(db, uid, propertyId, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const bought = purchaseProperty(cult, propertyId);
+  if (!bought.ok) return err(bought.code, bought.msg);
+  await db.doc(`cults/${uid}`).update({
+    attrs: bought.cult.attrs,
+    properties: bought.cult.properties,
+    activeProperty: bought.cult.activeProperty,
+    propertiesSchema: bought.cult.propertiesSchema,
+    hallTier: bought.cult.hallTier,
+  });
+  const living = await livingOfHall(db, uid);
+  const cap = occupancy(bought.cult, living);
+  if (!cap.overCap && bought.cult.overCapGrandfathered) await db.doc(`cults/${uid}`).update({ overCapGrandfathered: false });
+  const hq = propertySummary(bought.cult);
+  await chronicle(db, uid, now, `${bought.property.name} was bought for ${formatCash(bought.spent)}. The hall now meets there, and may hold ${cap.living}. ${hq.line}.`, 'hall');
+  await refreshTownUnlocks(db, uid, now);
+  return { ok: true, property: bought.property, cash: bought.cult.attrs.resources, cap: cap.living };
+}
+
+export async function sellHallProperty(db, uid, propertyId, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const sold = disposeProperty(cult, propertyId);
+  if (!sold.ok) return err(sold.code, sold.msg);
+  const living = await livingOfHall(db, uid);
+  const cap = occupancy(sold.cult, living);
+  const patch = {
+    attrs: sold.cult.attrs,
+    properties: sold.cult.properties,
+    activeProperty: sold.cult.activeProperty,
+    propertiesSchema: sold.cult.propertiesSchema,
+    hallTier: sold.cult.hallTier,
+  };
+  if (cap.overCap) patch.overCapGrandfathered = true;
+  await db.doc(`cults/${uid}`).update(patch);
+  const hq = propertySummary({ ...sold.cult, ...patch });
+  await chronicle(db, uid, now, `${sold.property.name} went for ${formatCash(sold.refund)}. ${hq.hq ? `The hall now meets at ${hq.name}.` : 'The hall is back on the pavement, and nobody already inside was turned out.'}`, 'hall');
+  return { ok: true, property: sold.property, refund: sold.refund, cash: sold.cult.attrs.resources, overCap: cap.overCap };
+}
+
+export async function setHallProperty(db, uid, propertyId, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const chosen = chooseActiveProperty(cult, propertyId);
+  if (!chosen.ok) return err(chosen.code, chosen.msg);
+  if (chosen.unchanged) return { ok: true, property: chosen.property, unchanged: true };
+  await db.doc(`cults/${uid}`).update({ activeProperty: chosen.cult.activeProperty, propertiesSchema: chosen.cult.propertiesSchema });
+  const hq = propertySummary(chosen.cult);
+  await chronicle(db, uid, now, `The hall now meets at ${chosen.property.name}. ${hq.line}.`, 'hall');
+  return { ok: true, property: chosen.property };
 }
 
 export async function saveMapPos(db, uid, mapPos) {
