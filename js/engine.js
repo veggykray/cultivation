@@ -65,12 +65,11 @@ export const tierById = id => CONFIG.tiers.find(t => t.id === id) || CONFIG.tier
 // ---------- geography ----------
 export const dist = (a, b) => Math.hypot(a.E - b.E, a.N - b.N);
 export function checkClaimPosition(pos, anchor, now) {
-  if (!pos) return { ok: false, code: 'no_position', msg: 'No fix yet. Allow location, or tap to stroll to the spot.' };
-  if (now - pos.at > 2 * 60 * 1000) return { ok: false, code: 'stale', msg: 'That fix is more than two minutes old. Take it again and step up.' };
-  if (pos.accuracy > CONFIG.maxAccuracyM) return { ok: false, code: 'inaccurate', msg: `The fix is wobbling (only good to ${Math.round(pos.accuracy)} m). Step out under open sky and try again.` };
+  void now;
+  if (!pos) return { ok: false, code: 'no_position', msg: 'The party is not on the map yet. Found the cult, then walk or ride to the spot.' };
   const d = dist(pos, anchor);
   const r = anchor.radius || CONFIG.claimRadiusM;
-  if (d > r) return { ok: false, code: 'range', msg: `You are ${Math.round(d)} m off. Come within ${r} m and stay on the public pavement.`, d };
+  if (d > r) return { ok: false, code: 'range', msg: `The party is still ${Math.round(d)} m off on the map. Walk or ride over, then try again.`, d };
   return { ok: true, d };
 }
 // WGS84 lat/lon -> British National Grid (Helmert + Transverse Mercator), ~5 m accuracy

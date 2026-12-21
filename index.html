@@ -133,7 +133,7 @@ header .grow,.mast{min-width:0}
 .stats-pop .res{width:100%;justify-content:space-between;height:auto;min-height:32px;padding:4px 8px}
 .stats-pop .res .rl{font-size:10px}
 #main{position:relative;overflow:hidden;min-height:0}
-.view{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;padding:12px 12px 36px;display:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.view{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;padding:12px 12px 56px;display:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .view.on{display:block}
 #v-map{padding:6px 8px 8px;overflow:hidden}
 nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:0;background:#efe8d6;padding:3px calc(4px + var(--safe-r)) calc(3px + var(--safe-b)) calc(4px + var(--safe-l));margin:0 8px 6px;box-shadow:3px 4px 10px rgba(0,0,0,.45);gap:3px;height:calc(54px + var(--safe-b));max-width:100%;overflow:hidden}
@@ -202,10 +202,10 @@ nav svg{width:18px;height:18px;flex:none}
 .dispatch-actions{display:flex;gap:4px;align-items:stretch;flex:none}
 .dispatch-actions button{width:28px;height:28px;min-height:28px;padding:0;font-size:14px;box-shadow:2px 2px 0 #17140f}
 .dispatch-actions .dispatch-find{width:auto;min-width:44px;padding:0 8px;font-size:10px;letter-spacing:.04em;background:#b3231c;color:#fbf6ea;border-color:#0e0c0a}
-.toastbox{position:absolute;left:50%;transform:translateX(-50%);top:auto;bottom:8px;z-index:6;display:grid;gap:6px;width:min(92%,460px);pointer-events:none}
+.toastbox{position:absolute;left:50%;transform:translateX(-50%);top:8px;bottom:auto;z-index:6;display:grid;gap:6px;width:min(92%,460px);pointer-events:none}
 body:has(.parish.on) .toastbox{z-index:80}
 #main:has(#v-map.on) .toastbox{top:64px;bottom:auto;width:min(280px,calc(100% - 120px))}
-.toast{pointer-events:auto;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.toast{pointer-events:none;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .toast{background:#efe8d6;color:#0e0c0a;border:2px solid #17140f;border-radius:0;padding:10px 14px;box-shadow:3px 4px 10px rgba(0,0,0,.45)}
 @media(max-width:820px){
   .ticker{top:auto;bottom:62px;right:auto;left:18px;width:min(320px,calc(100% - 72px));max-width:320px}
@@ -233,6 +233,7 @@ body:has(.parish.on) .toastbox{z-index:80}
     <div class="chips" id="chips" hidden></div>
   </div>
   <div class="ticker" id="ticker" hidden></div>
+  <div class="travel-badge" id="travelBadge" hidden>On foot</div>
   <div class="key-dock">
     <div class="legend" id="legend" hidden></div>
     <button type="button" id="keyBtn" aria-expanded="false" aria-controls="legend">Key</button>
@@ -242,7 +243,7 @@ body:has(.parish.on) .toastbox{z-index:80}
       <button id="zoomInBtn" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" width="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
       <button id="zoomOutBtn" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" width="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg></button>
       <button id="fitBtn" aria-label="Show whole region" title="Whole region"><svg viewBox="0 0 24 24" width="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-      <button id="locBtn" aria-label="How you are walking" title="Stroll or phone location"><svg viewBox="0 0 24 24" width="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+      <button id="locBtn" aria-label="Find the party" title="Find the party on the map"><svg viewBox="0 0 24 24" width="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
     </div>
   </div>
 </section>
@@ -762,6 +763,10 @@ button.faith-card:nth-child(even){transform:rotate(.4deg)}
 .yard-stamp{font-family:"Caveat",cursive;font-weight:700;font-size:22px;color:#b3231c;display:inline-block;position:relative;margin:8px 0 0}
 .yard-stamp:after{content:"";position:absolute;left:-8px;right:-8px;top:-4px;bottom:-5px;border:2.5px solid #c4261d;border-radius:50% 46% 52% 48% / 58% 50% 54% 46%;transform:rotate(-3deg);opacity:.9;pointer-events:none}
 .yard-summary{margin-top:10px}
+.veh-card .wine{margin-top:8px}
+.travel-badge{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:5;background:#efe8d6;color:#0e0c0a;border:2px solid #17140f;box-shadow:3px 3px 0 #17140f;padding:5px 10px;font:700 12px/1.2 "Special Elite",monospace;letter-spacing:.03em;max-width:min(320px,calc(100% - 120px));text-align:center;pointer-events:none}
+.travel-badge[hidden]{display:none}
+@media(max-width:699px){.travel-badge{top:64px;bottom:auto;font-size:11px;max-width:min(260px,calc(100% - 36px))}}
 @media(max-width:560px){.yard-grid{grid-template-columns:1fr}nav button{font-size:9px;letter-spacing:-.04em;padding:3px 0}nav svg{width:16px;height:16px}}
 .seat-callout,.pill.seat{box-shadow:0 0 0 2px #c4261d}
 pre{background:#f6f1e3;color:#0e0c0a;border:2px solid #17140f}
@@ -778,7 +783,7 @@ pre{background:#f6f1e3;color:#0e0c0a;border:2px solid #17140f}
   .mast-kicker{display:none}
   .ransom{flex-wrap:nowrap;margin:0}
   .ransom .r1{font-size:14px}.ransom .r2{font-size:13px}.ransom .r4{font-size:12px}
-  #hBadges{max-width:none}
+  #hBadges{display:none}
   #hBadges .pill{max-width:none;padding:1px 5px;font-size:9px}
   .map-hud,.ticker,.key-dock{left:14px}
   .map-hud{width:min(340px,calc(100% - 28px))}

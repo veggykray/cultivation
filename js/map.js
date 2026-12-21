@@ -347,7 +347,7 @@ export class MapView {
     this.drawGrid();
     this.drawOpenZones(st.zones || []);
     g.textAlign = 'center'; g.textBaseline = 'middle'; const placed = [];
-    this.markers = []; this.anim = false;
+    this.markers = []; this.anim = !!st.travel;
     const list = st.anchors; const cell = 54;
     const labelled = [];
     if (s < 0.022) {
@@ -382,13 +382,25 @@ export class MapView {
       g.fillStyle = '#f4ead2'; g.font = '600 11px "IM Fell English",serif'; g.fillText(String(hq.n), 0, -5); g.restore();
       this.markers.push({ x, y: y - 26, hq });
     }
+    if (st.travel?.from && st.travel?.to) {
+      const [x0, y0] = this.toScreen(st.pos?.E ?? st.travel.from.E, st.pos?.N ?? st.travel.from.N);
+      const [x1, y1] = this.toScreen(st.travel.to.E, st.travel.to.N);
+      g.save();
+      g.setLineDash([7, 6]);
+      g.strokeStyle = '#3a2a18';
+      g.lineWidth = 2.2;
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      g.setLineDash([]);
+      g.restore();
+      this.anim = true;
+    }
     if (st.pos) {
       const [x, y] = this.toScreen(st.pos.E, st.pos.N);
-      g.beginPath(); g.arc(x, y, Math.max(6, st.pos.accuracy * s), 0, 7); g.fillStyle = '#b8862e22'; g.fill();
+      g.beginPath(); g.arc(x, y, 11, 0, 7); g.fillStyle = '#b8862e33'; g.fill();
       g.save(); g.translate(x, y);
-      g.beginPath(); g.moveTo(0, -11); g.lineTo(3.2, -2); g.lineTo(11, 0); g.lineTo(3.2, 2); g.lineTo(0, 11); g.lineTo(-3.2, 2); g.lineTo(-11, 0); g.lineTo(-3.2, -2); g.closePath();
-      g.fillStyle = st.pos.dev ? '#a34a28' : '#c4963a'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = INK; g.stroke();
-      g.beginPath(); g.arc(0, 0, 2.2, 0, 7); g.fillStyle = INK; g.fill();
+      g.beginPath(); g.moveTo(0, -13); g.lineTo(3.6, -2.4); g.lineTo(12.5, 0); g.lineTo(3.6, 2.4); g.lineTo(0, 13); g.lineTo(-3.6, 2.4); g.lineTo(-12.5, 0); g.lineTo(-3.6, -2.4); g.closePath();
+      g.fillStyle = '#c4963a'; g.fill(); g.lineWidth = 1.8; g.strokeStyle = INK; g.stroke();
+      g.beginPath(); g.arc(0, 0, 2.4, 0, 7); g.fillStyle = INK; g.fill();
       g.restore();
       if (s > 0.05) { g.beginPath(); g.arc(x, y, 100 * s, 0, 7); g.setLineDash([4, 4]); g.strokeStyle = '#8a623088'; g.lineWidth = 1.2; g.stroke(); g.setLineDash([]); }
     }
