@@ -2,7 +2,7 @@
 
 A deadpan 1970s West Yorkshire folk-horror game, played on the pavements of Calderdale and Huddersfield. You keep a hall, notice when a street has gone odd, take in shifty locals on 1970s Polaroid plates, run one errand a day, and contest other halls for the ones worth keeping.
 
-**Status:** Part 1 of the Halls, Faiths & Orders expansion (rules `rules-0.4-halls-and-orders`). The contest scorer is a stand-in until the proper card rules are copied up. Daughter halls come in Part 2.
+**Status:** Part 1 of the Halls, Faiths & Orders expansion (rules `rules-0.5-recruitment-odds`). The contest scorer is a stand-in until the proper card rules are copied up. Daughter halls come in Part 2.
 
 ## Layout
 | Path | What it is |

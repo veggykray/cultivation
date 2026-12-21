@@ -1,7 +1,7 @@
 // Central, versioned balance config. Every number the rules use lives here.
 // Change a value, republish, and both client logic and the admin screen follow.
 export const CONFIG = {
-  rulesVersion: 'rules-0.4-halls-and-orders',
+  rulesVersion: 'rules-0.5-recruitment-odds',
   worldEpoch: Date.UTC(2026, 0, 1),          // world day 0 (UTC)
   launchAt: Date.UTC(2026, 11, 18),           // anomaly ready timestamp at launch
   // launch variety: [cumulative share, min weeks, max weeks] already unclaimed at launch
@@ -84,7 +84,9 @@ export const CONFIG = {
   roomMaxLevel: 5,
   roomCost: lvl => 4 + lvl * 4,
   recruit: { base: 0.25, perPoint: 0.03, cap: 0.7, cost: 2 },
-  // Pavement pitch: 2d6 + recruiter stat + hall Recruitment + sweetener, against DC.
+  // Pavement pitch: 2d6 + recruiter stat + hall bonus + sweetener, against DC.
+  // DC = rarity base + the stranger's matching stat. Hall bonus is Recruitment / 3
+  // so a loud hall helps without turning everyday pitches into 97% locks.
   encounter: {
     failCooldownHours: 5,
     sweetenerCost: 2,
@@ -94,9 +96,9 @@ export const CONFIG = {
     critXp: 4,
     critAllegianceBonus: 2,
     flopChaos: 2,
-    hallBonusDiv: 2,
+    hallBonusDiv: 3,
     nearMissBy: 2,
-    dcBase: { common: 8, uncommon: 10, rare: 12, epic: 14, legendary: 16, mythic: 18 },
+    dcBase: { common: 13, uncommon: 13, rare: 16, epic: 19, legendary: 22, mythic: 26 },
   },
   graceDaysWelcomeBack: 7,
   // AI rival halls. Caps are the whole point: a night in your pocket must not empty the followers.
