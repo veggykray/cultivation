@@ -19,6 +19,10 @@ import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion
 import { FAITHS, FAITH_GROUPS, faithById, faithEffects, faithSigilSVG, unalignedLabel } from './faiths.js';
 import { wantsFreshStart, stripFreshParam, wipeLocalSave, wipeIndexedSave } from './save.js';
 import { initMusic, musicToggleHTML, syncMusicToggles } from './music.js';
+import {
+  DISPATCH_FIND_ZOOM, happeningDispatchItems, currentDispatchItem,
+  dispatchJumpAnchorId, nextDispatchIndex,
+} from './dispatch.js';
 
 const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1406,7 +1410,7 @@ function onboarding() {
   draw();
 }
 
-export function showOnMap(a) { go('map'); requestAnimationFrame(() => { map.resize(); map.centerOn(a.E, a.N, 0.15); S.focus = a; map.dirty = true; }); }
+export function showOnMap(a) { go('map'); requestAnimationFrame(() => { map.resize(); map.centerOn(a.E, a.N, DISPATCH_FIND_ZOOM); S.focus = a; map.dirty = true; }); }
 // ---------- routing & rendering ----------
 const TABS = ['map', 'cult', 'cards', 'rivals', 'chronicle', 'admin'];
 function go(tab) {
@@ -1422,18 +1426,35 @@ $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dat
 addEventListener('hashchange', () => go(location.hash.slice(1)));
 let rq = 0;
 function dispatchItems() {
-  const items = [];
-  const hs = currentHappenings();
-  if (hs.length) {
-    const h = hs[Math.floor(Date.now() / 9000) % hs.length];
-    const a = anchorById(h.anchorId);
-    const place = a ? spotPlace(a) : 'a building on the map';
-    items.push({ id: 'hap:' + E.happeningWindow(now()), kind: 'hap', title: `Something's off${hs.length > 1 ? ` (${hs.length})` : ''}.`, text: E.happeningText(h, place), happening: h, place });
-  }
+  const items = happeningDispatchItems(currentHappenings(), {
+    window: E.happeningWindow(now()),
+    placeFor: h => {
+      const a = anchorById(h.anchorId);
+      return a ? spotPlace(a) : 'a building on the map';
+    },
+    textFor: (h, place) => E.happeningText(h, place),
+    dismissed: S.dispatchDismissed,
+  });
   for (const note of (S.rivalMeta?.notices || []).filter(n => n?.text)) {
     items.push({ id: 'note:' + (note.by || '') + ':' + note.text, kind: 'note', title: (note.by || 'Another cult') + '.', text: note.text });
   }
   return items.filter(item => !S.dispatchDismissed.has(item.id));
+}
+function shownDispatch() {
+  const items = dispatchItems();
+  const shown = currentDispatchItem(items, S.dispatchIndex);
+  S.dispatchIndex = shown.index;
+  return { items, item: shown.item };
+}
+function jumpDispatchToMap() {
+  const { item } = shownDispatch();
+  const id = dispatchJumpAnchorId(item);
+  if (!id) return false;
+  const a = playableAnchors().find(x => x.id === id) || anchorById(id);
+  if (!a) return false;
+  closeSheet();
+  showOnMap(a);
+  return true;
 }
 function shortMapChrome() {
   const mapBox = $('v-map')?.getBoundingClientRect();
@@ -1448,15 +1469,18 @@ export function renderTicker() {
     const w = E.happeningWindow(now());
     if (hapSeen !== w) { hapSeen = w; }
   }
-  if (S.dispatchIndex >= items.length) S.dispatchIndex = 0;
-  const item = items[S.dispatchIndex];
+  const shown = currentDispatchItem(items, S.dispatchIndex);
+  S.dispatchIndex = shown.index;
+  const item = shown.item;
   const collapsed = shortMapChrome() && !S.dispatchOpen;
+  const canJump = !!dispatchJumpAnchorId(item);
   el.hidden = false;
   el.innerHTML = collapsed
     ? `<button type="button" class="dispatch-badge" id="dispatchBadge">${items.length} dispatch${items.length === 1 ? '' : 'es'}</button>`
-    : `<div class="dispatch-card" id="dispatchCard">
-        <button type="button" class="dispatch-body" id="${item.kind === 'hap' ? 'hapBtn' : 'noteBtn'}"><b>${esc(item.title)}</b> ${esc(item.text)}</button>
+    : `<div class="dispatch-card" id="dispatchCard"${canJump ? ` data-anchor-id="${esc(item.anchorId)}"` : ''}>
+        <button type="button" class="dispatch-body" id="${item.kind === 'hap' ? 'hapBtn' : 'noteBtn'}"${canJump ? ' aria-label="Find this place on the map"' : ''}><b>${esc(item.title)}</b> ${esc(item.text)}</button>
         <div class="dispatch-actions">
+          ${canJump ? '<button type="button" class="dispatch-find" id="dispatchFind" aria-label="Find this place on the map">Find</button>' : ''}
           ${items.length > 1 ? '<button type="button" id="dispatchCycle" aria-label="Next dispatch">›</button>' : ''}
           <button type="button" id="dispatchX" aria-label="Dismiss dispatch">×</button>
         </div>
@@ -1566,16 +1590,12 @@ async function syncRivalsSafe() {
     }
     if (e.target.closest('#dispatchCycle')) {
       const items = dispatchItems();
-      if (items.length) S.dispatchIndex = (S.dispatchIndex + 1) % items.length;
+      S.dispatchIndex = nextDispatchIndex(items, S.dispatchIndex);
       renderTicker();
       return;
     }
     if (e.target.closest('#dispatchBadge')) { S.dispatchOpen = true; renderTicker(); return; }
+    if (e.target.closest('#dispatchFind') || e.target.closest('#hapBtn')) { jumpDispatchToMap(); return; }
     if (e.target.closest('#noteBtn')) { go('rivals'); return; }
-    if (e.target.closest('#hapBtn')) {
-      const hs = currentHappenings();
-      sheet(`<h3>What's been odd</h3><p class="tiny mute">It keeps this up for a few hours, then it picks somewhere else. Visiting while it is still odd is how you meet rarer recruits. Rival cults are racing you.</p><div class="list">${hs.map(h => { const a = anchorById(h.anchorId); const place = a ? spotPlace(a) : 'that building'; return `<button class="hit" data-anchor="${esc(h.anchorId)}"><span class="grow"><b>${esc(a?.name || 'A building')}</b><br><span class="small">${esc(E.happeningText(h, place))}</span></span></button>`; }).join('')}</div>`);
-      $('sheetBody').onclick = ev => { const b = ev.target.closest('[data-anchor]'); if (!b) return; const a = playableAnchors().find(x => x.id === b.dataset.anchor) || allAnchors().find(x => x.id === b.dataset.anchor); if (!a) return; map.centerOn(a.E, a.N, Math.max(map.view.s, 0.12)); const live = playableAnchors().find(x => x.id === a.id); if (live) anchorSheet(live); };
-    }
   });
 })();

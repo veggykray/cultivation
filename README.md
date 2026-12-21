@@ -21,6 +21,7 @@ A deadpan 1970s West Yorkshire folk-horror game, played on the pavements of Cald
 | `js/parish.js` | The Parish Board: 3×3 Polaroid-flip rules, Weird Spots, Conversion Chains, Parish Tricks |
 | `js/parish-ui.js` | Practice table for The Parish Board (test matches, nothing taken) |
 | `js/music.js` | Looping hall music, Parish Board track, mute toggle, and crossfade |
+| `js/dispatch.js` | Map notice helpers: happening dispatches, cycling, and jump-to-place |
 | `assets/audio/` | `main-theme.mp3` for the hall, setup, and coin toss; `parish-minigame.mp3` (“The Back-Game”) once the 3×3 board is on screen |
 | `js/halls.js` | Living-follower count, hall identity, and the 12 → 20 → 35 → 50 capacity ladder |
 | `js/orders.js` | Departments, career ranks, promotions, and office appointments |
