@@ -21,6 +21,8 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/parish.js` | The Parish Board: 3×3 Polaroid-flip rules, Weird Spots, Conversion Chains, Parish Tricks |
 | `js/parish-ui.js` | Practice table for The Parish Board (test matches, nothing taken) |
 | `js/music.js` | Looping hall music, Parish Board track, mute toggle, and crossfade |
+| `js/sfx.js` | Rubber-stamp thud for a successful recruitment, gated by the music mute |
+| `assets/icons/` | App icons, plus the five woodcut stat marks: devotion, charm, menace, occult, and cash |
 | `js/dispatch.js` | Map notice helpers: happening dispatches, cycling, and jump-to-place |
 | `js/vehicles.js` | Hard Cash formatting, save migration, 60% resale, and the sixteen 1970s yard motors |
 | `js/weapons.js` | The six boot weapons, Menace and Occult bonuses, 60% resale, and police-heat risk |
@@ -86,7 +88,7 @@ Practice matches stay safe: no followers, contests, or the tin are touched. Pari
 A new cult begins with a chosen leader and nobody else. At founding you pick one of twelve named leaders, then roll Devotion, Charm, Menace, Occult and Starting Cash one at a time. You get exactly one reroll, usable on any single rolled stat, including cash. Starting cash is a 1970s kitty between £30 and £180. You then choose a West Yorkshire cult symbol and separate background and foreground colours, including black and white. The Hall badge can be edited later. Existing saves that only stored a single colour still show a high-contrast badge. Existing saves keep every follower they already have.
 
 ## Pavement recruitment
-Going to look at a ready unclaimed spot opens a short conversation. The prospect speaks first. You answer with a line tied to Devotion, Charm, Menace or Occult, or you slip them Hard Cash when the tin can stand it (£15–£40, depending on the prospect). The chance of them joining is worked out under the hood from the speaker's stats, any cash offered, and how well the line matches what they just said. The dialogue choices never show a percentage. A near miss leaves them wavering for one more beat. Failure or walking away puts the spot on a five-hour cooldown. The leader can recruit alone; a follower may speak instead once someone has joined. Any living follower can be renamed from their card, and the new name is kept in the save.
+Going to look at a ready unclaimed spot opens a short conversation. The prospect speaks first. You answer with a line tied to Devotion, Charm, Menace or Occult, or you slip them Hard Cash when the tin can stand it (£15–£40, depending on the prospect). The chance of them joining is worked out under the hood from the speaker's stats, any cash offered, and how well the line matches what they just said. The dialogue choices never show a percentage. A near miss leaves them wavering for one more beat. Failure or walking away puts the spot on a five-hour cooldown. When they join, a RECRUITED stamp slams onto their Polaroid, with a rubber-stamp thud unless the wireless is muted. The leader can recruit alone; a follower may speak instead once someone has joined. Any living follower can be renamed from their card, and the new name is kept in the save.
 
 ## Running
 - **Hosted:** the live build is a claude.ai artifact using its shared `db` and `user` capabilities.

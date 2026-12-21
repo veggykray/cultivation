@@ -40,6 +40,7 @@ import {
   musicFadeInGain, musicFadeOutGain,
   trackIdForScene, trackSrcForScene, sceneForParishPhase, readMuted, writeMuted, createMusicPlayer,
 } from '../js/music.js';
+import { playStampThwack, STAMP_SFX } from '../js/sfx.js';
 import {
   DISPATCH_FIND_ZOOM, happeningNoticeId, happeningDispatchItems,
   currentDispatchItem, dispatchJumpAnchorId, nextDispatchIndex,
@@ -1488,7 +1489,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-45/);
+  assert.match(sw, /cultivation-phone-46/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1499,7 +1500,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-45/);
+  assert.match(sw, /cultivation-phone-46/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1523,7 +1524,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-45/);
+  assert.match(sw, /cultivation-phone-46/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2027,7 +2028,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-45/);
+  assert.match(sw, /cultivation-phone-46/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2139,7 +2140,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-45/);
+  assert.match(sw, /cultivation-phone-46/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2210,7 +2211,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-45/);
+  assert.match(sw, /cultivation-phone-46/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2367,7 +2368,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-45/);
+  assert.match(sw, /cultivation-phone-46/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2391,7 +2392,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-45/);
+  assert.match(sw, /cultivation-phone-46/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2709,7 +2710,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-45/);
+  assert.match(sw, /cultivation-phone-46/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3368,7 +3369,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-45/);
+  assert.match(sw, /cultivation-phone-46/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -3895,7 +3896,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
   const prices = WEAPONS.map(w => w.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-45/);
+  assert.match(sw, /cultivation-phone-46/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4174,7 +4175,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-45/);
+  assert.match(sw, /cultivation-phone-46/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4432,7 +4433,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-45/);
+  assert.match(sw, /cultivation-phone-46/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -4695,7 +4696,7 @@ await t('emblem: twenty-eight West Yorkshire symbols render, and old colour-only
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-45/);
+  assert.match(sw, /cultivation-phone-46/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -4877,6 +4878,277 @@ await t('ui: founding emblem pickers offer black and white, swap, and persist on
     assert.ok(phone.gridWidth > 240);
     assert.ok(phone.preview >= 64);
     assert.equal(phone.swap, true);
+    ws.close();
+  } finally {
+    stop();
+  }
+});
+await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stamp are wired in', async () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const sfx = fs.readFileSync(new URL('../js/sfx.js', import.meta.url), 'utf8');
+  const icons = ['devotion', 'charm', 'menace', 'occult', 'cash'];
+  for (const name of icons) {
+    const file = new URL(`../assets/icons/${name}.png`, import.meta.url);
+    assert.ok(fs.existsSync(file), name + '.png is missing');
+    const buf = fs.readFileSync(file);
+    assert.equal(buf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', name);
+    assert.equal(buf.readUInt32BE(16), 128, name + ' width');
+    assert.equal(buf.readUInt32BE(20), 128, name + ' height');
+    assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
+    assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
+  }
+  assert.match(sw, /cultivation-phone-46/);
+  assert.match(sw, /js\/sfx\.js/);
+  assert.match(app, /statIconHTML/);
+  assert.match(app, /recruited-stamp/);
+  assert.match(app, /playStampThwack/);
+  assert.match(html, /rotate\(-1\.2deg\)/);
+  assert.match(html, /rotate\(\.9deg\)/);
+  assert.match(html, /rotate\(-.7deg\)/);
+  assert.match(html, /rotate\(1\.1deg\)/);
+  assert.match(html, /2px 3px 8px rgba\(0,0,0,\.35\)/);
+  assert.match(html, /\.hall-stat\{[^}]*paper-1/);
+  assert.match(html, /\.hall-cap\{[^}]*paper-2/);
+  assert.match(html, /\.hall-empty-frame\{[^}]*paper-1/);
+  assert.doesNotMatch(html, /\.hall-stat\{[^}]*#f6f1e3/);
+  assert.doesNotMatch(html, /\.hall-cap\{[^}]*#f6f1e3/);
+  assert.doesNotMatch(html, /\.hall-empty-frame\{[^}]*#fbf8f0/);
+  assert.match(html, /\.recruited-stamp/);
+  assert.match(html, /recruited-slam 260ms/);
+  assert.match(html, /mix-blend-mode:multiply/);
+  assert.match(sfx, /145/);
+  assert.match(sfx, /48/);
+  assert.equal(STAMP_SFX.thudFromHz, 145);
+  assert.equal(STAMP_SFX.thudToHz, 48);
+  const silent = playStampThwack({ muted: true });
+  assert.equal(silent.played, false);
+  assert.equal(silent.muted, true);
+  const headless = playStampThwack({ muted: false });
+  assert.equal(typeof headless.played, 'boolean');
+  assert.ok(!headless.reason || ['unavailable', 'error', ''].includes(headless.reason) || headless.played);
+
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify stickers, icons, and the RECRUITED stamp');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-stickers-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    await evalJs(`document.querySelector('[data-leader="arthur-sutcliffe"]')?.click()`);
+    await delay(180);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    const founding = await evalJs(`(() => {
+      const cards = [...document.querySelectorAll('.found-stat')];
+      return {
+        count: cards.length,
+        icons: cards.map(card => card.querySelector('img.stat-icon')?.getAttribute('src') || ''),
+        sizes: cards.map(card => {
+          const img = card.querySelector('img.stat-icon');
+          const r = img?.getBoundingClientRect();
+          return r ? Math.round(r.width) : 0;
+        }),
+      };
+    })()`);
+    assert.equal(founding.count, 5);
+    assert.deepEqual(founding.icons, [
+      'assets/icons/devotion.png',
+      'assets/icons/charm.png',
+      'assets/icons/menace.png',
+      'assets/icons/occult.png',
+      'assets/icons/cash.png',
+    ]);
+    assert.ok(founding.sizes.every(n => n >= 24 && n <= 34), 'founding icons should sit around 26–32px');
+    for (const stat of ['devotion', 'charm', 'menace', 'occult', 'cash']) {
+      await evalJs(`document.querySelector('[data-roll="${stat}"]')?.click()`);
+      await delay(80);
+    }
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    await evalJs(`(() => { const el = document.getElementById('cName'); if (el) el.value = 'The Tuesday Committee'; })()`);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(800);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!window.__cv?.S?.cult`)) break;
+      await delay(120);
+    }
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(250);
+    const hall = await evalJs(`(() => {
+      const stats = [...document.querySelectorAll('#cultBody .hall-stat')];
+      const cap = document.querySelector('#cultBody .hall-cap');
+      const empty = document.querySelector('#cultBody .hall-empty-frame');
+      const cash = document.querySelector('#resBar [data-res="tin"] img.stat-icon');
+      const styleOf = el => el ? getComputedStyle(el) : null;
+      return {
+        count: stats.length,
+        icons: stats.map(el => el.querySelector('img.stat-icon')?.getAttribute('src') || ''),
+        labels: stats.map(el => el.querySelector('b')?.textContent || ''),
+        backgrounds: stats.map(el => styleOf(el)?.backgroundColor || ''),
+        images: stats.map(el => styleOf(el)?.backgroundImage || ''),
+        transforms: stats.map(el => styleOf(el)?.transform || ''),
+        shadows: stats.map(el => styleOf(el)?.boxShadow || ''),
+        capBg: styleOf(cap)?.backgroundColor || '',
+        capImage: styleOf(cap)?.backgroundImage || '',
+        capShadow: styleOf(cap)?.boxShadow || '',
+        emptyBg: styleOf(empty)?.backgroundColor || '',
+        emptyImage: styleOf(empty)?.backgroundImage || '',
+        cashIcon: cash?.getAttribute('src') || '',
+        cashOk: !!(cash && cash.naturalWidth),
+      };
+    })()`);
+    assert.equal(hall.count, 4);
+    assert.deepEqual(hall.icons, [
+      'assets/icons/devotion.png',
+      'assets/icons/charm.png',
+      'assets/icons/menace.png',
+      'assets/icons/occult.png',
+    ]);
+    assert.deepEqual(hall.labels, ['DEV', 'CHM', 'MEN', 'OCC']);
+    for (const bg of hall.backgrounds) assert.notEqual(bg, 'rgb(246, 241, 227)');
+    assert.ok(hall.images.every(img => /newsprint-filthy|url\(/.test(img)), 'Hall stickers should use newsprint textures');
+    assert.ok(hall.transforms.every(t => t && t !== 'none'), 'Hall stickers should sit at a slight rotation');
+    assert.ok(hall.shadows.every(s => /rgba\(0, 0, 0, 0\.35\)/.test(s)));
+    assert.notEqual(hall.capBg, 'rgb(246, 241, 227)');
+    assert.match(hall.capImage, /newsprint-filthy|url\(/);
+    assert.match(hall.capShadow, /rgba\(0, 0, 0, 0\.35\)/);
+    assert.notEqual(hall.emptyBg, 'rgb(251, 248, 240)');
+    assert.match(hall.emptyImage, /newsprint-filthy|url\(/);
+    assert.equal(hall.cashIcon, 'assets/icons/cash.png');
+    const stampCall = await evalJs(`window.__cv.playStampThwack()`);
+    assert.equal(typeof stampCall.played, 'boolean');
+
+    await evalJs(`(async () => {
+      const cv = window.__cv;
+      const cult = cv.S.cult;
+      await cv.S.db.doc('cults/' + cv.S.uid).update({
+        leader: { ...cult.leader, stats: { devotion: 12, charm: 12, menace: 12, occult: 12 } },
+        attrs: { ...cult.attrs, recruitment: 20, resources: 400 },
+      });
+    })()`);
+    await delay(300);
+    let stamped = false;
+    for (let attempt = 0; attempt < 16 && !stamped; attempt++) {
+      const spot = await evalJs(`(() => {
+        const spots = window.__cv.playableAnchors().filter(a => !a.sealed);
+        const a = spots[${attempt} % Math.max(1, spots.length)];
+        return a ? { id: a.id, E: a.E, N: a.N, name: a.name } : null;
+      })()`);
+      assert.ok(spot, 'need a playable parish spot');
+      await evalJs(`window.__cv.travelTo(${JSON.stringify(spot)})`);
+      await delay(80);
+      await evalJs(`window.__cv.anchorSheet(${JSON.stringify(spot)})`);
+      await delay(120);
+      const canVisit = await evalJs(`!!document.getElementById('discBtn')`);
+      if (!canVisit) {
+        await evalJs(`window.__cv.S.clockDays += 1`);
+        continue;
+      }
+      await evalJs(`document.getElementById('discBtn')?.click()`);
+      await delay(250);
+      for (let line = 0; line < 6; line++) {
+        const state = await evalJs(`(() => ({
+          stamp: !!document.querySelector('.recruited-stamp'),
+          text: document.querySelector('.recruited-stamp.is-hero, .recruited-stamp')?.textContent || '',
+          talk: !!document.querySelector('.talk-line'),
+          cash: !!document.querySelector('.talk-line[data-line="cash"]'),
+        }))()`);
+        if (state.stamp) {
+          assert.equal(state.text, 'RECRUITED');
+          stamped = true;
+          break;
+        }
+        if (state.talk) {
+          await evalJs(`document.querySelector('.talk-line[data-line="cash"], .talk-line')?.click()`);
+          await delay(220);
+          continue;
+        }
+        break;
+      }
+      if (!stamped) {
+        await evalJs(`document.getElementById('okBtn')?.click(); document.getElementById('leaveBtn')?.click();`);
+        await delay(80);
+        await evalJs(`window.__cv.S.clockDays += 1`);
+      }
+    }
+    assert.equal(stamped, true, 'a successful recruitment should slap on the RECRUITED stamp');
+    const sfxHeadless = await evalJs(`window.__cvLastStampSfx || window.__cv.playStampThwack()`);
+    assert.equal(typeof sfxHeadless.played, 'boolean');
+    await delay(280);
+    const stampBox = await evalJs(`(() => {
+      const stamp = document.querySelector('.recruited-stamp.is-hero') || document.querySelector('.recruited-stamp');
+      const plate = document.querySelector('.pitch-plate');
+      const sr = stamp?.getBoundingClientRect();
+      const pr = plate?.getBoundingClientRect();
+      return {
+        visible: !!(stamp && sr && sr.width > 70 && sr.height > 12),
+        text: stamp?.textContent || '',
+        transform: stamp ? getComputedStyle(stamp).transform : '',
+        plateW: pr ? pr.width : 0,
+      };
+    })()`);
+    assert.equal(stampBox.visible, true);
+    assert.ok(stampBox.plateW > 40);
+
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await delay(200);
+    await evalJs(`document.getElementById('okBtn')?.click()`);
+    await delay(120);
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(220);
+    const phone = await evalJs(`(() => {
+      const stats = [...document.querySelectorAll('#cultBody .hall-stat')];
+      const icons = stats.map(el => el.querySelector('img.stat-icon')?.getBoundingClientRect().width || 0);
+      const cap = document.querySelector('#cultBody .hall-cap')?.getBoundingClientRect();
+      const cash = document.querySelector('#resBar [data-res="tin"] img.stat-icon')?.getBoundingClientRect();
+      return {
+        count: stats.length,
+        icons,
+        capW: cap ? cap.width : 0,
+        cashW: cash ? cash.width : 0,
+        overflow: document.documentElement.scrollWidth > 400,
+      };
+    })()`);
+    assert.equal(phone.count, 4);
+    assert.ok(phone.icons.every(n => n >= 14), 'phone Hall stickers should keep the woodcut icons');
+    assert.ok(phone.capW > 140);
+    assert.ok(phone.cashW >= 12);
+    assert.equal(phone.overflow, false);
     ws.close();
   } finally {
     stop();

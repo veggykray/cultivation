@@ -1,6 +1,6 @@
 // Tiny app shell. Relative URLs so the same worker serves
 // https://veggykray.github.io/cultivation/ and a local /.
-const CACHE = 'cultivation-phone-45';
+const CACHE = 'cultivation-phone-46';
 const CORE = [
   './',
   './index.html',
@@ -29,6 +29,7 @@ const CORE = [
   './js/faiths.js',
   './js/save.js',
   './js/music.js',
+  './js/sfx.js',
   './js/dispatch.js',
   './js/vehicles.js',
   './js/travel.js',
@@ -99,6 +100,11 @@ const CORE = [
   './assets/ui/coin-tails.png',
   './assets/ui/parish-board.jpg',
   './assets/ui/blood-splat.png',
+  './assets/icons/devotion.png',
+  './assets/icons/charm.png',
+  './assets/icons/menace.png',
+  './assets/icons/occult.png',
+  './assets/icons/cash.png',
 ];
 
 self.addEventListener('install', event => {
