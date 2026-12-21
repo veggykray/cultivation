@@ -1,6 +1,7 @@
 // Game services: every rule that touches shared state goes through here.
 // Works with the platform db or the in-memory stand-in (same surface).
 import { CONFIG, ARCHETYPES } from './config.js';
+import { LEADER_PORTRAIT_PROVIDER, leaderById, leaderByName, defaultLeaderStats } from './leaders.js';
 import * as E from './engine.js';
 import { assignPortraitAsync } from './portraits.js';
 import { planRivalSync, applyContest, applyFortify } from './rivals.js';
@@ -97,7 +98,8 @@ async function maybeRemotePortrait(m, used) {
   try {
     const alt = await assignPortraitAsync({ tier: m.rarity, seed: m.seed, usedIds: used, config: CONFIG.portraitProvider, gender: m.gender });
     if (alt?.path && (alt.gender === 'm' || alt.gender === 'f' || alt.gender === 'any')) {
-      return E.rematchMemberName({ ...m, portrait: alt.id, portraitPath: alt.path, portraitProvider: alt.provider, gender: alt.gender }, alt.gender);
+      const next = { ...m, portrait: alt.id, portraitPath: alt.path, portraitProvider: alt.provider, gender: alt.gender };
+      return m.renamed ? next : E.rematchMemberName(next, alt.gender);
     }
     // A remote plate with no gender tag keeps the local gendered face, so the name still fits.
   } catch { /* keep the local plate */ }
@@ -107,24 +109,51 @@ async function maybeRemotePortrait(m, used) {
 // ---------- onboarding ----------
 export async function createCult(db, uid, draft, now) {
   if (await getCult(db, uid)) return err('exists', 'You already lead a cult.');
-  const name = String(draft.name || '').trim().slice(0, 40), leaderName = String(draft.leaderName || '').trim().slice(0, 40);
+  const name = String(draft.name || '').trim().slice(0, 40);
+  const named = leaderById(draft.leaderId) || leaderByName(draft.leaderName) || null;
+  const leaderName = named ? named.name : String(draft.leaderName || '').trim().slice(0, 40);
   if (name.length < 3 || leaderName.length < 2) return err('invalid', 'The cult and its leader both need a name.');
-  const attempt = Math.min(Math.max(0, draft.attempt | 0), CONFIG.starterRerolls);
-  const arch = ARCHETYPES.find(a => a.id === draft.archetype) || ARCHETYPES[0];
-  const rolls = E.rollLeader(uid, attempt, arch); // server-style recompute: client-sent numbers are ignored
+  const rerollStat = E.FOUNDING_STATS.includes(draft.rerollStat) ? draft.rerollStat : null;
+  const leaderKey = named?.id || 'anon';
+  const rolls = E.rollFoundingSet(uid, leaderKey, { rerollStat });
   const day = E.worldDay(now);
-  const leaderTier = E.leaderTierFor(arch.id);
-  const leaderGender = E.genderOfName(leaderName);
-  const leaderPlate = E.portraitForSeed('leader:' + uid, leaderTier, [], leaderGender);
+  const arch = ARCHETYPES.find(a => a.id === draft.archetype) || ARCHETYPES[0];
+  const leaderTier = named?.rarity || E.leaderTierFor(arch.id);
+  const leaderGender = named?.gender || E.genderOfName(leaderName);
+  const leaderPlate = named
+    ? { id: named.id, path: named.portraitPath, provider: LEADER_PORTRAIT_PROVIDER, gender: named.gender }
+    : E.portraitForSeed('leader:' + uid, leaderTier, [], leaderGender);
   const startingZone = draft.startingZone || zoneIdForHq(draft.hq) || 'halifax';
   const zone = zoneById(startingZone);
+  const stats = {
+    devotion: rolls.devotion.value,
+    charm: rolls.charm.value,
+    menace: rolls.menace.value,
+    occult: rolls.occult.value,
+  };
   const cult = {
-    uid, name, leader: { name: leaderName, archetype: arch.id, rarity: leaderTier, gender: leaderPlate.gender || leaderGender, portrait: leaderPlate.id, portraitPath: leaderPlate.path, portraitProvider: leaderPlate.provider },
+    uid, name,
+    leader: {
+      id: named?.id || null,
+      name: leaderName,
+      epithet: named?.epithet || null,
+      archetype: named?.lean || arch.id,
+      rarity: leaderTier,
+      gender: leaderPlate.gender || leaderGender,
+      portrait: leaderPlate.id,
+      portraitPath: leaderPlate.path,
+      portraitProvider: leaderPlate.provider,
+      mugshot: named?.mugshot || null,
+      bio: named?.bio || '',
+      stats,
+    },
     sigil: (draft.sigil | 0) % 8, color: /^#[0-9a-f]{6}$/i.test(draft.color) ? draft.color : '#d8b46a',
-    bio: String(draft.bio || '').slice(0, 200), lore: String(draft.lore || '').slice(0, 200),
+    bio: String(draft.bio || named?.bio || '').slice(0, 200), lore: String(draft.lore || '').slice(0, 200),
     hq: String(draft.hq || zone.hq), doctrines: [draft.doctrine || 'knowledge'],
-    attrs: { faith: rolls.faith.total, resources: rolls.resources.total * CASH_UNIT, mystery: rolls.mystery.total, recruitment: rolls.recruitment.total, chaos: 0, doubt: 0 },
-    rolls: Object.fromEntries(Object.entries(rolls).map(([k, v]) => [k, { dice: v.dice, total: v.total, expr: v.expr }])), rollAttempt: attempt,
+    attrs: E.foundingHallAttrs(rolls),
+    rolls: Object.fromEntries(Object.entries(rolls).map(([k, v]) => [k, { dice: v.dice, total: v.value, expr: v.expr, reroll: !!v.reroll }])),
+    rollAttempt: rerollStat ? 1 : 0,
+    rerollStat,
     xp: 0, reputation: 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0,
     rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: null, lastSeenDay: day,
     challengesOff: false, blocked: [], presets: {}, world: 'yorkshire-1970s', rulesVersion: CONFIG.rulesVersion,
@@ -133,16 +162,8 @@ export async function createCult(db, uid, draft, now) {
   };
   await db.doc(`cults/${uid}`).set(cult);
   await db.doc(`accounts/${uid}`).set(accountDoc(uid, uid));
-  const n = Math.min(rolls.followers.total, occupancy(cult, []).living);
-  const used = leaderPlate.id ? [leaderPlate.id] : [];
-  for (let i = 0; i < n; i++) {
-    let m = E.genMember(`starter:${uid}:${i}`, { rarity: i === 0 ? 'uncommon' : 'common', day, usedPortraits: used, origin: { kind: 'founding', at: now }, shape: E.starterShapeFor(i), starterIndex: i });
-    m = await maybeRemotePortrait(m, used);
-    if (m.portrait) used.push(m.portrait);
-    await db.doc(`members/${m.id}`).set({ ...m, ...defaultCareerFields(m), owner: uid, hallId: uid, originalOwner: uid, acquiredAt: now, status: 'active', slot: i < CONFIG.rosterBase ? 'active' : 'reserve', protected: i < CONFIG.protectedStarters, allegiance: 7, xp: 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: 'founding' }] });
-  }
-  await chronicle(db, uid, now, `${leaderName} founded ${name} in ${zone.name} with ${n} starting followers. The hall is ${unalignedLabel()}.`, 'founding');
-  return { ok: true, cult, followers: n };
+  await chronicle(db, uid, now, `${leaderName} founded ${name} in ${zone.name}, alone, with ${formatCash(cult.attrs.resources)} in the tin. The hall is ${unalignedLabel()}.`, 'founding');
+  return { ok: true, cult, followers: 0 };
 }
 
 // ---------- capacity ----------
@@ -282,9 +303,10 @@ export async function openEncounter(db, uid, anchor, pos, now, anchorIds = null)
     const encounter = {
       uid, cycle: st.cycle, status: 'open', openedAt: now, stranger, hap: happeningSnap(hap),
       attempts: [], sweetenerSpent: false, rerollUsed: false,
+      opening: E.prospectOpening(stranger),
     };
     await aref.set({ ...withPitch(prev, uid, encounter), cycle: st.cycle, readySince: prev?.readySince ?? st.readySince });
-    return { ok: true, encounter, stranger, cult, happening: hap, clue: E.temperamentClue(stranger) };
+    return { ok: true, encounter, stranger, cult, happening: hap, clue: E.prospectOpening(stranger), opening: encounter.opening };
   });
 }
 
@@ -306,33 +328,47 @@ async function loadPitch(db, uid, anchor, now) {
   return { ok: true, cult, prev, st, encounter: enc };
 }
 
-async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recruiterId, sweetener, reroll }, now) {
+async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recruiterId, sweetener, reroll, lineId, cash }, now) {
   const day = E.worldDay(now);
   const living = await livingOfHall(db, uid);
   const room = canAdmit(cult, living);
   if (!room.ok) return err(room.code, room.msg);
-  const pool = E.eligibleRecruiters(living, day);
-  const recruiter = pool.find(m => m.id === recruiterId) || E.bestRecruiter(living, approach, day);
-  if (!recruiter) return err('nobody', 'Nobody among the active followers or reserve can make the pitch.');
-  if (!E.APPROACHES.some(a => a.id === approach)) return err('invalid', 'Pick a way of asking.');
-  const wantSweet = !!sweetener && !reroll;
-  if (wantSweet && (cult.attrs.resources || 0) < CONFIG.encounter.sweetenerCost) return err('tin', `You do not have enough Cash to sweeten the pitch. It wants ${formatCash(CONFIG.encounter.sweetenerCost)}.`);
-  if (reroll && (cult.attrs.resources || 0) < CONFIG.encounter.rerollCost) return err('tin', `You do not have enough Cash to push your luck. It wants ${formatCash(CONFIG.encounter.rerollCost)}.`);
+  const speaker = E.pickConversationSpeaker(cult, living, recruiterId || 'leader', day);
+  if (!speaker) return err('nobody', 'The leader is not here to speak.');
+  const cashNow = cult.attrs.resources || 0;
+  const choices = E.conversationChoices({
+    stranger: enc.stranger,
+    cash: cashNow,
+    seed: `${anchor.id}:${enc.cycle}:${enc.openedAt || 0}`,
+    followUp: !!reroll,
+  });
+  const picked = choices.find(c => c.id === lineId) || choices.find(c => c.approach === approach) || choices[0];
+  if (!picked) return err('invalid', 'Pick a way of asking.');
+  const useApproach = picked.approach;
+  const bribe = picked.cash || (sweetener ? E.bribeCostFor(enc.stranger) : 0) || (useApproach === 'cash' ? E.bribeCostFor(enc.stranger) : 0);
+  if (bribe && cashNow < bribe) return err('tin', `You do not have enough Cash to slip them ${formatCash(bribe)}.`);
   const attempt = (enc.attempts || []).length;
-  const diceRoll = E.rollEncounterDice(E.encounterRollSeed(anchor.id, enc.cycle, uid, attempt, enc.openedAt));
   const held = await heldAnchorsFor(db, uid, [anchor]);
-  const odds = E.encounterOdds({ recruiter, cult, stranger: enc.stranger, approach, sweetener: wantSweet || (reroll && enc.sweetenerSpent), dcBonus: claimDcBonus(anchor, CONFIG.landmarks), pitchBonus: hallPitchBonus(cult, living, held) });
-  const resolved = E.resolveEncounterRoll({ dice: diceRoll.dice, mods: odds.mods, dc: odds.dc });
-  const avoidKey = `${resolved.outcome}:${approach}`;
+  const chance = E.conversationChance({
+    speaker, cult, stranger: enc.stranger, approach: useApproach === 'cash' || bribe ? 'cash' : useApproach,
+    cashOffered: bribe, pitchBonus: hallPitchBonus(cult, living, held), followUp: !!reroll,
+  });
+  const resolved = E.resolveConversation({
+    chance,
+    seed: E.encounterRollSeed(anchor.id, enc.cycle, uid, attempt, enc.openedAt),
+    followUp: !!reroll,
+  });
+  const talkApproach = useApproach === 'cash' ? 'charm' : useApproach;
+  const avoidKey = `${resolved.outcome}:${talkApproach}`;
   const avoidLine = cult.lastRecruitLines?.[avoidKey]
-    || (enc.last?.approach === approach && enc.last?.outcome === resolved.outcome ? enc.last.line : null);
+    || (enc.last?.approach === talkApproach && enc.last?.outcome === resolved.outcome ? enc.last.line : null);
   const outcomeLine = E.pickRecruitLine({
-    approach,
+    approach: talkApproach,
     outcome: resolved.outcome,
     seed: `${E.encounterRollSeed(anchor.id, enc.cycle, uid, attempt, enc.openedAt)}:line`,
     avoid: avoidLine,
   });
-  const spend = (wantSweet ? CONFIG.encounter.sweetenerCost : 0) + (reroll ? CONFIG.encounter.rerollCost : 0);
+  const spend = bribe;
   const lastRecruitLines = { ...(cult.lastRecruitLines || {}), [avoidKey]: outcomeLine };
   cult = {
     ...cult,
@@ -340,10 +376,14 @@ async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recr
     attrs: spend ? { ...cult.attrs, resources: (cult.attrs.resources || 0) - spend } : cult.attrs,
   };
   await db.doc(`cults/${uid}`).update(spend ? { attrs: cult.attrs, lastRecruitLines } : { lastRecruitLines });
-  const attemptRow = { at: now, approach, recruiterId: recruiter.id, recruiterName: recruiter.name, sweetener: wantSweet, reroll: !!reroll, dice: resolved.dice, sum: resolved.sum, mods: odds.mods, dc: odds.dc, total: resolved.total, outcome: resolved.outcome, missBy: resolved.missBy, line: outcomeLine };
+  const attemptRow = {
+    at: now, approach: useApproach, lineId: picked.id, spoken: picked.text, recruiterId: speaker.id, recruiterName: speaker.name,
+    sweetener: !!bribe, cash: bribe, reroll: !!reroll, chance, roll: resolved.roll, outcome: resolved.outcome, missBy: resolved.missBy, line: outcomeLine,
+  };
   const next = {
-    ...enc, approach, recruiterId: recruiter.id, sweetenerSpent: enc.sweetenerSpent || wantSweet,
+    ...enc, approach: useApproach, recruiterId: speaker.id, sweetenerSpent: enc.sweetenerSpent || !!bribe,
     rerollUsed: enc.rerollUsed || !!reroll, attempts: [...(enc.attempts || []), attemptRow], last: attemptRow,
+    opening: enc.opening || E.prospectOpening(enc.stranger),
   };
   const hap = hapFromSnap(enc.hap);
   const place = anchor.name || anchor.near;
@@ -351,26 +391,23 @@ async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recr
   if (resolved.success) {
     next.status = 'won';
     await db.doc(`anomalies/${anchor.id}`).set(withPitch(prev, uid, next));
-    const admitted = await admitAnomalyMember(db, uid, cult, anchor, enc.stranger, hap, now, { crit: resolved.outcome === 'crit', encounter: next });
+    const admitted = await admitAnomalyMember(db, uid, cult, anchor, enc.stranger, hap, now, { crit: false, encounter: next });
     if (!admitted.ok) return admitted;
     const odd = hap ? ` ${E.happeningText(hap, place)} ${admitted.member.name} was stood in the middle of it.` : '';
-    const crit = resolved.outcome === 'crit' ? ' The dice came up a pair of sixes.' : '';
-    await chronicle(db, uid, now, `At ${anchor.name}${anchor.town ? ', ' + anchor.town : ''}, ${recruiter.name} ${approachByVerb(approach)} ${enc.stranger.name}. ${tier.name} ${enc.stranger.role}, they came and stood with us.${crit}${odd}`, resolved.outcome === 'crit' ? 'crit' : 'discovery');
-    if (recruiter) await db.doc(`members/${recruiter.id}`).update({ careerXp: (recruiter.careerXp || 0) + (CONFIG.career?.recruitXp || 8) });
-    return { ok: true, success: true, outcome: resolved.outcome, roll: resolved, odds, recruiter, encounter: next, member: admitted.member, tier, happening: hap, spent: spend };
+    const paid = bribe ? ` ${formatCash(bribe)} changed hands.` : '';
+    await chronicle(db, uid, now, `At ${anchor.name}${anchor.town ? ', ' + anchor.town : ''}, ${speaker.name} ${approachByVerb(talkApproach)} ${enc.stranger.name}. ${tier.name} ${enc.stranger.role}, they came and stood with us.${paid}${odd}`, 'discovery');
+    if (speaker.id && speaker.id !== 'leader') await db.doc(`members/${speaker.id}`).update({ careerXp: (speaker.careerXp || 0) + (CONFIG.career?.recruitXp || 8) });
+    return { ok: true, success: true, outcome: resolved.outcome, roll: resolved, recruiter: speaker, encounter: next, member: admitted.member, tier, happening: hap, spent: spend };
   }
   if (resolved.nearMiss && !next.rerollUsed) {
     next.status = 'near';
     await db.doc(`anomalies/${anchor.id}`).set({ ...withPitch(prev, uid, next), cycle: enc.cycle, readySince: prev?.readySince });
-    return { ok: true, success: false, nearMiss: true, outcome: 'near', roll: resolved, odds, recruiter, encounter: next, spent: spend, canReroll: (cult.attrs.resources || 0) >= CONFIG.encounter.rerollCost };
+    return { ok: true, success: false, nearMiss: true, outcome: 'near', roll: resolved, recruiter: speaker, encounter: next, spent: spend, canReroll: true };
   }
   next.status = 'lost';
-  const flop = resolved.outcome === 'flop';
-  const line = flop
-    ? `At ${anchor.name}, the dice showed two ones. ${enc.stranger.name} was already halfway to the next lamp. ${recruiter.name} was left holding the weather. Chaos in the cult, and a story nobody asked for.`
-    : `At ${anchor.name}, ${enc.stranger.name} heard ${recruiter.name} out and then remembered an appointment with the rain. This spot will stay quiet for ${CONFIG.encounter.failCooldownHours} hours.`;
-  const settled = await settleFailedPitch(db, uid, cult, anchor, withPitch(prev, uid, next), enc.cycle, now, line, { flop, last: attemptRow, status: 'lost' });
-  return { ok: true, success: false, nearMiss: false, outcome: resolved.outcome, roll: resolved, odds, recruiter, encounter: next, spent: spend, cooldown: settled };
+  const line = `At ${anchor.name}, ${enc.stranger.name} heard ${speaker.name} out and then remembered an appointment with the rain. This spot will stay quiet for ${CONFIG.encounter.failCooldownHours} hours.`;
+  const settled = await settleFailedPitch(db, uid, cult, anchor, withPitch(prev, uid, next), enc.cycle, now, line, { flop: false, last: attemptRow, status: 'lost' });
+  return { ok: true, success: false, nearMiss: false, outcome: resolved.outcome, roll: resolved, recruiter: speaker, encounter: next, spent: spend, cooldown: settled };
 }
 
 function approachByVerb(approach) {
@@ -389,7 +426,7 @@ export async function rollEncounter(db, uid, anchor, pos, now, opts = {}) {
     if (enc.status === 'near') return err('near', 'They nearly came. Push your luck, or let them go.');
     if (enc.status !== 'open') return err('spent', 'That conversation is already finished. You do not get a second dice roll.');
     if ((enc.attempts || []).length) return err('spent', 'The dice have already been rolled. Closing the screen does not undo the result.');
-    return applyPitchRoll(db, uid, anchor, loaded.cult, loaded.prev, enc, { approach: opts.approach, recruiterId: opts.recruiterId, sweetener: opts.sweetener, reroll: false }, now);
+    return applyPitchRoll(db, uid, anchor, loaded.cult, loaded.prev, enc, { approach: opts.approach, recruiterId: opts.recruiterId, sweetener: opts.sweetener, lineId: opts.lineId, cash: opts.cash, reroll: false }, now);
   });
 }
 
@@ -402,7 +439,7 @@ export async function rerollEncounter(db, uid, anchor, pos, now, opts = {}) {
     if (!loaded.ok) return loaded;
     const enc = loaded.encounter;
     if (enc.status !== 'near' || enc.rerollUsed) return err('spent', 'That chance has gone. They will not hear it twice for free.');
-    return applyPitchRoll(db, uid, anchor, loaded.cult, loaded.prev, enc, { approach: opts.approach || enc.approach, recruiterId: opts.recruiterId || enc.recruiterId, sweetener: false, reroll: true }, now);
+    return applyPitchRoll(db, uid, anchor, loaded.cult, loaded.prev, enc, { approach: opts.approach || enc.approach, recruiterId: opts.recruiterId || enc.recruiterId, sweetener: false, lineId: opts.lineId, cash: opts.cash, reroll: true }, now);
   });
 }
 
@@ -796,6 +833,22 @@ export async function expandHall(db, uid, now) {
   return { ok: true, next };
 }
 
+export async function renameMember(db, uid, memberId, name, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const clean = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (clean.length < 2) return err('invalid', 'A follower needs a name of at least two letters.');
+  const s = await db.doc(`members/${memberId}`).get();
+  if (!s.exists) return err('invalid', 'They are not among your followers.');
+  const m = s.data();
+  if (m.owner !== uid) return err('invalid', 'They are not among your followers.');
+  if (m.status === 'deceased') return err('invalid', 'The dead keep the name they died with.');
+  if (m.name === clean) return { ok: true, member: m, unchanged: true };
+  const originalName = m.originalName || m.name;
+  await db.doc(`members/${memberId}`).update({ name: clean, renamed: true, originalName });
+  await chronicle(db, uid, now, `${originalName} is now called ${clean} in the hall.`, 'rename');
+  return { ok: true, member: { ...m, name: clean, renamed: true, originalName } };
+}
+
 export async function retireMember(db, uid, memberId, now) {
   const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
   const s = await db.doc(`members/${memberId}`).get();
@@ -932,7 +985,10 @@ export async function migrateHallSave(db, uid, now, anchors = []) {
     patch.vehicles = cashMig.cult.vehicles;
     patch.cashSchema = cashMig.cult.cashSchema;
   }
-  if (cult.schemaVersion !== 2 || !cult.hallId || cashMig.changed) await db.doc(`cults/${uid}`).update(patch);
+  if (!cult.leader?.stats) {
+    patch.leader = { ...(cult.leader || {}), stats: defaultLeaderStats(cult) };
+  }
+  if (cult.schemaVersion !== 2 || !cult.hallId || cashMig.changed || !cult.leader?.stats) await db.doc(`cults/${uid}`).update(patch);
   await db.doc(`accounts/${uid}`).set(accountDoc(uid, uid));
   for (const m of members) {
     const next = { ...defaultCareerFields(m), hallId: m.hallId || uid };

@@ -1112,3 +1112,74 @@ export const RECRUIT_LINES = {
     ],
   },
 };
+
+export const PROSPECT_OPENINGS = {
+  devotion: [
+    'I already sit through chapel. What have you got that they have not?',
+    'If this is another collection, the plate went round on Sunday.',
+    'My mother still irons the hymn-book. I am not looking for a new one.',
+    'Say it plain. I have heard the long version from the pulpit.',
+  ],
+  charm: [
+    'If this is about a raffle, I have already bought a ticket.',
+    'You look like someone who wants a favour. Be quick, the bus is due.',
+    'Go on then. Make it worth stopping in this weather.',
+    'I do not buy brushes, and I do not join things on a Tuesday.',
+  ],
+  menace: [
+    'Say your piece and keep your hands where I can see them.',
+    'I have had enough of people leaning in doorways. What do you want?',
+    'If this is trouble, I would rather hear it before the lamp goes out.',
+    'You can talk. You cannot hurry me.',
+  ],
+  occult: [
+    'The wireless has been talking after midnight. Is that you?',
+    'There was a mark on the gate this morning. I am hoping it was chalk.',
+    'I do not like the way the mill clock stopped. If you know why, say.',
+    'Something has been walking the tops. I would rather it was a person.',
+  ],
+};
+
+export const CONVERSATION_LINES = {
+  devotion: [
+    'There is a spare chair in the hall, and the old words still work if you sit for them.',
+    'Come in out of the rain. The rite is quieter than the street, and it keeps.',
+    'We keep a lamp for people who are tired of pretending the week is ordinary.',
+    'You do not have to believe the whole of it. You only have to stay for the first hymn.',
+    'The hall door is open. Nobody will ask you to smile about it.',
+  ],
+  charm: [
+    'Walk with me as far as the next lamp. If it is nonsense, you can still catch the bus.',
+    'I will not keep you. I only thought you looked like someone who notices things.',
+    'There is tea on, and nobody will make a speech unless you ask for one.',
+    'You have the look of someone who has been polite for long enough.',
+    'Come and see the room. If you hate it, the rain will still be there afterwards.',
+  ],
+  menace: [
+    'This corner is quieter if you are stood with us than if you are stood against us.',
+    'I will not raise my voice. I will not need to.',
+    'People who walk on alone get talked about. People who walk with us get left alone.',
+    'You can keep your evening. You cannot keep pretending this street is safe.',
+    'Look at the mill. Then look at me. Then decide which one you would rather owe.',
+  ],
+  occult: [
+    'You heard it too. Do not insult either of us by calling it the pipes.',
+    'The mark on the gate is the same one from the dream. I can show you the rest.',
+    'The wireless said your road before it said the weather. Come and hear the next line.',
+    'Something has been waiting on this pavement. It will wait more kindly indoors.',
+    'I know the name you do not say after dark. That is why I stopped.',
+  ],
+  cash: [
+    'There is {cash} in it if you will come as far as the hall and hear the rest.',
+    'Take {cash} for the bus fare you will not need. The hall is warmer than the stop.',
+    'I can put {cash} in your hand now. No speech until you are out of the rain.',
+    'Hard cash, {cash}, and a chair. You can leave the chair if the talk is rubbish.',
+    'This is {cash} for your trouble. The rest can wait until the kettle has boiled.',
+  ],
+  follow: [
+    'You have not gone. Stay one more minute and hear the shorter version.',
+    'The rain is worse than the offer. Come as far as the doorway.',
+    'I will not chase you. I will still be here if you turn round.',
+    'You nearly said yes. Say it, or tell me what would make it easier.',
+  ],
+};

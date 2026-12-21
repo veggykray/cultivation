@@ -2,7 +2,7 @@
 
 A deadpan 1970s West Yorkshire folk-horror game, played on the pavements of Calderdale and Huddersfield. You keep a hall, notice when a street has gone odd, take in shifty locals on 1970s Polaroid plates, run one errand a day, and contest other halls for the ones worth keeping.
 
-**Status:** Hard Cash and The Yard (rules `rules-0.6-hard-cash`). The contest scorer is a stand-in until the proper card rules are copied up. Daughter halls come in Part 2.
+**Status:** Solo start, named leaders, and conversational recruitment (rules `rules-0.7-solo-start`). The contest scorer is a stand-in until the proper card rules are copied up. Daughter halls come in Part 2.
 
 ## Layout
 | Path | What it is |
@@ -23,7 +23,9 @@ A deadpan 1970s West Yorkshire folk-horror game, played on the pavements of Cald
 | `js/music.js` | Looping hall music, Parish Board track, mute toggle, and crossfade |
 | `js/dispatch.js` | Map notice helpers: happening dispatches, cycling, and jump-to-place |
 | `js/vehicles.js` | Hard Cash formatting, save migration, and the twelve 1970s yard motors |
+| `js/leaders.js` | The twelve named Cult Leaders, portraits, and mugshot custody refs |
 | `assets/vehicles/` | Polaroid plates of the yard motors |
+| `assets/leaders/` | Twelve 480×640 leader portraits: eight Polaroids and four police mugshots |
 | `assets/audio/` | `main-theme.mp3` for the hall, setup, and coin toss; `parish-minigame.mp3` (“The Back-Game”) once the 3×3 board is on screen |
 | `js/halls.js` | Living-follower count, hall identity, and the 12 → 20 → 35 → 50 capacity ladder |
 | `js/orders.js` | Departments, career ranks, promotions, and office appointments |
@@ -75,8 +77,11 @@ A development fixture, **Prepare a test Priest**, is on the Settings and Admin s
 ## Parish Board tricks
 Practice matches stay safe: no followers, contests, or the tin are touched. Parish Tricks sit on individual followers, each with a dry local reason. Common followers never carry a trick. Uncommon plates have about a 35% chance, Rare 65%, Epic 85%, and Legendary or Mythic always carry one. The trick itself is drawn from the follower's seed, so existing saves migrate cleanly. A trick is used once a match, and only while that follower is in the hand or on the board. Cards that carry a trick show a blood-splat mark; hover or tap it to read the move and, on your turn, arm it.
 
+## Founding and a solo start
+A new cult begins with a chosen leader and nobody else. At founding you pick one of twelve named leaders, then roll Devotion, Charm, Menace, Occult and Starting Cash one at a time. You get exactly one reroll, usable on any single rolled stat, including cash. Starting cash is a 1970s kitty between £30 and £180. Existing saves keep every follower they already have.
+
 ## Pavement recruitment
-Going to look at a ready unclaimed spot no longer drops a stranger straight among the followers. The hall meets them first: Polaroid, name, role, rarity, quote, and Devotion, Charm, Menace and Occult, plus a clue about what they hide behind. You pick Preach, Sweet-talk, Lean on them, or Show something uncanny, send the best available cultist (or swap), and may spend £50 for +2 to the dice roll. The pitch is 2d6 plus that cultist's chosen stat, perk, and the hall's Recruitment bonus, against a DC from their rarity and the matching resisting stat. The outcome line follows the approach: Devotion, Charm, Menace, or Occult each have their own reasons for joining, baulking, or bolting. A double-six brings them in regardless; a double-one sends them into the drizzle. A miss by 1 or 2 can be pushed once for another £50. Failure or walking away puts the spot on a five-hour cooldown rather than the usual seven days. The dice result is saved as soon as it is rolled, so closing the screen does not buy another throw.
+Going to look at a ready unclaimed spot opens a short conversation. The prospect speaks first. You answer with a line tied to Devotion, Charm, Menace or Occult, or you slip them Hard Cash when the tin can stand it (£15–£40, depending on the prospect). The chance of them joining is worked out under the hood from the speaker's stats, any cash offered, and how well the line matches what they just said. The dialogue choices never show a percentage. A near miss leaves them wavering for one more beat. Failure or walking away puts the spot on a five-hour cooldown. The leader can recruit alone; a follower may speak instead once someone has joined. Any living follower can be renamed from their card, and the new name is kept in the save.
 
 ## Running
 - **Hosted:** the live build is a claude.ai artifact using its shared `db` and `user` capabilities.

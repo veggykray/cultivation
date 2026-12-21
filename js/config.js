@@ -1,7 +1,7 @@
 // Central, versioned balance config. Every number the rules use lives here.
 // Change a value, republish, and both client logic and the admin screen follow.
 export const CONFIG = {
-  rulesVersion: 'rules-0.6-hard-cash',
+  rulesVersion: 'rules-0.7-solo-start',
   worldEpoch: Date.UTC(2026, 0, 1),          // world day 0 (UTC)
   launchAt: Date.UTC(2026, 11, 18),           // anomaly ready timestamp at launch
   // launch variety: [cumulative share, min weeks, max weeks] already unclaimed at launch
@@ -31,6 +31,14 @@ export const CONFIG = {
   rolls: { faith: '3d6', resources: '2d6', mystery: '1d20', followers: '1d8', recruitment: '2d6' },
   yorkshireBonus: 1,
   starterRerolls: 1,
+  founding: {
+    stats: ['devotion', 'charm', 'menace', 'occult', 'cash'],
+    cashMin: 30,
+    cashMax: 180,
+    cashStep: 5,
+    statFloor: 2,
+    statCap: 10,
+  },
   protectedStarters: 3,
   handSize: 5,
   rosterBase: 12,
@@ -104,6 +112,11 @@ export const CONFIG = {
     hallBonusDiv: 3,
     nearMissBy: 2,
     dcBase: { common: 12, uncommon: 12, rare: 14, epic: 15, legendary: 16, mythic: 17 },
+    bribeMin: 15,
+    bribeMax: 40,
+    chanceFloor: 8,
+    chanceCap: 86,
+    nearBand: 12,
   },
   graceDaysWelcomeBack: 7,
   // AI rival halls. Caps are the whole point: a night in your pocket must not empty the followers.

@@ -1,5 +1,6 @@
 // Cultivation — app shell, views and wiring.
 import { CONFIG, DOCTRINES, ROOMS, ARCHETYPES, ROLES, STAT_KEYS, STAT_LABELS, STAT_TIPS } from './config.js';
+import { CULT_LEADERS, leaderById, leaderPortraitMember, leaderCaption, leaderAsSpeaker } from './leaders.js';
 import * as E from './engine.js';
 import * as G from './game.js';
 import { createMemoryDB } from './memdb.js';
@@ -60,16 +61,17 @@ export function sheet(html, { keepScroll = false } = {}) {
   if (keepScroll) requestAnimationFrame(() => { el.scrollTop = y; });
 }
 export function closeSheet() { $('sheet').classList.remove('on'); $('sheetBack').classList.remove('on'); S.focus = null; map && (map.dirty = true); if (!$('modal')?.classList.contains('on')) { document.body.dataset.sceneLock = ''; applyTabScene(); } }
-export function modal(html, { keepScroll = false } = {}) {
+export function modal(html, { keepScroll = false, wide = false } = {}) {
   const el = $('modal');
   const y = keepScroll && el.classList.contains('on') ? el.scrollTop : 0;
+  el.querySelector('.inner')?.classList.toggle('wide', !!wide);
   $('modalBody').innerHTML = html;
   bindSceneFades($('modalBody'));
   el.classList.add('on');
   el.scrollTop = y;
   if (keepScroll) requestAnimationFrame(() => { el.scrollTop = y; });
 }
-export function closeModal() { $('modal').classList.remove('on'); $('modalBody').innerHTML = ''; document.body.dataset.sceneLock = ''; applyTabScene(); }
+export function closeModal() { $('modal').classList.remove('on'); $('modal').querySelector('.inner')?.classList.remove('wide'); $('modalBody').innerHTML = ''; document.body.dataset.sceneLock = ''; applyTabScene(); }
 $('sheetBack').onclick = closeSheet; $('sheetX').onclick = closeSheet; $('modalX').onclick = () => { closeModal(); if (!S.cult && S.cultsLoaded && S.mode !== 'loading') onboarding(); };
 addEventListener('keydown', e => {
   if (e.key === 'Escape') {
@@ -541,7 +543,7 @@ function dieHTML(face, tumbling) {
   return `<span class="die6${tumbling ? ' tumble' : ''}" data-face="${n}" aria-label="Die showing ${n}">${cells}</span>`;
 }
 function pitchRecruiters() {
-  return E.eligibleRecruiters(living(), today());
+  return [leaderAsSpeaker(S.cult), ...E.eligibleRecruiters(living(), today())];
 }
 function pitchState() {
   if (!S.pitch) S.pitch = { approach: 'charm', recruiterId: null, sweetener: false, rolling: false };
@@ -560,7 +562,7 @@ function pitchOdds(stranger, approach, sweetener, recruiter) {
 }
 function currentOdds(stranger) {
   const st = pitchState();
-  const rec = living().find(m => m.id === st.recruiterId) || E.bestRecruiter(living(), st.approach, today());
+  const rec = pitchRecruiters().find(m => m.id === st.recruiterId) || leaderAsSpeaker(S.cult);
   return { rec, odds: pitchOdds(stranger, st.approach, st.sweetener, rec) };
 }
 function openPitch(anchor, opened) {
@@ -570,58 +572,59 @@ function openPitch(anchor, opened) {
   S.pitch = {
     anchor, stranger, encounter: enc, happening: opened.happening || null,
     approach: enc.approach || 'charm',
-    recruiterId: enc.recruiterId || E.bestRecruiter(living(), enc.approach || 'charm', today())?.id || null,
+    recruiterId: enc.recruiterId || 'leader',
     sweetener: !!enc.sweetenerSpent,
     rolling: false, picking: false, result: enc.last || null,
   };
-  if (!enc.approach) {
-    const best = E.bestRecruiter(living(), 'charm', today());
-    S.pitch.recruiterId = best?.id || null;
-  }
+  if (!enc.recruiterId) S.pitch.recruiterId = 'leader';
   S.pitch.drawn = false;
   drawPitch();
 }
+function talkChoices(p) {
+  const enc = p.encounter || {};
+  const near = enc.status === 'near';
+  return E.conversationChoices({
+    stranger: p.stranger,
+    cash: S.cult?.attrs?.resources || 0,
+    seed: `${p.anchor?.id || 'spot'}:${enc.cycle || 0}:${enc.openedAt || 0}`,
+    followUp: near,
+  });
+}
 function drawPitch() {
   const p = S.pitch; if (!p) return;
-  const m = p.stranger, t = tier(m.rarity), s = E.memberStats(m);
+  const m = p.stranger, t = tier(m.rarity);
   const enc = p.encounter || {};
   const { rec } = currentOdds(m);
-  const tin = S.cult?.attrs?.resources || 0;
-  const canSweet = tin >= CONFIG.encounter.sweetenerCost;
   const near = enc.status === 'near';
-  const rolled = (enc.attempts || []).length > 0 && enc.status !== 'open';
+  const done = enc.status === 'won' || enc.status === 'lost';
   const last = enc.last || p.result;
-  const clue = E.temperamentClue(m);
+  const opening = enc.opening || E.prospectOpening(m);
   const hap = p.happening || (enc.hap ? { text: enc.hap.text } : null);
   const recs = pitchRecruiters();
-  const approachBtns = E.APPROACHES.map(a => {
-    const pct = pitchOdds(m, a.id, p.sweetener, rec).chancePct;
-    return `<button class="act pitch-act" data-approach="${a.id}" aria-pressed="${p.approach === a.id}" title="${esc(a.hint)}" ${near || rolled ? 'disabled' : ''}><b>${esc(a.label)} (${pct}%)</b><span class="tiny">They resist with ${STAT_LABELS[a.stat]} ${s[a.stat]}</span></button>`;
-  }).join('');
-  const recCard = rec ? `<div class="row" style="align-items:flex-start;gap:10px"><div class="pitch-rec">${portraitHTML(rec)}</div><div class="grow"><b>${esc(rec.name)}</b><div class="tiny mute">${esc(rec.role)} · ${STAT_LABELS[p.approach]} ${E.recruiterStat(rec, p.approach)}</div><div class="stats">${statLine(rec)}</div></div>${near || rolled ? '' : '<button id="swapRec">Swap</button>'}</div>` : '<p class="banner">Nobody among the active followers or reserve can make the pitch.</p>';
-  const picker = p.picking ? `<div class="box" style="margin-top:8px"><p class="tiny mute">The best follower for this approach is already chosen. Tap another if you want someone else to speak.</p><div class="list">${recs.slice().sort((a, b) => E.recruiterStat(b, p.approach) - E.recruiterStat(a, p.approach)).map(x => `<button class="hit" data-rec="${esc(x.id)}"><span class="grow"><b>${esc(x.name)}</b><br><span class="tiny mute">${esc(x.role)} · ${STAT_LABELS[p.approach]} ${E.recruiterStat(x, p.approach)}</span></span>${x.id === rec?.id ? '<span class="pill">Pitching</span>' : ''}</button>`).join('')}</div></div>` : '';
+  const choices = talkChoices(p);
+  const speakerStats = E.speakerStats(rec);
+  const talkBtns = done ? '' : `<div class="talk-choices">${choices.map(c => `<button type="button" class="talk-line" data-line="${esc(c.id)}" ${p.rolling ? 'disabled' : ''}><span>${esc(c.text)}</span></button>`).join('')}</div>`;
+  const recCard = rec ? `<div class="row" style="align-items:flex-start;gap:10px"><div class="pitch-rec">${portraitHTML(rec)}</div><div class="grow"><b>${esc(rec.name)}</b><div class="tiny mute">${esc(rec.role || 'Cult Leader')}</div><div class="stats">${STAT_KEYS.map(k => `${STAT_LABELS[k]} ${speakerStats[k]}`).join(' · ')}</div></div>${done || recs.length < 2 ? '' : '<button id="swapRec">Someone else</button>'}</div>` : '<p class="banner">The leader is not here to speak.</p>';
+  const picker = p.picking ? `<div class="box" style="margin-top:8px"><p class="tiny mute">The leader can speak alone. Tap a follower if you would rather send them.</p><div class="list">${recs.map(x => `<button class="hit" data-rec="${esc(x.id)}"><span class="grow"><b>${esc(x.name)}</b><br><span class="tiny mute">${esc(x.role || 'Cult Leader')}</span></span>${x.id === rec?.id ? '<span class="pill">Speaking</span>' : ''}</button>`).join('')}</div></div>` : '';
   let outcome = '';
   if (last && enc.status && enc.status !== 'open') {
     const won = last.outcome === 'success' || last.outcome === 'crit';
+    const spoken = last.spoken ? `<p class="small talk-said">You said: “${esc(last.spoken)}”</p>` : '';
     outcome = `<div class="box pitch-out ${won ? 'win' : last.outcome === 'near' ? 'near' : 'loss'}" id="pitchOut">
-      <div class="dice-row" aria-live="polite">${dieHTML(last.dice[0])}${dieHTML(last.dice[1])}<b>${last.sum} + ${last.mods} = ${last.total}</b></div>
-      <p class="small" style="margin:8px 0 0">${esc(E.recruitOutcomeText({ ...last, approach: last.approach || enc.approach || p.approach }, { rerollCost: CONFIG.encounter.rerollCost }))}</p></div>`;
+      ${spoken}
+      <p class="small" style="margin:8px 0 0">${esc(last.line || (won ? 'They come in out of the rain.' : last.outcome === 'near' ? 'They waver. One more word, or let them go.' : 'They slip off into the drizzle.'))}</p></div>`;
   }
   const actions = [];
-  if (enc.status === 'open' || !enc.status) {
-    actions.push(`<button class="primary grow" id="rollBtn" ${!rec || p.rolling ? 'disabled' : ''}>Roll the dice</button>`);
-    actions.push('<button id="leaveBtn">Leave them be</button>');
-  } else if (near) {
-    actions.push(`<button class="primary grow" id="rerollBtn" ${tin < CONFIG.encounter.rerollCost || p.rolling ? 'disabled' : ''}>Push your luck · Costs ${formatCash(CONFIG.encounter.rerollCost)}</button>`);
-    actions.push('<button id="leaveBtn">Let them go</button>');
-  } else if (enc.status === 'won' && p.member) {
+  if (!done && !near) actions.push('<button id="leaveBtn">Leave them be</button>');
+  else if (near) actions.push('<button id="leaveBtn">Let them go</button>');
+  else if (enc.status === 'won' && p.member) {
     actions.push('<button class="primary" id="seeJoined">See their card</button><button id="okBtn">Carry on</button>');
   } else {
     actions.push('<button class="primary" id="okBtn">Back to the spot</button>');
   }
   const spotScene = encounterScene(p.anchor);
   setScene(spotScene, { lock: true });
-  modal(`<div class="pitch">
+  modal(`<div class="pitch talk">
     ${spotBanner(p.anchor, p.anchor.name || 'At this spot')}
     <p class="mute tiny">${esc(buildingTypeLabel(p.anchor))} · ${esc(p.anchor.town || '')}${p.anchor.built ? ' · built ' + esc(p.anchor.built) : ''}</p>
     ${p.anchor.note ? `<p class="tiny mute">${esc(p.anchor.note)}</p>` : ''}
@@ -634,43 +637,38 @@ function drawPitch() {
       </div>
     </div>
     ${hap ? `<p class="banner">${esc(E.happeningText(hap, spotPlace(p.anchor)))}</p>` : ''}
-    <div class="stats pitch-stats">${STAT_KEYS.map(k => `<span title="${esc(STAT_TIPS[k])}">${STAT_LABELS[k]} <b>${s[k]}</b></span>`).join('')}</div>
-    <p class="small">${esc(clue)}</p>
-    <h3>How you ask</h3>
-    <div class="actions">${approachBtns}</div>
-    <h3 style="margin-top:12px">Who makes the pitch</h3>
+    <div class="box talk-open"><p class="small" style="margin:0"><b>${esc(m.name.split(' ')[0])} says:</b> “${esc(opening)}”</p></div>
+    <h3 style="margin-top:12px">Who speaks</h3>
     ${recCard}${picker}
-    <label class="row sweet-row"><input type="checkbox" id="sweetTog" ${p.sweetener ? 'checked' : ''} ${near || rolled || !canSweet ? 'disabled' : ''}><span>Sweeten the pitch · Costs ${formatCash(CONFIG.encounter.sweetenerCost)} (+${CONFIG.encounter.sweetenerBonus} to your dice roll)${!canSweet ? ' · not enough Cash' : ''}</span></label>
-    <div id="diceStage" class="dice-row" ${p.rolling ? '' : 'hidden'}>${dieHTML(1, true)}${dieHTML(1, true)}<span class="mute">The dice are rolling…</span></div>
+    ${done ? '' : `<h3 style="margin-top:12px">${near ? 'They are wavering' : 'What you say'}</h3>
+    <p class="tiny mute">${near ? 'They have not gone. One more line, or leave them to the weather.' : 'Read what they said. Pick the line you think will land. Nobody is showing you the odds.'}</p>
+    ${talkBtns}`}
     ${outcome}
     <div class="row pitch-actions">${actions.join('')}</div>
   </div>`, { keepScroll: !!p.drawn });
   p.drawn = true;
   bindPitch();
-  if (p.rolling || (enc.status && enc.status !== 'open')) {
-    requestAnimationFrame(() => ($('pitchOut') || $('diceStage'))?.scrollIntoView({ block: 'nearest' }));
+  if (enc.status && enc.status !== 'open') {
+    requestAnimationFrame(() => $('pitchOut')?.scrollIntoView({ block: 'nearest' }));
   }
 }
 function bindPitch() {
   const p = S.pitch; if (!p) return;
   $('modalBody').onclick = async e => {
-    const ap = e.target.closest('[data-approach]');
-    if (ap && !ap.disabled) {
-      p.approach = ap.dataset.approach; p.picking = false;
-      const best = E.bestRecruiter(living(), p.approach, today());
-      p.recruiterId = best?.id || p.recruiterId;
-      drawPitch(); return;
+    const line = e.target.closest('[data-line]');
+    if (line && !line.disabled) {
+      p.lineId = line.dataset.line;
+      const choice = talkChoices(p).find(c => c.id === p.lineId);
+      p.approach = choice?.approach || p.approach;
+      return doPitchRoll(p.encounter?.status === 'near');
     }
     const rec = e.target.closest('[data-rec]');
     if (rec) { p.recruiterId = rec.dataset.rec; p.picking = false; drawPitch(); return; }
     if (e.target.id === 'swapRec') { p.picking = !p.picking; drawPitch(); return; }
-    if (e.target.id === 'rollBtn') return doPitchRoll(false);
-    if (e.target.id === 'rerollBtn') return doPitchRoll(true);
     if (e.target.id === 'leaveBtn') return doPitchLeave();
     if (e.target.id === 'okBtn') { closeModal(); S.pitch = null; return; }
     if (e.target.id === 'seeJoined' && p.member) return memberDetail(p.member.id);
   };
-  if ($('sweetTog')) $('sweetTog').onchange = () => { p.sweetener = $('sweetTog').checked; drawPitch(); };
 }
 async function playDice(dice) {
   const stage = $('diceStage');
@@ -689,17 +687,16 @@ async function playDice(dice) {
 async function doPitchRoll(reroll) {
   const p = S.pitch; if (!p || p.rolling) return;
   p.rolling = true; drawPitch();
-  const opts = { approach: p.approach, recruiterId: p.recruiterId, sweetener: p.sweetener };
+  const opts = { approach: p.approach, recruiterId: p.recruiterId || 'leader', lineId: p.lineId };
   const r = reroll ? await G.rerollEncounter(S.db, S.uid, p.anchor, S.pos, now(), opts) : await G.rollEncounter(S.db, S.uid, p.anchor, S.pos, now(), opts);
   if (!r.ok) { p.rolling = false; toast(r.msg); drawPitch(); return; }
-  await playDice(r.roll.dice);
   p.rolling = false;
   p.encounter = r.encounter;
   p.result = r.encounter?.last || r.roll;
   p.member = r.member || null;
-  if (r.success) toast(r.outcome === 'crit' ? 'Double-six. They are coming in out of the rain.' : `${r.member.name} is among the followers.`);
-  else if (r.nearMiss) toast('Nearly. You can push your luck, or let them go.');
-  else toast(r.outcome === 'flop' ? 'Double-one. They have gone, and so has the quiet.' : 'They slipped off into the drizzle.');
+  if (r.success) toast(`${r.member.name} is among the followers.`);
+  else if (r.nearMiss) toast('They waver. One more word, or let them go.');
+  else toast('They slipped off into the drizzle.');
   drawPitch();
 }
 async function doPitchLeave() {
@@ -871,7 +868,7 @@ function renderCards() {
   ${capacityMeter(S.cult, L)}
   <div class="tabs2" role="group" aria-label="Filter">${[['active', `Active ${counts.active}/${cap.active}`], ['reserve', `Reserve ${counts.reserve}/${cap.reserve}`], ['retired', `Retired ${counts.retired}`], ['fallen', `Deceased ${counts.fallen}`], ['all', 'All']].map(([k, l]) => `<button data-cf="${k}" aria-pressed="${S.cardFilter === k}">${l}</button>`).join('')}
   <select id="cardSort" aria-label="Sort" style="width:auto">${[['power', 'total stats'], ['rarity', 'rarity'], ['role', 'job'], ['name', 'name'], ['life', 'years left'], ['newest', 'newest']].map(([k, l]) => `<option value="${k}" ${S.cardSort === k ? 'selected' : ''}>Sort: ${l}</option>`).join('')}</select></div>
-  <div class="grid2">${list.map(m => cardHTML(m)).join('') || '<p class="mute">Nobody in this group of followers. Either the cult is new, or they have left.</p>'}</div>`;
+  <div class="grid2">${list.map(m => cardHTML(m)).join('') || `<p class="mute">${L.length ? 'Nobody in this group of followers. Either the cult is new, or they have left.' : 'The hall is empty of followers. The leader can walk out and recruit alone.'}</p>`}</div>`;
   bindSceneFades($('cardsBody'));
 }
 $('cardsBody').addEventListener('click', e => { const f = e.target.closest('[data-cf]'); if (f) { S.cardFilter = f.dataset.cf; renderCards(); return; } const c = e.target.closest('[data-mid]'); if (c) memberDetail(c.dataset.mid); });
@@ -957,7 +954,9 @@ async function memberDetail(id, { keepScroll = false } = {}) {
     ? `<div class="box" style="margin-top:10px"><b>Parish Trick · ${esc(parishTrick.name)}</b><p class="small" style="margin:6px 0 0">${esc(parishTrick.reason)}</p></div>`
     : `<div class="box" style="margin-top:10px"><b>Parish Trick</b><p class="small" style="margin:6px 0 0">This plate carries no Parish Trick.</p></div>`;
   modal(`<div class="row" style="align-items:flex-start;gap:16px"><div style="flex:1 1 220px;max-width:280px">${portraitHTML(m)}</div>
-  <div style="flex:2 1 280px"><h2 style="margin:0">${esc(m.name)}</h2><div class="row small">${tierIconSVG(t, 18)} ${t.name} ${esc(m.role)} · Total stats ${E.power(m)} <span class="tiny mute">(cap ${E.statCapFor(m.rarity)} a stat)</span></div>
+  <div style="flex:2 1 280px"><h2 style="margin:0">${esc(m.name)}</h2>
+  ${mine && m.status !== 'deceased' ? `<div class="rename-row"><label for="renameIn">Name in the hall</label><div class="row"><input id="renameIn" maxlength="40" value="${esc(m.name)}" autocomplete="nickname"><button type="button" id="renameGo">Keep this name</button></div><p class="tiny mute">A new name is kept in the save, and used wherever this follower is mentioned.</p></div>` : ''}
+  <div class="row small">${tierIconSVG(t, 18)} ${t.name} ${esc(m.role)} · Total stats ${E.power(m)} <span class="tiny mute">(cap ${E.statCapFor(m.rarity)} a stat)</span></div>
   ${statBars(m)}
   ${perks}
   ${trickBlock}
@@ -973,6 +972,12 @@ async function memberDetail(id, { keepScroll = false } = {}) {
   <p class="tiny mute">ID ${esc(m.id)} · ${esc(m.loreSource || 'followers')} · plate ${esc(m.portrait || 'unnumbered')}</p>`, { keepScroll });
   const mv = slot => async () => { await S.db.doc('members/' + m.id).update({ slot }); toast(`${m.name} moved to ${slot}.`); closeModal(); };
   if ($('favBtn')) $('favBtn').onclick = () => { S.favs.has(m.id) ? S.favs.delete(m.id) : S.favs.add(m.id); ls.set('favs', [...S.favs]); memberDetail(m.id, { keepScroll: true }); renderCards(); };
+  if ($('renameGo')) $('renameGo').onclick = async () => {
+    const r = await G.renameMember(S.db, S.uid, m.id, $('renameIn')?.value, now());
+    toast(r.ok ? (r.unchanged ? 'The name stays as it was.' : `${r.member.name} is the name in the hall now.`) : r.msg);
+    if (r.ok) { renderCards(); memberDetail(m.id, { keepScroll: true }); }
+  };
+  if ($('renameIn')) $('renameIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('renameGo')?.click(); } });
   if ($('toActive')) $('toActive').onclick = mv('active');
   if ($('toReserve')) $('toReserve').onclick = mv('reserve');
   $('modalBody').onclick = async e => {
@@ -1002,9 +1007,10 @@ function renderCult() {
   const priests = priestsOf(living());
   const nextHall = nextHallTier(c);
   $('cultBody').innerHTML = `${sceneBanner('hall')}
-  <div class="row" style="gap:16px;align-items:flex-start"><div style="width:132px">${portraitHTML({ name: c.leader.name, rarity: c.leader.rarity || 'uncommon', portrait: c.leader.portrait, portraitPath: c.leader.portraitPath, portraitProvider: c.leader.portraitProvider })}</div>
+  <div class="row" style="gap:16px;align-items:flex-start"><div style="width:132px">${portraitHTML({ name: c.leader.name, rarity: c.leader.rarity || 'uncommon', portrait: c.leader.portrait, portraitPath: c.leader.portraitPath, portraitProvider: c.leader.portraitProvider, gender: c.leader.gender })}</div>
   <div class="grow"><div class="row">${sigilSVG(c.sigil, c.color, 44)}<h1 style="margin:0">${esc(c.name)}</h1></div>
-  <p class="small" style="margin:4px 0">Kept by <b>${esc(c.leader.name)}</b>, ${esc(ARCHETYPES.find(a => a.id === c.leader.archetype)?.name || '')} · starting town ${esc(zoneById(startingZoneOf(c)).name)} · founded ${day - c.foundedDay} days ago</p>
+  <p class="small" style="margin:4px 0">Kept by <b>${esc(c.leader.name)}</b>${c.leader.epithet ? `, ${esc(c.leader.epithet)}` : ''} · starting town ${esc(zoneById(startingZoneOf(c)).name)} · founded ${day - c.foundedDay} days ago</p>
+  ${c.leader.stats ? `<p class="tiny mute">Leader · Devotion ${c.leader.stats.devotion} · Charm ${c.leader.stats.charm} · Menace ${c.leader.stats.menace} · Occult ${c.leader.stats.occult}${c.leader.mugshot ? ` · ${esc(c.leader.mugshot)}` : ''}</p>` : ''}
   <p class="small">${faith ? `<b>${esc(faith.name)}</b> · ${esc(faith.inspiration)}` : esc(priests.length ? 'Independent' : unalignedLabel())}${priests.length ? ` · Priest: ${esc(priests[0].name)}` : ''}</p>
   ${capacityMeter(c, living())}
   ${nextHall ? `<p class="small"><button id="expandHall" ${c.attrs.resources < nextHall.cost ? 'disabled' : ''}>Expand the hall to ${nextHall.to} (${formatCash(nextHall.cost)})</button></p>` : '<p class="tiny mute">The hall has reached fifty souls.</p>'}
@@ -1133,6 +1139,11 @@ function openConvocation(priest) {
 }
 function trainPicker() {
   const L = living().filter(m => !m.lock && m.slot !== 'pending');
+  if (!L.length) {
+    modal(`<h2>Train a follower</h2><p>There is nobody in the hall to train yet. The leader can walk out and recruit alone. Training waits until someone has joined.</p><button class="primary" id="okBtn">Carry on</button>`);
+    $('okBtn').onclick = closeModal;
+    return;
+  }
   modal(`<h2>Train a follower</h2><p class="small mute">Raise one stat by 1, up to that follower's own cap (a Mythic can go past 10; a Common stops at 5). Costs ${formatCash(CONFIG.cash?.train || 25)} and the day's daily action.</p>
   <label>Stat <select id="trStat">${STAT_KEYS.map(k => `<option value="${k}">${STAT_LABELS[k]}</option>`).join('')}</select></label>
   <div class="grid2" style="margin-top:10px">${sortMembers(L, 'power').map(m => cardHTML(m)).join('')}</div>`);
@@ -1398,27 +1409,65 @@ $('chronBody').addEventListener('click', async e => {
 });
 
 // ---------- onboarding ----------
+function foundingRolls(st) {
+  const leader = leaderById(st.leaderId) || CULT_LEADERS[0];
+  return E.rollFoundingSet(S.uid, leader.id, { rerollStat: st.rerollStat });
+}
+function leaderCardHTML(leader, selected) {
+  const plate = leaderPortraitMember(leader);
+  return `<button type="button" class="leader-card${selected ? ' is-on' : ''}${leader.mugshot ? ' mugshot' : ''}" data-leader="${esc(leader.id)}" aria-pressed="${selected ? 'true' : 'false'}">
+    <span class="leader-plate">${portraitHTML(plate, { zoom: false, eager: true })}</span>
+    <b>${esc(leader.name)}</b>
+    <span class="tiny">${esc(leaderCaption(leader))}</span>
+    <span class="tiny mute">${esc(leader.bio)}</span>
+  </button>`;
+}
+function foundingStatLabel(stat) {
+  return stat === 'cash' ? 'Starting Cash (£)' : STAT_LABELS[stat];
+}
 function onboarding() {
-  const st = { step: 0, archetype: 'mystic', leaderName: '', attempt: 0, name: '', sigil: 0, color: '#d3a254', bio: '', lore: '', hq: 'halifax-calderdale', startingZone: 'halifax', doctrine: 'knowledge' };
+  const st = {
+    step: 0, leaderId: CULT_LEADERS[0].id, leaderName: CULT_LEADERS[0].name,
+    rolled: { devotion: false, charm: false, menace: false, occult: false, cash: false },
+    rerollStat: null, name: '', sigil: 0, color: '#d3a254', bio: '', lore: '',
+    hq: 'halifax-calderdale', startingZone: 'halifax', doctrine: 'knowledge',
+  };
   const COLORS = ['#d3a254', '#8e2a3a', '#7d9a5e', '#6b8fb3', '#b178d6', '#c9b48a', '#d9735a', '#5aa39a'];
   const draw = ({ keepScroll = false } = {}) => {
-    const arch = ARCHETYPES.find(a => a.id === st.archetype);
-    const rolls = E.rollLeader(S.uid, st.attempt, arch);
+    const leader = leaderById(st.leaderId) || CULT_LEADERS[0];
+    const rolls = foundingRolls(st);
+    const allRolled = E.FOUNDING_STATS.every(k => st.rolled[k]);
+    const rerollLeft = !st.rerollStat;
+    const nextStat = E.FOUNDING_STATS.find(k => !st.rolled[k]) || null;
+    const rollRows = E.FOUNDING_STATS.map(stat => {
+      const done = !!st.rolled[stat];
+      const row = rolls[stat];
+      const canRoll = nextStat === stat;
+      const canReroll = done && allRolled && rerollLeft;
+      return `<div class="found-stat${done ? ' is-rolled' : ''}${canRoll ? ' is-next' : ''}">
+        <div class="row"><b>${esc(foundingStatLabel(stat))}</b><span class="grow"></span>${done ? `<b>${stat === 'cash' ? formatCash(row.value) : row.value}</b>` : '<span class="tiny mute">Not rolled</span>'}</div>
+        ${done ? `<p class="tiny mute">${row.dice.map(d => `<span class="die">${d}</span>`).join('')} ${esc(row.expr)}${st.rerollStat === stat ? ' · rerolled' : ''}</p>` : ''}
+        ${canRoll ? `<button type="button" class="primary" data-roll="${stat}">Roll ${esc(foundingStatLabel(stat))}</button>` : ''}
+        ${canReroll ? `<button type="button" data-reroll="${stat}">Reroll ${esc(foundingStatLabel(stat))}</button>` : ''}
+      </div>`;
+    }).join('');
     const steps = [
       `<h1>Cultivation</h1><p style="font-family:'IM Fell English',serif;font-size:21px">Rain on the streets. Mill chimneys against a sky the colour of a used tea towel. Calderdale and Huddersfield, about 1974, and a lot of people who will not quite say what they do on a Tuesday.</p>
        <p>You will lead a cult. You will visit historic spots, notice when a place has gone odd, recruit uneasy locals, and contest rival cults for the spots worth keeping. Four rival cults are already out there. They do not wait.</p>
        <p class="small mute">You stand outside on the public pavement. You do not go into buildings, yards, or the road. If you'd rather not go out, tap to stroll: the game moves you to the spot, from the sofa or from anywhere outside the valley. Recruiting with a window notice still works, on the Hall tab.</p>
        ${S.mode === 'demo' ? '<p class="banner">This is a single-device demo. Nothing here is shared with another player.</p>' : ''}`,
-      `<h2>Who leads the cult</h2><div class="list">${ARCHETYPES.map(a => `<label class="row"><input type="radio" name="arch" value="${a.id}" ${st.archetype === a.id ? 'checked' : ''} style="width:auto;min-height:0"><span><b>${a.name}</b><br><span class="small mute">${a.text}</span></span></label>`).join('')}</div>
-       <label for="lName" style="display:block;margin-top:10px">Leader's name</label><input id="lName" maxlength="40" value="${esc(st.leaderName)}" placeholder="e.g. Trevor &quot;Wet-Pocket&quot; Clough">`,
-      `<h2>Roll starting stats</h2><p class="small mute">Rolled from a seed on your account, so refreshing the page changes nothing. You get one reroll of all starting stats.</p>
-       ${Object.entries(rolls).map(([k, v]) => `<div class="row"><span style="width:7.5em">${k === 'resources' ? 'Cash' : k[0].toUpperCase() + k.slice(1)} <span class="tiny mute">${v.expr}</span></span>${v.dice.map((d, i) => `<span class="die" style="animation-delay:${i * 0.12}s">${d}</span>`).join('')}<b>= ${k === 'resources' ? formatCash(v.total * 25) : v.total}</b></div>`).join('')}
-       <p class="tiny mute">The count includes the valley's +${CONFIG.yorkshireBonus}${arch.bonus ? ', and whatever your leader type adds' : ''}.</p>
-       <button id="reroll" ${st.attempt >= CONFIG.starterRerolls ? 'disabled' : ''}>${st.attempt >= CONFIG.starterRerolls ? 'Already rerolled' : 'Reroll all stats (once)'}</button>`,
+      `<h2>Who leads the cult</h2><p class="small mute">Twelve faces from the valley. Eight Polaroids, four custody plates. Tap one to keep them.</p>
+       <div class="leader-grid">${CULT_LEADERS.map(l => leaderCardHTML(l, l.id === st.leaderId)).join('')}</div>
+       <div class="box" style="margin-top:12px"><b>${esc(leader.name)}</b><p class="small" style="margin:6px 0 0">${esc(leader.bio)}</p><p class="tiny mute">${esc(leader.flavour)}${leader.mugshot ? ` Custody ref ${esc(leader.mugshot)}.` : ''}</p></div>`,
+      `<h2>Roll the leader</h2>
+       <p class="small mute">Five attributes, one at a time. ${esc(leader.shortName)} starts alone. You get exactly one reroll, on any single stat, including Starting Cash.</p>
+       <p class="banner reroll-state" id="rerollState">${rerollLeft ? '1 reroll left' : 'Reroll used'}</p>
+       <div class="found-stats">${rollRows}</div>
+       ${allRolled ? `<p class="tiny mute">Locked numbers: Devotion ${rolls.devotion.value}, Charm ${rolls.charm.value}, Menace ${rolls.menace.value}, Occult ${rolls.occult.value}, Starting Cash ${formatCash(rolls.cash.value)}.</p>` : `<p class="tiny mute">Roll ${esc(foundingStatLabel(nextStat))} next.</p>`}`,
       `<h2>Name the cult</h2><label for="cName">Cult name</label><input id="cName" maxlength="40" value="${esc(st.name)}" placeholder="e.g. The Tuesday Committee">
        <p>Sigil</p><div class="row">${Array.from({ length: SIGILS }, (_, i) => `<button data-sig="${i}" aria-pressed="${st.sigil === i}" style="${st.sigil === i ? 'border-color:var(--amber)' : ''}" aria-label="Sigil ${i + 1}">${sigilSVG(i, st.color, 34)}</button>`).join('')}</div>
        <p>Colour</p><div class="row">${COLORS.map(c => `<button data-col="${c}" aria-label="Colour ${c}" style="background:${c};width:44px;${st.color === c ? 'outline:3px solid #fff' : ''}"></button>`).join('')}</div>
-       <label for="cBio" style="display:block;margin-top:10px">Public lore (rivals see this)</label><textarea id="cBio" maxlength="200" rows="2">${esc(st.bio)}</textarea>`,
+       <label for="cBio" style="display:block;margin-top:10px">Public lore (rivals see this)</label><textarea id="cBio" maxlength="200" rows="2">${esc(st.bio || leader.bio)}</textarea>`,
       `<h2>What you'll hold to</h2><p class="small mute">Start with one. More doctrine slots open as your cult rises in rank.</p><div class="list">${DOCTRINES.map(d => `<label class="row"><input type="radio" name="doc" value="${d.id}" ${st.doctrine === d.id ? 'checked' : ''} style="width:auto;min-height:0"><span><b>${d.name}</b><br><span class="small mute">${d.text}</span></span></label>`).join('')}</div>
        <label for="cLore" style="display:block;margin-top:8px">A private motto (optional, not scored)</label><input id="cLore" maxlength="200" value="${esc(st.lore)}">
        <label for="cHq" style="display:block;margin-top:10px">Starting town</label>
@@ -1426,24 +1475,30 @@ function onboarding() {
        <p class="tiny mute">Only this town's spots begin open. Neighbouring towns stay sealed until you meet their milestones. Other cults see the town and nothing finer.</p>`,
     ];
     setScene(st.step === 0 ? 'moor' : 'alley', { lock: true });
-    modal(`<div style="max-width:560px;margin:0 auto">${st.step === 0 ? sceneBanner('moor', 'Come in out of the rain') : ''}${steps[st.step]}<div class="row" style="margin-top:16px">${st.step ? '<button id="obBack">Back</button>' : ''}<span class="grow"></span><button class="primary" id="obNext">${st.step === steps.length - 1 ? 'Create the cult' : st.step === 0 ? 'Come in' : 'Next'}</button></div><p class="tiny mute">Step ${st.step + 1} of ${steps.length}</p></div>`, { keepScroll });
+    modal(`<div class="${st.step === 1 ? '' : ''}" style="max-width:${st.step === 1 ? '920px' : '560px'};margin:0 auto">${st.step === 0 ? sceneBanner('moor', 'Come in out of the rain') : ''}${steps[st.step]}<div class="row" style="margin-top:16px">${st.step ? '<button id="obBack">Back</button>' : ''}<span class="grow"></span><button class="primary" id="obNext">${st.step === steps.length - 1 ? 'Create the cult' : st.step === 0 ? 'Come in' : 'Next'}</button></div><p class="tiny mute">Step ${st.step + 1} of ${steps.length}</p></div>`, { keepScroll, wide: st.step === 1 });
     $('modalX').hidden = true;
-    const grab = () => { st.leaderName = $('lName')?.value ?? st.leaderName; st.name = $('cName')?.value ?? st.name; st.bio = $('cBio')?.value ?? st.bio; st.lore = $('cLore')?.value ?? st.lore; const z = document.querySelector('[name=zone]:checked'); if (z) { st.startingZone = z.value; st.hq = zoneById(z.value).hq; } const a = document.querySelector('[name=arch]:checked'); if (a) st.archetype = a.value; const d = document.querySelector('[name=doc]:checked'); if (d) st.doctrine = d.value; };
+    const grab = () => { st.name = $('cName')?.value ?? st.name; st.bio = $('cBio')?.value ?? st.bio; st.lore = $('cLore')?.value ?? st.lore; const z = document.querySelector('[name=zone]:checked'); if (z) { st.startingZone = z.value; st.hq = zoneById(z.value).hq; } const d = document.querySelector('[name=doc]:checked'); if (d) st.doctrine = d.value; st.leaderName = leader.name; };
     $('modalBody').onclick = async e => {
+      const pick = e.target.closest('[data-leader]');
+      if (pick) { st.leaderId = pick.dataset.leader; st.leaderName = leaderById(st.leaderId)?.name || st.leaderName; st.rolled = { devotion: false, charm: false, menace: false, occult: false, cash: false }; st.rerollStat = null; draw({ keepScroll: true }); return; }
+      const rollBtn = e.target.closest('[data-roll]');
+      if (rollBtn) { st.rolled[rollBtn.dataset.roll] = true; draw({ keepScroll: true }); return; }
+      const rerollBtn = e.target.closest('[data-reroll]');
+      if (rerollBtn && !st.rerollStat) { st.rerollStat = rerollBtn.dataset.reroll; draw({ keepScroll: true }); return; }
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.sig) { grab(); st.sigil = +b.dataset.sig; draw({ keepScroll: true }); }
       if (b.dataset.col) { grab(); st.color = b.dataset.col; draw({ keepScroll: true }); }
-      if (b.id === 'reroll') { st.attempt = 1; draw({ keepScroll: true }); }
       if (b.id === 'obBack') { grab(); st.step--; draw(); }
       if (b.id === 'obNext') {
         grab();
-        if (st.step === 1 && st.leaderName.trim().length < 2) return toast('The leader needs a name.');
+        if (st.step === 1 && !leaderById(st.leaderId)) return toast('Pick a leader.');
+        if (st.step === 2 && !E.FOUNDING_STATS.every(k => st.rolled[k])) return toast('Roll each attribute before you go on.');
         if (st.step === 3 && st.name.trim().length < 3) return toast('The cult name needs at least three letters.');
         if (st.step < steps.length - 1) { st.step++; draw(); return; }
         b.disabled = true; b.textContent = 'Creating the cult…';
         const r = await G.createCult(S.db, S.uid, st, now());
         if (!r.ok) { toast(r.msg); b.disabled = false; return; }
-        $('modalX').hidden = false; closeModal(); toast(`${st.name} is founded, with ${r.followers} starting followers.`); go('cult');
+        $('modalX').hidden = false; closeModal(); toast(`${st.name} is founded. ${leader.shortName} starts alone, with ${formatCash(r.cult.attrs.resources)} in the tin.`); go('cult');
       }
     };
   };

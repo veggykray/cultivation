@@ -21,6 +21,7 @@ import {
 } from '../js/cartography.js';
 import { resolveAnchorId, planAnchorMigration, migrateSavedAnchors, migrateSavedCash } from '../js/migrate.js';
 import { VEHICLES, buyVehicle, formatCash, migrateCultCash, vehicleBonuses } from '../js/vehicles.js';
+import { CULT_LEADERS, leaderById } from '../js/leaders.js';
 import { occupancy, livingCap, canAdmit, bedsFor } from '../js/halls.js';
 import { TOWN_ZONES, zoneIdForAnchor, zoneIdForHq, neighbourOrder, evaluateTownUnlocks, milestoneForZoneIndex, zoneBounds } from '../js/towns.js';
 import { landmarkTier, SEAT_IDS, classifyAll, landmarkPerk } from '../js/landmarks.js';
@@ -244,18 +245,51 @@ await t('members: tiered names, perks and liabilities', () => {
 });
 await t('onboarding: dice recomputed from seed, reroll capped, cohort persisted', async () => {
   const db = createMemoryDB({ clock });
-  const r = await G.createCult(db, 'u1', { name: 'Order of Test', leaderName: 'Mags', archetype: 'scholar', attempt: 99, faith: 999, hq: 'halifax-calderdale' }, now);
+  const r = await G.createCult(db, 'u1', { name: 'Order of Test', leaderId: 'brenda-crabtree', rerollStat: 'cash', faith: 999, hq: 'halifax-calderdale' }, now);
   assert.ok(r.ok); assert.equal(r.cult.rollAttempt, CONFIG.starterRerolls);
-  assert.equal(r.cult.attrs.faith, E.rollLeader('u1', 1, { bonus: { mystery: 2 } }).faith.total);
-  assert.equal((await G.membersOf(db, 'u1')).length, r.followers);
+  const rolls = E.rollFoundingSet('u1', 'brenda-crabtree', { rerollStat: 'cash' });
+  assert.equal(r.cult.leader.stats.devotion, rolls.devotion.value);
+  assert.equal(r.cult.attrs.resources, rolls.cash.value);
+  assert.equal((await G.membersOf(db, 'u1')).length, 0);
+  assert.equal(r.followers, 0);
   assert.equal((await G.createCult(db, 'u1', { name: 'Again', leaderName: 'X' }, now)).ok, false);
 });
 const anchor = geo.anchors.find(a => a.town === 'Halifax' && a.category === 'church') || geo.anchors.find(a => a.id === 'b-halifax-minster');
 const at = (dx = 0) => ({ E: anchor.E + dx, N: anchor.N, accuracy: 8, at: now });
 async function beefHall(db, uid) {
   const cult = await G.getCult(db, uid);
-  await db.doc('cults/' + uid).update({ attrs: { ...cult.attrs, recruitment: 40, resources: 500 }, hallTier: 3 });
+  await db.doc('cults/' + uid).update({
+    attrs: { ...cult.attrs, recruitment: 40, resources: 500 },
+    hallTier: 3,
+    leader: { ...cult.leader, stats: { devotion: 30, charm: 30, menace: 30, occult: 30 } },
+  });
   for (const m of await G.membersOf(db, uid)) await db.doc('members/' + m.id).update({ stats: { devotion: 30, charm: 30, menace: 30, occult: 30 }, perks: [] });
+}
+async function finishOnboardingUi(evalJs) {
+  await evalJs(`document.getElementById('obNext')?.click()`);
+  await delay(220);
+  await evalJs(`document.querySelector('[data-leader="arthur-sutcliffe"]')?.click()`);
+  await delay(180);
+  await evalJs(`document.getElementById('obNext')?.click()`);
+  await delay(220);
+  for (const stat of ['devotion', 'charm', 'menace', 'occult', 'cash']) {
+    await evalJs(`document.querySelector('[data-roll="${stat}"]')?.click()`);
+    await delay(80);
+  }
+  await evalJs(`document.getElementById('obNext')?.click()`);
+  await delay(220);
+  await evalJs(`(() => { const el = document.getElementById('cName'); if (el) el.value = 'The Tuesday Committee'; })()`);
+  await evalJs(`document.getElementById('obNext')?.click()`);
+  await delay(220);
+  await evalJs(`document.getElementById('obNext')?.click()`);
+  await delay(800);
+}
+async function seedFollowers(db, uid, n = 1) {
+  const have = (await G.membersOf(db, uid)).length;
+  for (let i = have; i < n; i++) {
+    const m = E.genMember('seed:' + uid + ':' + i, { rarity: 'common', day: E.worldDay(now) });
+    await db.doc('members/' + m.id).set({ ...m, owner: uid, hallId: uid, status: 'active', slot: 'active', lock: null, history: [] });
+  }
 }
 async function openHall(db, uid) {
   await db.doc('cults/' + uid).update({ hallTier: 3 });
@@ -265,9 +299,9 @@ async function winPitch(db, uid, spot, pos, when, ids = null, depth = 0) {
   if (opened.repeat) return opened;
   assert.ok(opened.ok, opened.msg);
   const rec = E.bestRecruiter(await G.membersOf(db, uid), 'charm', E.worldDay(when));
-  assert.ok(rec, 'no recruiter');
-  let rolled = await G.rollEncounter(db, uid, spot, pos, when, { approach: 'charm', recruiterId: rec.id });
-  if (rolled.nearMiss) rolled = await G.rerollEncounter(db, uid, spot, pos, when, { approach: 'charm', recruiterId: rec.id });
+  const recruiterId = rec?.id || 'leader';
+  let rolled = await G.rollEncounter(db, uid, spot, pos, when, { approach: 'charm', recruiterId });
+  if (rolled.nearMiss) rolled = await G.rerollEncounter(db, uid, spot, pos, when, { approach: 'charm', recruiterId });
   if (rolled.ok && !rolled.success) {
     if (depth >= 12) return rolled;
     const later = when + (CONFIG.encounter.failCooldownHours + 0.2) * 3600e3;
@@ -289,8 +323,8 @@ await t('claims: two concurrent claimers -> exactly one winner, unique member, c
   const o1 = await G.openEncounter(db, 'u1', anchor, at(), now);
   const o2 = await G.openEncounter(db, 'u2', anchor, at(20), now);
   assert.ok(o1.ok && o2.ok, JSON.stringify([o1.code, o2.code]));
-  const rec1 = E.bestRecruiter(await G.membersOf(db, 'u1'), 'charm', E.worldDay(now));
-  const rec2 = E.bestRecruiter(await G.membersOf(db, 'u2'), 'charm', E.worldDay(now));
+  const rec1 = E.bestRecruiter(await G.membersOf(db, 'u1'), 'charm', E.worldDay(now)) || { id: 'leader' };
+  const rec2 = E.bestRecruiter(await G.membersOf(db, 'u2'), 'charm', E.worldDay(now)) || { id: 'leader' };
   let r1, r2, wins = [], t = now;
   for (let n = 0; n < 6 && wins.length !== 1; n++) {
     [r1, r2] = await Promise.all([
@@ -326,6 +360,7 @@ await t('daily: one major action per day, double-click safe, events + upgrades',
 });
 await t('ageing: lifespan death archived, idempotent', async () => {
   const db = createMemoryDB({ clock }); await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
+  await seedFollowers(db, 'u1', 3);
   const ms = await G.membersOf(db, 'u1'); const shortest = ms.sort((a, b) => a.lifespan - b.lifespan)[0];
   const later = now + (shortest.lifespan + 1) * E.DAY;
   const r1 = await G.lifeTick(db, 'u1', later), r2 = await G.lifeTick(db, 'u1', later);
@@ -383,7 +418,7 @@ await t('multiplayer: practice never transfers; decline/expiry release locks; gr
 await t('npc rival auto-accepts and resolves', async () => {
   const db = createMemoryDB({ clock }); await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
   await openHall(db, 'u1');
-  for (let i = 0; i < 4; i++) { const m = E.genMember(`n:${i}`, { rarity: 'epic', day: E.worldDay(now) }); await db.doc('members/' + m.id).set({ ...m, owner: 'u1', status: 'active', slot: 'reserve', protected: false, lock: null, history: [] }); }
+  for (let i = 0; i < 5; i++) { const m = E.genMember(`n:${i}`, { rarity: 'epic', day: E.worldDay(now) }); await db.doc('members/' + m.id).set({ ...m, owner: 'u1', status: 'active', slot: 'reserve', protected: false, lock: null, history: [] }); }
   const npc = await G.createNpcCult(db, now, 0);
   const day = E.worldDay(now); const hand = (await G.membersOf(db, 'u1')).filter(m => G.eligibleForHand(m, 'u1', day)).slice(0, 5).map(m => m.id);
   const c = await G.createChallenge(db, 'u1', npc, { ranked: true, stake: 2, hand }, now); assert.ok(c.ok, c.msg);
@@ -637,11 +672,11 @@ await t('ui: recruitment odds sit on the approach boxes, and photos open a light
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
   assert.doesNotMatch(app, /id="oddsBox"/);
   assert.doesNotMatch(app, /oddsBox/);
-  assert.match(app, /\$\{esc\(a\.label\)\} \(\$\{pct\}%\)/);
-  assert.match(app, /function pitchOdds\(/);
-  assert.match(app, /dcBonus: claimDcBonus\(S\.pitch\?\.anchor, CONFIG\.landmarks\)/);
-  assert.match(app, /pitchBonus: G\.hallPitchBonus\(S\.cult, living\(\), heldMineAnchors\(\)\)/);
-  assert.match(app, /pitchOdds\(m, a\.id, p\.sweetener, rec\)\.chancePct/);
+  assert.doesNotMatch(app, /\$\{esc\(a\.label\)\} \(\$\{pct\}%\)/);
+  assert.doesNotMatch(app, /pitchOdds\(m, a\.id, p\.sweetener, rec\)\.chancePct/);
+  assert.match(app, /Nobody is showing you the odds/);
+  assert.match(app, /data-line=/);
+  assert.match(app, /function talkChoices\(/);
   assert.match(html, /id="lightbox"/);
   assert.match(html, /id="lightboxX"/);
   assert.match(app, /openLightbox/);
@@ -683,14 +718,14 @@ await t('members: names and titles match portrait gender across all six tiers', 
 await t('leaders: player, rival, and rematch portraits follow the name gender', async () => {
   const man = Object.fromEntries(getManifest().map(p => [p.id, p]));
   const db = createMemoryDB({ clock });
-  const made = await G.createCult(db, 'lead-f', { name: 'Order of Names', leaderName: 'Mavis Grime', archetype: 'scholar', hq: 'halifax-calderdale' }, now);
+  const made = await G.createCult(db, 'lead-f', { name: 'Order of Names', leaderId: 'mavis-haigh', hq: 'halifax-calderdale' }, now);
   assert.ok(made.ok);
-  const femalePlate = man[made.cult.leader.portrait];
-  assert.ok(femalePlate.gender === 'f' || femalePlate.gender === 'any', made.cult.leader.portrait);
-  const male = await G.createCult(db, 'lead-m', { name: 'Order of Caps', leaderName: 'Trevor Clough', archetype: 'enforcer', hq: 'halifax-calderdale' }, now);
+  assert.equal(made.cult.leader.gender, 'f');
+  assert.equal(made.cult.leader.portraitPath, 'assets/leaders/mavis-haigh.jpg');
+  const male = await G.createCult(db, 'lead-m', { name: 'Order of Caps', leaderId: 'trevor-priestley', hq: 'halifax-calderdale' }, now);
   assert.ok(male.ok);
-  const malePlate = man[male.cult.leader.portrait];
-  assert.ok(malePlate.gender === 'm' || malePlate.gender === 'any', male.cult.leader.portrait);
+  assert.equal(male.cult.leader.gender, 'm');
+  assert.equal(male.cult.leader.portraitPath, 'assets/leaders/trevor-priestley.jpg');
   for (const def of RIVAL_CULTS) {
     const plate = E.portraitForSeed('rival-leader:' + def.id, def.leaderTier, [], E.genderOfName(def.leaderName));
     const rec = man[plate.id];
@@ -715,13 +750,13 @@ await t('copy: the members tab is Followers, and dice rolls stay rolls', () => {
   assert.doesNotMatch(app, /active roll/);
   assert.match(app, /label: 'Followers'/);
   assert.match(app, /among the followers/);
-  assert.match(app, /Nobody among the active followers or reserve can make the pitch/);
+  assert.match(app, /The leader is not here to speak/);
   assert.match(app, /Play Parish Board/);
   assert.doesNotMatch(app, /Play Parish Board \(test\)/);
   assert.match(app, /Rival Cults/);
   assert.match(app, /Challenges/);
   assert.match(app, /Past Battles/);
-  assert.match(app, /Sweeten the pitch/);
+  assert.match(app, /What you say/);
   assert.doesNotMatch(app, /from the tin/);
   assert.doesNotMatch(app, /on the bones/);
   assert.doesNotMatch(app, /Already done/);
@@ -986,8 +1021,8 @@ await t('encounter: join reasons are a large distinct pool for each approach', (
   }
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   const game = fs.readFileSync(new URL('../js/game.js', import.meta.url), 'utf8');
-  assert.match(app, /E\.recruitOutcomeText/);
-  assert.match(app, /last\.approach \|\| enc\.approach \|\| p\.approach/);
+  assert.match(app, /last\.line/);
+  assert.match(app, /They waver/);
   assert.doesNotMatch(app, /They nod, as if this was their idea/);
   assert.match(game, /E\.pickRecruitLine/);
   assert.match(game, /lastRecruitLines/);
@@ -1011,27 +1046,27 @@ await t('encounter: sweetener spend, persisted roll, near-miss reroll, fail cool
   const again = await G.openEncounter(db, 'u1', anchor, at(), now);
   assert.equal(again.stranger.name, opened.stranger.name);
   assert.equal(again.resumed, true);
-  const rec = E.bestRecruiter(await G.membersOf(db, 'u1'), 'charm', E.worldDay(now));
+  const rec = { id: 'leader' };
   const cult0 = await G.getCult(db, 'u1');
-  await db.doc('cults/u1').update({ attrs: { ...cult0.attrs, resources: 150, recruitment: 2 } });
-  for (const m of await G.membersOf(db, 'u1')) await db.doc('members/' + m.id).update({ stats: { devotion: 1, charm: 1, menace: 1, occult: 1 }, perks: [] });
-  const rolled = await G.rollEncounter(db, 'u1', anchor, at(), now, { approach: 'charm', recruiterId: rec.id, sweetener: true });
+  await db.doc('cults/u1').update({ attrs: { ...cult0.attrs, resources: 150, recruitment: 2 }, leader: { ...cult0.leader, stats: { devotion: 1, charm: 1, menace: 1, occult: 1 } } });
+  const bribe = E.bribeCostFor(opened.stranger);
+  const rolled = await G.rollEncounter(db, 'u1', anchor, at(), now, { approach: 'cash', recruiterId: rec.id, lineId: 'cash' });
   assert.ok(rolled.ok, rolled.msg);
-  assert.equal(rolled.encounter.last.approach, 'charm');
-  assert.ok(E.recruitLinePool('charm', rolled.encounter.last.outcome).includes(rolled.encounter.last.line), rolled.encounter.last.line);
-  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 100);
+  assert.equal(rolled.encounter.last.approach, 'cash');
+  assert.ok(rolled.encounter.last.line);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 150 - bribe);
   const stored = (await db.doc('anomalies/' + anchor.id).get()).data();
   const mine = stored.pitches?.u1 || stored.encounter;
   assert.equal(mine.attempts.length, 1);
   const replay = await G.rollEncounter(db, 'u1', anchor, at(), now, { approach: 'devotion', recruiterId: rec.id });
   if (rolled.success) { assert.ok(replay.ok && replay.repeat); assert.equal((await db.collection('members').get()).docs.filter(d => d.id.startsWith('m-' + anchor.id)).length, 1); }
   else { assert.equal(replay.ok, false); assert.ok(['spent', 'near', 'cooldown'].includes(replay.code), replay.code); }
-  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 100);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 150 - bribe);
   if (rolled.nearMiss) {
     const before = (await G.getCult(db, 'u1')).attrs.resources;
-    const push = await G.rerollEncounter(db, 'u1', anchor, at(), now, { approach: 'charm', recruiterId: rec.id });
+    const push = await G.rerollEncounter(db, 'u1', anchor, at(), now, { approach: 'charm', recruiterId: rec.id, lineId: 'follow-0' });
     assert.ok(push.ok, push.msg);
-    assert.equal((await G.getCult(db, 'u1')).attrs.resources, before - CONFIG.encounter.rerollCost);
+    assert.equal((await G.getCult(db, 'u1')).attrs.resources, before);
     const twice = await G.rerollEncounter(db, 'u1', anchor, at(), now, { approach: 'charm', recruiterId: rec.id });
     assert.equal(twice.ok, false);
   }
@@ -1429,18 +1464,18 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-39/);
+  assert.match(sw, /cultivation-phone-40/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(app, /export function modal\(html, \{ keepScroll = false \} = \{\}\)/);
+  assert.match(app, /export function modal\(html, \{ keepScroll = false, wide = false \} = \{\}\)/);
   assert.match(app, /const y = keepScroll && el\.classList\.contains\('on'\) \? el\.scrollTop : 0/);
   assert.match(app, /el\.scrollTop = y/);
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-39/);
+  assert.match(sw, /cultivation-phone-40/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1464,7 +1499,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-39/);
+  assert.match(sw, /cultivation-phone-40/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1742,6 +1777,7 @@ await t('capacity: room bonuses still stop at fifty souls', () => {
 await t('careers: a common follower can be assigned, promoted, and ordained Priest', async () => {
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await seedFollowers(db, 'u1', 1);
   const m = (await G.membersOf(db, 'u1'))[0];
   await db.doc('members/' + m.id).update({ stats: { devotion: 5, charm: 3, menace: 2, occult: 3 }, careerXp: 60, departmentId: null });
   await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 500 } });
@@ -1951,7 +1987,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-39/);
+  assert.match(sw, /cultivation-phone-40/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2063,7 +2099,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-39/);
+  assert.match(sw, /cultivation-phone-40/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2134,7 +2170,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-39/);
+  assert.match(sw, /cultivation-phone-40/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2291,7 +2327,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-39/);
+  assert.match(sw, /cultivation-phone-40/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2315,7 +2351,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-39/);
+  assert.match(sw, /cultivation-phone-40/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2633,7 +2669,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-39/);
+  assert.match(sw, /cultivation-phone-40/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -2673,15 +2709,7 @@ await t('ui: Find on the map notice jumps to the current happening and stays dis
       await delay(150);
     }
     assert.equal(await evalJs(`!!document.getElementById('obNext')`), true, 'onboarding should open');
-    for (let step = 0; step < 6; step++) {
-      const open = await evalJs(`document.getElementById('modal')?.classList.contains('on')`);
-      if (!open) break;
-      if (step === 1) await evalJs(`document.getElementById('lName').value = 'Trevor Clough'`);
-      if (step === 3) await evalJs(`document.getElementById('cName').value = 'The Tuesday Committee'`);
-      await evalJs(`document.getElementById('obNext')?.click()`);
-      await delay(250);
-    }
-    await delay(800);
+    await finishOnboardingUi(evalJs);
     assert.equal(await evalJs(`!!window.__cv?.S?.cult`), true, 'demo cult should be founded');
 
     const readNotice = () => evalJs(`(() => {
@@ -2840,15 +2868,7 @@ await t('ui: Rivals header Polaroid visibly renders its photo in headless Chrome
       await delay(150);
     }
     assert.equal(await evalJs(`!!document.getElementById('obNext')`), true, 'onboarding should open');
-    for (let step = 0; step < 6; step++) {
-      const open = await evalJs(`document.getElementById('modal')?.classList.contains('on')`);
-      if (!open) break;
-      if (step === 1) await evalJs(`document.getElementById('lName').value = 'Trevor Clough'`);
-      if (step === 3) await evalJs(`document.getElementById('cName').value = 'The Tuesday Committee'`);
-      await evalJs(`document.getElementById('obNext')?.click()`);
-      await delay(250);
-    }
-    await delay(800);
+    await finishOnboardingUi(evalJs);
     assert.equal(await evalJs(`!!window.__cv?.S?.cult`), true, 'demo cult should be founded');
 
     const readBanner = () => evalJs(`(() => {
@@ -3308,7 +3328,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-39/);
+  assert.match(sw, /cultivation-phone-40/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -3334,7 +3354,7 @@ await t('cash: old tin saves convert once to pounds and never double-convert', a
   await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
   const fresh = await G.getCult(db, 'u1');
   assert.equal(fresh.cashSchema, 1);
-  assert.ok(fresh.attrs.resources >= 50);
+  assert.ok(fresh.attrs.resources >= 30);
   const keep = migrateCultCash(fresh);
   assert.equal(keep.cult.attrs.resources, fresh.attrs.resources);
 });
@@ -3443,5 +3463,113 @@ await t('yard: all 12 vehicle Polaroids exist on disk', () => {
   assert.match(app, /The Yard/);
   assert.match(html, /data-tab="yard"/);
   assert.match(html, /id="v-yard"/);
+});
+await t('solo start: twelve leaders, portraits, one-at-a-time rolls, one reroll, zero followers', async () => {
+  assert.equal(CULT_LEADERS.length, 12);
+  const ids = CULT_LEADERS.map(l => l.id);
+  assert.equal(new Set(ids).size, 12);
+  const mugshots = CULT_LEADERS.filter(l => l.mugshot);
+  assert.equal(mugshots.length, 4);
+  assert.deepEqual(mugshots.map(l => l.mugshot).sort(), ['DEWS. 614-74', 'HALIFAX 209-75', 'HUDD. 088-73', 'W.Y.C. 417-74']);
+  for (const leader of CULT_LEADERS) {
+    assert.equal(leader.portraitPath, `assets/leaders/${leader.id}.jpg`);
+    assert.ok(fs.existsSync(new URL('../' + leader.portraitPath, import.meta.url)), leader.portraitPath);
+    assert.ok(leader.bio && leader.epithet && leader.flavour);
+  }
+  const first = E.rollFoundingStat('solo-u', 'arthur-sutcliffe', 'devotion');
+  const again = E.rollFoundingStat('solo-u', 'arthur-sutcliffe', 'devotion');
+  assert.equal(first.value, again.value);
+  const rerolled = E.rollFoundingStat('solo-u', 'arthur-sutcliffe', 'devotion', { reroll: true });
+  assert.ok(rerolled.value >= 2 && rerolled.value <= 10);
+  const cash = E.rollFoundingStat('solo-u', 'arthur-sutcliffe', 'cash');
+  assert.ok(cash.value >= 30 && cash.value <= 180);
+  assert.equal(cash.value % 5, 0);
+  const set = E.rollFoundingSet('solo-u', 'gareth-helliwell', { rerollStat: 'menace' });
+  assert.equal(set.menace.reroll, true);
+  assert.equal(set.devotion.reroll, false);
+  const db = createMemoryDB({ clock });
+  const made = await G.createCult(db, 'solo-u', { name: 'Order of the Empty Hall', leaderId: 'norman-clegg', rerollStat: 'occult', hq: 'halifax-calderdale' }, now);
+  assert.ok(made.ok, made.msg);
+  assert.equal(made.followers, 0);
+  assert.equal((await G.membersOf(db, 'solo-u')).length, 0);
+  assert.equal(made.cult.leader.id, 'norman-clegg');
+  assert.equal(made.cult.leader.mugshot, 'DEWS. 614-74');
+  assert.equal(made.cult.rerollStat, 'occult');
+  assert.ok(made.cult.attrs.resources >= 30 && made.cult.attrs.resources <= 180);
+  const opened = await G.openEncounter(db, 'solo-u', anchor, at(), now);
+  assert.ok(opened.ok, opened.msg);
+  const spoken = await G.rollEncounter(db, 'solo-u', anchor, at(), now, { approach: 'charm', recruiterId: 'leader' });
+  assert.ok(spoken.ok, spoken.msg);
+  const train = await G.dailyAction(db, 'solo-u', 'train', { memberId: 'nobody', stat: 'charm' }, now);
+  assert.equal(train.ok, false);
+  const gather = await G.dailyAction(db, 'solo-u', 'gather', {}, now);
+  assert.ok(gather.ok, gather.msg);
+});
+await t('recruitment: hidden conversation odds, cash bribe, no raw percentages in choices', async () => {
+  const stranger = { rarity: 'common', seed: 'talk-1', stats: { devotion: 5, charm: 2, menace: 4, occult: 1 } };
+  const speaker = { id: 'leader', isLeader: true, stats: { devotion: 6, charm: 7, menace: 4, occult: 5 } };
+  const cult = { attrs: { recruitment: 6 } };
+  const weak = E.conversationChance({ speaker, cult, stranger, approach: 'occult' });
+  const strong = E.conversationChance({ speaker, cult, stranger, approach: 'devotion' });
+  assert.ok(weak > strong, `weak ${weak} vs strong ${strong}`);
+  const plain = E.conversationChance({ speaker, cult, stranger, approach: 'charm' });
+  const paid = E.conversationChance({ speaker, cult, stranger, approach: 'cash', cashOffered: 20 });
+  assert.ok(paid > plain, `cash ${paid} vs charm ${plain}`);
+  const choices = E.conversationChoices({ stranger, cash: 80, seed: 'talk-ui' });
+  assert.ok(choices.length >= 4);
+  assert.ok(choices.some(c => c.approach === 'cash' && c.cash >= 15 && c.cash <= 40));
+  for (const c of choices) {
+    assert.doesNotMatch(c.text, /%/);
+    assert.doesNotMatch(c.text, /\b\d+%/);
+  }
+  const poor = E.conversationChoices({ stranger, cash: 5, seed: 'talk-ui' });
+  assert.ok(!poor.some(c => c.approach === 'cash'));
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(app, /chancePct/);
+  assert.match(app, /talk-line/);
+  assert.match(app, /1 reroll left/);
+  assert.match(app, /Reroll used/);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Talk', leaderId: 'colin-ackroyd', hq: 'halifax-calderdale' }, now);
+  await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 120 } });
+  const opened = await G.openEncounter(db, 'u1', anchor, at(), now);
+  assert.ok(opened.ok, opened.msg);
+  assert.ok(opened.opening || opened.encounter.opening);
+  const bribe = E.bribeCostFor(opened.stranger);
+  const before = (await G.getCult(db, 'u1')).attrs.resources;
+  const rolled = await G.rollEncounter(db, 'u1', anchor, at(), now, { approach: 'cash', lineId: 'cash', recruiterId: 'leader' });
+  assert.ok(rolled.ok, rolled.msg);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, before - bribe);
+  assert.ok(!String(rolled.encounter.last.spoken || '').includes('%'));
+});
+await t('followers: rename persists, and old saves keep their people', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Names', leaderId: 'jean-earnshaw', hq: 'halifax-calderdale' }, now);
+  await seedFollowers(db, 'u1', 2);
+  const m = (await G.membersOf(db, 'u1'))[0];
+  const renamed = await G.renameMember(db, 'u1', m.id, '  Ida  "Bus-Stop"  Wainwright ', now);
+  assert.ok(renamed.ok, renamed.msg);
+  assert.equal(renamed.member.name, 'Ida "Bus-Stop" Wainwright');
+  const saved = (await db.doc('members/' + m.id).get()).data();
+  assert.equal(saved.name, 'Ida "Bus-Stop" Wainwright');
+  assert.equal(saved.renamed, true);
+  assert.equal(saved.originalName, m.name);
+  const tooShort = await G.renameMember(db, 'u1', m.id, 'A', now);
+  assert.equal(tooShort.ok, false);
+  await db.doc('cults/old-hall').set({
+    uid: 'old-hall', name: 'Old Hall', leader: { name: 'Ann', archetype: 'mystic', rarity: 'rare' },
+    attrs: { faith: 10, resources: 200, mystery: 8, recruitment: 6, chaos: 0, doubt: 0 },
+    hq: 'halifax-calderdale', doctrines: ['knowledge'], rooms: {}, xp: 0, foundedDay: 0, cashSchema: 1, vehicles: [],
+  });
+  const oldMember = E.genMember('old-keep', { rarity: 'uncommon', day: 0 });
+  await db.doc('members/' + oldMember.id).set({ ...oldMember, owner: 'old-hall', hallId: 'old-hall', status: 'active', slot: 'active', lock: null });
+  const mig = await G.migrateHallSave(db, 'old-hall', now, geo.anchors);
+  assert.ok(mig.ok);
+  assert.equal(mig.living, 1);
+  const kept = (await db.doc('members/' + oldMember.id).get()).data();
+  assert.equal(kept.name, oldMember.name);
+  const oldCult = await G.getCult(db, 'old-hall');
+  assert.ok(oldCult.leader.stats);
+  assert.equal((await G.membersOf(db, 'old-hall')).length, 1);
 });
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
