@@ -1,6 +1,6 @@
 // Tiny app shell. Relative URLs so the same worker serves
 // https://veggykray.github.io/cultivation/ and a local /.
-const CACHE = 'cultivation-phone-39';
+const CACHE = 'cultivation-phone-40';
 const CORE = [
   './',
   './index.html',
@@ -31,6 +31,7 @@ const CORE = [
   './js/music.js',
   './js/dispatch.js',
   './js/vehicles.js',
+  './js/leaders.js',
   './assets/vehicles/puch-maxi.jpg',
   './assets/vehicles/reliant-robin.jpg',
   './assets/vehicles/milk-float.jpg',
@@ -43,6 +44,18 @@ const CORE = [
   './assets/vehicles/rover-p6-v8.jpg',
   './assets/vehicles/daimler-hearse.jpg',
   './assets/vehicles/bedford-val-coach.jpg',
+  './assets/leaders/arthur-sutcliffe.jpg',
+  './assets/leaders/brenda-crabtree.jpg',
+  './assets/leaders/colin-ackroyd.jpg',
+  './assets/leaders/doreen-pickles.jpg',
+  './assets/leaders/gareth-helliwell.jpg',
+  './assets/leaders/valerie-greenwood.jpg',
+  './assets/leaders/malcolm-bairstow.jpg',
+  './assets/leaders/jean-earnshaw.jpg',
+  './assets/leaders/trevor-priestley.jpg',
+  './assets/leaders/mavis-haigh.jpg',
+  './assets/leaders/norman-clegg.jpg',
+  './assets/leaders/sylvia-broadbent.jpg',
   './assets/backdrops/yorkshire-alley.jpg',
   './assets/backdrops/yorkshire-graveyard.jpg',
   './assets/backdrops/yorkshire-woods.jpg',

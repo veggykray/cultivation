@@ -3,7 +3,8 @@
 import { CONFIG, ROLES, ROLE_LEAN, SYNERGIES, STAT_KEYS, STAT_LABELS, LEADER_TIER, APPROACHES } from './config.js';
 import { CASH_UNIT, addCash, formatCash, vehicleBonuses } from './vehicles.js';
 import { bedsFor, livingCap } from './halls.js';
-import { NAMES, NAME_POOLS, QUIRKS, PASTS, QUOTES, SIGNATURES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS, RECRUIT_LINES, namesForGender, genderOfName, nameFitsPortrait } from './flavour.js';
+import { NAMES, NAME_POOLS, QUIRKS, PASTS, QUOTES, SIGNATURES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS, RECRUIT_LINES, PROSPECT_OPENINGS, CONVERSATION_LINES, namesForGender, genderOfName, nameFitsPortrait } from './flavour.js';
+import { leaderById, leaderAsSpeaker } from './leaders.js';
 import { pickLocal } from './portraits.js';
 
 // ---------- seeded randomness ----------
@@ -312,6 +313,54 @@ export function rollRarityForRecruit(r, bonus = 0) {
 }
 
 // ---------- onboarding ----------
+export const FOUNDING_STATS = CONFIG.founding?.stats || ['devotion', 'charm', 'menace', 'occult', 'cash'];
+
+export function rollFoundingStat(uid, leaderId, stat, { reroll = false } = {}) {
+  const r = rng(`founding:${uid}:${leaderId || 'anon'}:${stat}:${reroll ? 1 : 0}`);
+  const founding = CONFIG.founding || {};
+  if (stat === 'cash') {
+    const min = founding.cashMin || 30;
+    const max = founding.cashMax || 180;
+    const step = founding.cashStep || 5;
+    const steps = Math.round((max - min) / step);
+    const n = r.int(0, steps);
+    const value = min + n * step;
+    return { stat, value, dice: [n], expr: `£${min}–£${max}`, reroll: !!reroll };
+  }
+  const d6 = r.int(1, 6);
+  const d4 = r.int(1, 4);
+  let value = d6 + d4;
+  const named = leaderById(leaderId);
+  if (named?.lean === stat) value += 1;
+  const cap = founding.statCap || 10;
+  const floor = founding.statFloor || 2;
+  value = clamp(value, floor, cap);
+  return { stat, value, dice: [d6, d4], expr: named?.lean === stat ? '1d6+1d4+1' : '1d6+1d4', lean: named?.lean === stat, reroll: !!reroll };
+}
+
+export function rollFoundingSet(uid, leaderId, { rerollStat = null } = {}) {
+  const out = {};
+  for (const stat of FOUNDING_STATS) {
+    out[stat] = rollFoundingStat(uid, leaderId, stat, { reroll: rerollStat === stat });
+  }
+  return out;
+}
+
+export function foundingHallAttrs(rolls) {
+  const devotion = rolls.devotion?.value ?? 4;
+  const charm = rolls.charm?.value ?? 4;
+  const occult = rolls.occult?.value ?? 4;
+  return {
+    faith: clamp(6 + devotion, 0, 100),
+    resources: rolls.cash?.value ?? 30,
+    mystery: clamp(4 + occult, 0, 100),
+    recruitment: clamp(2 + charm, 0, 100),
+    chaos: 0,
+    doubt: 0,
+  };
+}
+
+// Kept so older callers still receive a dice-shaped object. New founding uses rollFoundingSet.
 export function rollLeader(uid, attempt, archetype) {
   const r = rng(`leader:${uid}:${attempt}`);
   const R = CONFIG.rolls;
@@ -485,6 +534,125 @@ export function temperamentClue(stranger) {
   }
   if (best === worst) return 'They give nothing away. Any approach is equally uncertain.';
   return `They hide behind ${STAT_LABELS[best]}. ${STAT_LABELS[worst]} is their weak point.`;
+}
+
+export function prospectLean(stranger) {
+  const s = memberStats(stranger);
+  let best = STAT_KEYS[0], worst = STAT_KEYS[0];
+  for (const k of STAT_KEYS) {
+    if (s[k] > s[best]) best = k;
+    if (s[k] < s[worst]) worst = k;
+  }
+  return { best, worst, even: best === worst };
+}
+
+export function prospectOpening(stranger) {
+  const lean = prospectLean(stranger);
+  const pool = PROSPECT_OPENINGS[lean.even ? 'charm' : lean.best] || PROSPECT_OPENINGS.charm;
+  const r = rng('opening:' + (stranger?.seed || stranger?.id || stranger?.name || 'prospect'));
+  return r.pick(pool);
+}
+
+export function bribeCostFor(stranger) {
+  const rarity = stranger?.rarity || 'common';
+  const idx = Math.max(0, rarityIndex(rarity));
+  const min = CONFIG.encounter.bribeMin || 15;
+  const max = CONFIG.encounter.bribeMax || 40;
+  return clamp(min + idx * 5, min, max);
+}
+
+export function speakerStats(speaker) {
+  if (!speaker) return { devotion: 0, charm: 0, menace: 0, occult: 0 };
+  if (speaker.isLeader || speaker.id === 'leader') {
+    const s = speaker.stats || {};
+    return {
+      devotion: Number(s.devotion) || 0,
+      charm: Number(s.charm) || 0,
+      menace: Number(s.menace) || 0,
+      occult: Number(s.occult) || 0,
+    };
+  }
+  return {
+    devotion: recruiterStat(speaker, 'devotion'),
+    charm: recruiterStat(speaker, 'charm'),
+    menace: recruiterStat(speaker, 'menace'),
+    occult: recruiterStat(speaker, 'occult'),
+  };
+}
+
+export function conversationChance({ speaker, cult, stranger, approach, cashOffered = 0, pitchBonus = 0, followUp = false }) {
+  const stats = speakerStats(speaker);
+  const lean = prospectLean(stranger);
+  const rarity = stranger?.rarity || 'common';
+  const rarityHit = { common: 0, uncommon: 4, rare: 8, epic: 12, legendary: 16, mythic: 20 }[rarity] || 0;
+  let pct = 22 - rarityHit;
+  if (approach === 'cash') {
+    const bribe = Math.max(0, Number(cashOffered) || 0);
+    const want = bribeCostFor(stranger);
+    pct += 8 + Math.max(0, stats.charm) * 3 + Math.min(22, Math.round((bribe / Math.max(1, want)) * 16));
+    if (lean.best === 'charm') pct += 6;
+    if (lean.worst === 'menace') pct += 4;
+  } else {
+    const key = STAT_KEYS.includes(approach) ? approach : 'charm';
+    pct += Math.max(0, stats[key] || 0) * 5;
+    if (!lean.even && key === lean.worst) pct += 14;
+    if (!lean.even && key === lean.best) pct -= 12;
+  }
+  pct += Math.max(0, Math.min(3, pitchBonus || cult?.pitchBonus || 0)) * 3;
+  pct += hallRecruitBonus(cult);
+  if (followUp) pct -= 6;
+  const floor = CONFIG.encounter.chanceFloor || 8;
+  const cap = CONFIG.encounter.chanceCap || 86;
+  return clamp(Math.round(pct), floor, cap);
+}
+
+export function resolveConversation({ chance, seed, followUp = false }) {
+  const r = rng('talk:' + seed);
+  const roll = Math.floor(r() * 100) + 1;
+  const need = clamp(Math.round(chance), 1, 99);
+  if (roll <= need) return { roll, chance: need, outcome: 'success', success: true, nearMiss: false, missBy: 0 };
+  const missBy = roll - need;
+  const band = CONFIG.encounter.nearBand || 12;
+  if (!followUp && missBy <= band) return { roll, chance: need, outcome: 'near', success: false, nearMiss: true, missBy };
+  return { roll, chance: need, outcome: 'fail', success: false, nearMiss: false, missBy };
+}
+
+function fillCashLine(line, cash) {
+  return String(line || '').replaceAll('{cash}', formatCash(cash));
+}
+
+export function conversationChoices({ stranger, cash = 0, seed = 'talk', followUp = false } = {}) {
+  const r = rng('lines:' + seed + (followUp ? ':follow' : ''));
+  const bribe = bribeCostFor(stranger);
+  if (followUp) {
+    const pool = [...(CONVERSATION_LINES.follow || [])];
+    const picks = sampleWithoutReplacement(pool, Math.min(3, pool.length), r);
+    const approaches = ['charm', 'devotion', 'cash'];
+    return picks.map((text, i) => ({
+      id: 'follow-' + i,
+      approach: approaches[i] === 'cash' && cash >= bribe ? 'cash' : (approaches[i] === 'cash' ? 'charm' : approaches[i]),
+      cash: approaches[i] === 'cash' && cash >= bribe ? bribe : 0,
+      text: approaches[i] === 'cash' && cash >= bribe ? fillCashLine('Put {cash} in their hand and ask once more.', bribe) : text,
+      kind: approaches[i] === 'cash' && cash >= bribe ? 'cash' : 'talk',
+    }));
+  }
+  const choices = STAT_KEYS.map(approach => {
+    const pool = CONVERSATION_LINES[approach] || [];
+    const text = pool.length ? r.pick(pool) : 'Say something ordinary.';
+    return { id: approach, approach, cash: 0, text, kind: 'talk' };
+  });
+  if (cash >= bribe) {
+    const pool = CONVERSATION_LINES.cash || [];
+    const text = fillCashLine(pool.length ? r.pick(pool) : 'Take {cash} and come as far as the hall.', bribe);
+    choices.push({ id: 'cash', approach: 'cash', cash: bribe, text, kind: 'cash' });
+  }
+  return choices;
+}
+
+export function pickConversationSpeaker(cult, members, recruiterId, day) {
+  if (!recruiterId || recruiterId === 'leader') return leaderAsSpeaker(cult);
+  const pool = eligibleRecruiters(members, day);
+  return pool.find(m => m.id === recruiterId) || leaderAsSpeaker(cult);
 }
 export function encounterTarget(stranger, approach) {
   const rarity = stranger?.rarity || 'common';
