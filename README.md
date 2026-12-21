@@ -23,9 +23,11 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/music.js` | Looping hall music, Parish Board track, mute toggle, and crossfade |
 | `js/dispatch.js` | Map notice helpers: happening dispatches, cycling, and jump-to-place |
 | `js/vehicles.js` | Hard Cash formatting, save migration, 60% resale, and the sixteen 1970s yard motors |
+| `js/weapons.js` | The six boot weapons, Menace and Occult bonuses, 60% resale, and police-heat risk |
 | `js/travel.js` | Map walking, travel badges, and pace by the best ride in The Yard |
 | `js/leaders.js` | The twelve named Cult Leaders, portraits, and mugshot custody refs |
 | `assets/vehicles/` | Polaroid plates of the yard motors |
+| `assets/weapons/` | Polaroid plates of the six yard weapons |
 | `assets/leaders/` | Twelve 480×640 leader portraits: eight Polaroids and four police mugshots |
 | `assets/audio/` | `main-theme.mp3` for the hall, setup, and coin toss; `parish-minigame.mp3` (“The Back-Game”) once the 3×3 board is on screen |
 | `js/halls.js` | Living-follower count, hall identity, and the 12 → 20 → 35 → 50 capacity ladder |
@@ -108,7 +110,7 @@ Open the page over https (or add it to the home screen). The whole game is playe
 On the Rivals tab, **Play Parish Board** opens a practice 3×3 Polaroid match against any AI hall. Your real followers fill the hand (stand-ins pad a short roster). Starting followers lean on different edges: Devotion, Charm, Menace, Occult, or a diagonal pair. Top is Devotion, right Charm, bottom Menace, left Occult. One square is a Weird Spot with +2 to one edge. Two or more flips from a single laying start a Conversion Chain. Practice matches take nothing and ignore contest cooldowns. On a wide screen the table sits as your hand, the board, and the rival hand; on a phone the rival sits above the board and your Polaroids sit below. Hover a hand card to select it, then hover an empty square to place.
 
 ## Other halls
-Four rival cults share the valley. They hold spots, recruit, race you to landmarks, and now and then challenge a spot or a wavering follower. Each rival starts with one spot and claims new ground slowly, and early on they stay close to the number of spots you hold. Time away is caught up in a short digest and then capped: they cannot wipe out your followers while you are away. Contest a coloured ring to take the spot, nick Cash, or recruit one of their followers. The Yard holds sixteen dodgy 1970s rides, priced from a £14 Raleigh Twenty up to a £2,400 Bedford VAL Coach. Any owned motor can be sold back for 60% of its price. Devotion, Charm, Menace and Occult all count, and so do perks and liabilities. Tap a rival-held spot to see that hall's Polaroid card, then tap the card for the scout notes.
+Four rival cults share the valley. They hold spots, recruit, race you to landmarks, and now and then challenge a spot or a wavering follower. Each rival starts with one spot and claims new ground slowly, and early on they stay close to the number of spots you hold. Time away is caught up in a short digest and then capped: they cannot wipe out your followers while you are away. Contest a coloured ring to take the spot, nick Cash, or recruit one of their followers. The Yard holds sixteen dodgy 1970s rides, priced from a £14 Raleigh Twenty up to a £2,400 Bedford VAL Coach, and a Gear shelf with six boot weapons from a £6 weighted snooker cue up to a £135 farmer's shotgun. Any owned motor or weapon can be sold back for 60% of its price. Owned gear raises the hall's effective Menace, the billhook also raises Occult, and flashing heavier pieces draws police heat. Devotion, Charm, Menace and Occult all count, and so do perks and liabilities. Tap a rival-held spot to see that hall's Polaroid card, then tap the card for the scout notes.
 
 ## Known limits
 - The party walks the parish map. There is no real-world GPS gate.

@@ -21,6 +21,7 @@ import {
 } from '../js/cartography.js';
 import { resolveAnchorId, planAnchorMigration, migrateSavedAnchors, migrateSavedCash } from '../js/migrate.js';
 import { VEHICLES, buyVehicle, sellVehicle, formatCash, migrateCultCash, vehicleBonuses, resaleValue } from '../js/vehicles.js';
+import { WEAPONS, buyWeapon, sellWeapon, migrateCultWeapons, weaponBonuses, gearContestBonus, gearDefenceBonus, speakerWithGear, weaponHeat, gearSummary } from '../js/weapons.js';
 import { FOOT, arrivedAt, lerpPos, partyPosFromSave, transportOf, travelBadge, travelDurationMs, travelSpeed } from '../js/travel.js';
 import { CULT_LEADERS, leaderById } from '../js/leaders.js';
 import { occupancy, livingCap, canAdmit, bedsFor } from '../js/halls.js';
@@ -1479,7 +1480,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-41/);
+  assert.match(sw, /cultivation-phone-42/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1490,7 +1491,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-41/);
+  assert.match(sw, /cultivation-phone-42/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1514,7 +1515,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-41/);
+  assert.match(sw, /cultivation-phone-42/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2002,7 +2003,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-41/);
+  assert.match(sw, /cultivation-phone-42/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2114,7 +2115,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-41/);
+  assert.match(sw, /cultivation-phone-42/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2185,7 +2186,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-41/);
+  assert.match(sw, /cultivation-phone-42/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2342,7 +2343,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-41/);
+  assert.match(sw, /cultivation-phone-42/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2366,7 +2367,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-41/);
+  assert.match(sw, /cultivation-phone-42/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2684,7 +2685,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-41/);
+  assert.match(sw, /cultivation-phone-42/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3343,7 +3344,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-41/);
+  assert.match(sw, /cultivation-phone-42/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -3839,6 +3840,284 @@ await t('ui: party walks the map, The Yard shows starter rides, and owned motors
     })()`);
     assert.equal(phone.hidden, false);
     assert.equal(phone.visible, true);
+    ws.close();
+  } finally {
+    stop();
+  }
+});
+await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', () => {
+  assert.equal(WEAPONS.length, 6);
+  const expected = [
+    ['snooker-cue', 'Weighted Ash Snooker Cue', 6, 'assets/weapons/snooker-cue.jpg', 1, 0],
+    ['mill-crowbar', 'Drop-Forged Mill Crowbar', 12, 'assets/weapons/mill-crowbar.jpg', 2, 0],
+    ['sheffield-knife', 'Sheffield Stag-Horn Lock-Knife', 18, 'assets/weapons/sheffield-knife.jpg', 2, 0],
+    ['yorkshire-billhook', 'Yorkshire Hedge Billhook', 26, 'assets/weapons/yorkshire-billhook.jpg', 3, 1],
+    ['webley-air-pistol', '1960s Webley Air Pistol', 42, 'assets/weapons/webley-air-pistol.jpg', 3, 0],
+    ['farm-shotgun', 'Farmer\'s Side-by-Side Shotgun', 135, 'assets/weapons/farm-shotgun.jpg', 5, 0],
+  ];
+  for (const [id, name, price, photo, menace, occult] of expected) {
+    const w = WEAPONS.find(x => x.id === id);
+    assert.ok(w, id);
+    assert.equal(w.name, name);
+    assert.equal(w.price, price);
+    assert.equal(w.photo, photo);
+    assert.equal(w.menace, menace);
+    assert.equal(w.occult, occult);
+    const file = new URL('../' + photo, import.meta.url);
+    assert.ok(fs.existsSync(file), photo);
+    const buf = fs.readFileSync(file);
+    assert.equal(buf[0], 0xff); assert.equal(buf[1], 0xd8);
+  }
+  const prices = WEAPONS.map(w => w.price);
+  assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /cultivation-phone-42/);
+  assert.match(sw, /js\/weapons\.js/);
+  for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /data-yard-tab="gear"/);
+  assert.match(app, /Sell for \$\{formatCash\(refund\)\} \(60%\)/);
+});
+await t('boot: buying spends Cash, selling returns 60%, and old saves gain an empty boot', async () => {
+  assert.equal(resaleValue(6), 4);
+  assert.equal(resaleValue(135), 81);
+  const cult = { uid: 'u1', attrs: { resources: 50 }, weapons: [] };
+  const poor = buyWeapon({ ...cult, attrs: { resources: 4 } }, 'snooker-cue');
+  assert.equal(poor.ok, false);
+  assert.equal(poor.code, 'tin');
+  const bought = buyWeapon(cult, 'snooker-cue');
+  assert.equal(bought.ok, true);
+  assert.equal(bought.cult.attrs.resources, 44);
+  assert.deepEqual(bought.cult.weapons, ['snooker-cue']);
+  const sold = sellWeapon(bought.cult, 'snooker-cue');
+  assert.equal(sold.ok, true);
+  assert.equal(sold.refund, 4);
+  assert.equal(sold.cult.attrs.resources, 48);
+  assert.deepEqual(sold.cult.weapons, []);
+  const old = migrateCultWeapons({ uid: 'old', attrs: { resources: 200 } });
+  assert.equal(old.changed, true);
+  assert.deepEqual(old.cult.weapons, []);
+  const kept = migrateCultWeapons({ uid: 'kept', weapons: ['mill-crowbar', 'no-such-piece'] });
+  assert.deepEqual(kept.cult.weapons, ['mill-crowbar']);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
+  assert.deepEqual((await G.getCult(db, 'u1')).weapons, []);
+  await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 200 }, weapons: [] });
+  const hallBuy = await G.buyHallWeapon(db, 'u1', 'mill-crowbar', now);
+  assert.ok(hallBuy.ok, hallBuy.msg);
+  assert.deepEqual((await G.getCult(db, 'u1')).weapons, ['mill-crowbar']);
+  const hallSell = await G.sellHallWeapon(db, 'u1', 'mill-crowbar', now);
+  assert.ok(hallSell.ok, hallSell.msg);
+  assert.equal(hallSell.refund, 7);
+  assert.deepEqual((await G.getCult(db, 'u1')).weapons, []);
+  await db.doc('cults/legacy-boot').set({
+    uid: 'legacy-boot', name: 'Old Boot', leader: { name: 'Ann', archetype: 'mystic', rarity: 'rare' },
+    attrs: { faith: 10, resources: 200, mystery: 8, recruitment: 6, chaos: 0, doubt: 0 },
+    hq: 'halifax-calderdale', doctrines: ['knowledge'], rooms: {}, xp: 0, foundedDay: 0, cashSchema: 1, vehicles: [],
+  });
+  const mig = await G.migrateHallSave(db, 'legacy-boot', now, geo.anchors);
+  assert.ok(mig.ok);
+  assert.deepEqual((await G.getCult(db, 'legacy-boot')).weapons, []);
+});
+await t('boot: owned gear raises Menace and Occult, and heavy pieces draw Notoriety', async () => {
+  const stacked = weaponBonuses({ weapons: ['snooker-cue', 'yorkshire-billhook', 'farm-shotgun'] });
+  assert.equal(stacked.menace, 9);
+  assert.equal(stacked.occult, 1);
+  assert.equal(stacked.heat, 4);
+  assert.equal(weaponHeat({ weapons: ['snooker-cue'] }), 0);
+  assert.equal(weaponHeat({ weapons: ['farm-shotgun'] }), 4);
+  assert.equal(gearContestBonus({ weapons: ['farm-shotgun'] }, TURF_INTENTS.flip.weights), 25);
+  assert.equal(gearContestBonus({ weapons: ['yorkshire-billhook'] }, TURF_INTENTS.poach.weights), 6);
+  assert.ok(gearDefenceBonus({ weapons: ['farm-shotgun'] }) > gearDefenceBonus({ weapons: [] }));
+  const speaker = { id: 'leader', isLeader: true, stats: { devotion: 6, charm: 7, menace: 4, occult: 5 } };
+  const stranger = { rarity: 'common', seed: 'boot-talk', stats: { devotion: 5, charm: 2, menace: 4, occult: 1 } };
+  const menaceBare = E.conversationChance({ speaker, cult: {}, stranger, approach: 'menace' });
+  const menaceArmed = E.conversationChance({ speaker: speakerWithGear(speaker, { weapons: ['farm-shotgun'] }, speaker.stats), cult: {}, stranger, approach: 'menace' });
+  assert.ok(menaceArmed > menaceBare, `menace ${menaceArmed} vs ${menaceBare}`);
+  const occultBare = E.conversationChance({ speaker, cult: {}, stranger, approach: 'occult' });
+  const occultHook = E.conversationChance({ speaker: speakerWithGear(speaker, { weapons: ['yorkshire-billhook'] }, speaker.stats), cult: {}, stranger, approach: 'occult' });
+  assert.ok(occultHook > occultBare, `occult ${occultHook} vs ${occultBare}`);
+  const atkBare = applyContest({
+    cults: {
+      u1: { uid: 'u1', attrs: { resources: 200 }, vehicles: [], weapons: [] },
+      'ai-soft': { uid: 'ai-soft', ai: true, name: 'The Soft Knock', leader: { name: 'Lillian' }, attrs: { resources: 300 }, weights: { devotion: 0.16, charm: 0.58, menace: 0.08, occult: 0.18 } },
+    },
+    members: [
+      { id: 'a1', owner: 'u1', status: 'active', slot: 'active', stats: { devotion: 4, charm: 4, menace: 4, occult: 4 }, perks: [] },
+      { id: 'd1', owner: 'ai-soft', status: 'active', slot: 'active', stats: { devotion: 3, charm: 3, menace: 3, occult: 3 }, perks: [] },
+    ],
+    turf: [{ anchorId: 'spot-1', holder: 'ai-soft', defenderIds: ['d1'] }],
+    anomalies: {}, notices: [], digest: [],
+  }, { playerUid: 'u1', anchor: { id: 'spot-1', name: 'The spot' }, intent: 'flip', handIds: ['a1'], now });
+  const atkArmed = applyContest({
+    cults: {
+      u1: { uid: 'u1', attrs: { resources: 200 }, vehicles: [], weapons: ['farm-shotgun'], notoriety: 0 },
+      'ai-soft': { uid: 'ai-soft', ai: true, name: 'The Soft Knock', leader: { name: 'Lillian' }, attrs: { resources: 300 }, weights: { devotion: 0.16, charm: 0.58, menace: 0.08, occult: 0.18 } },
+    },
+    members: [
+      { id: 'a1', owner: 'u1', status: 'active', slot: 'active', stats: { devotion: 4, charm: 4, menace: 4, occult: 4 }, perks: [] },
+      { id: 'd1', owner: 'ai-soft', status: 'active', slot: 'active', stats: { devotion: 3, charm: 3, menace: 3, occult: 3 }, perks: [] },
+    ],
+    turf: [{ anchorId: 'spot-1', holder: 'ai-soft', defenderIds: ['d1'] }],
+    anomalies: {}, notices: [], digest: [],
+  }, { playerUid: 'u1', anchor: { id: 'spot-1', name: 'The spot' }, intent: 'flip', handIds: ['a1'], now });
+  assert.equal(atkArmed.atk.total, atkBare.atk.total + 25);
+  assert.ok((atkArmed.world.cults.u1.notoriety || 0) >= (atkBare.world.cults.u1.notoriety || 0) + 4);
+  assert.match(atkArmed.text, /side-by-side|hessian|police/i);
+  const raidWorld = (weapons) => ({
+    cults: {
+      u1: { uid: 'u1', name: 'Order of the Kept Mug', hq: 'halifax-calderdale', homeTurfGifted: true, discoveries: 8, vehicles: [], weapons, notoriety: 0, attrs: { resources: 150, faith: 4, mystery: 3, recruitment: 3, chaos: 0, doubt: 0 } },
+      'ai-wardens': { uid: 'ai-wardens', ai: true, name: 'The Night-Shift Wardens', personality: 'menace', leader: { name: 'Enoch' }, attrs: { resources: 225, faith: 8, mystery: 6, recruitment: 5, chaos: 9, doubt: 1 }, weights: { devotion: 0.12, charm: 0.08, menace: 0.62, occult: 0.18 }, hostility: 62, notoriety: 7 },
+    },
+    members: [
+      { id: 'keep', name: 'Old Keeper', owner: 'u1', status: 'active', slot: 'active', protected: true, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 2, charm: 1, menace: 1, occult: 1 }, perks: [] },
+      { id: 'w1', name: 'Warden', owner: 'ai-wardens', status: 'active', slot: 'active', stats: { devotion: 8, charm: 4, menace: 12, occult: 4 }, perks: [] },
+      { id: 'w2', name: 'Warden Two', owner: 'ai-wardens', status: 'active', slot: 'active', stats: { devotion: 8, charm: 4, menace: 12, occult: 4 }, perks: [] },
+    ],
+    turf: [
+      { anchorId: 'halifax-calderdale-10', holder: 'u1', since: now, defenderIds: ['keep'], name: 'A church', near: 'a church' },
+      { anchorId: 'halifax-calderdale-11', holder: 'ai-wardens', since: now, defenderIds: ['w1'], name: 'A mill', near: 'a mill' },
+    ],
+    anomalies: {}, notices: [], digest: [], lastTick: Math.floor(now / CONFIG.rivals.tickMs) - 1,
+  });
+  const bareRaid = planRivalSync(raidWorld([]), { anchors: [{ id: 'halifax-calderdale-10', settlement: 'halifax-calderdale', name: 'A church', near: 'a church' }, { id: 'halifax-calderdale-11', settlement: 'halifax-calderdale', name: 'A mill', near: 'a mill' }], happenings: [], now, playerUid: 'u1' });
+  const armedRaid = planRivalSync(raidWorld(['farm-shotgun']), { anchors: [{ id: 'halifax-calderdale-10', settlement: 'halifax-calderdale', name: 'A church', near: 'a church' }, { id: 'halifax-calderdale-11', settlement: 'halifax-calderdale', name: 'A mill', near: 'a mill' }], happenings: [], now, playerUid: 'u1' });
+  const bareHeld = bareRaid.world.turf.find(t => t.anchorId === 'halifax-calderdale-10')?.holder === 'u1';
+  const armedHeld = armedRaid.world.turf.find(t => t.anchorId === 'halifax-calderdale-10')?.holder === 'u1';
+  assert.ok(armedHeld || !bareHeld, 'shotgun defence should not make a held spot easier to lose');
+  if (armedRaid.world.cults['ai-wardens']?.recent?.some(r => /Challenged|Took your spot/.test(r.text)) || armedRaid.ticksRun) {
+    assert.ok((armedRaid.world.cults.u1.notoriety || 0) >= 4 || !armedRaid.world.cults['ai-wardens'].recent?.some(r => /Challenged|Took your spot|side-by-side/.test(r.text)));
+  }
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Talk', leaderId: 'colin-ackroyd', hq: 'halifax-calderdale' }, now);
+  await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 200 }, weapons: ['farm-shotgun'], notoriety: 0 });
+  const opened = await G.openEncounter(db, 'u1', anchor, at(), now);
+  assert.ok(opened.ok, opened.msg);
+  const rolled = await G.rollEncounter(db, 'u1', anchor, at(), now, { approach: 'menace', lineId: 'menace', recruiterId: 'leader' });
+  assert.ok(rolled.ok, rolled.msg);
+  assert.ok(((await G.getCult(db, 'u1')).notoriety || 0) >= 4);
+  const summary = gearSummary({ weapons: ['yorkshire-billhook'] });
+  assert.match(summary.line, /Menace \+3/);
+  assert.match(summary.line, /Occult \+1/);
+});
+await t('ui: The Yard Gear shelf shows six Polaroids, buys with Cash, and sells back at 60%', async () => {
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify the Gear shelf');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-boot-gear-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    await finishOnboardingUi(evalJs);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!window.__cv?.S?.cult`)) break;
+      await delay(120);
+    }
+    await evalJs(`(async () => {
+      const cv = window.__cv;
+      const cult = cv.S.cult;
+      await cv.S.db.doc('cults/' + cv.S.uid).update({ attrs: { ...cult.attrs, resources: 220 }, cashSchema: 1, vehicles: [], weapons: [] });
+    })()`);
+    await delay(250);
+    await evalJs(`document.querySelector('[data-tab="yard"]')?.click()`);
+    await delay(200);
+    await evalJs(`document.querySelector('[data-yard-tab="gear"]')?.click()`);
+    await delay(200);
+    const gear = await evalJs(`(() => {
+      const cards = [...document.querySelectorAll('#yardBody .wep-card')];
+      return {
+        count: cards.length,
+        names: cards.map(c => c.querySelector('h2')?.textContent || ''),
+        prices: cards.map(c => c.querySelector('.wep-price')?.textContent || ''),
+        photos: cards.map(c => c.querySelector('img')?.getAttribute('src') || ''),
+        motors: document.querySelectorAll('#yardBody .veh-card:not(.wep-card)').length,
+        tab: document.querySelector('[data-yard-tab="gear"]')?.getAttribute('aria-pressed'),
+      };
+    })()`);
+    assert.equal(gear.count, 6);
+    assert.equal(gear.motors, 0);
+    assert.equal(gear.tab, 'true');
+    assert.equal(gear.names[0], 'Weighted Ash Snooker Cue');
+    assert.equal(gear.prices[0], '£6');
+    assert.equal(gear.prices.at(-1), '£135');
+    assert.ok(gear.photos.includes('assets/weapons/snooker-cue.jpg'));
+    assert.ok(gear.photos.includes('assets/weapons/farm-shotgun.jpg'));
+    await evalJs(`document.querySelector('[data-buy-wep="snooker-cue"]')?.click()`);
+    await delay(300);
+    const owned = await evalJs(`(() => {
+      const sell = document.querySelector('[data-sell-wep="snooker-cue"]');
+      return { label: sell?.textContent || '', stamp: document.querySelector('.yard-stamp')?.textContent || '', weapons: window.__cv.S.cult.weapons };
+    })()`);
+    assert.match(owned.label, /Sell for £4 \(60%\)/);
+    assert.match(owned.stamp, /IN THE BOOT/);
+    assert.deepEqual(owned.weapons, ['snooker-cue']);
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(200);
+    const hall = await evalJs(`document.getElementById('cultBody')?.innerText || ''`);
+    assert.match(hall, /Weighted Ash Snooker Cue/);
+    assert.match(hall, /Menace/);
+    await evalJs(`document.getElementById('statsBtn')?.click()`);
+    await delay(150);
+    const stats = await evalJs(`document.getElementById('statsPop')?.innerText || ''`);
+    assert.match(stats, /Menace/i);
+    assert.match(stats, /Gear/i);
+    assert.match(stats, /5 \+ gear 1/);
+    await evalJs(`document.querySelector('[data-tab="yard"]')?.click()`);
+    await delay(150);
+    await evalJs(`document.querySelector('[data-yard-tab="gear"]')?.click()`);
+    await delay(150);
+    await evalJs(`document.querySelector('[data-sell-wep="snooker-cue"]')?.click()`);
+    await delay(300);
+    const sold = await evalJs(`(() => ({ weapons: window.__cv.S.cult.weapons, buy: !!document.querySelector('[data-buy-wep="snooker-cue"]') }))()`);
+    assert.deepEqual(sold.weapons, []);
+    assert.equal(sold.buy, true);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await delay(200);
+    const phone = await evalJs(`(() => {
+      const cards = [...document.querySelectorAll('#yardBody .wep-card')];
+      const nav = document.querySelector('nav');
+      const gearBtn = document.querySelector('[data-yard-tab="gear"]');
+      const box = cards[0]?.getBoundingClientRect();
+      return {
+        count: cards.length,
+        navTabs: nav ? nav.querySelectorAll('button').length : 0,
+        gearVisible: !!(gearBtn && gearBtn.getBoundingClientRect().width > 40),
+        cardWidth: box ? box.width : 0,
+      };
+    })()`);
+    assert.equal(phone.count, 6);
+    assert.equal(phone.navTabs, 6);
+    assert.equal(phone.gearVisible, true);
+    assert.ok(phone.cardWidth > 200, 'phone gear cards should stay readable');
     ws.close();
   } finally {
     stop();
