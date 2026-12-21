@@ -14,6 +14,7 @@ import { CASH_SCHEMA, CASH_UNIT, addCash, buyVehicle as purchaseVehicle, sellVeh
 import { buyWeapon as purchaseWeapon, sellWeapon as disposeWeapon, gearSummary, heatChronicle, migrateCultWeapons, speakerWithGear, weaponHeat } from './weapons.js';
 import { buyProperty as purchaseProperty, sellProperty as disposeProperty, setActiveProperty as chooseActiveProperty, cooledHeat, defaultPropertyFields, migrateCultProperties, propertySummary } from './properties.js';
 import { travelBadge } from './travel.js';
+import { SIGILS, emblemColors, normalizeSigil } from './art.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const err = (code, msg, extra = {}) => ({ ok: false, code, msg, ...extra });
@@ -53,6 +54,24 @@ export async function chronicle(db, uid, now, text, kind = 'note') {
 
 // ---------- reads ----------
 export async function getCult(db, uid) { const s = await db.doc(`cults/${uid}`).get(); return s.exists ? s.data() : null; }
+
+export function emblemFields(draft = {}) {
+  const colors = emblemColors(draft);
+  return {
+    sigil: normalizeSigil(draft.sigil),
+    color: colors.bg,
+    sigilBg: colors.bg,
+    sigilFg: colors.fg,
+  };
+}
+
+export async function updateCultEmblem(db, uid, draft) {
+  const cult = await getCult(db, uid);
+  if (!cult) return err('missing', 'No cult to mark.');
+  const fields = emblemFields({ ...cult, ...draft });
+  await db.doc(`cults/${uid}`).update(fields);
+  return { ok: true, cult: { ...cult, ...fields } };
+}
 export async function membersOf(db, uid) { const q = await db.collection('members').where('owner', '==', uid).get(); return q.docs.map(d => d.data()); }
 export async function livingOfHall(db, uid) { return livingMembers(await membersOf(db, uid)); }
 
@@ -150,7 +169,7 @@ export async function createCult(db, uid, draft, now) {
       bio: named?.bio || '',
       stats,
     },
-    sigil: (draft.sigil | 0) % 8, color: /^#[0-9a-f]{6}$/i.test(draft.color) ? draft.color : '#d8b46a',
+    ...emblemFields(draft),
     bio: String(draft.bio || named?.bio || '').slice(0, 200), lore: String(draft.lore || '').slice(0, 200),
     hq: String(draft.hq || zone.hq), doctrines: [draft.doctrine || 'knowledge'],
     attrs: E.foundingHallAttrs(rolls),
@@ -715,7 +734,7 @@ export async function createNpcCult(db, now, n = 0) {
   const uid = 'npc-' + (n % 4) + '-' + now.toString(36);
   const day = E.worldDay(now);
   const plate = E.portraitForSeed('npc-leader:' + uid, 'rare', [], E.genderOfName(leaders[n % 4]));
-  await db.doc(`cults/${uid}`).set({ uid, npc: true, name: names[n % 4] + ' (test rival)', leader: { name: leaders[n % 4], archetype: 'mystic', rarity: 'rare', gender: plate.gender || E.genderOfName(leaders[n % 4]), portrait: plate.id, portraitPath: plate.path, portraitProvider: plate.provider }, sigil: (n + 3) % 8, color: ['#8fb0a0', '#c96b5a', '#b3a2d8', '#d6c27a'][n % 4], bio: 'A cult run by the game for testing. It accepts a contest without being asked twice. Marked (test rival) so nobody confuses it for a neighbour.', hq: hqs[n % 4], doctrines: ['unity'], attrs: { faith: 10, resources: 200, mystery: 10, recruitment: 7, chaos: 0, doubt: 0 }, xp: 40, reputation: 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0, rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: day, lastSeenDay: day, challengesOff: false, blocked: [], presets: {}, vehicles: [], weapons: [], cashSchema: CASH_SCHEMA });
+  await db.doc(`cults/${uid}`).set({ uid, npc: true, name: names[n % 4] + ' (test rival)', leader: { name: leaders[n % 4], archetype: 'mystic', rarity: 'rare', gender: plate.gender || E.genderOfName(leaders[n % 4]), portrait: plate.id, portraitPath: plate.path, portraitProvider: plate.provider }, ...emblemFields({ sigil: (n + 3) % SIGILS, color: ['#8fb0a0', '#c96b5a', '#b3a2d8', '#d6c27a'][n % 4] }), bio: 'A cult run by the game for testing. It accepts a contest without being asked twice. Marked (test rival) so nobody confuses it for a neighbour.', hq: hqs[n % 4], doctrines: ['unity'], attrs: { faith: 10, resources: 200, mystery: 10, recruitment: 7, chaos: 0, doubt: 0 }, xp: 40, reputation: 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0, rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: day, lastSeenDay: day, challengesOff: false, blocked: [], presets: {}, vehicles: [], weapons: [], cashSchema: CASH_SCHEMA });
   const used = [];
   for (let i = 0; i < 10; i++) {
     const rar = ['common', 'common', 'common', 'uncommon', 'uncommon', 'rare', 'common', 'uncommon', 'common', 'rare'][i];
