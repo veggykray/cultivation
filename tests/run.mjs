@@ -1484,7 +1484,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-43/);
+  assert.match(sw, /cultivation-phone-44/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1495,7 +1495,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-43/);
+  assert.match(sw, /cultivation-phone-44/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1519,7 +1519,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-43/);
+  assert.match(sw, /cultivation-phone-44/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1817,6 +1817,20 @@ await t('careers: a common follower can be assigned, promoted, and ordained Prie
   assert.ok(stay.ok);
   assert.equal((await G.getCult(db, 'u1')).faithId, null);
 });
+await t('careers: a follower can be unassigned back to general duties', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await seedFollowers(db, 'u1', 1);
+  const m = (await G.membersOf(db, 'u1'))[0];
+  const assigned = await G.assignDepartment(db, 'u1', m.id, 'priesthood', now);
+  assert.ok(assigned.ok, assigned.msg);
+  const cleared = await G.unassignDepartment(db, 'u1', m.id, now);
+  assert.ok(cleared.ok, cleared.msg);
+  const after = (await db.doc('members/' + m.id).get()).data();
+  assert.equal(after.departmentId, null);
+  assert.equal(after.careerTitle, 'New Face');
+  assert.equal(after.officeId, null);
+});
 await t('faiths: all 30 catalogue entries are complete, bounded, and playable', () => {
   const v = validateFaithCatalogue();
   assert.equal(v.ok, true, v.errors.join('; '));
@@ -2009,7 +2023,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-43/);
+  assert.match(sw, /cultivation-phone-44/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2121,7 +2135,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-43/);
+  assert.match(sw, /cultivation-phone-44/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2192,7 +2206,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-43/);
+  assert.match(sw, /cultivation-phone-44/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2349,7 +2363,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-43/);
+  assert.match(sw, /cultivation-phone-44/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2373,7 +2387,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-43/);
+  assert.match(sw, /cultivation-phone-44/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2691,7 +2705,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-43/);
+  assert.match(sw, /cultivation-phone-44/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3350,7 +3364,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-43/);
+  assert.match(sw, /cultivation-phone-44/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -3877,7 +3891,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
   const prices = WEAPONS.map(w => w.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-43/);
+  assert.match(sw, /cultivation-phone-44/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4156,7 +4170,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-43/);
+  assert.match(sw, /cultivation-phone-44/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4253,8 +4267,10 @@ await t('bases: Hall shows the headquarters Polaroid, and daily heat cools at th
   assert.equal((await G.getCult(db, 'u1')).notoriety, 5);
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(app, /data-yard-tab="bases"/);
-  assert.match(app, /Headquarters:/);
-  assert.match(app, /hallBanner/);
+  assert.match(app, /hallShowcaseHTML/);
+  assert.match(app, /Your Base/);
+  assert.match(app, /No base yet — Browse Bases/);
+  assert.doesNotMatch(app, /The hall meets at/);
 });
 await t('ui: The Yard Bases shelf shows eight Polaroids, buys with Cash, and sells back at 60%', async () => {
   const chrome = chromeBinary();
@@ -4306,10 +4322,18 @@ await t('ui: The Yard Bases shelf shows eight Polaroids, buys with Cash, and sel
     await delay(250);
     await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
     await delay(200);
-    const hallEmpty = await evalJs(`document.getElementById('cultBody')?.innerText || ''`);
-    assert.match(hallEmpty, /Headquarters:/);
-    assert.match(hallEmpty, /No owned base|pavement/i);
-    assert.match(hallEmpty, /0 \/ 6|\/ 6/);
+    const hallEmpty = await evalJs(`(() => ({
+      text: document.getElementById('cultBody')?.innerText || '',
+      emptyBase: document.querySelector('#cultBody [data-hall-yard="bases"]')?.innerText || '',
+      emptyMotor: document.querySelector('#cultBody [data-hall-yard="motors"]')?.innerText || '',
+      emptyGear: document.querySelector('#cultBody [data-hall-yard="gear"]')?.innerText || '',
+    }))()`);
+    assert.match(hallEmpty.emptyBase, /No base yet — Browse Bases/);
+    assert.match(hallEmpty.emptyMotor, /Add motor/);
+    assert.match(hallEmpty.emptyGear, /No gear yet/);
+    assert.match(hallEmpty.text, /0 \/ 6|\/ 6/);
+    assert.doesNotMatch(hallEmpty.text, /The hall meets at/);
+    assert.doesNotMatch(hallEmpty.text, /Capacity follows the best owned base/);
     await evalJs(`document.querySelector('[data-tab="yard"]')?.click()`);
     await delay(200);
     await evalJs(`document.querySelector('[data-yard-tab="bases"]')?.click()`);
@@ -4346,11 +4370,12 @@ await t('ui: The Yard Bases shelf shows eight Polaroids, buys with Cash, and sel
     await delay(250);
     const hall = await evalJs(`(() => ({
       text: document.getElementById('cultBody')?.innerText || '',
-      photo: document.querySelector('#cultBody .scene-banner img')?.getAttribute('src') || '',
+      photo: document.querySelector('#cultBody .hall-kit-base img')?.getAttribute('src') || '',
     }))()`);
     assert.match(hall.text, /Damp Allotment Shed/);
     assert.match(hall.text, /\/ 10/);
     assert.equal(hall.photo, 'assets/properties/allotment-shed.jpg');
+    assert.doesNotMatch(hall.text, /The hall meets at/);
     await evalJs(`document.getElementById('statsBtn')?.click()`);
     await delay(150);
     const stats = await evalJs(`document.getElementById('statsPop')?.innerText || ''`);
@@ -4383,6 +4408,222 @@ await t('ui: The Yard Bases shelf shows eight Polaroids, buys with Cash, and sel
     assert.equal(phone.navTabs, 6);
     assert.equal(phone.basesVisible, true);
     assert.ok(phone.cardWidth > 200, 'phone base cards should stay readable');
+    ws.close();
+  } finally {
+    stop();
+  }
+});
+await t('ui: Hall leads with Polaroids of base, motors and gear, and departments staff in one tap', async () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(app, /function hallShowcaseHTML/);
+  assert.match(app, /function openDepartmentPicker/);
+  assert.match(app, /data-dept-add/);
+  assert.match(app, /data-dept-remove/);
+  assert.match(app, /Kept by \$\{esc\(c\.leader\.name\)\} · \$\{esc\(town\)\}/);
+  assert.match(app, /object-fit:cover|hall-leader/);
+  assert.match(html, /\.hall-leader \.polaroid img/);
+  assert.match(html, /aspect-ratio:3\/4/);
+  assert.match(html, /object-fit:cover/);
+  assert.doesNotMatch(app, /The hall meets at/);
+  assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
+  assert.match(sw, /cultivation-phone-44/);
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-hall-kit-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    await finishOnboardingUi(evalJs);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!window.__cv?.S?.cult`)) break;
+      await delay(120);
+    }
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(200);
+    const empty = await evalJs(`(() => ({
+      text: document.getElementById('cultBody')?.innerText || '',
+      baseEmpty: !!document.querySelector('#cultBody [data-hall-yard="bases"]'),
+      motorEmpty: !!document.querySelector('#cultBody [data-hall-yard="motors"]'),
+      gearEmpty: !!document.querySelector('#cultBody [data-hall-yard="gear"]'),
+      leader: (() => { const img = document.querySelector('#cultBody .hall-leader img'); if (!img) return null; const r = img.getBoundingClientRect(); return { w: r.width, h: r.height, fit: getComputedStyle(img).objectFit }; })(),
+    }))()`);
+    assert.equal(empty.baseEmpty, true);
+    assert.equal(empty.motorEmpty, true);
+    assert.equal(empty.gearEmpty, true);
+    assert.doesNotMatch(empty.text, /The hall meets at/);
+    assert.doesNotMatch(empty.text, /Capacity follows the best owned base, from 6/);
+    assert.ok(empty.leader && empty.leader.w > 40 && empty.leader.h > empty.leader.w, 'leader portrait should stay a tall 3:4 plate');
+    assert.equal(empty.leader.fit, 'cover');
+    await evalJs(`(async () => {
+      const cv = window.__cv;
+      const cult = cv.S.cult;
+      await cv.S.db.doc('cults/' + cv.S.uid).update({
+        attrs: { ...cult.attrs, resources: 400 },
+        cashSchema: 1,
+        properties: ['allotment-shed'],
+        activeProperty: 'allotment-shed',
+        propertiesSchema: 1,
+        vehicles: ['raleigh-twenty'],
+        weapons: ['snooker-cue', 'yorkshire-billhook'],
+      });
+      const have = cv.S.members.filter(m => m.status !== 'deceased' && m.status !== 'retired').length;
+      for (let i = have; i < 3; i++) {
+        const id = 'hall-kit-' + i;
+        await cv.S.db.doc('members/' + id).set({
+          id, owner: cv.S.uid, hallId: cv.S.uid, name: 'Hall Face ' + (i + 1), rarity: 'common', role: 'Acolyte',
+          stats: { devotion: 4 + i, charm: 3, menace: 2, occult: 3 }, status: 'active', slot: 'active', lock: null,
+          portrait: 'common-00' + (i + 1), portraitPath: 'assets/portraits/common/common-00' + (i + 1) + '.webp',
+          departmentId: i === 2 ? 'priesthood' : null, careerXp: 0, careerRank: 0, careerTitle: 'New Face',
+        });
+      }
+    })()`);
+    await delay(400);
+    await evalJs(`document.querySelector('[data-tab="map"]')?.click()`);
+    await delay(80);
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(250);
+    const kit = await evalJs(`(() => {
+      const photos = [...document.querySelectorAll('#cultBody .hall-kit img')].map(img => img.getAttribute('src'));
+      const text = document.getElementById('cultBody')?.innerText || '';
+      return {
+        photos,
+        text,
+        base: photos.includes('assets/properties/allotment-shed.jpg'),
+        motor: photos.includes('assets/vehicles/raleigh-twenty.jpg'),
+        cue: photos.includes('assets/weapons/snooker-cue.jpg'),
+        hook: photos.includes('assets/weapons/yorkshire-billhook.jpg'),
+        pace: /×1\\.45 pace/.test(text),
+        menace: /\\+1 Menace/.test(text),
+        occult: /\\+1 Occult/.test(text),
+      };
+    })()`);
+    assert.equal(kit.base, true);
+    assert.equal(kit.motor, true);
+    assert.equal(kit.cue, true);
+    assert.equal(kit.hook, true);
+    assert.equal(kit.pace, true);
+    assert.equal(kit.menace, true);
+    assert.match(kit.text, /Damp Allotment Shed/);
+    assert.doesNotMatch(kit.text, /The hall meets at/);
+    const before = await evalJs(`(() => {
+      const card = document.querySelector('#cultBody [data-dept="priesthood"]');
+      return { text: card?.innerText || '', faces: card?.querySelectorAll('.dept-faces img').length || 0 };
+    })()`);
+    assert.match(before.text, /1 assigned/);
+    assert.equal(before.faces, 1);
+    await evalJs(`document.querySelector('#cultBody [data-dept="priesthood"]')?.click()`);
+    await delay(200);
+    const picker = await evalJs(`(() => {
+      const box = document.querySelector('[data-dept-picker="priesthood"]');
+      return {
+        open: !!box,
+        assigned: box?.querySelectorAll('[data-dept-remove]').length || 0,
+        assignedFaces: box?.querySelectorAll('.dept-pick-row .polaroid img').length || 0,
+        add: box?.querySelectorAll('[data-dept-add]').length || 0,
+        done: !!document.getElementById('deptDone'),
+      };
+    })()`);
+    assert.equal(picker.open, true);
+    assert.equal(picker.assigned, 1);
+    assert.ok(picker.assignedFaces >= 1);
+    assert.ok(picker.add >= 2);
+    assert.equal(picker.done, true);
+    await evalJs(`document.querySelector('[data-dept-picker="priesthood"] [data-dept-add]')?.click()`);
+    await delay(300);
+    const afterAdd = await evalJs(`(() => {
+      const box = document.querySelector('[data-dept-picker="priesthood"]');
+      const card = document.querySelector('#cultBody [data-dept="priesthood"]');
+      return {
+        stillOpen: !!box,
+        assigned: box?.querySelectorAll('[data-dept-remove]').length || 0,
+        card: card?.innerText || '',
+        faces: card?.querySelectorAll('.dept-faces img').length || 0,
+        dept: window.__cv.S.members.filter(m => m.departmentId === 'priesthood').length,
+      };
+    })()`);
+    assert.equal(afterAdd.stillOpen, true);
+    assert.equal(afterAdd.assigned, 2);
+    assert.match(afterAdd.card, /2 assigned/);
+    assert.equal(afterAdd.faces, 2);
+    assert.equal(afterAdd.dept, 2);
+    await evalJs(`document.querySelector('[data-dept-picker="priesthood"] [data-dept-remove]')?.click()`);
+    await delay(300);
+    const afterRemove = await evalJs(`(() => {
+      const box = document.querySelector('[data-dept-picker="priesthood"]');
+      const card = document.querySelector('#cultBody [data-dept="priesthood"]');
+      return {
+        stillOpen: !!box,
+        assigned: box?.querySelectorAll('[data-dept-remove]').length || 0,
+        card: card?.innerText || '',
+        faces: card?.querySelectorAll('.dept-faces img').length || 0,
+      };
+    })()`);
+    assert.equal(afterRemove.stillOpen, true);
+    assert.equal(afterRemove.assigned, 1);
+    assert.match(afterRemove.card, /1 assigned/);
+    assert.equal(afterRemove.faces, 1);
+    await evalJs(`document.getElementById('deptDone')?.click()`);
+    await delay(150);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await delay(200);
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(200);
+    await evalJs(`document.querySelector('#cultBody .hall-leader')?.scrollIntoView({ block: 'center' })`);
+    await delay(120);
+    const phone = await evalJs(`(() => {
+      const img = document.querySelector('#cultBody .hall-leader img');
+      const r = img?.getBoundingClientRect();
+      const kit = document.querySelector('#cultBody .hall-kit-base img')?.getBoundingClientRect();
+      const dept = document.querySelector('#cultBody [data-dept="priesthood"]')?.getBoundingClientRect();
+      const ratio = r && r.width ? r.height / r.width : 0;
+      return {
+        leaderFit: img ? getComputedStyle(img).objectFit : '',
+        leaderTall: ratio > 1.2,
+        leaderW: r ? r.width : 0,
+        leaderH: r ? r.height : 0,
+        kitWidth: kit ? kit.width : 0,
+        deptWidth: dept ? dept.width : 0,
+        photos: [...document.querySelectorAll('#cultBody .hall-kit img')].map(el => el.getAttribute('src')),
+      };
+    })()`);
+    assert.equal(phone.leaderFit, 'cover');
+    assert.equal(phone.leaderTall, true);
+    assert.ok(phone.kitWidth > 140, 'phone base Polaroid should stay readable');
+    assert.ok(phone.deptWidth > 240, 'phone department cards should stay tappable');
+    assert.ok(phone.photos.includes('assets/properties/allotment-shed.jpg'));
+    assert.ok(phone.photos.includes('assets/vehicles/raleigh-twenty.jpg'));
     ws.close();
   } finally {
     stop();

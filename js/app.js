@@ -13,14 +13,14 @@ import { bindParish, openParishBoard } from './parish-ui.js';
 import { parishTrickFor } from './parish.js';
 import { buildingSubtitle, buildingTypeLabel, spotPlace, spotSceneKey } from './cartography.js';
 import { migrateSavedAnchors, migrateSavedCash } from './migrate.js';
-import { VEHICLES, fleetSummary, formatCash, ownsVehicle, resaleValue } from './vehicles.js';
-import { WEAPONS, effectiveLeaderStats, gearContestBonus, gearSummary, ownsWeapon } from './weapons.js';
-import { arrivedAt, lerpPos, partyPosFromSave, travelBadge, travelDurationMs, travelSeats, travelSpeed } from './travel.js';
+import { VEHICLES, fleetSummary, formatCash, ownedVehicleIds, ownsVehicle, resaleValue, vehicleById } from './vehicles.js';
+import { WEAPONS, effectiveLeaderStats, gearContestBonus, gearSummary, heaviestWeapon, ownedWeaponIds, ownsWeapon, weaponById } from './weapons.js';
+import { arrivedAt, lerpPos, partyPosFromSave, transportOf, travelBadge, travelDurationMs, travelSeats, travelSpeed } from './travel.js';
 import { occupancy, nextHallTier } from './halls.js';
-import { PROPERTIES, ownsProperty, propertySummary } from './properties.js';
+import { PROPERTIES, activeProperty, ownedPropertyIds, ownsProperty, propertyById, propertySummary } from './properties.js';
 import { TOWN_ZONES, zoneById, zoneIdForAnchor, zoneBounds, unlockedZonesOf, lockReason, startingZoneOf } from './towns.js';
 import { landmarkTier, landmarkLabel, landmarkPerk, heldLandmarkEffects, claimDcBonus } from './landmarks.js';
-import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked } from './orders.js';
+import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked, departmentById } from './orders.js';
 import { FAITHS, FAITH_GROUPS, faithById, faithEffects, faithSigilSVG, unalignedLabel } from './faiths.js';
 import { wantsFreshStart, stripFreshParam, wipeLocalSave, wipeIndexedSave } from './save.js';
 import { initMusic, musicToggleHTML, syncMusicToggles } from './music.js';
@@ -44,7 +44,7 @@ export const S = {
   pos: null, clockDays: ls.get('clockDays', 0), tiersOn: new Set(CONFIG.tiers.map(t => t.id)), readyOnly: false,
   showCandidates: false, tab: 'map', cardFilter: 'active', cardSort: 'power', rivalsTab: 'standings', chronTab: 'log', favs: new Set(ls.get('favs', [])),
   travel: null, travelRaf: 0, fastTravel: false, turf: {}, rivalMeta: null,
-  lastResult: null, adminState: { sett: '' },
+  lastResult: null, adminState: { sett: '' }, deptPicker: null,
   filtersOpen: false, keyOpen: false, statsOpen: false, dispatchOpen: false, dispatchIndex: 0, dispatchDismissed: new Set(),
 };
 export const now = () => Date.now() + S.clockDays * E.DAY;
@@ -74,7 +74,7 @@ export function modal(html, { keepScroll = false, wide = false } = {}) {
   el.scrollTop = y;
   if (keepScroll) requestAnimationFrame(() => { el.scrollTop = y; });
 }
-export function closeModal() { $('modal').classList.remove('on'); $('modal').querySelector('.inner')?.classList.remove('wide'); $('modalBody').innerHTML = ''; document.body.dataset.sceneLock = ''; applyTabScene(); }
+export function closeModal() { S.deptPicker = null; $('modal').classList.remove('on'); $('modal').querySelector('.inner')?.classList.remove('wide'); $('modalBody').innerHTML = ''; document.body.dataset.sceneLock = ''; applyTabScene(); }
 $('sheetBack').onclick = closeSheet; $('sheetX').onclick = closeSheet; $('modalX').onclick = () => { closeModal(); if (!S.cult && S.cultsLoaded && S.mode !== 'loading') onboarding(); };
 addEventListener('keydown', e => {
   if (e.key === 'Escape') {
@@ -1050,6 +1050,152 @@ async function memberDetail(id, { keepScroll = false } = {}) {
 
 // ---------- cult dashboard ----------
 const ATTR_HELP = { faith: 'How well the cult holds together', mystery: 'Occult knowledge the cult has gathered', resources: 'Hard Cash in 1970s pounds, kept in the tin', recruitment: 'How likely a window notice is to recruit someone', chaos: 'How many people have noticed (lower is better)', doubt: 'How many of your own are unconvinced (lower is better)' };
+const HALL_STAT_SHORT = { devotion: 'DEV', charm: 'CHM', menace: 'MEN', occult: 'OCC' };
+function hallCapHTML(cult, members) {
+  const occ = occupancy(cult || {}, members || []);
+  const pct = Math.min(100, Math.round((occ.count / Math.max(1, occ.living)) * 100));
+  return `<div class="hall-cap" role="meter" aria-valuemin="0" aria-valuemax="${occ.living}" aria-valuenow="${occ.count}" aria-label="Hall capacity ${occ.label}">
+    <div class="row"><b>Hall</b><span class="grow"></span><b>${esc(occ.label)}</b><button type="button" class="hall-cap-help" title="Capacity follows the best owned base. Every living follower counts." aria-label="How hall capacity works">?</button></div>
+    <div class="bar"><i style="width:${pct}%;background:${occ.full ? 'var(--wine)' : 'var(--brass)'}"></i></div>
+  </div>`;
+}
+function hallKitPlate({ src, name, badge, featured = false, kind = '' }) {
+  return `<figure class="polaroid hall-kit${featured ? ' is-featured' : ''}${kind ? ` hall-kit-${kind}` : ''} photo-zoom" data-photo-src="${esc(src)}" data-photo-caption="${esc(name)}" data-photo-meta="${esc(badge || '')}" role="button" tabindex="0" aria-label="Enlarge photograph: ${esc(name)}">
+    <img src="${esc(src)}" alt="${esc(name)}" decoding="async" loading="eager">
+    <figcaption class="plab">${esc(name)}</figcaption>
+    ${badge ? `<span class="hall-kit-badge">${esc(badge)}</span>` : ''}
+  </figure>`;
+}
+function hallEmptyPlate(yardTab, label) {
+  return `<button type="button" class="hall-plate-empty" data-hall-yard="${esc(yardTab)}"><span class="hall-empty-frame">${esc(label)}</span></button>`;
+}
+function weaponHallTag(w) {
+  if (!w) return '';
+  const bits = [];
+  if (w.menace) bits.push(`+${w.menace} Menace`);
+  if (w.occult) bits.push(`+${w.occult} Occult`);
+  if (w.heat) bits.push(`heat ${w.heat}`);
+  return bits.join(' · ') || w.effect || '';
+}
+function hallShowcaseHTML(c) {
+  const hq = activeProperty(c);
+  const ownedBases = ownedPropertyIds(c).map(id => propertyById(id)).filter(Boolean);
+  const otherBases = ownedBases.filter(p => p.id !== hq?.id);
+  const motors = ownedVehicleIds(c).map(id => vehicleById(id)).filter(Boolean).sort((a, b) => (b.speed || 0) - (a.speed || 0));
+  const ride = transportOf(c);
+  const weapons = ownedWeaponIds(c).map(id => weaponById(id)).filter(Boolean);
+  const carried = heaviestWeapon(c);
+  const baseBlock = hq
+    ? `<div class="hall-base-main">${hallKitPlate({ src: hq.photo, name: hq.name, badge: `cap ${hq.cap}`, featured: true, kind: 'base' })}
+        <p class="hall-kit-meta"><b>${esc(hq.name)}</b> <span class="pill">cap ${hq.cap}</span> <span class="pill">${esc(hq.effect)}</span></p>
+        ${otherBases.length ? `<div class="hall-thumb-strip" aria-label="Other owned bases">${otherBases.map(p => `<button type="button" class="hall-thumb" data-hall-hq="${esc(p.id)}" title="Meet at ${esc(p.name)}"><img src="${esc(p.photo)}" alt="${esc(p.name)}"><span>${esc(p.name)}</span></button>`).join('')}</div>` : ''}
+      </div>`
+    : hallEmptyPlate('bases', 'No base yet — Browse Bases');
+  const motorBlock = motors.length
+    ? `<div class="hall-kit-grid">${motors.map(v => hallKitPlate({ src: v.photo, name: v.badge || v.name, badge: v.id === ride.id ? `×${Number(v.speed).toFixed(2)} pace` : `${v.seats} rider${v.seats === 1 ? '' : 's'}`, featured: v.id === ride.id, kind: 'motor' })).join('')}</div>`
+    : hallEmptyPlate('motors', 'Add motor');
+  const gearBlock = weapons.length
+    ? `<div class="hall-kit-grid">${weapons.map(w => hallKitPlate({ src: w.photo, name: w.name, badge: weaponHallTag(w), featured: carried?.id === w.id, kind: 'gear' })).join('')}</div>`
+    : hallEmptyPlate('gear', 'No gear yet — The Yard');
+  return `<section class="hall-showcase" aria-label="Hall kit">
+    <div class="hall-kit-block"><h2>Your Base</h2>${baseBlock}</div>
+    <div class="hall-kit-block"><h2>Your Motors</h2>${motorBlock}</div>
+    <div class="hall-kit-block"><h2>Your Gear</h2>${gearBlock}</div>
+  </section>`;
+}
+function deptFacesHTML(members) {
+  const shown = members.slice(0, 4);
+  return `<span class="dept-faces">${shown.map(m => portraitHTML(m, { zoom: false, eager: true })).join('')}${members.length > 4 ? `<span class="dept-more">+${members.length - 4}</span>` : ''}</span>`;
+}
+function departmentsHTML() {
+  const L = living();
+  return `<div class="dept-grid">${DEPARTMENTS.map(d => {
+    const assigned = L.filter(m => m.departmentId === d.id);
+    const open = departmentUnlocked(d, L.length);
+    const role = (d.purpose || '').split(',')[0];
+    return `<button type="button" class="dept-card${open ? '' : ' is-locked'}" data-dept="${esc(d.id)}" ${open ? '' : 'disabled'} aria-label="${esc(d.name)}, ${open ? assigned.length + ' assigned' : 'locked'}">
+      <span class="dept-card-top"><b>${esc(d.name)}</b><span class="pill">${open ? assigned.length + ' assigned' : 'Locked'}</span></span>
+      <span class="tiny mute">${esc(role)}</span>
+      ${assigned.length ? deptFacesHTML(assigned) : `<span class="tiny mute">${open ? 'Tap to add followers' : `Opens at ${d.unlockFollowers} followers`}</span>`}
+    </button>`;
+  }).join('')}</div>`;
+}
+function deptStatValue(m, dept) {
+  const stats = E.memberStats(m);
+  const key = dept?.stats?.[0] || 'devotion';
+  return stats[key] || 0;
+}
+function deptPickerRow(m, dept, { assigned = false } = {}) {
+  const key = dept.stats[0];
+  const stats = E.memberStats(m);
+  const other = m.departmentId && m.departmentId !== dept.id ? departmentById(m.departmentId) : null;
+  const action = assigned
+    ? `<button type="button" class="wine" data-dept-remove="${esc(m.id)}">Remove</button>`
+    : `<button type="button" class="primary" data-dept-add="${esc(m.id)}">${other ? 'Move here' : 'Add'}</button>`;
+  return `<div class="dept-pick-row" data-pick-id="${esc(m.id)}">
+    <span class="dept-pick-plate">${portraitHTML(m, { zoom: false, eager: true })}</span>
+    <span class="dept-pick-copy"><b>${esc(m.name)}</b>
+      <span class="row"><span class="pill">${esc(HALL_STAT_SHORT[key] || key)} ${stats[key] || 0}</span>${assigned ? '' : other ? `<span class="pill">${esc(other.name)}</span>` : '<span class="pill">Unassigned</span>'}</span>
+    </span>
+    ${action}
+  </div>`;
+}
+function departmentPickerHTML(deptId) {
+  const dept = departmentById(deptId);
+  if (!dept) return '<p>That department is not in the book.</p>';
+  const L = living();
+  const here = L.filter(m => m.departmentId === dept.id);
+  const rest = L.filter(m => m.departmentId !== dept.id).sort((a, b) => {
+    const au = a.departmentId ? 1 : 0, bu = b.departmentId ? 1 : 0;
+    if (au !== bu) return au - bu;
+    return deptStatValue(b, dept) - deptStatValue(a, dept) || a.name.localeCompare(b.name);
+  });
+  const emptyAdd = L.length ? 'Everyone living is already here.' : 'Nobody in the hall yet. Recruit on the map, then come back.';
+  return `<div class="dept-picker" data-dept-picker="${esc(dept.id)}">
+    <h2>${esc(dept.name)}</h2>
+    <p class="small mute">${esc(dept.purpose)}</p>
+    <h3>Assigned here</h3>
+    <div class="dept-pick-list">${here.map(m => deptPickerRow(m, dept, { assigned: true })).join('') || '<p class="small mute">Nobody is on this desk yet.</p>'}</div>
+    <h3>Add followers</h3>
+    <div class="dept-pick-list">${rest.map(m => deptPickerRow(m, dept)).join('') || `<p class="small mute">${emptyAdd}</p>`}</div>
+    <p class="row" style="margin-top:12px"><button type="button" class="primary" id="deptDone">Done</button></p>
+  </div>`;
+}
+async function refreshHallMembers() {
+  if (!S.db || !S.uid) return;
+  S.members = await G.membersOf(S.db, S.uid);
+}
+function openDepartmentPicker(deptId, { keepScroll = false } = {}) {
+  const dept = departmentById(deptId);
+  if (!dept) return;
+  if (!departmentUnlocked(dept, living().length)) { toast(`${dept.name} opens at ${dept.unlockFollowers} followers.`); return; }
+  S.deptPicker = dept.id;
+  modal(departmentPickerHTML(dept.id), { keepScroll, wide: true });
+  $('modalBody').onclick = async e => {
+    if (e.target.closest('#deptDone')) { S.deptPicker = null; closeModal(); renderCult(); return; }
+    const add = e.target.closest('[data-dept-add]');
+    if (add) {
+      add.disabled = true;
+      const r = await G.assignDepartment(S.db, S.uid, add.dataset.deptAdd, dept.id, now());
+      toast(r.ok ? 'Assigned.' : r.msg);
+      await refreshHallMembers();
+      renderCult();
+      if (r.ok) openDepartmentPicker(dept.id, { keepScroll: true });
+      else add.disabled = false;
+      return;
+    }
+    const rem = e.target.closest('[data-dept-remove]');
+    if (rem) {
+      rem.disabled = true;
+      const r = await G.unassignDepartment(S.db, S.uid, rem.dataset.deptRemove, now());
+      toast(r.ok ? 'Back to general duties.' : r.msg);
+      await refreshHallMembers();
+      renderCult();
+      if (r.ok) openDepartmentPicker(dept.id, { keepScroll: true });
+      else rem.disabled = false;
+    }
+  };
+}
 function renderCult() {
   const c = S.cult; if (!c) { $('cultBody').innerHTML = ''; return; }
   const day = today(), used = c.lastActionDay === day, rank = E.rankOf(c.xp), cap = E.capacity(c);
@@ -1058,32 +1204,30 @@ function renderCult() {
   const faith = c.faithId ? faithById(c.faithId) : null;
   const priests = priestsOf(living());
   const nextHall = nextHallTier(c);
-  const hq = propertySummary(c);
   const statsNow = effectiveLeaderStats(c);
-  $('cultBody').innerHTML = `${hallBanner(c)}
-  <div class="row" style="gap:16px;align-items:flex-start"><div style="width:132px">${portraitHTML({ name: c.leader.name, rarity: c.leader.rarity || 'uncommon', portrait: c.leader.portrait, portraitPath: c.leader.portraitPath, portraitProvider: c.leader.portraitProvider, gender: c.leader.gender })}</div>
-  <div class="grow"><div class="row">${sigilSVG(c.sigil, c.color, 44)}<h1 style="margin:0">${esc(c.name)}</h1></div>
-  <p class="small" style="margin:4px 0">Kept by <b>${esc(c.leader.name)}</b>${c.leader.epithet ? `, ${esc(c.leader.epithet)}` : ''} · starting town ${esc(zoneById(startingZoneOf(c)).name)} · founded ${day - c.foundedDay} days ago</p>
-  <p class="small"><b>Headquarters:</b> ${esc(hq.name)}${hq.hq ? ` · ${esc(hq.line)}` : ' · meeting on the pavement, or in a borrowed back room'}</p>
-  ${c.leader.stats ? `<p class="tiny mute">Leader · Devotion ${statsNow.devotion}${statsNow.propertyDevotion ? ` (${c.leader.stats.devotion} + base ${statsNow.propertyDevotion})` : ''} · Charm ${c.leader.stats.charm} · Menace ${statsNow.menace}${statsNow.gearMenace ? ` (${c.leader.stats.menace} + gear ${statsNow.gearMenace})` : ''} · Occult ${statsNow.occult}${statsNow.gearOccult || statsNow.propertyOccult ? ` (${c.leader.stats.occult}${statsNow.gearOccult ? ` + gear ${statsNow.gearOccult}` : ''}${statsNow.propertyOccult ? ` + base ${statsNow.propertyOccult}` : ''})` : ''}${c.leader.mugshot ? ` · ${esc(c.leader.mugshot)}` : ''}</p>` : ''}
-  <p class="tiny mute">Active gear · ${esc(gearSummary(c).list)} · ${esc(gearSummary(c).line)}</p>
-  <p class="small">${faith ? `<b>${esc(faith.name)}</b> · ${esc(faith.inspiration)}` : esc(priests.length ? 'Independent' : unalignedLabel())}${priests.length ? ` · Priest: ${esc(priests[0].name)}` : ''}</p>
-  ${capacityMeter(c, living())}
-  ${nextHall ? `<p class="small"><button id="expandHall" ${c.attrs.resources < nextHall.cost ? 'disabled' : ''}>Expand the hall to ${nextHall.to} (${formatCash(nextHall.cost)})</button></p>` : `<p class="tiny mute">${hq.hq ? `The hall meets at ${esc(hq.name)}.` : 'Buy a base in The Yard when the pavement gets crowded.'}</p>`}
-  <p class="small"><button class="primary" id="openYard">The Yard · ${fleetSummary(c).count} of ${VEHICLES.length} motors · ${gearSummary(c).count} of ${WEAPONS.length} in the boot · ${hq.count} of ${PROPERTIES.length} bases</button></p>
-  <p class="small"><button id="openBases">Bases · ${esc(hq.name)}</button></p>
-  <p class="small mute" style="margin:0">${esc(c.bio)}</p>
-  <div style="margin-top:8px" class="small">Rank ${rank} · ${c.xp} XP${nextXp ? ` · ${nextXp - c.xp} to rank ${rank + 1}` : ''}</div><div class="bar"><i style="width:${nextXp ? Math.min(100, (c.xp - CONFIG.rankXp[rank]) / (nextXp - CONFIG.rankXp[rank]) * 100) : 100}%"></i></div></div></div>
-  <div class="box" style="margin-top:14px">${Object.keys(ATTR_HELP).map(k => `<div class="attr"><span class="small">${k === 'resources' ? 'Cash' : k[0].toUpperCase() + k.slice(1)}</span><span class="bar" title="${ATTR_HELP[k]}"><i style="width:${Math.min(100, k === 'resources' ? (c.attrs[k] || 0) / 25 : c.attrs[k] * 2.5)}%;background:${['chaos', 'doubt'].includes(k) ? 'var(--wine)' : 'var(--brass)'}"></i></span><b>${k === 'resources' ? formatCash(c.attrs[k]) : c.attrs[k]}</b></div>`).join('')}
-  <p class="tiny mute" style="margin:6px 0 0">${Object.entries(ATTR_HELP).map(([k, v]) => `${k === 'resources' ? 'Cash' : k}: ${v}`).join(' · ')}</p></div>
+  const town = zoneById(startingZoneOf(c)).name;
+  $('cultBody').innerHTML = `${hallBanner(c)}<div class="hall-head">
+    <div class="hall-leader">${portraitHTML({ name: c.leader.name, rarity: c.leader.rarity || 'uncommon', portrait: c.leader.portrait, portraitPath: c.leader.portraitPath, portraitProvider: c.leader.portraitProvider, gender: c.leader.gender }, { eager: true })}</div>
+    <div class="hall-head-copy">
+      <div class="row">${sigilSVG(c.sigil, c.color, 36)}<h1 style="margin:0">${esc(c.name)}</h1></div>
+      <p class="hall-kept">Kept by ${esc(c.leader.name)} · ${esc(town)}</p>
+      ${c.leader.stats ? `<div class="hall-stats" aria-label="Leader stats"><span class="hall-stat"><b>DEV</b> ${statsNow.devotion}</span><span class="hall-stat"><b>CHM</b> ${c.leader.stats.charm}</span><span class="hall-stat"><b>MEN</b> ${statsNow.menace}</span><span class="hall-stat"><b>OCC</b> ${statsNow.occult}</span></div>` : ''}
+      ${hallCapHTML(c, living())}
+      <p class="tiny mute">${faith ? esc(faith.name) : esc(priests.length ? 'Independent' : unalignedLabel())}${priests.length ? ` · Priest: ${esc(priests[0].name)}` : ''}</p>
+      ${nextHall ? `<p class="small"><button id="expandHall" ${c.attrs.resources < nextHall.cost ? 'disabled' : ''}>Expand the hall to ${nextHall.to} (${formatCash(nextHall.cost)})</button></p>` : ''}
+      <div class="tiny">Rank ${rank} · ${c.xp} XP${nextXp ? ` · ${nextXp - c.xp} to rank ${rank + 1}` : ''}</div><div class="bar"><i style="width:${nextXp ? Math.min(100, (c.xp - CONFIG.rankXp[rank]) / (nextXp - CONFIG.rankXp[rank]) * 100) : 100}%"></i></div>
+    </div>
+  </div>
+  ${hallShowcaseHTML(c)}
+  <div class="box" style="margin-top:14px">${Object.keys(ATTR_HELP).map(k => `<div class="attr"><span class="small">${k === 'resources' ? 'Cash' : k[0].toUpperCase() + k.slice(1)}</span><span class="bar" title="${ATTR_HELP[k]}"><i style="width:${Math.min(100, k === 'resources' ? (c.attrs[k] || 0) / 25 : c.attrs[k] * 2.5)}%;background:${['chaos', 'doubt'].includes(k) ? 'var(--wine)' : 'var(--brass)'}"></i></span><b>${k === 'resources' ? formatCash(c.attrs[k]) : c.attrs[k]}</b></div>`).join('')}</div>
   <h2 style="margin-top:20px">Today's daily action</h2>
   <p class="small mute">${used ? 'Spent. Another is available after midnight.' : 'One daily action a day. Visiting a spot on the map is separate, and does not spend it.'}</p>
   ${S.lastResult ? `<div class="box small" style="margin-bottom:10px;border-color:var(--brass)">${esc(S.lastResult)}</div>` : ''}
   <div class="actions">${act('ritual', 'Hold a rite', 'Raises Faith, settles one wavering follower, lowers Doubt')}${act('recruit', 'Recruit with a notice', `Costs ${formatCash(CONFIG.recruit.cost)} · ${Math.round(Math.min(CONFIG.recruit.cap, CONFIG.recruit.base + CONFIG.recruit.perPoint * c.attrs.recruitment) * 100)}% chance someone answers`, c.attrs.resources < CONFIG.recruit.cost)}${act('research', 'Research', 'Raises Mystery, and a little XP')}${act('train', 'Train a follower', `Costs ${formatCash(CONFIG.cash?.train || 25)} · +1 to a stat, up to their cap`, c.attrs.resources < (CONFIG.cash?.train || 25))}${act('gather', 'Collect cash', 'Jumble, doorsteps, and held spots. Cash goes up')}
   <button class="act" data-act="event" ${used ? 'disabled' : ''}><b>${esc(ev.title)}</b><span class="small mute">Today's event: ${esc(ev.body)}</span></button></div>
   <h2 style="margin-top:20px">Departments</h2>
-  <p class="small mute">Assign followers to a department, then promote them as they earn career XP. A Priest opens the First Convocation.</p>
-  <div class="actions">${DEPARTMENTS.map(d => { const n = living().filter(m => m.departmentId === d.id).length; const open = departmentUnlocked(d, living().length); return `<div class="box"><b style="font-family:'IM Fell English',serif;font-size:19px">${esc(d.name)}</b> <span class="pill">${open ? n + ' assigned' : 'Locked'}</span><p class="small mute" style="margin:4px 0 0">${esc(d.purpose)}</p><p class="tiny mute">${esc(d.ranks.join(' → '))}</p></div>`; }).join('')}</div>
+  <p class="small mute">Tap a department to staff it.</p>
+  ${departmentsHTML()}
   <h2 style="margin-top:20px">Faith</h2>
   <p class="small">${faith ? esc(faith.lore) : priests.length ? 'A Priest is ordained. Hold the First Convocation to adopt a faith, or remain Independent.' : 'Religion is earned through the priesthood. New halls start unaligned.'}</p>
   ${c.convocationPending || (priests.length && !c.faithId && c.faithState !== 'independent') ? '<button class="primary" id="openConv">Open the First Convocation</button>' : ''}
@@ -1098,6 +1242,27 @@ function renderCult() {
   bindSceneFades($('cultBody'));
 }
 $('cultBody').addEventListener('click', async e => {
+  const yardJump = e.target.closest('[data-hall-yard]');
+  if (yardJump) {
+    const tab = yardJump.dataset.hallYard;
+    S.yardTab = tab === 'gear' || tab === 'bases' ? tab : 'motors';
+    go('yard');
+    return;
+  }
+  const hqBtn = e.target.closest('[data-hall-hq]');
+  if (hqBtn && !hqBtn.disabled) {
+    hqBtn.disabled = true;
+    const r = await G.setHallProperty(S.db, S.uid, hqBtn.dataset.hallHq, now());
+    toast(r.ok ? `${r.property.name} is the headquarters now.` : r.msg);
+    renderCult();
+    return;
+  }
+  const deptBtn = e.target.closest('[data-dept]');
+  if (deptBtn) {
+    if (deptBtn.disabled) return;
+    openDepartmentPicker(deptBtn.dataset.dept);
+    return;
+  }
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.id === 'expandHall') { const r = await G.expandHall(S.db, S.uid, now()); toast(r.ok ? `The hall now holds ${r.next.to}.` : r.msg); return; }
   if (b.id === 'openYard') { go('yard'); return; }
@@ -1862,7 +2027,7 @@ async function syncRivalsSafe() {
   bindParish({ S, toast, now, liveAnchors: liveAnchorRecords });
   initMusic();
   syncMusicToggles();
-  window.__cv = { S, map, anchorSheet, goToAnchor, startTravel, finishTravel, travelTo, playableAnchors, currentHappenings, openContest, openParishBoard, ensurePartyPos, renderYard };
+  window.__cv = { S, map, anchorSheet, goToAnchor, startTravel, finishTravel, travelTo, playableAnchors, currentHappenings, openContest, openParishBoard, ensurePartyPos, renderYard, renderCult, openDepartmentPicker };
   go(location.hash.slice(1) || 'map');
   setInterval(() => { map.dirty = true; renderHeader(); }, 30000);
   setInterval(tick, 5 * 60000);

@@ -898,6 +898,23 @@ export async function assignDepartment(db, uid, memberId, departmentId, now) {
   return { ok: true };
 }
 
+export async function unassignDepartment(db, uid, memberId, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const living = await livingOfHall(db, uid);
+  const m = living.find(x => x.id === memberId);
+  if (!m) return err('invalid', 'They are not among your followers.');
+  if (m.lock) return err('locked', 'They are locked for a contest.');
+  if (!m.departmentId) return { ok: true, unchanged: true };
+  const dept = departmentById(m.departmentId);
+  await db.doc(`members/${memberId}`).update({
+    departmentId: null,
+    officeId: null,
+    careerTitle: 'New Face',
+  });
+  await chronicle(db, uid, now, `${m.name} stepped back from ${dept?.name || 'their department'} to general duties.`, 'career');
+  return { ok: true };
+}
+
 export async function promoteMember(db, uid, memberId, now) {
   const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
   const living = await livingOfHall(db, uid);
