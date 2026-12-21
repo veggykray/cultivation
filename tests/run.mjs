@@ -748,6 +748,49 @@ await t('encounter: odds, modifiers, crits, flops, and near misses', () => {
   ], 'charm', 1);
   assert.equal(best.id, 'b');
 });
+await t('encounter: join reasons are a large distinct pool for each approach', () => {
+  const stats = ['devotion', 'charm', 'menace', 'occult'];
+  const seen = new Map();
+  for (const stat of stats) {
+    const pool = E.recruitLinePool(stat, 'success');
+    assert.ok(pool.length >= 16, stat + ' join pool too small: ' + pool.length);
+    const unique = new Set(pool);
+    assert.equal(unique.size, pool.length, stat + ' join pool has duplicates');
+    for (const line of pool) {
+      assert.equal(typeof line, 'string');
+      assert.ok(line.trim(), stat + ' has an empty join line');
+      assert.ok(!seen.has(line), 'duplicate join line across pools: ' + line);
+      seen.set(line, stat);
+    }
+    const picked = E.pickRecruitLine({ approach: stat, outcome: 'success', seed: 'join-pick:' + stat });
+    assert.ok(pool.includes(picked), stat + ' picker left its pool: ' + picked);
+    const again = E.pickRecruitLine({ approach: stat, outcome: 'success', seed: 'join-pick:' + stat, avoid: picked });
+    assert.ok(pool.includes(again), stat + ' avoid picker left its pool');
+    if (pool.length > 1) assert.notEqual(again, picked, stat + ' repeated the avoided line');
+  }
+  const fallback = E.recruitLinePool('unknown', 'success');
+  assert.ok(fallback.length >= 12, 'fallback join pool too small');
+  for (const kind of ['crit', 'fail', 'flop', 'near']) {
+    for (const stat of stats) {
+      const pool = E.recruitLinePool(stat, kind);
+      assert.ok(pool.length >= 8, stat + ' ' + kind + ' pool too small: ' + pool.length);
+      assert.equal(new Set(pool).size, pool.length, stat + ' ' + kind + ' has duplicates');
+      const picked = E.pickRecruitLine({ approach: stat, outcome: kind === 'fail' ? 'fail' : kind, seed: kind + ':' + stat });
+      assert.ok(pool.includes(picked), stat + ' ' + kind + ' picker left its pool');
+    }
+  }
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const game = fs.readFileSync(new URL('../js/game.js', import.meta.url), 'utf8');
+  assert.match(app, /E\.recruitOutcomeText/);
+  assert.match(app, /last\.approach \|\| enc\.approach \|\| p\.approach/);
+  assert.doesNotMatch(app, /They nod, as if this was their idea/);
+  assert.match(game, /E\.pickRecruitLine/);
+  assert.match(game, /lastRecruitLines/);
+  const menaceWin = E.recruitOutcomeText({ outcome: 'success', approach: 'menace', line: E.recruitLinePool('menace', 'success')[0] });
+  assert.equal(menaceWin, E.recruitLinePool('menace', 'success')[0]);
+  const charmCrit = E.recruitOutcomeText({ outcome: 'crit', approach: 'charm', line: E.recruitLinePool('charm', 'crit')[0] });
+  assert.match(charmCrit, /^Double-six\. /);
+});
 await t('encounter: sweetener spend, persisted roll, near-miss reroll, fail cooldown, no reopen cheese', async () => {
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
@@ -769,6 +812,8 @@ await t('encounter: sweetener spend, persisted roll, near-miss reroll, fail cool
   for (const m of await G.membersOf(db, 'u1')) await db.doc('members/' + m.id).update({ stats: { devotion: 1, charm: 1, menace: 1, occult: 1 }, perks: [] });
   const rolled = await G.rollEncounter(db, 'u1', anchor, at(), now, { approach: 'charm', recruiterId: rec.id, sweetener: true });
   assert.ok(rolled.ok, rolled.msg);
+  assert.equal(rolled.encounter.last.approach, 'charm');
+  assert.ok(E.recruitLinePool('charm', rolled.encounter.last.outcome).includes(rolled.encounter.last.line), rolled.encounter.last.line);
   assert.equal((await G.getCult(db, 'u1')).attrs.resources, 4);
   const stored = (await db.doc('anomalies/' + anchor.id).get()).data();
   const mine = stored.pitches?.u1 || stored.encounter;
@@ -1179,7 +1224,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-30/);
+  assert.match(sw, /cultivation-phone-31/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1190,7 +1235,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-30/);
+  assert.match(sw, /cultivation-phone-31/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1214,7 +1259,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-30/);
+  assert.match(sw, /cultivation-phone-31/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1532,7 +1577,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-30/);
+  assert.match(sw, /cultivation-phone-31/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -1644,7 +1689,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-30/);
+  assert.match(sw, /cultivation-phone-31/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -1715,7 +1760,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-30/);
+  assert.match(sw, /cultivation-phone-31/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -1871,7 +1916,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-30/);
+  assert.match(sw, /cultivation-phone-31/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -1895,7 +1940,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-30/);
+  assert.match(sw, /cultivation-phone-31/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {

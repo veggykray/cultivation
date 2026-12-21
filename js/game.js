@@ -310,12 +310,24 @@ async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recr
   const held = await heldAnchorsFor(db, uid, [anchor]);
   const odds = E.encounterOdds({ recruiter, cult, stranger: enc.stranger, approach, sweetener: wantSweet || (reroll && enc.sweetenerSpent), dcBonus: claimDcBonus(anchor, CONFIG.landmarks), pitchBonus: hallPitchBonus(cult, living, held) });
   const resolved = E.resolveEncounterRoll({ dice: diceRoll.dice, mods: odds.mods, dc: odds.dc });
+  const avoidKey = `${resolved.outcome}:${approach}`;
+  const avoidLine = cult.lastRecruitLines?.[avoidKey]
+    || (enc.last?.approach === approach && enc.last?.outcome === resolved.outcome ? enc.last.line : null);
+  const outcomeLine = E.pickRecruitLine({
+    approach,
+    outcome: resolved.outcome,
+    seed: `${E.encounterRollSeed(anchor.id, enc.cycle, uid, attempt, enc.openedAt)}:line`,
+    avoid: avoidLine,
+  });
   const spend = (wantSweet ? CONFIG.encounter.sweetenerCost : 0) + (reroll ? CONFIG.encounter.rerollCost : 0);
-  if (spend) {
-    cult = { ...cult, attrs: { ...cult.attrs, resources: (cult.attrs.resources || 0) - spend } };
-    await db.doc(`cults/${uid}`).update({ attrs: cult.attrs });
-  }
-  const attemptRow = { at: now, approach, recruiterId: recruiter.id, recruiterName: recruiter.name, sweetener: wantSweet, reroll: !!reroll, dice: resolved.dice, sum: resolved.sum, mods: odds.mods, dc: odds.dc, total: resolved.total, outcome: resolved.outcome, missBy: resolved.missBy };
+  const lastRecruitLines = { ...(cult.lastRecruitLines || {}), [avoidKey]: outcomeLine };
+  cult = {
+    ...cult,
+    lastRecruitLines,
+    attrs: spend ? { ...cult.attrs, resources: (cult.attrs.resources || 0) - spend } : cult.attrs,
+  };
+  await db.doc(`cults/${uid}`).update(spend ? { attrs: cult.attrs, lastRecruitLines } : { lastRecruitLines });
+  const attemptRow = { at: now, approach, recruiterId: recruiter.id, recruiterName: recruiter.name, sweetener: wantSweet, reroll: !!reroll, dice: resolved.dice, sum: resolved.sum, mods: odds.mods, dc: odds.dc, total: resolved.total, outcome: resolved.outcome, missBy: resolved.missBy, line: outcomeLine };
   const next = {
     ...enc, approach, recruiterId: recruiter.id, sweetenerSpent: enc.sweetenerSpent || wantSweet,
     rerollUsed: enc.rerollUsed || !!reroll, attempts: [...(enc.attempts || []), attemptRow], last: attemptRow,

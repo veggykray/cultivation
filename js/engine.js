@@ -2,7 +2,7 @@
 // so it can be unit-tested in Node and every player's device computes the same answer.
 import { CONFIG, ROLES, ROLE_LEAN, SYNERGIES, STAT_KEYS, STAT_LABELS, LEADER_TIER, APPROACHES } from './config.js';
 import { bedsFor, livingCap } from './halls.js';
-import { NAMES, NAME_POOLS, QUIRKS, PASTS, QUOTES, SIGNATURES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS, namesForGender, genderOfName, nameFitsPortrait } from './flavour.js';
+import { NAMES, NAME_POOLS, QUIRKS, PASTS, QUOTES, SIGNATURES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS, RECRUIT_LINES, namesForGender, genderOfName, nameFitsPortrait } from './flavour.js';
 import { pickLocal } from './portraits.js';
 
 // ---------- seeded randomness ----------
@@ -534,6 +534,43 @@ export function rollEncounterDice(seed) {
 }
 export function failCooldownMs() {
   return (CONFIG.encounter.failCooldownHours || 5) * 3600e3;
+}
+
+const RECRUIT_LINE_KINDS = { success: 'join', join: 'join', crit: 'crit', flop: 'flop', fail: 'fail', near: 'near' };
+export function recruitLineKind(outcome) {
+  return RECRUIT_LINE_KINDS[outcome] || 'fail';
+}
+export function recruitLinePool(approach, outcome = 'success') {
+  const kind = recruitLineKind(outcome);
+  const pools = RECRUIT_LINES[kind] || RECRUIT_LINES.join;
+  const key = STAT_KEYS.includes(approach) ? approach : 'fallback';
+  const pool = pools[key] || pools.fallback || [];
+  return pool.filter(line => typeof line === 'string' && line.trim());
+}
+export function pickRecruitLine({ approach, outcome = 'success', seed, avoid } = {}) {
+  const pool = recruitLinePool(approach, outcome);
+  if (!pool.length) return '';
+  const r = rng(seed || `recruit-line:${approach || 'fallback'}:${outcome || 'success'}`);
+  let line = r.pick(pool);
+  if (avoid && pool.length > 1 && line === avoid) {
+    const start = pool.indexOf(line);
+    const step = 1 + Math.floor(r() * (pool.length - 1));
+    line = pool[(Math.max(0, start) + step) % pool.length];
+  }
+  return line;
+}
+export function recruitOutcomeText(last, { rerollCost = CONFIG.encounter.rerollCost } = {}) {
+  if (!last) return '';
+  const approach = last.approach;
+  const line = last.line || pickRecruitLine({
+    approach,
+    outcome: last.outcome,
+    seed: `recruit-line:${approach || 'fallback'}:${last.outcome || 'fail'}:${(last.dice || []).join('-')}:${last.total || 0}:${last.mods || 0}`,
+  });
+  if (last.outcome === 'crit') return `Double-six. ${line}`;
+  if (last.outcome === 'flop') return `Double-one. ${line}`;
+  if (last.outcome === 'near') return `Nearly. Missed by ${last.missBy}. ${line} You can push your luck once, by spending ${rerollCost} Resources.`;
+  return line;
 }
 
 // ---------- battle (PROVISIONAL DEMO RESOLVER) ----------

@@ -587,7 +587,7 @@ function drawPitch() {
     const won = last.outcome === 'success' || last.outcome === 'crit';
     outcome = `<div class="box pitch-out ${won ? 'win' : last.outcome === 'near' ? 'near' : 'loss'}" id="pitchOut">
       <div class="dice-row" aria-live="polite">${dieHTML(last.dice[0])}${dieHTML(last.dice[1])}<b>${last.sum} + ${last.mods} = ${last.total}</b></div>
-      <p class="small" style="margin:8px 0 0">${last.outcome === 'crit' ? 'Double-six. They are already putting the kettle on.' : last.outcome === 'flop' ? 'Double-one. They have remembered the last bus, which is not due for an hour, and they are taking it anyway.' : last.outcome === 'near' ? `Nearly. Missed by ${last.missBy}. You can push your luck once, by spending ${CONFIG.encounter.rerollCost} Resources.` : won ? 'They nod, as if this was their idea.' : 'Not enough. They look at the rain as if it had a better offer.'}</p></div>`;
+      <p class="small" style="margin:8px 0 0">${esc(E.recruitOutcomeText({ ...last, approach: last.approach || enc.approach || p.approach }, { rerollCost: CONFIG.encounter.rerollCost }))}</p></div>`;
   }
   const actions = [];
   if (enc.status === 'open' || !enc.status) {
