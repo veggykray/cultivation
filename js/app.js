@@ -14,6 +14,7 @@ import { parishTrickFor } from './parish.js';
 import { buildingSubtitle, buildingTypeLabel, spotPlace, spotSceneKey } from './cartography.js';
 import { migrateSavedAnchors, migrateSavedCash } from './migrate.js';
 import { VEHICLES, fleetSummary, formatCash, ownsVehicle, resaleValue } from './vehicles.js';
+import { WEAPONS, effectiveLeaderStats, gearContestBonus, gearSummary, ownsWeapon } from './weapons.js';
 import { arrivedAt, lerpPos, partyPosFromSave, travelBadge, travelDurationMs, travelSeats, travelSpeed } from './travel.js';
 import { occupancy, nextHallTier } from './halls.js';
 import { TOWN_ZONES, zoneById, zoneIdForAnchor, zoneBounds, unlockedZonesOf, lockReason, startingZoneOf } from './towns.js';
@@ -305,13 +306,22 @@ const RES_HELP = {
   mystery: 'Mystery is how much occult knowledge the cult has gathered. Research raises it.',
   pull: 'Recruitment is how likely a window notice is to bring someone in. A higher number makes a reply more likely.',
   rank: 'Rank rises with cult XP from daily actions, visiting spots, and contests. Higher rank opens more doctrine slots.',
-  name: 'Notoriety is how widely the cult is talked about. Contests and held spots raise it.',
+  name: 'Notoriety is how widely the cult is talked about. Contests, held spots, and flashed heavy gear raise it.',
+  menace: 'Menace is how hard the hall can lean. Owned gear in the boot adds to the leader\'s Menace.',
+  occult: 'Occult is how well the hall can show the uncanny. The Yorkshire Hedge Billhook adds +1.',
+  gear: 'Gear is what sits in the boot: cues, iron, blades, and worse. It raises Menace, and the billhook raises Occult.',
   errand: 'Daily action is the one proper job the cult can do today. Visiting a spot on the map does not spend it.',
   chaos: 'Chaos is how many outsiders have noticed the cult. Lower is safer; secrecy keeps it down.',
   doubt: 'Doubt is how many of your own followers are unconvinced. Lower is better; rites settle it.',
   cap: 'Hall capacity is how many living followers this hall can hold. Expand the hall to raise it from 12 towards 50. The back room adds 2 active spaces per level, and Reserve quarters adds 2 reserve spaces per level.',
 };
 let lastRes = null;
+function gearStatLabel(c, key) {
+  const stats = effectiveLeaderStats(c);
+  const base = Number(c?.leader?.stats?.[key]) || 0;
+  const extra = key === 'menace' ? stats.gearMenace : stats.gearOccult;
+  return extra ? `${stats[key]} (${base} + gear ${extra})` : String(stats[key] || base);
+}
 function resourceItems() {
   const c = S.cult, a = c.attrs || {}, used = c.lastActionDay === today();
   return [
@@ -323,6 +333,9 @@ function resourceItems() {
     { id: 'pull', label: 'Recruitment', value: a.recruitment ?? 0 },
     { id: 'rank', label: 'Rank', value: E.rankOf(c.xp) },
     { id: 'name', label: 'Notoriety', value: c.notoriety ?? c.reputation ?? 0 },
+    { id: 'menace', label: 'Menace', value: gearStatLabel(c, 'menace') },
+    { id: 'occult', label: 'Occult', value: gearStatLabel(c, 'occult') },
+    { id: 'gear', label: 'Gear', value: gearSummary(c).count ? `${gearSummary(c).count} · ${gearSummary(c).line}` : 'None' },
     { id: 'errand', label: 'Daily action', value: used ? 'Spent' : 'Ready' },
     { id: 'chaos', label: 'Chaos', value: a.chaos ?? 0 },
     { id: 'doubt', label: 'Doubt', value: a.doubt ?? 0 },
@@ -1034,11 +1047,12 @@ function renderCult() {
   <div class="row" style="gap:16px;align-items:flex-start"><div style="width:132px">${portraitHTML({ name: c.leader.name, rarity: c.leader.rarity || 'uncommon', portrait: c.leader.portrait, portraitPath: c.leader.portraitPath, portraitProvider: c.leader.portraitProvider, gender: c.leader.gender })}</div>
   <div class="grow"><div class="row">${sigilSVG(c.sigil, c.color, 44)}<h1 style="margin:0">${esc(c.name)}</h1></div>
   <p class="small" style="margin:4px 0">Kept by <b>${esc(c.leader.name)}</b>${c.leader.epithet ? `, ${esc(c.leader.epithet)}` : ''} · starting town ${esc(zoneById(startingZoneOf(c)).name)} · founded ${day - c.foundedDay} days ago</p>
-  ${c.leader.stats ? `<p class="tiny mute">Leader · Devotion ${c.leader.stats.devotion} · Charm ${c.leader.stats.charm} · Menace ${c.leader.stats.menace} · Occult ${c.leader.stats.occult}${c.leader.mugshot ? ` · ${esc(c.leader.mugshot)}` : ''}</p>` : ''}
+  ${c.leader.stats ? `<p class="tiny mute">Leader · Devotion ${c.leader.stats.devotion} · Charm ${c.leader.stats.charm} · Menace ${effectiveLeaderStats(c).menace}${effectiveLeaderStats(c).gearMenace ? ` (${c.leader.stats.menace} + gear ${effectiveLeaderStats(c).gearMenace})` : ''} · Occult ${effectiveLeaderStats(c).occult}${effectiveLeaderStats(c).gearOccult ? ` (${c.leader.stats.occult} + gear ${effectiveLeaderStats(c).gearOccult})` : ''}${c.leader.mugshot ? ` · ${esc(c.leader.mugshot)}` : ''}</p>` : ''}
+  <p class="tiny mute">Active gear · ${esc(gearSummary(c).list)} · ${esc(gearSummary(c).line)}</p>
   <p class="small">${faith ? `<b>${esc(faith.name)}</b> · ${esc(faith.inspiration)}` : esc(priests.length ? 'Independent' : unalignedLabel())}${priests.length ? ` · Priest: ${esc(priests[0].name)}` : ''}</p>
   ${capacityMeter(c, living())}
   ${nextHall ? `<p class="small"><button id="expandHall" ${c.attrs.resources < nextHall.cost ? 'disabled' : ''}>Expand the hall to ${nextHall.to} (${formatCash(nextHall.cost)})</button></p>` : '<p class="tiny mute">The hall has reached fifty souls.</p>'}
-  <p class="small"><button class="primary" id="openYard">The Yard · ${fleetSummary(c).count} of ${VEHICLES.length} motors</button></p>
+  <p class="small"><button class="primary" id="openYard">The Yard · ${fleetSummary(c).count} of ${VEHICLES.length} motors · ${gearSummary(c).count} of ${WEAPONS.length} in the boot</button></p>
   <p class="small mute" style="margin:0">${esc(c.bio)}</p>
   <div style="margin-top:8px" class="small">Rank ${rank} · ${c.xp} XP${nextXp ? ` · ${nextXp - c.xp} to rank ${rank + 1}` : ''}</div><div class="bar"><i style="width:${nextXp ? Math.min(100, (c.xp - CONFIG.rankXp[rank]) / (nextXp - CONFIG.rankXp[rank]) * 100) : 100}%"></i></div></div></div>
   <div class="box" style="margin-top:14px">${Object.keys(ATTR_HELP).map(k => `<div class="attr"><span class="small">${k === 'resources' ? 'Cash' : k[0].toUpperCase() + k.slice(1)}</span><span class="bar" title="${ATTR_HELP[k]}"><i style="width:${Math.min(100, k === 'resources' ? (c.attrs[k] || 0) / 25 : c.attrs[k] * 2.5)}%;background:${['chaos', 'doubt'].includes(k) ? 'var(--wine)' : 'var(--brass)'}"></i></span><b>${k === 'resources' ? formatCash(c.attrs[k]) : c.attrs[k]}</b></div>`).join('')}
@@ -1076,13 +1090,51 @@ $('cultBody').addEventListener('click', async e => {
   if (b.dataset.doc) { await S.db.doc('cults/' + S.uid).update({ doctrines: [...S.cult.doctrines, b.dataset.doc] }); await G.chronicle(S.db, S.uid, now(), `The cult adopted the ${DOCTRINES.find(d => d.id === b.dataset.doc).name}.`, 'doctrine'); }
 });
 $('cultBody').addEventListener('change', async e => { if (e.target.id === 'chOff') await S.db.doc('cults/' + S.uid).update({ challengesOff: !e.target.checked }); });
+function yardTab() {
+  return S.yardTab === 'gear' ? 'gear' : 'motors';
+}
 function renderYard() {
   const c = S.cult; const body = $('yardBody'); if (!body) return;
   if (!c) { body.innerHTML = ''; return; }
   const cash = c.attrs?.resources || 0;
   const fleet = fleetSummary(c);
+  const gear = gearSummary(c);
+  const tab = yardTab();
+  const tabs = `<div class="tabs2 yard-tabs" role="tablist" aria-label="Yard shelves">
+    <button type="button" data-yard-tab="motors" aria-pressed="${tab === 'motors'}">Motors</button>
+    <button type="button" data-yard-tab="gear" aria-pressed="${tab === 'gear'}">Gear</button>
+  </div>`;
+  if (tab === 'gear') {
+    body.innerHTML = `${sceneBanner('alley', 'The Boot')}
+    <h1>The Yard</h1>
+    ${tabs}
+    <p>The boot, the back shelf, and Polaroids that still smell of the flashbulb. Cash in the tin: <b>${formatCash(cash)}</b>. Older pieces can go back over the counter at 60%.</p>
+    <div class="box yard-summary"><b>${gear.count} of ${gear.total} in the boot</b><p class="small" style="margin:6px 0 0">${esc(gear.list)}</p><p class="small" style="margin:6px 0 0">${esc(gear.line)}</p></div>
+    <div class="yard-grid">${WEAPONS.map(w => {
+      const owned = ownsWeapon(c, w.id);
+      const canBuy = !owned && cash >= w.price;
+      const refund = resaleValue(w.price);
+      return `<article class="veh-card wep-card${owned ? ' owned' : ''}">
+        <figure class="polaroid veh-polaroid photo-zoom" data-photo-src="${esc(w.photo)}" data-photo-caption="${esc(w.name)}" data-photo-meta="${esc(formatCash(w.price))}" role="button" tabindex="0" aria-label="Enlarge photograph: ${esc(w.name)}">
+          <img src="${esc(w.photo)}" alt="${esc(w.name)}" decoding="async" loading="eager">
+          <figcaption class="plab">${esc(w.name)}</figcaption>
+        </figure>
+        <div class="veh-meta">
+          <h2>${esc(w.name)}</h2>
+          <p class="veh-price wep-price">${formatCash(w.price)}</p>
+          <p class="small">${esc(w.blurb)}</p>
+          <p><span class="pill">${esc(w.effect)}</span></p>
+          ${w.heat ? `<p class="tiny mute">Flashing this raises Notoriety by ${w.heat}.</p>` : ''}
+          ${owned ? `<p class="yard-stamp">IN THE BOOT</p><button class="wine" data-sell-wep="${esc(w.id)}">Sell for ${formatCash(refund)} (60%)</button>` : `<button class="primary" data-buy-wep="${esc(w.id)}" ${canBuy ? '' : 'disabled'}>Buy (${formatCash(w.price)})</button>`}
+        </div>
+      </article>`;
+    }).join('')}</div>`;
+    bindSceneFades(body);
+    return;
+  }
   body.innerHTML = `${sceneBanner('alley', 'The Yard')}
   <h1>The Yard</h1>
+  ${tabs}
   <p>Dodgy motors, honest prices, and Polaroids that still smell of the flashbulb. Cash in the tin: <b>${formatCash(cash)}</b>. The party is travelling as <b>${esc(travelBadge(c))}</b>, ${travelSeats(c)} rider${travelSeats(c) === 1 ? '' : 's'}, pace ×${travelSpeed(c).toFixed(2)}.</p>
   <div class="box yard-summary"><b>${fleet.count} of ${fleet.total} in the yard</b><p class="small" style="margin:6px 0 0">${esc(fleet.line)}</p></div>
   <div class="yard-grid">${VEHICLES.map(v => {
@@ -1107,6 +1159,28 @@ function renderYard() {
   bindSceneFades(body);
 }
 $('yardBody')?.addEventListener('click', async e => {
+  const tabBtn = e.target.closest('[data-yard-tab]');
+  if (tabBtn) {
+    S.yardTab = tabBtn.dataset.yardTab === 'gear' ? 'gear' : 'motors';
+    renderYard();
+    return;
+  }
+  const buyWep = e.target.closest('[data-buy-wep]');
+  if (buyWep && !buyWep.disabled) {
+    buyWep.disabled = true;
+    const r = await G.buyHallWeapon(S.db, S.uid, buyWep.dataset.buyWep, now());
+    toast(r.ok ? `${r.weapon.name} is in the boot.` : r.msg);
+    renderYard();
+    return;
+  }
+  const sellWep = e.target.closest('[data-sell-wep]');
+  if (sellWep && !sellWep.disabled) {
+    sellWep.disabled = true;
+    const r = await G.sellHallWeapon(S.db, S.uid, sellWep.dataset.sellWep, now());
+    toast(r.ok ? `${r.weapon.name} went for ${formatCash(r.refund)}.` : r.msg);
+    renderYard();
+    return;
+  }
   const buy = e.target.closest('[data-buy-veh]');
   if (buy && !buy.disabled) {
     buy.disabled = true;
@@ -1293,10 +1367,12 @@ async function openContest(anchor, intent) {
     const spec = TURF_INTENTS[chosen];
     const picked = sel.map(id => elig.find(m => m.id === id)).filter(Boolean);
     const preview = picked.length ? groupScore(picked, spec.weights, 'preview:' + chosen + ':' + sel.join(',')) : { total: 0 };
+    const gearBonus = picked.length ? gearContestBonus(S.cult, spec.weights) : 0;
+    const previewTotal = preview.total + gearBonus;
     setScene(encounterScene(anchor), { lock: true });
     modal(`${spotBanner(anchor)}<h2>${esc(spec.label)}</h2><p class="small">${esc(anchor.name)} · ${esc(spotLine(anchor))} · ${esc(cult.name)}. Their followers lean to <b>${esc(STAT_LABELS[lean.best])}</b>. ${esc(spec.hint)}</p>
       <div class="tabs2">${Object.values(TURF_INTENTS).map(it => `<button data-intent="${it.id}" aria-pressed="${chosen === it.id}">${it.label}</button>`).join('')}</div>
-      <p class="small">Send up to ${CONFIG.handSize > 3 ? 3 : CONFIG.handSize}. Your contest score so far: <b>${preview.total}</b>. A small random swing still applies.</p>
+      <p class="small">Send up to ${CONFIG.handSize > 3 ? 3 : CONFIG.handSize}. Your contest score so far: <b>${previewTotal}</b>${gearBonus ? ` (gear ${gearBonus > 0 ? '+' : ''}${gearBonus})` : ''}. A small random swing still applies.</p>
       ${elig.length ? `<div class="grid2">${elig.slice(0, 12).map(m => cardHTML(m, { sel: sel.includes(m.id) })).join('')}</div>` : '<p class="banner">Nobody among the active followers can stand.</p>'}
       <div class="box" style="margin-top:12px"><button class="primary" id="contestGo" ${sel.length ? '' : 'disabled'}>Send ${sel.length || ''} </button> <span class="tiny mute">${sel.length} of 3 selected.</span></div>`, { keepScroll: drawn });
     drawn = true;

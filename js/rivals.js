@@ -6,6 +6,7 @@ import { CONFIG, STAT_KEYS } from './config.js';
 import { RIVAL_CULTS, SIGNATURES, genderOfName } from './flavour.js';
 import * as E from './engine.js';
 import { CASH_SCHEMA, addCash, formatCash, vehicleBonuses } from './vehicles.js';
+import { gearContestBonus, gearDefenceBonus, heatChronicle, weaponHeat } from './weapons.js';
 
 export { RIVAL_CULTS };
 
@@ -160,7 +161,7 @@ function makeRivalCult(def, now) {
       rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: day, lastSeenDay: day,
       challengesOff: false, blocked: [], presets: {},
       world: 'yorkshire-1970s', rulesVersion: CONFIG.rulesVersion,
-      vehicles: [], cashSchema: CASH_SCHEMA,
+      vehicles: [], weapons: [], cashSchema: CASH_SCHEMA,
       hostility: def.hostility, notoriety: def.notoriety,
       recent: [{ t: now, text: `${def.leaderName} founded ${def.name} at ${def.town}.` }],
       weights: def.weights,
@@ -641,8 +642,14 @@ function attackPlayer(world, def, cult, bag, ctx, anchor) {
   const mul = fortified ? CONFIG.rivals.fortifyDefence : CONFIG.rivals.homeDefence;
   const atk = groupScore(attackers, def.weights, `raid:${def.id}:${anchor.id}:${ctx.step}`);
   const block = groupScore(defenders, def.weights, `hold:${anchor.id}:${ctx.step}`);
-  const defTotal = Math.round(block.total * mul) + (vehicleBonuses(player).defence || 0);
+  const defTotal = Math.round(block.total * mul) + (vehicleBonuses(player).defence || 0) + gearDefenceBonus(player);
   bag.attacks++;
+  const heat = weaponHeat(player);
+  if (player && heat) {
+    player.notoriety = Math.min(100, (player.notoriety || 0) + heat);
+    const note = heatChronicle(player);
+    if (note) pushRecent(player, ctx.now, note);
+  }
   if (atk.total > defTotal) {
     const stand = attackers.slice(0, 2).map(m => m.id);
     plantTurf(world, anchor, def.id, stand, ctx.now);
@@ -780,6 +787,7 @@ export function applyContest(world, opts) {
   if (!defenders.length) defenders = topMembers(livingOf(next.members, rival.uid).filter(m => !m.protected), weights, 2, 'def:' + anchor.id);
   const atk = groupScore(attackers, intent.weights, `contest:${opts.playerUid}:${anchor.id}:${opts.intent}:${ids.join(',')}`);
   atk.total += vehicleBonuses(next.cults[opts.playerUid]).attack || 0;
+  atk.total += gearContestBonus(next.cults[opts.playerUid], intent.weights);
   const block = groupScore(defenders, weights, `contest-def:${rival.uid}:${anchor.id}:${opts.intent}`);
   const defTotal = Math.round(block.total * CONFIG.rivals.rivalHome);
   const win = atk.total > defTotal;
@@ -816,7 +824,10 @@ export function applyContest(world, opts) {
   rival.hostility = E.clamp((rival.hostility || 0) + (win ? 3 : 8), 0, 100);
   rival.notoriety = Math.min(100, (rival.notoriety || 0) + (win ? 0 : 1));
   if (player) player.notoriety = Math.min(100, (player.notoriety || 0) + (win ? Math.max(0, 2 - (vehicleBonuses(player).notorietyResist || 0)) : 0));
-  const text = contestText({ win, intent: opts.intent, tier, place, rival, nicked, flipped, poached, lostTin: !win && player?.attrs });
+  const heat = weaponHeat(player);
+  if (player && heat) player.notoriety = Math.min(100, (player.notoriety || 0) + heat);
+  const heatNote = heat ? heatChronicle(player) : '';
+  const text = contestText({ win, intent: opts.intent, tier, place, rival, nicked, flipped, poached, lostTin: !win && player?.attrs }) + (heatNote ? ` ${heatNote}` : '');
   pushRecent(rival, opts.now, text);
   refreshCounts(next);
   return {

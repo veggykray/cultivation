@@ -3,6 +3,7 @@
 // verified building. Unknown ids that cannot be parsed are dropped.
 import { RIVAL_CULTS } from './flavour.js';
 import { migrateCultCash } from './vehicles.js';
+import { migrateCultWeapons } from './weapons.js';
 
 export function parseOldAnchorId(id) {
   const m = /^a-(-?\d+)-(-?\d+)$/.exec(String(id || ''));
@@ -144,8 +145,9 @@ export async function migrateSavedCash(db) {
   for (const doc of cultQ.docs) {
     const cult = doc.data();
     const mig = migrateCultCash(cult);
-    if (!mig.changed) continue;
-    await db.doc('cults/' + (cult.uid || doc.id)).update({ attrs: mig.cult.attrs, vehicles: mig.cult.vehicles, cashSchema: mig.cult.cashSchema });
+    const gear = migrateCultWeapons(mig.cult);
+    if (!mig.changed && !gear.changed) continue;
+    await db.doc('cults/' + (cult.uid || doc.id)).update({ attrs: mig.cult.attrs, vehicles: mig.cult.vehicles, weapons: gear.cult.weapons, cashSchema: mig.cult.cashSchema });
     n++;
   }
   return { ok: true, migrated: n };
