@@ -20,9 +20,14 @@ import {
   buildingTypeLabel, buildingSubtitle, spotBackdrop, spotSceneKey, SPOT_BACKDROPS,
 } from '../js/cartography.js';
 import { resolveAnchorId, planAnchorMigration, migrateSavedAnchors, migrateSavedCash } from '../js/migrate.js';
-import { VEHICLES, buyVehicle, sellVehicle, formatCash, migrateCultCash, vehicleBonuses, resaleValue } from '../js/vehicles.js';
+import { VEHICLES, buyVehicle, sellVehicle, formatCash, migrateCultCash, vehicleBonuses, resaleValue, vehicleById } from '../js/vehicles.js';
 import { WEAPONS, buyWeapon, sellWeapon, migrateCultWeapons, weaponBonuses, gearContestBonus, gearDefenceBonus, speakerWithGear, weaponHeat, gearSummary } from '../js/weapons.js';
-import { FOOT, arrivedAt, lerpPos, partyPosFromSave, transportOf, travelBadge, travelDurationMs, travelSpeed } from '../js/travel.js';
+import {
+  FOOT, arrivedAt, lerpPos, partyPosFromSave, transportOf, travelBadge, travelDurationMs, travelSpeed,
+  travelHoursCost, hoursPerKm, travelHoursState, spendTravelHours, travelActionLabel, formatTravelHours,
+  requiredVehicleTier, vehicleTierOf, bestAccessTier, tierAllows, moorlandRarity, moorlandCashBonus,
+  DAYLIGHT_ON_FOOT, TIER_NOTICE, ACCESS_BADGE, accessBadge, TRAVEL_HOURS_BUDGET,
+} from '../js/travel.js';
 import { CULT_LEADERS, leaderById } from '../js/leaders.js';
 import { occupancy, livingCap, canAdmit, bedsFor } from '../js/halls.js';
 import { PROPERTIES, buyProperty, sellProperty, migrateCultProperties, propertyBonuses, propertyLivingCap, setActiveProperty, cooledHeat } from '../js/properties.js';
@@ -1494,7 +1499,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-47/);
+  assert.match(sw, /cultivation-phone-48/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1505,7 +1510,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-47/);
+  assert.match(sw, /cultivation-phone-48/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1529,7 +1534,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-47/);
+  assert.match(sw, /cultivation-phone-48/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2033,7 +2038,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-47/);
+  assert.match(sw, /cultivation-phone-48/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2145,7 +2150,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-47/);
+  assert.match(sw, /cultivation-phone-48/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2216,7 +2221,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-47/);
+  assert.match(sw, /cultivation-phone-48/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2373,7 +2378,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-47/);
+  assert.match(sw, /cultivation-phone-48/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2397,7 +2402,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-47/);
+  assert.match(sw, /cultivation-phone-48/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2715,7 +2720,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-47/);
+  assert.match(sw, /cultivation-phone-48/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3374,7 +3379,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-47/);
+  assert.match(sw, /cultivation-phone-48/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -3800,14 +3805,19 @@ await t('ui: party walks the map, The Yard shows starter rides, and owned motors
     assert.ok(start.pos && Number.isFinite(start.pos.E), 'party should stand on the map');
     assert.match(start.badge, /On foot/);
     assert.equal(start.gps, false);
-    const walking = await evalJs(`(() => {
+    const walking = await evalJs(`(async () => {
       const cv = window.__cv;
       const here = cv.S.pos;
-      const dest = cv.playableAnchors().filter(a => Math.hypot(a.E - here.E, a.N - here.N) > 400).sort((a, b) => Math.hypot(a.E - here.E, a.N - here.N) - Math.hypot(b.E - here.E, b.N - here.N))[0];
+      const dest = cv.playableAnchors().filter(a => !a.vehicleLocked && !a.sealed && Math.hypot(a.E - here.E, a.N - here.N) > 400).sort((a, b) => Math.hypot(a.E - here.E, a.N - here.N) - Math.hypot(b.E - here.E, b.N - here.N))[0];
       cv.goToAnchor(dest);
-      return { dest: dest.id, name: dest.name, travel: !!cv.S.travel, badge: document.getElementById('travelBadge')?.textContent || '', from: cv.S.travel?.from, to: cv.S.travel?.to };
+      const offered = document.querySelector('.journey-cost')?.textContent || '';
+      const btn = document.getElementById('walkBtn');
+      const pending = btn && !btn.disabled && btn.onclick ? btn.onclick() : null;
+      if (pending && pending.then) await pending;
+      return { dest: dest.id, name: dest.name, offered, travel: !!cv.S.travel, badge: document.getElementById('travelBadge')?.textContent || '', from: cv.S.travel?.from, to: cv.S.travel?.to };
     })()`);
-    assert.equal(walking.travel, true, 'tapping a distant spot should start map travel');
+    assert.match(walking.offered, /Walk · /);
+    assert.equal(walking.travel, true, 'the journey button should start map travel');
     assert.match(walking.badge, /On foot/);
     assert.ok(walking.to && walking.from);
     await delay(180);
@@ -3901,7 +3911,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
   const prices = WEAPONS.map(w => w.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-47/);
+  assert.match(sw, /cultivation-phone-48/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4180,7 +4190,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-47/);
+  assert.match(sw, /cultivation-phone-48/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4438,7 +4448,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-47/);
+  assert.match(sw, /cultivation-phone-48/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -4701,7 +4711,7 @@ await t('emblem: twenty-eight West Yorkshire symbols render, and old colour-only
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-47/);
+  assert.match(sw, /cultivation-phone-48/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -4904,7 +4914,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-47/);
+  assert.match(sw, /cultivation-phone-48/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -5472,9 +5482,383 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-47/);
+  assert.match(sw, /cultivation-phone-48/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
+});
+
+await t('travel: daily hours follow the shared day, and scale from foot to coach', async () => {
+  assert.equal(TRAVEL_HOURS_BUDGET, 12);
+  assert.equal(travelHoursState({}, 4).left, 12);
+  assert.equal(travelHoursState({ travelHoursUsed: 9 }, 4).left, 12);
+  assert.equal(travelHoursState({ travelHoursDay: 4, travelHoursUsed: 2.4 }, 4).left, 9.6);
+  assert.equal(travelHoursState({ travelHoursDay: 4, travelHoursUsed: 2.4 }, 5).used, 0);
+  assert.equal(travelHoursCost(1, FOOT), 1.2);
+  assert.equal(travelHoursCost(2, FOOT), 2.4);
+  assert.equal(travelHoursCost(5, FOOT), 6);
+  assert.equal(travelHoursCost(10, FOOT), 12);
+  assert.equal(travelHoursCost(0.1, FOOT), 0.25);
+  assert.equal(hoursPerKm(vehicleById('raleigh-twenty')), 0.45);
+  assert.equal(hoursPerKm(vehicleById('dawes-tandem')), 0.45);
+  assert.equal(travelHoursCost(10, vehicleById('raleigh-twenty')), 4.5);
+  assert.equal(hoursPerKm(vehicleById('puch-maxi')), 0.22);
+  assert.equal(hoursPerKm(vehicleById('bsa-sidecar')), 0.22);
+  assert.equal(hoursPerKm(vehicleById('bond-bug')), 0.22);
+  assert.equal(hoursPerKm(vehicleById('reliant-robin')), 0.22);
+  assert.equal(hoursPerKm(vehicleById('austin-allegro')), 0.14);
+  assert.equal(hoursPerKm(vehicleById('ford-transit-mk1')), 0.13);
+  assert.equal(hoursPerKm(vehicleById('land-rover-s3')), 0.12);
+  assert.equal(hoursPerKm(vehicleById('bedford-val-coach')), 0.1);
+  assert.ok(hoursPerKm(vehicleById('bedford-val-coach')) < hoursPerKm(vehicleById('ford-transit-mk1')));
+  assert.equal(travelHoursCost(0.4, vehicleById('ford-transit-mk1')), 0.15);
+  assert.equal(travelActionLabel({ vehicles: [] }, 2.4), 'Walk · 2.4h');
+  assert.equal(travelActionLabel({ vehicles: ['ford-transit-mk1'] }, 0.3), 'Drive Transit · 0.3h');
+  assert.equal(formatTravelHours(12), '12.0h');
+  const footBlock = spendTravelHours({ vehicles: [], travelHoursDay: 2, travelHoursUsed: 11 }, 2, 2.4);
+  assert.equal(footBlock.ok, false);
+  assert.equal(footBlock.msg, DAYLIGHT_ON_FOOT);
+  const spent = spendTravelHours({ vehicles: [], travelHoursDay: 2, travelHoursUsed: 2.4 }, 2, 1.2);
+  assert.equal(spent.ok, true);
+  assert.equal(spent.travelHoursUsed, 3.6);
+  assert.equal(spent.left, 8.4);
+
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of the Kept Mug', leaderName: 'Ann', hq: 'halifax-calderdale', startingZone: 'halifax' }, now);
+  const fresh = await G.getCult(db, 'u1');
+  assert.equal(fresh.travelHoursUsed, 0);
+  assert.equal(travelHoursState(fresh, E.worldDay(now)).left, 12);
+  const from = { E: 408020, N: 425151 };
+  const to = { E: 410020, N: 425151 };
+  const trip = await G.commitJourney(db, 'u1', from, to, now);
+  assert.equal(trip.ok, true);
+  assert.equal(trip.cost, 2.4);
+  assert.equal((await G.getCult(db, 'u1')).travelHoursUsed, 2.4);
+  await db.doc('cults/u1').update({ travelHoursUsed: 11, travelHoursDay: E.worldDay(now) });
+  const blocked = await G.commitJourney(db, 'u1', from, to, now);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.code, 'daylight');
+  assert.equal(blocked.msg, DAYLIGHT_ON_FOOT);
+  const tomorrow = await G.commitJourney(db, 'u1', from, to, now + E.DAY);
+  assert.equal(tomorrow.ok, true);
+  assert.equal(tomorrow.cost, 2.4);
+  const next = await G.getCult(db, 'u1');
+  assert.equal(next.travelHoursDay, E.worldDay(now + E.DAY));
+  assert.equal(next.travelHoursUsed, 2.4);
+  await db.doc('cults/u1').update({ vehicles: ['raleigh-twenty'], travelHoursUsed: 0, travelHoursDay: E.worldDay(now) });
+  const ridden = await G.commitJourney(db, 'u1', from, to, now);
+  assert.equal(ridden.cost, 0.9);
+
+  await db.doc('cults/legacy-hours').set({
+    uid: 'legacy-hours', name: 'Old Hall', hq: 'halifax-calderdale',
+    attrs: { resources: 40, faith: 1, mystery: 1, recruitment: 1, chaos: 0, doubt: 0 },
+    rooms: {}, vehicles: [],
+  });
+  const mig = await G.migrateHallSave(db, 'legacy-hours', now, geo.anchors);
+  assert.ok(mig.ok);
+  const legacy = await G.getCult(db, 'legacy-hours');
+  assert.equal(legacy.travelHoursUsed, 0);
+  assert.equal(travelHoursState(legacy, E.worldDay(now)).left, 12);
+});
+
+await t('travel: vehicle tiers gate the valley, the moors, and the far Riding', async () => {
+  const spot = id => geo.anchors.find(a => a.id === id);
+  assert.equal(requiredVehicleTier(spot('b-halifax-minster'), 'halifax'), 'foot');
+  assert.equal(requiredVehicleTier(spot('b-lumb-mill-wainstalls'), 'halifax'), 'wheels');
+  assert.equal(requiredVehicleTier(geo.anchors.find(a => a.town === 'Sowerby Bridge'), 'halifax'), 'wheels');
+  assert.equal(requiredVehicleTier(geo.anchors.find(a => a.town === 'Mytholmroyd'), 'halifax'), 'wheels');
+  assert.equal(requiredVehicleTier(geo.anchors.find(a => a.town === 'Hebden Bridge'), 'halifax'), 'wheels');
+  assert.equal(requiredVehicleTier(spot('b-todmorden-town-hall'), 'halifax'), 'wheels');
+  assert.equal(requiredVehicleTier(geo.anchors.find(a => a.town === 'Elland'), 'halifax'), 'wheels');
+  assert.equal(requiredVehicleTier(spot('b-holmfirth-holy-trinity'), 'halifax'), 'wheels');
+  assert.equal(requiredVehicleTier(geo.anchors.find(a => a.town === 'Meltham'), 'halifax'), 'wheels');
+  assert.equal(requiredVehicleTier(spot('b-hebden-bridge-town-hall'), 'hebden'), 'foot');
+  assert.equal(requiredVehicleTier(spot('p-stoodley-pike-monument'), 'halifax'), 'motor');
+  assert.equal(requiredVehicleTier(spot('p-emley-moor-transmitting-station'), 'halifax'), 'motor');
+  assert.equal(requiredVehicleTier(spot('p-ogden-water-woods'), 'halifax'), 'motor');
+  assert.equal(requiredVehicleTier(spot('p-hardcastle-crags'), 'hebden'), 'motor');
+  assert.equal(requiredVehicleTier(spot('p-castle-hill-victoria-tower-almondbury'), 'huddersfield'), 'motor');
+  assert.equal(requiredVehicleTier(spot('b-dewsbury-minster'), 'halifax'), 'long-haul');
+  assert.equal(requiredVehicleTier(spot('b-dewsbury-minster'), 'dewsbury'), 'foot');
+  assert.equal(requiredVehicleTier({ id: 'b-bradford', name: 'Bradford Cathedral', town: 'Bradford', E: 416500, N: 433000 }, 'halifax'), 'long-haul');
+  assert.equal(requiredVehicleTier({ id: 'b-leeds', name: 'Leeds Town Hall', town: 'Leeds', E: 430000, N: 434000 }, 'huddersfield'), 'long-haul');
+  assert.equal(requiredVehicleTier({ id: 'b-wakefield', name: 'Wakefield Cathedral', town: 'Wakefield', E: 433000, N: 421000 }, 'halifax'), 'long-haul');
+  assert.equal(requiredVehicleTier({ id: 'b-keighley', name: 'Keighley Shared Church', town: 'Keighley', E: 406000, N: 441000 }, 'halifax'), 'long-haul');
+  assert.equal(vehicleTierOf(FOOT), 'foot');
+  assert.equal(vehicleTierOf(vehicleById('raleigh-twenty')), 'wheels');
+  assert.equal(vehicleTierOf(vehicleById('puch-maxi')), 'wheels');
+  assert.equal(vehicleTierOf(vehicleById('bond-bug')), 'wheels');
+  assert.equal(vehicleTierOf(vehicleById('austin-allegro')), 'motor');
+  assert.equal(vehicleTierOf(vehicleById('ford-transit-mk1')), 'long-haul');
+  assert.equal(vehicleTierOf(vehicleById('land-rover-s3')), 'long-haul');
+  assert.equal(vehicleTierOf(vehicleById('bedford-val-coach')), 'long-haul');
+  assert.equal(bestAccessTier({ vehicles: [] }), 'foot');
+  assert.equal(bestAccessTier({ vehicles: ['raleigh-twenty', 'austin-allegro'] }), 'motor');
+  assert.equal(bestAccessTier({ vehicles: ['austin-allegro', 'ford-transit-mk1'] }), 'long-haul');
+  assert.equal(tierAllows('wheels', 'wheels'), true);
+  assert.equal(tierAllows('wheels', 'motor'), false);
+  assert.equal(tierAllows('motor', 'wheels'), true);
+  assert.equal(tierAllows('long-haul', 'motor'), true);
+  assert.equal(accessBadge(vehicleById('raleigh-twenty')), ACCESS_BADGE.wheels);
+  assert.equal(accessBadge(vehicleById('austin-allegro')), 'Moors & reservoirs');
+  assert.equal(accessBadge(vehicleById('bedford-val-coach')), 'All West Riding');
+  for (const v of VEHICLES) assert.ok(accessBadge(v), v.id);
+  assert.equal(TIER_NOTICE.wheels, 'Calder Valley road — needs a pushbike or better');
+  assert.equal(TIER_NOTICE.motor, 'High moorland — needs a car, van, or Land Rover');
+  assert.equal(TIER_NOTICE['long-haul'], 'Across the Riding — needs a van, Land Rover, or coach');
+  const young = { xp: 0, leader: { stats: { occult: 2 } }, properties: [], weapons: [] };
+  assert.equal(moorlandRarity('common', spot('p-stoodley-pike-monument')), 'uncommon');
+  assert.equal(moorlandRarity('common', spot('b-halifax-minster')), 'common');
+  const capped = gatedRarity(moorlandRarity('legendary', spot('p-emley-moor-transmitting-station')), null, young, []);
+  assert.equal(capped.rarity, 'epic');
+  assert.equal(capped.mythicLocked, true);
+  const earned = gatedRarity(moorlandRarity('legendary', spot('p-stoodley-pike-monument')), null, { ...young, xp: CONFIG.rankXp[3] }, []);
+  assert.equal(earned.rarity, 'mythic');
+  assert.equal(earned.mythicLocked, false);
+  assert.equal(moorlandCashBonus(100), 35);
+  assert.equal(moorlandCashBonus(40), 14);
+
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of the Kept Mug', leaderName: 'Ann', hq: 'halifax-calderdale', startingZone: 'halifax' }, now);
+  const ogden = spot('p-ogden-water-woods');
+  const wain = spot('b-lumb-mill-wainstalls');
+  const stoodley = spot('p-stoodley-pike-monument');
+  const dewsbury = spot('b-dewsbury-minster');
+  const atSpot = a => ({ E: a.E, N: a.N, accuracy: 5, at: now });
+  assert.equal((await G.openEncounter(db, 'u1', ogden, atSpot(ogden), now)).code, 'vehicle');
+  assert.match((await G.openEncounter(db, 'u1', wain, atSpot(wain), now)).msg, /pushbike or better/);
+  await db.doc('cults/u1').update({ unlockedZones: ['halifax', 'todmorden', 'dewsbury'] });
+  assert.equal((await G.openEncounter(db, 'u1', stoodley, atSpot(stoodley), now)).code, 'vehicle');
+  assert.match((await G.openEncounter(db, 'u1', dewsbury, atSpot(dewsbury), now)).msg, /van, Land Rover, or coach/);
+  await db.doc('cults/u1').update({ vehicles: ['raleigh-twenty'] });
+  await db.doc('anomalies/' + wain.id).set({ cycle: 0, readySince: now - 3600e3 });
+  const valley = await G.openEncounter(db, 'u1', wain, atSpot(wain), now);
+  assert.ok(valley.ok, valley.msg);
+  assert.equal(valley.stranger.rarity, 'common');
+  await db.doc('cults/u1').update({ vehicles: ['austin-allegro'] });
+  const stillFar = await G.openEncounter(db, 'u1', dewsbury, atSpot(dewsbury), now);
+  assert.equal(stillFar.code, 'vehicle');
+  await db.doc('anomalies/' + ogden.id).set({ cycle: 0, readySince: now - 3600e3 });
+  const moor = await G.openEncounter(db, 'u1', ogden, atSpot(ogden), now);
+  assert.ok(moor.ok, moor.msg);
+  assert.equal(moor.stranger.rarity, 'uncommon');
+  await db.doc('anomalies/' + stoodley.id).set({ cycle: 0, readySince: now - 40 * E.WEEK });
+  const beforeMoor = await G.getCult(db, 'u1');
+  await db.doc('cults/u1').update({
+    xp: 0,
+    vehicles: ['land-rover-s3'],
+    properties: [],
+    activeProperty: null,
+    leader: { ...beforeMoor.leader, stats: { devotion: 2, charm: 2, menace: 2, occult: 2 } },
+  });
+  const gated = await G.openEncounter(db, 'u1', stoodley, atSpot(stoodley), now);
+  assert.ok(gated.ok, gated.msg);
+  assert.equal(gated.stranger.rarity, 'epic');
+  assert.equal(gated.mythicLocked, true);
+  await db.doc('cults/u1').update({ vehicles: ['ford-transit-mk1'] });
+  const riding = await G.openEncounter(db, 'u1', dewsbury, atSpot(dewsbury), now);
+  assert.notEqual(riding.code, 'vehicle');
+
+  const cult = await G.getCult(db, 'u1');
+  const snap = { ...cult.attrs };
+  await db.doc('cults/u1').update({ lastActionDay: null, attrs: snap });
+  await G.dailyAction(db, 'u1', 'gather', {}, now);
+  const plainGain = (await G.getCult(db, 'u1')).attrs.resources - snap.resources;
+  await db.doc('cults/u1').update({ lastActionDay: null, attrs: { ...snap } });
+  const moorGather = await G.dailyAction(db, 'u1', 'gather', { moorland: true }, now);
+  const moorGain = (await G.getCult(db, 'u1')).attrs.resources - snap.resources;
+  assert.ok(plainGain > 0);
+  assert.equal(moorGain, plainGain + moorlandCashBonus(plainGain));
+  assert.match(moorGather.res.text, /moor/);
+});
+
+await t('ui: travel hours, locked spots, and Yard motor badges', async () => {
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify travel hours and vehicle gates');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-travel-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  const shot = async (send, file) => {
+    const png = await send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(file, Buffer.from(png.data, 'base64'));
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    await finishOnboardingUi(evalJs);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!window.__cv?.S?.cult && !!window.__cv?.S?.pos`)) break;
+      await delay(120);
+    }
+    await evalJs(`document.querySelector('[data-tab="map"]')?.click()`);
+    await delay(200);
+    const hud = await evalJs(`(() => {
+      const travel = document.querySelector('.pace-travel');
+      const r = travel?.getBoundingClientRect();
+      return {
+        text: document.querySelector('#paceSticker')?.textContent || '',
+        travel: travel?.textContent || '',
+        right: r ? r.right : 0,
+        left: r ? r.left : 0,
+        width: r ? r.width : 0,
+        vw: innerWidth,
+      };
+    })()`);
+    assert.match(hud.text, /4 \/ 4 WORDS/);
+    assert.match(hud.travel, /12\.0h \/ 12h TRAVEL/);
+    assert.ok(hud.left >= 0 && hud.right <= hud.vw + 1 && hud.width > 80, JSON.stringify(hud));
+    const locked = await evalJs(`(() => {
+      const cv = window.__cv;
+      const valley = cv.playableAnchors().find(a => a.id === 'b-lumb-mill-wainstalls');
+      const moor = cv.playableAnchors().find(a => a.id === 'p-ogden-water-woods');
+      cv.anchorSheet(valley);
+      const valleyCard = {
+        locked: valley.vehicleLocked,
+        notice: document.querySelector('.vehicle-lock')?.textContent || '',
+        browse: document.querySelector('[data-yard-motors]')?.textContent || '',
+        walk: !!document.getElementById('walkBtn'),
+      };
+      cv.anchorSheet(moor);
+      return {
+        valleyCard,
+        moorLocked: moor.vehicleLocked,
+        moorNotice: document.querySelector('.vehicle-lock')?.textContent || '',
+        haul: document.querySelector('.moor-haul')?.textContent || '',
+        browse: document.querySelector('[data-yard-motors]')?.textContent || '',
+      };
+    })()`);
+    assert.equal(locked.valleyCard.locked, true);
+    assert.match(locked.valleyCard.notice, /Calder Valley road — needs a pushbike or better/);
+    assert.match(locked.valleyCard.browse, /Browse Motors/);
+    assert.equal(locked.valleyCard.walk, false);
+    assert.equal(locked.moorLocked, true);
+    assert.match(locked.moorNotice, /High moorland — needs a car, van, or Land Rover/);
+    assert.match(locked.haul, /35%/);
+    await shot(send, '/tmp/cv-travel-desktop-lock.png');
+    await evalJs(`document.querySelector('[data-yard-motors]')?.click()`);
+    await delay(250);
+    const yard = await evalJs(`(() => {
+      const tab = document.querySelector('[data-yard-tab="motors"]');
+      const badges = [...document.querySelectorAll('#yardBody [data-access-tier]')].map(el => el.textContent || '');
+      const card = document.querySelector('#yardBody .veh-card');
+      const r = card?.getBoundingClientRect();
+      return {
+        tab: tab?.getAttribute('aria-pressed') || '',
+        yardOn: document.getElementById('v-yard')?.classList.contains('on'),
+        badges,
+        cardRight: r ? r.right : 0,
+        vw: innerWidth,
+      };
+    })()`);
+    assert.equal(yard.yardOn, true);
+    assert.equal(yard.tab, 'true');
+    assert.ok(yard.badges.includes('Valley roads'));
+    assert.ok(yard.badges.includes('Moors & reservoirs'));
+    assert.ok(yard.badges.includes('All West Riding'));
+    assert.ok(yard.cardRight <= yard.vw + 1);
+    await shot(send, '/tmp/cv-travel-desktop-yard.png');
+    const foot = await evalJs(`(() => {
+      const cv = window.__cv;
+      document.querySelector('[data-tab="map"]')?.click();
+      const here = cv.S.pos;
+      const a = cv.playableAnchors().filter(x => !x.vehicleLocked && !x.sealed).sort((p, q) => Math.hypot(p.E - here.E, p.N - here.N) - Math.hypot(q.E - here.E, q.N - here.N))[3];
+      cv.anchorSheet(a);
+      return {
+        journey: document.querySelector('.journey-cost b')?.textContent || '',
+        button: document.getElementById('walkBtn')?.textContent || document.getElementById('discBtn')?.textContent || '',
+      };
+    })()`);
+    assert.match(foot.journey, /Walk · \d/);
+    assert.match(foot.button, /Walk · \d|Visit this spot/);
+    await evalJs(`(async () => {
+      const cv = window.__cv;
+      const day = cv.S.cult.travelHoursDay;
+      await cv.S.db.doc('cults/' + cv.S.uid).update({ travelHoursDay: day, travelHoursUsed: 11.9 });
+    })()`);
+    await delay(200);
+    const short = await evalJs(`(() => {
+      const cv = window.__cv;
+      const here = cv.S.pos;
+      const a = cv.playableAnchors().filter(x => !x.vehicleLocked && !x.sealed && Math.hypot(x.E - here.E, x.N - here.N) > 800)[0];
+      cv.anchorSheet(a);
+      return {
+        banner: document.querySelector('.daylight-lock')?.textContent || '',
+        yard: [...document.querySelectorAll('[data-yard-motors]')].map(el => el.textContent).join(' | '),
+        disabled: !!document.getElementById('walkBtn')?.disabled,
+      };
+    })()`);
+    assert.match(short.banner, /Not enough daylight left on foot/);
+    assert.match(short.yard, /The Yard → Motors/);
+    assert.equal(short.disabled, true);
+
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await delay(200);
+    await evalJs(`document.querySelector('[data-tab="map"]')?.click()`);
+    await delay(150);
+    const phone = await evalJs(`(() => {
+      const cv = window.__cv;
+      const travel = document.querySelector('.pace-travel');
+      const r = travel?.getBoundingClientRect();
+      cv.anchorSheet(cv.playableAnchors().find(a => a.id === 'p-ogden-water-woods'));
+      const notice = document.querySelector('.vehicle-lock');
+      const btn = document.querySelector('[data-yard-motors]');
+      const nr = notice?.getBoundingClientRect();
+      const br = btn?.getBoundingClientRect();
+      const sheet = document.getElementById('sheetBody');
+      return {
+        travel: travel?.textContent || '',
+        left: r ? r.left : -1,
+        right: r ? r.right : 9999,
+        vw: innerWidth,
+        vh: innerHeight,
+        notice: notice?.textContent || '',
+        browse: btn?.textContent || '',
+        noticeRight: nr ? nr.right : 0,
+        noticeLeft: nr ? nr.left : 0,
+        btnTop: br ? br.top : -1,
+        btnRight: br ? br.right : 0,
+        btnLeft: br ? br.left : 0,
+      };
+    })()`);
+    assert.match(phone.travel, /12h TRAVEL|h \/ 12h TRAVEL/);
+    assert.ok(phone.left >= -1 && phone.right <= phone.vw + 1, JSON.stringify(phone));
+    assert.match(phone.notice, /High moorland/);
+    assert.match(phone.browse, /Browse Motors/);
+    assert.ok(phone.noticeLeft >= 0 && phone.noticeRight <= phone.vw + 1, JSON.stringify(phone));
+    assert.ok(phone.btnLeft >= 0 && phone.btnRight <= phone.vw + 1, JSON.stringify(phone));
+    assert.ok(phone.btnTop >= 0 && phone.btnTop < phone.vh, JSON.stringify(phone));
+    await shot(send, '/tmp/cv-travel-phone.png');
+    ws.close();
+  } finally {
+    stop();
+  }
 });
 
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -15,7 +15,12 @@ import { buildingSubtitle, buildingTypeLabel, spotPlace, spotSceneKey } from './
 import { migrateSavedAnchors, migrateSavedCash } from './migrate.js';
 import { VEHICLES, fleetSummary, formatCash, ownedVehicleIds, ownsVehicle, resaleValue, vehicleById } from './vehicles.js';
 import { WEAPONS, effectiveLeaderStats, gearContestBonus, gearSummary, heaviestWeapon, ownedWeaponIds, ownsWeapon, weaponById } from './weapons.js';
-import { arrivedAt, lerpPos, partyPosFromSave, transportOf, travelBadge, travelDurationMs, travelSeats, travelSpeed } from './travel.js';
+import {
+  arrivedAt, lerpPos, partyPosFromSave, transportOf, travelBadge, travelDurationMs, travelSeats, travelSpeed,
+  travelHoursState, travelActionLabel, journeyHours, travelHoursAfford, requiredVehicleTier, bestAccessTier,
+  tierAllows, isMoorlandAnchor, moorlandRarity, tierNotice, accessBadge, vehicleTierOf, MOOR_HAUL_NOTE, formatTravelHours,
+  daylightMessage,
+} from './travel.js';
 import { occupancy, nextHallTier } from './halls.js';
 import { PROPERTIES, activeProperty, ownedPropertyIds, ownsProperty, propertyById, propertySummary } from './properties.js';
 import * as P from './pace.js';
@@ -282,10 +287,12 @@ function openZoneIds() {
 }
 function spotState(a, t, hap) {
   const st = E.anomalyState(a.id, S.anomalies?.[a.id], t);
-  const gate = P.gatedRarity(st.tier.id, hap, S.cult, S.members);
+  const gate = P.gatedRarity(moorlandRarity(st.tier.id, a), hap, S.cult, S.members);
   const tier = E.tierById(gate.rarity);
-  const hideNext = st.nextTier && !P.canEncounterMythic(S.cult, S.members) && E.rarityIndex(st.nextTier.id) > E.rarityIndex('epic');
-  const next = hideNext ? null : st.nextTier;
+  let next = st.nextTier;
+  if (next && isMoorlandAnchor(a)) next = E.tierById(moorlandRarity(next.id, a));
+  const hideNext = next && !P.canEncounterMythic(S.cult, S.members) && E.rarityIndex(next.id) > E.rarityIndex('epic');
+  if (hideNext || (next && next.id === tier.id)) next = null;
   return {
     ...st,
     rawTier: st.tier,
@@ -303,13 +310,20 @@ function playableAnchors() {
   const base = allAnchors().filter(a => a.review?.s !== 'disabled');
   const hapIds = base.filter(a => !S.cult || open.has(zoneIdForAnchor(a))).map(a => a.id);
   const hapBy = new Map(E.activeHappenings(hapIds, t).map(h => [h.anchorId, h]));
-  return base.map(a => ({
-    ...a,
-    landmarkTier: landmarkTier(a),
-    sealed: S.cult ? !open.has(zoneIdForAnchor(a)) : false,
-    unreviewed: !!(S.owner && S.showCandidates && a.review?.s !== 'approved'),
-    st: spotState(a, t, hapBy.get(a.id) || null),
-  }));
+  const have = S.cult ? bestAccessTier(S.cult) : 'long-haul';
+  return base.map(a => {
+    const vehicleTier = S.cult ? requiredVehicleTier(a, S.cult) : 'foot';
+    return {
+      ...a,
+      landmarkTier: landmarkTier(a),
+      sealed: S.cult ? !open.has(zoneIdForAnchor(a)) : false,
+      vehicleTier,
+      vehicleLocked: S.cult ? !tierAllows(have, vehicleTier) : false,
+      moorland: isMoorlandAnchor(a),
+      unreviewed: !!(S.owner && S.showCandidates && a.review?.s !== 'approved'),
+      st: spotState(a, t, hapBy.get(a.id) || null),
+    };
+  });
 }
 function holdOf(id) {
   const t = S.turf?.[id];
@@ -376,6 +390,13 @@ function gearStatLabel(c, key) {
 }
 function wordsNow() {
   return P.approachesState(S.cult, living(), today());
+}
+function travelNow() {
+  return travelHoursState(S.cult, today());
+}
+function partyOnMoor() {
+  if (!S.pos) return false;
+  return playableAnchors().some(a => a.moorland && !a.sealed && arrivedAt(S.pos, a));
 }
 function upkeepNow() {
   const bill = P.weeklyUpkeepBreakdown(S.cult, living());
@@ -455,8 +476,9 @@ function renderPaceSticker() {
   if (!S.cult) { el.hidden = true; el.innerHTML = ''; return; }
   const words = wordsNow();
   const band = P.notorietyBand(S.cult.notoriety || 0);
+  const hours = travelNow();
   el.hidden = false;
-  el.innerHTML = `<span class="pace-words">${words.left} / ${words.budget} WORDS</span><span class="heat-band${band.id === 'quiet' ? '' : ' hot'}">${esc(band.name)}</span>`;
+  el.innerHTML = `<span class="pace-words">${words.left} / ${words.budget} WORDS</span><span class="pace-travel">${formatTravelHours(hours.left)} / ${hours.budget}h TRAVEL</span><span class="heat-band${band.id === 'quiet' ? '' : ' hot'}">${esc(band.name)}</span>`;
 }
 function renderHeader() {
   const c = S.cult; const b = [];
@@ -608,11 +630,38 @@ function tickTravel(ts) {
   if (t >= 1) { finishTravel(); return; }
   S.travelRaf = requestAnimationFrame(tickTravel);
 }
-function startTravel(dest, onArrive) {
-  if (!dest || !Number.isFinite(dest.E) || !Number.isFinite(dest.N)) { onArrive?.(); return; }
+function anchorIsVehicleLocked(dest) {
+  if (!dest || !S.cult) return false;
+  if (dest.vehicleLocked) return true;
+  if (!dest.id) return false;
+  const live = playableAnchors().find(x => x.id === dest.id);
+  return !!live?.vehicleLocked;
+}
+function openYardMotors() {
+  closeSheet();
+  S.yardTab = 'motors';
+  go('yard');
+}
+async function startTravel(dest, onArrive) {
+  if (!dest || !Number.isFinite(dest.E) || !Number.isFinite(dest.N)) { onArrive?.(); return { ok: true }; }
   ensurePartyPos();
-  if (!S.pos) { setPartyPos(dest.E, dest.N); persistPartyPos(); onArrive?.(); return; }
-  if (arrivedAt(S.pos, dest)) { onArrive?.(); return; }
+  if (!S.pos) { setPartyPos(dest.E, dest.N); persistPartyPos(); onArrive?.(); return { ok: true }; }
+  if (arrivedAt(S.pos, dest)) { onArrive?.(); return { ok: true, already: true }; }
+  if (anchorIsVehicleLocked(dest)) { onArrive?.(); return { ok: false, code: 'vehicle' }; }
+  if (S.cult && S.db && S.uid) {
+    const plan = await G.commitJourney(S.db, S.uid, S.pos, dest, now());
+    if (!plan.ok) {
+      toast(plan.msg);
+      onArrive?.();
+      return plan;
+    }
+    S.cult = {
+      ...S.cult,
+      travelHoursDay: plan.travelHoursDay ?? S.cult.travelHoursDay,
+      travelHoursUsed: plan.travelHoursUsed ?? S.cult.travelHoursUsed,
+    };
+    renderPaceSticker();
+  }
   closeSheet();
   const from = { E: S.pos.E, N: S.pos.N };
   const duration = travelDurationMs(from, dest, S.cult, { reduced: reducedTravel() });
@@ -625,17 +674,18 @@ function startTravel(dest, onArrive) {
   renderTravelBadge();
   persistPartyPos();
   map && (map.dirty = true);
-  if (duration <= 0) { finishTravel(); return; }
+  if (duration <= 0) { finishTravel(); return { ok: true }; }
   S.travelRaf = requestAnimationFrame(tickTravel);
+  return { ok: true };
 }
 function travelTo(dest) {
-  return new Promise(resolve => startTravel(dest, resolve));
+  return new Promise(resolve => { startTravel(dest, resolve); });
 }
 function goToAnchor(a) {
   a = playableAnchors().find(x => x.id === a.id) || a;
   if (!a.st) a = { ...a, st: E.anomalyState(a.id, S.anomalies?.[a.id], now()), landmarkTier: landmarkTier(a) };
   if (a.sealed) { zoneSheet(zoneIdForAnchor(a)); return; }
-  startTravel(a, () => anchorSheet(a));
+  anchorSheet(a);
 }
 function zoneSheet(z) {
   const zone = typeof z === 'string' ? zoneById(z) : z;
@@ -670,21 +720,31 @@ function anchorSheet(a) {
   const waiting = prev?.pitches?.[S.uid] ? ['open', 'near'].includes(prev.pitches[S.uid].status) : (prev?.encounter?.uid === S.uid && ['open', 'near'].includes(prev.encounter.status));
   const wordsBlocked = !!(words && words.left <= 0 && !waiting);
   const distLabel = d == null ? 'not on the map yet' : inRange ? 'the party is here' : (d < 1000 ? d + ' m' : (d / 1000).toFixed(1) + ' km') + ' off';
+  const locked = !!a.vehicleLocked;
+  const cost = S.pos && S.cult && !inRange ? journeyHours(S.pos, a, S.cult) : 0;
+  const label = S.cult ? travelActionLabel(S.cult, cost) : 'Walk';
+  const hours = S.cult ? travelNow() : null;
+  const shortHours = !!(cost > 0 && hours && !travelHoursAfford(S.cult, today(), cost));
+  const notice = locked ? tierNotice(a.vehicleTier || requiredVehicleTier(a, S.cult)) : '';
   setScene(encounterScene(a), { lock: true });
-  sheet(`${spotBanner(a)}<div class="row" style="align-items:flex-start;gap:14px"><div aria-hidden="true">${sigilSVG(E.hash(a.id) % SIGILS, hold?.color || (st.ready ? t.color : '#6b5f4b'), 64)}</div><div class="grow">
+  const lockBlock = locked ? `<div class="banner vehicle-lock">${esc(notice)}</div>${a.moorland ? `<p class="small moor-haul">${esc(MOOR_HAUL_NOTE)}</p>` : ''}<div class="row" style="margin:8px 0 12px"><button type="button" class="primary journey" data-yard-motors="1">Browse Motors</button><button id="centerBtn">Centre map</button></div>` : '';
+  sheet(`${lockBlock}${spotBanner(a)}<div class="row" style="align-items:flex-start;gap:14px"><div aria-hidden="true">${sigilSVG(E.hash(a.id) % SIGILS, hold?.color || (st.ready ? t.color : '#6b5f4b'), 64)}</div><div class="grow">
     <h2 style="margin:0">${esc(a.name)}</h2><div class="mute small">${esc(buildingTypeLabel(a))} · ${esc(a.town || settName(a.settlement))} · built ${esc(a.built || 'before 1940')}</div>
     ${a.note ? `<p class="small" style="margin:6px 0 0">${esc(a.note)}</p>` : ''}
-    <div class="row" style="margin-top:6px"><span class="pill">${esc(landmarkLabel(a.landmarkTier || landmarkTier(a)))}</span>${st.ready ? `<span class="pill">${tierIconSVG(t, 15)} ${t.name} if you go now</span>` : `<span class="pill">Quiet · back in ${fmtDur(st.cooldownLeft)}</span>`}<span class="pill">${esc(distLabel)}</span>${hold ? `<span class="pill" style="border-color:${esc(hold.color)}">${hold.mine ? 'Yours' : esc(hold.name)}</span>` : ''}</div>
+    <div class="row" style="margin-top:6px"><span class="pill">${esc(landmarkLabel(a.landmarkTier || landmarkTier(a)))}</span>${st.ready ? `<span class="pill">${tierIconSVG(t, 15)} ${t.name} if you go now</span>` : `<span class="pill">Quiet · back in ${fmtDur(st.cooldownLeft)}</span>`}<span class="pill">${esc(distLabel)}</span>${hold ? `<span class="pill" style="border-color:${esc(hold.color)}">${hold.mine ? 'Yours' : esc(hold.name)}</span>` : ''}${locked ? `<span class="pill access-badge">${esc(({ wheels: 'Valley roads', motor: 'Moors & reservoirs', 'long-haul': 'All West Riding' })[a.vehicleTier] || 'Locked')}</span>` : ''}</div>
     <p class="small" style="margin:8px 0 0"><b>${esc(landmarkPerk(a).name)}.</b> ${esc(landmarkPerk(a).text)}</p></div></div>
     ${rival ? rivalHoldCard(rival) : hold?.mine ? '<p class="small">Your cult holds this spot. You can still recruit here when it becomes active again, or fortify it.</p>' : ''}
     ${hap ? `<div class="banner" style="margin-top:10px"><b>Something is off.</b> ${esc(E.happeningText(hap, place))}<br><span class="tiny">People who visit while it is still odd tend to come back with stranger company, or with more Cash than they should. Rival cults know this too.</span></div>` : ''}
     ${st.gate?.mythicLocked ? `<div class="banner mythic-lock">${esc(st.gate.hint || P.MYTHIC_HINT)}</div>` : ''}
+    ${!locked && a.moorland ? `<p class="small moor-haul">${esc(MOOR_HAUL_NOTE)}</p>` : ''}
     ${st.ready ? `<p class="small">Left alone for ${st.weeks.toFixed(1)} weeks. ${st.nextTier ? `Rarity will rise to <b>${st.nextTier.name}</b> in ${fmtDur(st.nextIn)} if nobody visits.` : 'This is the highest rarity this spot can reach.'}</p>` : `<p class="small">${prev?.lastClaimBy ? `Last looked at by ${esc(prev.lastClaimBy === S.uid ? 'your cult' : cultName(prev.lastClaimBy))}.` : ''} Every cult sees the same wait.</p>`}
     ${words ? `<p class="small pace-words-line">Approaches: <b>${words.left} / ${words.budget}</b> today</p>` : ''}
+    ${hours && !locked ? `<p class="small journey-cost">This journey: <b>${esc(label)}</b>${hours ? ` · ${formatTravelHours(hours.left)} left today` : ''}</p>` : ''}
     ${wordsBlocked ? `<p class="banner">${esc(P.APPROACHES_EMPTY)}</p>` : ''}
-    ${rival ? `<div class="actions">${Object.values(TURF_INTENTS).map(intent => `<button class="act" data-contest="${intent.id}"><b>${intent.label}</b><span class="small mute">${intent.hint}</span></button>`).join('')}</div><div class="row" style="margin-top:8px">${inRange ? '' : '<button class="primary" id="walkBtn">Walk or ride over</button>'}<button id="centerBtn">Centre map</button><button id="scoutHere">Scout this cult</button></div>` : `<div class="row">${st.ready ? `<button class="primary grow" id="discBtn" ${wordsBlocked ? 'disabled' : ''}>${waiting ? 'They are still waiting' : inRange ? 'Visit this spot' : 'Walk or ride over and visit'}</button>` : ''}${hold?.mine ? '<button id="fortBtn">Fortify this spot</button>' : ''}<button id="centerBtn">Centre map</button></div>`}`);
+    ${!locked && shortHours ? `<p class="banner daylight-lock">${esc(daylightMessage(S.cult))}</p><div class="row"><button type="button" class="journey" data-yard-motors="1">The Yard → Motors</button></div>` : ''}
+    ${locked ? '' : rival ? `<div class="actions">${Object.values(TURF_INTENTS).map(intent => `<button class="act" data-contest="${intent.id}" ${shortHours ? 'disabled' : ''}><b>${intent.label}</b><span class="small mute">${intent.hint}</span></button>`).join('')}</div><div class="row" style="margin-top:8px">${inRange ? '' : `<button class="primary journey" id="walkBtn" ${shortHours ? 'disabled' : ''}>${esc(label)}</button>`}<button id="centerBtn">Centre map</button><button id="scoutHere">Scout this cult</button></div>` : `<div class="row">${inRange ? '' : `<button class="primary journey" id="walkBtn" ${shortHours ? 'disabled' : ''}>${esc(label)}</button>`}${inRange && st.ready ? `<button class="primary grow journey" id="discBtn" ${wordsBlocked ? 'disabled' : ''}>${waiting ? 'They are still waiting' : 'Visit this spot'}</button>` : ''}${hold?.mine ? '<button id="fortBtn">Fortify this spot</button>' : ''}<button id="centerBtn">Centre map</button></div>`}`);
   $('centerBtn') && ($('centerBtn').onclick = () => { map.centerOn(a.E, a.N, Math.max(map.view.s, 0.12)); });
-  if ($('walkBtn')) $('walkBtn').onclick = () => startTravel(a, () => anchorSheet(a));
+  if ($('walkBtn')) $('walkBtn').onclick = () => ($('walkBtn').disabled ? null : startTravel(a, () => anchorSheet(a)));
   if ($('fortBtn')) $('fortBtn').onclick = () => garrison(a);
   if ($('scoutHere') && rival) $('scoutHere').onclick = () => openScout(rival.uid);
   if ($('discBtn')) $('discBtn').onclick = async e => {
@@ -697,6 +757,7 @@ function anchorSheet(a) {
     else openPitch(a, r);
   };
   $('sheetBody').onclick = async e => {
+    if (e.target.closest('[data-yard-motors]')) { openYardMotors(); return; }
     const scout = e.target.closest('[data-scout-rival]');
     if (scout) { openScout(scout.dataset.scoutRival); return; }
     const b = e.target.closest('[data-contest]');
@@ -707,6 +768,7 @@ function anchorSheet(a) {
 }
 async function ensureStanding(a) {
   if (!S.cult) { toast('Create your cult first.'); return false; }
+  if (a.vehicleLocked || anchorIsVehicleLocked(a)) return false;
   ensurePartyPos();
   if (arrivedAt(S.pos, a)) { if (S.pos) S.pos.at = now(); return true; }
   await travelTo(a);
@@ -1502,7 +1564,7 @@ function renderYard() {
   body.innerHTML = `${sceneBanner('alley', 'The Yard')}
   <h1>The Yard</h1>
   ${tabs}
-  <p>Dodgy motors, honest prices, and Polaroids that still smell of the flashbulb. Cash in the tin: <b>${formatCash(cash)}</b>. The party is travelling as <b>${esc(travelBadge(c))}</b>, ${travelSeats(c)} rider${travelSeats(c) === 1 ? '' : 's'}, pace ×${travelSpeed(c).toFixed(2)}.</p>
+  <p>Dodgy motors, honest prices, and Polaroids that still smell of the flashbulb. Cash in the tin: <b>${formatCash(cash)}</b>. The party is travelling as <b>${esc(travelBadge(c))}</b>, ${travelSeats(c)} rider${travelSeats(c) === 1 ? '' : 's'}, pace ×${travelSpeed(c).toFixed(2)}. A pushbike opens the valley roads. A car opens the moors. A van, Land Rover, or coach opens the whole Riding.</p>
   <div class="box yard-summary"><b>${fleet.count} of ${fleet.total} in the yard</b><p class="small" style="margin:6px 0 0">${esc(fleet.line)}</p></div>
   <div class="yard-grid">${VEHICLES.map(v => {
     const owned = ownsVehicle(c, v.id);
@@ -1518,7 +1580,7 @@ function renderYard() {
         <p class="veh-price">${formatCash(v.price)}</p>
         <p class="small">${esc(v.blurb)}</p>
         <p class="tiny mute">${v.seats} rider${v.seats === 1 ? '' : 's'} · travel ×${Number(v.speed).toFixed(2)}</p>
-        <p><span class="pill">${esc(v.effect)}</span></p>
+        <p><span class="pill access-badge" data-access-tier="${esc(vehicleTierOf(v))}">${esc(accessBadge(v))}</span> <span class="pill">${esc(v.effect)}</span></p>
         ${owned ? `<p class="yard-stamp">IN THE YARD</p><button class="wine" data-sell-veh="${esc(v.id)}">Sell for ${formatCash(refund)} (60%)</button>` : `<button class="primary" data-buy-veh="${esc(v.id)}" ${canBuy ? '' : 'disabled'}>Buy (${formatCash(v.price)})</button>`}
       </div>
     </article>`;
@@ -1590,7 +1652,7 @@ $('yardBody')?.addEventListener('click', async e => {
 });
 async function runAction(kind, opts) {
   document.querySelectorAll('#cultBody button').forEach(x => (x.disabled = true));
-  const r = await G.dailyAction(S.db, S.uid, kind, opts, now());
+  const r = await G.dailyAction(S.db, S.uid, kind, { ...opts, moorland: kind === 'gather' && partyOnMoor() }, now());
   if (!r.ok) { toast(r.msg); renderCult(); return; }
   S.lastResult = r.res.text + ' ' + r.res.effects.map(([k, v]) => k === 'resources' ? `Cash ${v > 0 ? '+' : '-'}${formatCash(Math.abs(v))}` : `${k} ${v > 0 ? '+' : ''}${v}`).join(', ');
   closeModal(); if (r.recruited) reveal(r.recruited);

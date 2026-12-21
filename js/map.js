@@ -691,6 +691,21 @@ export class MapView {
     }
     g.restore();
   }
+  drawVehicleLock(x, y) {
+    const g = this.g;
+    g.save();
+    g.translate(x, y);
+    g.beginPath(); g.arc(0, 0, 6.2, 0, 7);
+    g.fillStyle = '#efe8d6'; g.fill();
+    g.lineWidth = 1.2; g.strokeStyle = '#17140f'; g.stroke();
+    g.beginPath(); g.arc(0, 0.4, 2.5, 0, 7); g.stroke();
+    g.beginPath();
+    g.moveTo(0, 0.4); g.lineTo(0, -1.6);
+    g.moveTo(-2.2, 0.4); g.lineTo(2.2, 0.4);
+    g.moveTo(-1.5, 2.2); g.lineTo(1.5, -1.4);
+    g.stroke();
+    g.restore();
+  }
   marker(a, x, y, closeA = 0) {
     const g = this.g; const t = a.st.tier;
     const kind = classifySurveySymbol(a);
@@ -740,6 +755,7 @@ export class MapView {
     }
     if (a.unreviewed) { g.beginPath(); g.arc(x + 8, y - 8, 3, 0, 7); g.fillStyle = '#a34a28'; g.fill(); }
     g.globalAlpha = 1;
+    if (a.vehicleLocked) this.drawVehicleLock(x + size + 7, y + size - 1);
     this.markers.push({ x, y, a });
   }
 }
