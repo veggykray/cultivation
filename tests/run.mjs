@@ -31,6 +31,10 @@ import {
   musicFadeInGain, musicFadeOutGain,
   trackIdForScene, trackSrcForScene, sceneForParishPhase, readMuted, writeMuted, createMusicPlayer,
 } from '../js/music.js';
+import {
+  DISPATCH_FIND_ZOOM, happeningNoticeId, happeningDispatchItems,
+  currentDispatchItem, dispatchJumpAnchorId, nextDispatchIndex,
+} from '../js/dispatch.js';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
@@ -2524,6 +2528,244 @@ function cdpClient(ws) {
   });
 }
 
+await t('dispatch: happening notices keep the current place, cycle in order, and jump only for a mapped spot', () => {
+  const happenings = [
+    { anchorId: 'b-holy', text: 'The wirelesses in the houses off {place} have all tuned themselves to a test card that is humming a name.' },
+    { anchorId: 'b-minster', text: 'Every milk bottle on the steps near {place} has been turned upside down and filled with pond water.' },
+  ];
+  const items = happeningDispatchItems(happenings, {
+    window: 12,
+    placeFor: h => h.anchorId === 'b-holy' ? 'Holy Trinity Church, Huddersfield' : 'Halifax Minster',
+    textFor: (h, place) => E.happeningText(h, place),
+  });
+  assert.equal(items.length, 2);
+  assert.equal(items[0].id, happeningNoticeId(12, 'b-holy'));
+  assert.equal(items[0].kind, 'hap');
+  assert.equal(items[0].title, "Something's off (2).");
+  assert.match(items[0].text, /Holy Trinity Church, Huddersfield/);
+  assert.equal(dispatchJumpAnchorId(items[0]), 'b-holy');
+  assert.equal(dispatchJumpAnchorId({ kind: 'note', text: 'Left a notice.' }), null);
+  assert.equal(DISPATCH_FIND_ZOOM, 0.15);
+  assert.ok(DISPATCH_FIND_ZOOM > 0.08, 'jump zoom should be close enough to tap the spot');
+
+  const first = currentDispatchItem(items, 0);
+  assert.equal(first.item.anchorId, 'b-holy');
+  const secondIndex = nextDispatchIndex(items, 0);
+  assert.equal(secondIndex, 1);
+  const second = currentDispatchItem(items, secondIndex);
+  assert.equal(second.item.anchorId, 'b-minster');
+  assert.equal(dispatchJumpAnchorId(second.item), 'b-minster');
+  assert.equal(nextDispatchIndex(items, 1), 0);
+  assert.equal(currentDispatchItem(items, 4).item.anchorId, 'b-holy');
+  assert.equal(currentDispatchItem(items, 5).item.anchorId, 'b-minster');
+
+  const remaining = happeningDispatchItems(happenings, {
+    window: 12,
+    dismissed: new Set([happeningNoticeId(12, 'b-holy')]),
+    placeFor: () => 'that building',
+    textFor: (h, place) => E.happeningText(h, place),
+  });
+  assert.equal(remaining.length, 1);
+  assert.equal(remaining[0].anchorId, 'b-minster');
+  assert.equal(remaining[0].title, "Something's off.");
+});
+await t('ui: the Something\'s off notice has a Find control that pans, zooms and focuses the current place', () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const dispatch = fs.readFileSync(new URL('../js/dispatch.js', import.meta.url), 'utf8');
+  const map = fs.readFileSync(new URL('../js/map.js', import.meta.url), 'utf8');
+  assert.match(app, /id="dispatchFind"/);
+  assert.match(app, />Find</);
+  assert.match(app, /aria-label="Find this place on the map"/);
+  assert.match(app, /id="dispatchCycle" aria-label="Next dispatch">›</);
+  assert.match(app, /id="dispatchX" aria-label="Dismiss dispatch">×</);
+  assert.match(app, /e\.target\.closest\('#dispatchFind'\) \|\| e\.target\.closest\('#hapBtn'\)/);
+  assert.match(app, /function jumpDispatchToMap/);
+  assert.match(app, /dispatchJumpAnchorId\(item\)/);
+  assert.match(app, /showOnMap\(a\)/);
+  assert.match(app, /map\.centerOn\(a\.E, a\.N, DISPATCH_FIND_ZOOM\)/);
+  assert.match(app, /S\.focus = a/);
+  assert.match(app, /happeningDispatchItems\(currentHappenings\(\)/);
+  assert.match(app, /currentDispatchItem\(items, S\.dispatchIndex\)/);
+  assert.match(app, /nextDispatchIndex\(items, S\.dispatchIndex\)/);
+  assert.doesNotMatch(app, /What's been odd/);
+  assert.match(html, /\.dispatch-actions \.dispatch-find/);
+  assert.match(html, /min-width:44px/);
+  assert.match(html, /max-width:320px/);
+  assert.match(html, /\.dispatch-card\{grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(map, /if \(st\.focus\)/);
+  assert.match(dispatch, /export function dispatchJumpAnchorId/);
+  assert.match(sw, /\.\/js\/dispatch\.js/);
+  assert.match(sw, /cultivation-phone-35/);
+});
+await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify the notice Find control');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-dispatch-find-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    assert.equal(await evalJs(`!!document.getElementById('obNext')`), true, 'onboarding should open');
+    for (let step = 0; step < 6; step++) {
+      const open = await evalJs(`document.getElementById('modal')?.classList.contains('on')`);
+      if (!open) break;
+      if (step === 1) await evalJs(`document.getElementById('lName').value = 'Trevor Clough'`);
+      if (step === 3) await evalJs(`document.getElementById('cName').value = 'The Tuesday Committee'`);
+      await evalJs(`document.getElementById('obNext')?.click()`);
+      await delay(250);
+    }
+    await delay(800);
+    assert.equal(await evalJs(`!!window.__cv?.S?.cult`), true, 'demo cult should be founded');
+
+    const readNotice = () => evalJs(`(() => {
+      const ticker = document.getElementById('ticker');
+      const badge = document.getElementById('dispatchBadge');
+      const card = document.getElementById('dispatchCard');
+      const find = document.getElementById('dispatchFind');
+      const cycle = document.getElementById('dispatchCycle');
+      const dismiss = document.getElementById('dispatchX');
+      const body = document.getElementById('hapBtn') || document.getElementById('noteBtn');
+      const tickerBox = ticker?.getBoundingClientRect();
+      const findBox = find?.getBoundingClientRect();
+      const cardBox = card?.getBoundingClientRect();
+      return {
+        hidden: !!ticker?.hidden,
+        badge: !!badge,
+        text: body?.textContent || '',
+        findLabel: find?.textContent || '',
+        findAria: find?.getAttribute('aria-label') || '',
+        cycleLabel: cycle?.textContent || '',
+        dismissLabel: dismiss?.textContent || '',
+        anchorId: card?.dataset?.anchorId || '',
+        findVisible: !!(findBox && findBox.width > 20 && findBox.height > 16),
+        findInside: !!(tickerBox && findBox && findBox.left >= tickerBox.left - 1 && findBox.right <= tickerBox.right + 1 && findBox.top >= tickerBox.top - 1 && findBox.bottom <= tickerBox.bottom + 1),
+        cardInside: !!(tickerBox && cardBox && cardBox.left >= tickerBox.left - 2 && cardBox.right <= tickerBox.right + 2),
+        view: window.__cv?.map?.view || null,
+        focusId: window.__cv?.S?.focus?.id || null,
+        happenings: (window.__cv?.currentHappenings?.() || []).map(h => h.anchorId),
+      };
+    })()`);
+
+    await evalJs(`document.querySelector('[data-tab=map]')?.click()`);
+    await delay(400);
+    let notice = await readNotice();
+    if (notice.badge) {
+      await evalJs(`document.getElementById('dispatchBadge')?.click()`);
+      await delay(200);
+      notice = await readNotice();
+    }
+    assert.equal(notice.hidden, false, 'map notice should be showing');
+    assert.match(notice.text, /Something's off/);
+    assert.equal(notice.findLabel, 'Find');
+    assert.equal(notice.findAria, 'Find this place on the map');
+    assert.equal(notice.dismissLabel, '×');
+    assert.ok(notice.anchorId, 'notice should name the current happening anchor');
+    assert.ok(notice.happenings.includes(notice.anchorId), 'notice anchor should be a current happening');
+    assert.equal(notice.findVisible, true, 'Find should be visible on desktop');
+    assert.equal(notice.findInside, true, 'Find should sit inside the notice on desktop');
+    if (notice.happenings.length > 1) assert.equal(notice.cycleLabel, '›');
+
+    const before = notice.view;
+    await evalJs(`document.getElementById('dispatchFind')?.click()`);
+    await delay(250);
+    notice = await readNotice();
+    const jumped = await evalJs(`(() => {
+      const id = document.getElementById('dispatchCard')?.dataset?.anchorId;
+      const a = window.__cv.playableAnchors().find(x => x.id === id);
+      const view = window.__cv.map.view;
+      return { id, E: a?.E, N: a?.N, viewE: view.E, viewN: view.N, scale: view.s, focusId: window.__cv.S.focus?.id || null, sheet: document.getElementById('sheet')?.classList.contains('on') };
+    })()`);
+    assert.equal(jumped.focusId, jumped.id, 'Find should focus the current notice place');
+    assert.ok(jumped.scale >= 0.15, 'Find should zoom in close enough to tap, got ' + jumped.scale);
+    assert.ok(Math.hypot(jumped.viewE - jumped.E, jumped.viewN - jumped.N) < 2, 'Find should pan to the exact anchor');
+    assert.equal(jumped.sheet, false, 'Find should leave the map clear rather than covering it with a sheet');
+    if (before) assert.ok(Math.hypot(before.E - jumped.viewE, before.N - jumped.viewN) > 1 || before.s < 0.15, 'Find should move the map onto the spot');
+
+    if (notice.happenings.length > 1) {
+      const firstId = jumped.id;
+      await evalJs(`document.getElementById('dispatchCycle')?.click()`);
+      await delay(200);
+      notice = await readNotice();
+      assert.notEqual(notice.anchorId, firstId, 'cycling should show a different happening');
+      await evalJs(`document.getElementById('hapBtn')?.click()`);
+      await delay(250);
+      const cycled = await evalJs(`(() => {
+        const id = document.getElementById('dispatchCard')?.dataset?.anchorId;
+        const a = window.__cv.playableAnchors().find(x => x.id === id);
+        const view = window.__cv.map.view;
+        return { id, E: a?.E, N: a?.N, viewE: view.E, viewN: view.N, scale: view.s, focusId: window.__cv.S.focus?.id || null };
+      })()`);
+      assert.equal(cycled.focusId, cycled.id);
+      assert.equal(cycled.id, notice.anchorId);
+      assert.ok(Math.hypot(cycled.viewE - cycled.E, cycled.viewN - cycled.N) < 2, 'tapping the notice body should jump to the cycled place');
+    } else {
+      await evalJs(`window.__cv.map.fit()`);
+      await delay(100);
+      await evalJs(`document.getElementById('hapBtn')?.click()`);
+      await delay(250);
+      const bodyJump = await evalJs(`(() => {
+        const id = document.getElementById('dispatchCard')?.dataset?.anchorId;
+        const a = window.__cv.playableAnchors().find(x => x.id === id);
+        const view = window.__cv.map.view;
+        return { id, dist: Math.hypot(view.E - a.E, view.N - a.N), scale: view.s, focusId: window.__cv.S.focus?.id || null };
+      })()`);
+      assert.equal(bodyJump.focusId, bodyJump.id);
+      assert.ok(bodyJump.dist < 2);
+      assert.ok(bodyJump.scale >= 0.15);
+    }
+
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await delay(400);
+    await evalJs(`window.dispatchEvent(new Event('resize'))`);
+    await delay(250);
+    notice = await readNotice();
+    if (notice.badge) {
+      await evalJs(`document.getElementById('dispatchBadge')?.click()`);
+      await delay(200);
+      notice = await readNotice();
+    }
+    assert.equal(notice.findLabel, 'Find');
+    assert.equal(notice.findVisible, true, 'Find should stay visible on a phone');
+    assert.equal(notice.findInside, true, 'Find should not clip on a phone');
+    assert.equal(notice.cardInside, true, 'notice card should not clip on a phone');
+    assert.equal(notice.dismissLabel, '×');
+
+    ws.close();
+  } finally {
+    stop();
+  }
+});
 await t('ui: Rivals header Polaroid visibly renders its photo in headless Chrome', async () => {
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Rivals Polaroid');

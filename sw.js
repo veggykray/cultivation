@@ -29,6 +29,7 @@ const CORE = [
   './js/faiths.js',
   './js/save.js',
   './js/music.js',
+  './js/dispatch.js',
   './assets/backdrops/yorkshire-alley.jpg',
   './assets/backdrops/yorkshire-graveyard.jpg',
   './assets/backdrops/yorkshire-woods.jpg',
