@@ -517,7 +517,7 @@ export function hallRecruitBonus(cult) {
   return Math.max(0, Math.floor(rec / (CONFIG.encounter.hallBonusDiv || 3)));
 }
 export function eligibleRecruiters(members, day) {
-  return (members || []).filter(m => m && m.status !== 'deceased' && m.status !== 'retired' && !lifeState(m, day).dead && !m.lock && m.slot !== 'pending');
+  return (members || []).filter(m => m && m.status !== 'deceased' && m.status !== 'retired' && m.status !== 'recovering' && !lifeState(m, day).dead && !m.lock && m.slot !== 'pending');
 }
 export function bestRecruiter(members, approach, day) {
   const pool = eligibleRecruiters(members, day);
@@ -552,12 +552,15 @@ export function prospectOpening(stranger) {
   return r.pick(pool);
 }
 
-export function bribeCostFor(stranger) {
+export function bribeCostFor(stranger, opts = {}) {
   const rarity = stranger?.rarity || 'common';
   const idx = Math.max(0, rarityIndex(rarity));
   const min = CONFIG.encounter.bribeMin || 15;
   const max = CONFIG.encounter.bribeMax || 40;
-  return clamp(min + idx * 5, min, max);
+  const base = clamp(min + idx * 5, min, max);
+  const mult = Number(opts.multiplier) || 1;
+  if (mult === 1) return base;
+  return Math.max(1, Math.round(base * mult));
 }
 
 export function speakerStats(speaker) {
@@ -579,7 +582,7 @@ export function speakerStats(speaker) {
   };
 }
 
-export function conversationChance({ speaker, cult, stranger, approach, cashOffered = 0, pitchBonus = 0, followUp = false }) {
+export function conversationChance({ speaker, cult, stranger, approach, cashOffered = 0, pitchBonus = 0, followUp = false, tension = 0 }) {
   const stats = speakerStats(speaker);
   const lean = prospectLean(stranger);
   const rarity = stranger?.rarity || 'common';
@@ -599,6 +602,7 @@ export function conversationChance({ speaker, cult, stranger, approach, cashOffe
   }
   pct += Math.max(0, Math.min(3, pitchBonus || cult?.pitchBonus || 0)) * 3;
   pct += hallRecruitBonus(cult);
+  pct += Number(tension) || 0;
   if (followUp) pct -= 6;
   const floor = CONFIG.encounter.chanceFloor || 8;
   const cap = CONFIG.encounter.chanceCap || 86;
@@ -620,9 +624,9 @@ function fillCashLine(line, cash) {
   return String(line || '').replaceAll('{cash}', formatCash(cash));
 }
 
-export function conversationChoices({ stranger, cash = 0, seed = 'talk', followUp = false } = {}) {
+export function conversationChoices({ stranger, cash = 0, seed = 'talk', followUp = false, bribeMultiplier = 1 } = {}) {
   const r = rng('lines:' + seed + (followUp ? ':follow' : ''));
-  const bribe = bribeCostFor(stranger);
+  const bribe = bribeCostFor(stranger, { multiplier: bribeMultiplier });
   if (followUp) {
     const pool = [...(CONVERSATION_LINES.follow || [])];
     const picks = sampleWithoutReplacement(pool, Math.min(3, pool.length), r);

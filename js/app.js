@@ -18,6 +18,7 @@ import { WEAPONS, effectiveLeaderStats, gearContestBonus, gearSummary, heaviestW
 import { arrivedAt, lerpPos, partyPosFromSave, transportOf, travelBadge, travelDurationMs, travelSeats, travelSpeed } from './travel.js';
 import { occupancy, nextHallTier } from './halls.js';
 import { PROPERTIES, activeProperty, ownedPropertyIds, ownsProperty, propertyById, propertySummary } from './properties.js';
+import * as P from './pace.js';
 import { TOWN_ZONES, zoneById, zoneIdForAnchor, zoneBounds, unlockedZonesOf, lockReason, startingZoneOf } from './towns.js';
 import { landmarkTier, landmarkLabel, landmarkPerk, heldLandmarkEffects, claimDcBonus } from './landmarks.js';
 import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked, departmentById } from './orders.js';
@@ -279,15 +280,35 @@ function openZoneIds() {
   if (!S.cult) return TOWN_ZONES.map(z => z.id);
   return unlockedZonesOf(S.cult, heldMineAnchors());
 }
+function spotState(a, t, hap) {
+  const st = E.anomalyState(a.id, S.anomalies?.[a.id], t);
+  const gate = P.gatedRarity(st.tier.id, hap, S.cult, S.members);
+  const tier = E.tierById(gate.rarity);
+  const hideNext = st.nextTier && !P.canEncounterMythic(S.cult, S.members) && E.rarityIndex(st.nextTier.id) > E.rarityIndex('epic');
+  const next = hideNext ? null : st.nextTier;
+  return {
+    ...st,
+    rawTier: st.tier,
+    rawTierIndex: st.tierIndex,
+    tier,
+    tierIndex: Math.max(0, E.rarityIndex(gate.rarity)),
+    nextTier: next,
+    nextIn: next ? st.nextIn : null,
+    gate,
+  };
+}
 function playableAnchors() {
   const t = now();
   const open = new Set(openZoneIds());
-  return allAnchors().filter(a => a.review?.s !== 'disabled').map(a => ({
+  const base = allAnchors().filter(a => a.review?.s !== 'disabled');
+  const hapIds = base.filter(a => !S.cult || open.has(zoneIdForAnchor(a))).map(a => a.id);
+  const hapBy = new Map(E.activeHappenings(hapIds, t).map(h => [h.anchorId, h]));
+  return base.map(a => ({
     ...a,
     landmarkTier: landmarkTier(a),
     sealed: S.cult ? !open.has(zoneIdForAnchor(a)) : false,
     unreviewed: !!(S.owner && S.showCandidates && a.review?.s !== 'approved'),
-    st: E.anomalyState(a.id, S.anomalies[a.id], t),
+    st: spotState(a, t, hapBy.get(a.id) || null),
   }));
 }
 function holdOf(id) {
@@ -328,7 +349,9 @@ const RES_HELP = {
   mystery: 'Mystery is how much occult knowledge the cult has gathered. Research raises it.',
   pull: 'Recruitment is how likely a window notice is to bring someone in. A higher number makes a reply more likely.',
   rank: 'Rank rises with cult XP from daily actions, visiting spots, and contests. Higher rank opens more doctrine slots.',
-  name: 'Notoriety is how widely the cult is talked about. Contests, held spots, and flashed heavy gear raise it.',
+  name: 'Notoriety is how widely the cult is talked about. Quiet, Watched, Investigated, then Raid Risk. Lay low or pay the parish roof fund to cool it. The farmhouse and the manor also cool it each day.',
+  words: 'Approaches are the words you can spend on the pavement today. Four, plus one if Outreach is staffed, and two if three or more are out there. They return at midnight.',
+  upkeep: 'Weekly upkeep is base rates, tea and biscuits, and fuel. It leaves the tin every seven days. A short tin slips allegiance.',
   menace: 'Menace is how hard the hall can lean. Owned gear in the boot adds to the leader\'s Menace.',
   occult: 'Occult is how well the hall can show the uncanny. The Yorkshire Hedge Billhook adds +1. A moorland yurt adds +1, and the West Riding Manor adds +2.',
   gear: 'Gear is what sits in the boot: cues, iron, blades, and worse. It raises Menace, and the billhook raises Occult.',
@@ -351,17 +374,31 @@ function gearStatLabel(c, key) {
   if (!bits.length) return String((key === 'devotion' || key === 'occult' || key === 'menace' ? stats[key] : stats[key]) || base);
   return `${stats[key]} (${base} + ${bits.join(' + ')})`;
 }
+function wordsNow() {
+  return P.approachesState(S.cult, living(), today());
+}
+function upkeepNow() {
+  const bill = P.weeklyUpkeepBreakdown(S.cult, living());
+  const sched = P.upkeepSchedule(S.cult, today());
+  return { ...bill, ...sched };
+}
 function resourceItems() {
   const c = S.cult, a = c.attrs || {}, used = c.lastActionDay === today();
+  const words = wordsNow();
+  const bill = upkeepNow();
+  const band = P.notorietyBand(c.notoriety || 0);
+  const due = bill.daysUntil <= 0 ? 'due' : (bill.daysUntil === 1 ? '1d' : bill.daysUntil + 'd');
   return [
     { id: 'tin', label: 'Cash', value: formatCash(a.resources ?? 0), low: (a.resources ?? 0) < CONFIG.recruit.cost },
     { id: 'roll', label: 'Followers', value: living().length },
     { id: 'pavements', label: 'Spots', value: turfCount(S.uid) || c.anchorsHeld || 0 },
+    { id: 'words', label: 'Approaches', short: 'Words', value: `${words.left}/${words.budget}`, low: words.left <= 0 },
     { id: 'faith', label: 'Faith', value: a.faith ?? 0 },
     { id: 'mystery', label: 'Mystery', value: a.mystery ?? 0 },
     { id: 'pull', label: 'Recruitment', value: a.recruitment ?? 0 },
     { id: 'rank', label: 'Rank', value: E.rankOf(c.xp) },
-    { id: 'name', label: 'Notoriety', value: c.notoriety ?? c.reputation ?? 0 },
+    { id: 'name', label: 'Notoriety', value: `${c.notoriety ?? c.reputation ?? 0} · ${band.name}`, hot: band.id !== 'quiet' },
+    { id: 'upkeep', label: 'Upkeep', value: `${formatCash(bill.total)} ${due}` },
     { id: 'devotion', label: 'Devotion', value: gearStatLabel(c, 'devotion') },
     { id: 'menace', label: 'Menace', value: gearStatLabel(c, 'menace') },
     { id: 'occult', label: 'Occult', value: gearStatLabel(c, 'occult') },
@@ -377,7 +414,7 @@ function resButton(i, changed) {
   const extra = i.id === 'errand' ? `<span class="dot" aria-hidden="true"></span>` : '';
   const iconKey = i.id === 'tin' ? 'cash' : STAT_ICON_SRC[i.id] ? i.id : '';
   const icon = iconKey ? statIconHTML(iconKey, 16) : '';
-  return `<button type="button" class="res${changed.has(i.id) ? ' chg' : ''}${i.low ? ' low' : ''}${i.id === 'cap' ? ' cap' : ''}${i.id === 'errand' && i.value === 'Spent' ? ' spent' : ''}" data-res="${i.id}" data-help="${esc(RES_HELP[i.id] || '')}" aria-label="${esc(i.label)} ${esc(i.value)}. ${esc(RES_HELP[i.id] || '')}">${extra}${icon}<span class="rl">${esc(i.short || i.label)}</span><b>${esc(i.value)}</b></button>`;
+  return `<button type="button" class="res${changed.has(i.id) ? ' chg' : ''}${i.low ? ' low' : ''}${i.hot ? ' hot' : ''}${i.id === 'cap' ? ' cap' : ''}${i.id === 'errand' && i.value === 'Spent' ? ' spent' : ''}" data-res="${i.id}" data-help="${esc(RES_HELP[i.id] || '')}" aria-label="${esc(i.label)} ${esc(i.value)}. ${esc(RES_HELP[i.id] || '')}">${extra}${icon}<span class="rl">${esc(i.short || i.label)}</span><b>${esc(i.value)}</b></button>`;
 }
 function renderResources() {
   const bar = $('resBar'); if (!bar) return;
@@ -399,6 +436,7 @@ function renderResources() {
     { ...byId.tin, short: 'Cash' },
     { id: 'roll', label: 'Followers', short: 'Fol', value: occ.label, low: occ.full },
     { ...byId.pavements, id: 'spots', short: 'Spots' },
+    { ...byId.words, short: 'Words' },
     { ...byId.errand, short: 'Daily' },
   ];
   bar.hidden = false;
@@ -412,6 +450,14 @@ function renderResources() {
     pop.innerHTML = S.statsOpen ? items.map(i => resButton(i, changed)).join('') : '';
   }
 }
+function renderPaceSticker() {
+  const el = $('paceSticker'); if (!el) return;
+  if (!S.cult) { el.hidden = true; el.innerHTML = ''; return; }
+  const words = wordsNow();
+  const band = P.notorietyBand(S.cult.notoriety || 0);
+  el.hidden = false;
+  el.innerHTML = `<span class="pace-words">${words.left} / ${words.budget} WORDS</span><span class="heat-band${band.id === 'quiet' ? '' : ' hot'}">${esc(band.name)}</span>`;
+}
 function renderHeader() {
   const c = S.cult; const b = [];
   if (S.mode === 'demo') b.push('<span class="pill dev" title="Single-device demo: not shared with other players">Demo</span>');
@@ -419,6 +465,7 @@ function renderHeader() {
   if (S.cult) b.push(`<span class="pill" title="How the party is travelling">${esc(travelBadge(S.cult))}</span>`);
   $('hBadges').innerHTML = b.join('');
   renderResources();
+  renderPaceSticker();
   const sigilSlot = $('hSigil');
   if (!c) {
     $('hSub').hidden = false;
@@ -619,6 +666,9 @@ function anchorSheet(a) {
   const place = spotPlace(a);
   const hold = holdOf(a.id);
   const rival = hold && !hold.mine && hold.ai ? S.cults[hold.uid] : null;
+  const words = S.cult ? wordsNow() : null;
+  const waiting = prev?.pitches?.[S.uid] ? ['open', 'near'].includes(prev.pitches[S.uid].status) : (prev?.encounter?.uid === S.uid && ['open', 'near'].includes(prev.encounter.status));
+  const wordsBlocked = !!(words && words.left <= 0 && !waiting);
   const distLabel = d == null ? 'not on the map yet' : inRange ? 'the party is here' : (d < 1000 ? d + ' m' : (d / 1000).toFixed(1) + ' km') + ' off';
   setScene(encounterScene(a), { lock: true });
   sheet(`${spotBanner(a)}<div class="row" style="align-items:flex-start;gap:14px"><div aria-hidden="true">${sigilSVG(E.hash(a.id) % SIGILS, hold?.color || (st.ready ? t.color : '#6b5f4b'), 64)}</div><div class="grow">
@@ -628,8 +678,11 @@ function anchorSheet(a) {
     <p class="small" style="margin:8px 0 0"><b>${esc(landmarkPerk(a).name)}.</b> ${esc(landmarkPerk(a).text)}</p></div></div>
     ${rival ? rivalHoldCard(rival) : hold?.mine ? '<p class="small">Your cult holds this spot. You can still recruit here when it becomes active again, or fortify it.</p>' : ''}
     ${hap ? `<div class="banner" style="margin-top:10px"><b>Something is off.</b> ${esc(E.happeningText(hap, place))}<br><span class="tiny">People who visit while it is still odd tend to come back with stranger company, or with more Cash than they should. Rival cults know this too.</span></div>` : ''}
+    ${st.gate?.mythicLocked ? `<div class="banner mythic-lock">${esc(st.gate.hint || P.MYTHIC_HINT)}</div>` : ''}
     ${st.ready ? `<p class="small">Left alone for ${st.weeks.toFixed(1)} weeks. ${st.nextTier ? `Rarity will rise to <b>${st.nextTier.name}</b> in ${fmtDur(st.nextIn)} if nobody visits.` : 'This is the highest rarity this spot can reach.'}</p>` : `<p class="small">${prev?.lastClaimBy ? `Last looked at by ${esc(prev.lastClaimBy === S.uid ? 'your cult' : cultName(prev.lastClaimBy))}.` : ''} Every cult sees the same wait.</p>`}
-    ${rival ? `<div class="actions">${Object.values(TURF_INTENTS).map(intent => `<button class="act" data-contest="${intent.id}"><b>${intent.label}</b><span class="small mute">${intent.hint}</span></button>`).join('')}</div><div class="row" style="margin-top:8px">${inRange ? '' : '<button class="primary" id="walkBtn">Walk or ride over</button>'}<button id="centerBtn">Centre map</button><button id="scoutHere">Scout this cult</button></div>` : `<div class="row">${st.ready ? `<button class="primary grow" id="discBtn">${prev?.encounter?.uid === S.uid && ['open', 'near'].includes(prev.encounter.status) ? 'They are still waiting' : inRange ? 'Visit this spot' : 'Walk or ride over and visit'}</button>` : ''}${hold?.mine ? '<button id="fortBtn">Fortify this spot</button>' : ''}<button id="centerBtn">Centre map</button></div>`}`);
+    ${words ? `<p class="small pace-words-line">Approaches: <b>${words.left} / ${words.budget}</b> today</p>` : ''}
+    ${wordsBlocked ? `<p class="banner">${esc(P.APPROACHES_EMPTY)}</p>` : ''}
+    ${rival ? `<div class="actions">${Object.values(TURF_INTENTS).map(intent => `<button class="act" data-contest="${intent.id}"><b>${intent.label}</b><span class="small mute">${intent.hint}</span></button>`).join('')}</div><div class="row" style="margin-top:8px">${inRange ? '' : '<button class="primary" id="walkBtn">Walk or ride over</button>'}<button id="centerBtn">Centre map</button><button id="scoutHere">Scout this cult</button></div>` : `<div class="row">${st.ready ? `<button class="primary grow" id="discBtn" ${wordsBlocked ? 'disabled' : ''}>${waiting ? 'They are still waiting' : inRange ? 'Visit this spot' : 'Walk or ride over and visit'}</button>` : ''}${hold?.mine ? '<button id="fortBtn">Fortify this spot</button>' : ''}<button id="centerBtn">Centre map</button></div>`}`);
   $('centerBtn') && ($('centerBtn').onclick = () => { map.centerOn(a.E, a.N, Math.max(map.view.s, 0.12)); });
   if ($('walkBtn')) $('walkBtn').onclick = () => startTravel(a, () => anchorSheet(a));
   if ($('fortBtn')) $('fortBtn').onclick = () => garrison(a);
@@ -713,6 +766,7 @@ function talkChoices(p) {
     cash: S.cult?.attrs?.resources || 0,
     seed: `${p.anchor?.id || 'spot'}:${enc.cycle || 0}:${enc.openedAt || 0}`,
     followUp: near,
+    bribeMultiplier: P.bribeMultiplier(S.cult?.notoriety || 0),
   });
 }
 function drawPitch() {
@@ -730,7 +784,11 @@ function drawPitch() {
   const recs = pitchRecruiters();
   const choices = talkChoices(p);
   const speakerStats = E.speakerStats(rec);
-  const talkBtns = done ? '' : `<div class="talk-choices">${choices.map(c => `<button type="button" class="talk-line" data-line="${esc(c.id)}" ${p.rolling ? 'disabled' : ''}><span>${esc(c.text)}</span></button>`).join('')}</div>`;
+  const words = wordsNow();
+  const pitchBlocked = !done && !near && words.left <= 0;
+  const talkBtns = done ? '' : pitchBlocked
+    ? `<p class="banner">${esc(P.APPROACHES_EMPTY)}</p>`
+    : `<div class="talk-choices">${choices.map(c => `<button type="button" class="talk-line" data-line="${esc(c.id)}" ${p.rolling ? 'disabled' : ''}><span>${esc(c.text)}</span></button>`).join('')}</div>`;
   const recCard = rec ? `<div class="row" style="align-items:flex-start;gap:10px"><div class="pitch-rec">${portraitHTML(rec)}</div><div class="grow"><b>${esc(rec.name)}</b><div class="tiny mute">${esc(rec.role || 'Cult Leader')}</div><div class="stats">${STAT_KEYS.map(k => `${STAT_LABELS[k]} ${speakerStats[k]}`).join(' · ')}</div></div>${done || recs.length < 2 ? '' : '<button id="swapRec">Someone else</button>'}</div>` : '<p class="banner">The leader is not here to speak.</p>';
   const picker = p.picking ? `<div class="box" style="margin-top:8px"><p class="tiny mute">The leader can speak alone. Tap a follower if you would rather send them.</p><div class="list">${recs.map(x => `<button class="hit" data-rec="${esc(x.id)}"><span class="grow"><b>${esc(x.name)}</b><br><span class="tiny mute">${esc(x.role || 'Cult Leader')}</span></span>${x.id === rec?.id ? '<span class="pill">Speaking</span>' : ''}</button>`).join('')}</div></div>` : '';
   let outcome = '';
@@ -765,6 +823,7 @@ function drawPitch() {
       </div>
     </div>
     ${hap ? `<p class="banner">${esc(E.happeningText(hap, spotPlace(p.anchor)))}</p>` : ''}
+    <p class="small pace-words-line">Approaches: <b>${words.left} / ${words.budget}</b> today</p>
     <div class="box talk-open"><p class="small" style="margin:0"><b>${esc(m.name.split(' ')[0])} says:</b> “${esc(opening)}”</p></div>
     <h3 style="margin-top:12px">Who speaks</h3>
     ${recCard}${picker}
@@ -1046,7 +1105,7 @@ async function memberDetail(id, { keepScroll = false } = {}) {
   ${trickBlock}
   <p class="small"><b>Stands out at:</b> ${esc(bestName(m))} · <b>Goes quiet at:</b> ${esc(worstName(m))}<br><b>Manner:</b> ${esc((m.personality || []).join(', '))}<br><b>Quirk:</b> ${esc(m.quirk)}</p>
   <p style="font-style:italic;font-family:'IM Fell English',serif;font-size:18px">“${esc(m.quote)}”</p><p class="small">${esc(m.backstory)}</p></div></div>
-  <div class="box" style="margin-top:12px"><div class="row small"><span class="pill">${life.dead ? 'Deceased' : life.label}</span><span>Age ${years} · ${life.dead ? m.lifespan + ' days as a follower' : life.left + ' of ' + m.lifespan + ' days left'}</span><span>Sworn ${m.allegiance ?? 7}/10${(m.allegiance ?? 7) < 6 ? ' (still settling)' : ''}</span><span>XP ${m.xp || 0}</span><span>${m.slot === 'active' ? 'Active followers' : m.slot === 'reserve' ? 'Reserve' : m.slot === 'pending' ? 'Overflow' : esc(m.slot)}</span>${m.protected ? '<span class="pill">Founding follower, cannot be taken</span>' : ''}${m.lock ? '<span class="pill">Locked for a contest</span>' : ''}</div>
+  <div class="box" style="margin-top:12px"><div class="row small"><span class="pill">${life.dead ? 'Deceased' : life.label}</span><span>Age ${years} · ${life.dead ? m.lifespan + ' days as a follower' : life.left + ' of ' + m.lifespan + ' days left'}</span><span>Sworn ${m.allegiance ?? 7}/10${(m.allegiance ?? 7) < 6 ? ' (still settling)' : ''}</span>${m.status === 'recovering' ? '<span class="pill">Held overnight</span>' : ''}<span>XP ${m.xp || 0}</span><span>${m.slot === 'active' ? 'Active followers' : m.slot === 'reserve' ? 'Reserve' : m.slot === 'pending' ? 'Overflow' : esc(m.slot)}</span>${m.protected ? '<span class="pill">Founding follower, cannot be taken</span>' : ''}${m.lock ? '<span class="pill">Locked for a contest</span>' : ''}</div>
   <p class="tiny mute" style="margin:8px 0 0">Their years were fixed when they joined and run one game-day to the real day. Changing cults does not reset their age.</p></div>
   <h3 style="margin-top:14px">Where they came from</h3><p class="small">${esc(m.origin?.kind || 'nobody wrote it down')}${m.origin?.portal ? `, at ${esc(m.origin.portal)}, ${esc(settName(m.origin.settlement))} (the ${m.origin.cycle + 1}${['st', 'nd', 'rd'][m.origin.cycle] || 'th'} time that spot woke)` : ''}. First recruited by ${esc(cultName(m.originalOwner))}.</p>
   <div class="list small">${(m.history || []).map(h => `<div>${new Date(h.at).toLocaleDateString('en-GB')} · ${esc(h.how)} → ${esc(cultName(h.owner))}${h.from ? ` (from ${esc(cultName(h.from))})` : ''}</div>`).join('')}</div>
@@ -1231,6 +1290,41 @@ function openDepartmentPicker(deptId, { keepScroll = false } = {}) {
     }
   };
 }
+function dueLabel(days) {
+  if (days <= 0) return 'due today';
+  if (days === 1) return 'due in 1 day';
+  return `due in ${days} days`;
+}
+function parishBooksHTML(c) {
+  const words = wordsNow();
+  const bill = upkeepNow();
+  const band = P.notorietyBand(c.notoriety || 0);
+  const laid = c.layLowDay === today();
+  const errandSpent = c.lastActionDay === today();
+  const cash = c.attrs?.resources || 0;
+  const quiet = (c.notoriety || 0) <= 0;
+  return `<section class="parish-books" aria-label="Notoriety and upkeep">
+    <div class="row" style="align-items:flex-end">
+      <span class="heat-band${band.id === 'quiet' ? '' : ' hot'}">${esc(band.name)}</span>
+      <span class="pace-words">${words.left} / ${words.budget} WORDS</span>
+    </div>
+    <h2 style="margin-top:14px">Weekly upkeep</h2>
+    <p class="small mute">The shared week. ${esc(dueLabel(bill.daysUntil))}. Base rates, tea and biscuits, then fuel.</p>
+    <div class="box upkeep-bill">
+      <div class="row"><span class="grow">Base rates</span><b>${formatCash(bill.baseRates)}</b></div>
+      <div class="row"><span class="grow">Tea &amp; biscuits</span><b>${formatCash(bill.tea)}</b></div>
+      <div class="row"><span class="grow">Fuel</span><b>${formatCash(bill.fuel)}</b></div>
+      <div class="row"><span class="grow">The bill</span><b>${formatCash(bill.total)}</b></div>
+    </div>
+    <h2 style="margin-top:16px">Keeping your head down</h2>
+    <p class="small mute">${laid ? 'Heads are already down today.' : 'Lay low once a day: two approaches, or today\'s errand. Or a quiet cheque to the vicar.'}</p>
+    <div class="actions">
+      <button class="act" id="layLowWords" ${laid || quiet || words.left < 2 ? 'disabled' : ''}><b>Lay low</b><span class="small mute">−12 Notoriety · 2 approaches</span></button>
+      <button class="act" id="layLowErrand" ${laid || quiet || errandSpent ? 'disabled' : ''}><b>Lay low</b><span class="small mute">−12 Notoriety · today's errand</span></button>
+      <button class="act" id="roofFund" ${quiet || cash < P.ROOF_COST ? 'disabled' : ''}><b>Parish roof fund</b><span class="small mute">Quiet cheque to the vicar's roof appeal · ${formatCash(P.ROOF_COST)} · −15 Notoriety</span></button>
+    </div>
+  </section>`;
+}
 function renderCult() {
   const c = S.cult; if (!c) { $('cultBody').innerHTML = ''; return; }
   const day = today(), used = c.lastActionDay === day, rank = E.rankOf(c.xp), cap = E.capacity(c);
@@ -1255,6 +1349,7 @@ function renderCult() {
   </div>
   ${hallShowcaseHTML(c)}
   <div class="box" style="margin-top:14px">${Object.keys(ATTR_HELP).map(k => `<div class="attr"><span class="small">${k === 'resources' ? 'Cash' : k[0].toUpperCase() + k.slice(1)}</span><span class="bar" title="${ATTR_HELP[k]}"><i style="width:${Math.min(100, k === 'resources' ? (c.attrs[k] || 0) / 25 : c.attrs[k] * 2.5)}%;background:${['chaos', 'doubt'].includes(k) ? 'var(--wine)' : 'var(--brass)'}"></i></span><b>${k === 'resources' ? formatCash(c.attrs[k]) : c.attrs[k]}</b></div>`).join('')}</div>
+  ${parishBooksHTML(c)}
   <h2 style="margin-top:20px">Today's daily action</h2>
   <p class="small mute">${used ? 'Spent. Another is available after midnight.' : 'One daily action a day. Visiting a spot on the map is separate, and does not spend it.'}</p>
   ${S.lastResult ? `<div class="box small" style="margin-bottom:10px;border-color:var(--brass)">${esc(S.lastResult)}</div>` : ''}
@@ -1300,6 +1395,24 @@ $('cultBody').addEventListener('click', async e => {
   }
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.id === 'expandHall') { const r = await G.expandHall(S.db, S.uid, now()); toast(r.ok ? `The hall now holds ${r.next.to}.` : r.msg); return; }
+  if (b.id === 'layLowWords' || b.id === 'layLowErrand') {
+    b.disabled = true;
+    const r = await G.layLow(S.db, S.uid, b.id === 'layLowErrand' ? 'errand' : 'words', now());
+    toast(r.ok ? r.msg : r.msg);
+    if (S.cult && r.ok) S.cult = { ...S.cult, ...r.cult };
+    renderCult();
+    renderHeader();
+    return;
+  }
+  if (b.id === 'roofFund') {
+    b.disabled = true;
+    const r = await G.roofFund(S.db, S.uid, now());
+    toast(r.ok ? 'Quiet cheque to the vicar\'s roof appeal.' : r.msg);
+    if (S.cult && r.ok) S.cult = { ...S.cult, ...r.cult };
+    renderCult();
+    renderHeader();
+    return;
+  }
   if (b.id === 'editBadge') return openEmblemEditor();
   if (b.id === 'openYard') { go('yard'); return; }
   if (b.id === 'openBases') { S.yardTab = 'bases'; go('yard'); return; }
@@ -2041,7 +2154,15 @@ $('adminBody').addEventListener('change', e => adminChange(e));
 
 async function tick() {
   if (!S.cult) return;
-  try { const r = await G.lifeTick(S.db, S.uid, now()); if (r?.died?.length) toast(`${r.died.map(m => m.name).join(', ')} have died.`); if (r?.away > 1) toast(`You're back. ${r.away} days, and the cult carried on without you.`); await G.sweepExpired(S.db, S.uid, now()); } catch (e) { console.warn(e); }
+  try {
+    const r = await G.lifeTick(S.db, S.uid, now());
+    if (r?.died?.length) toast(`${r.died.map(m => m.name).join(', ')} have died.`);
+    if (r?.away > 1) toast(`You're back. ${r.away} days, and the cult carried on without you.`);
+    if (r?.raids?.length) toast(r.raids[r.raids.length - 1].note);
+    if (r?.upkeep?.short) toast(P.UPKEEP_SHORT_LINE);
+    else if (r?.upkeep?.paid) toast(`Weekly upkeep: ${formatCash(r.upkeep.paid)} for rates, tea and biscuits, and fuel.`);
+    await G.sweepExpired(S.db, S.uid, now());
+  } catch (e) { console.warn(e); }
 }
 
 // ---------- boot ----------

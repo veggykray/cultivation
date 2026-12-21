@@ -42,6 +42,11 @@ import {
 } from '../js/music.js';
 import { playStampThwack, STAMP_SFX } from '../js/sfx.js';
 import {
+  canEncounterMythic, gatedRarity, approachesState, spendApproaches, weeklyUpkeepBreakdown,
+  applyUpkeepWeeks, advanceUpkeepDay, notorietyBand, bribeMultiplier, raidChanceFor, resolveRaidDay,
+  layLowPlan, roofFundPlan, sharedCalendar, MYTHIC_HINT, APPROACHES_EMPTY, UPKEEP_SHORT_LINE,
+} from '../js/pace.js';
+import {
   DISPATCH_FIND_ZOOM, happeningNoticeId, happeningDispatchItems,
   currentDispatchItem, dispatchJumpAnchorId, nextDispatchIndex,
 } from '../js/dispatch.js';
@@ -1489,7 +1494,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-46/);
+  assert.match(sw, /cultivation-phone-47/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1500,7 +1505,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-46/);
+  assert.match(sw, /cultivation-phone-47/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1524,7 +1529,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-46/);
+  assert.match(sw, /cultivation-phone-47/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2028,7 +2033,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-46/);
+  assert.match(sw, /cultivation-phone-47/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2140,7 +2145,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-46/);
+  assert.match(sw, /cultivation-phone-47/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2211,7 +2216,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-46/);
+  assert.match(sw, /cultivation-phone-47/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2368,7 +2373,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-46/);
+  assert.match(sw, /cultivation-phone-47/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2392,7 +2397,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-46/);
+  assert.match(sw, /cultivation-phone-47/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2710,7 +2715,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-46/);
+  assert.match(sw, /cultivation-phone-47/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3369,7 +3374,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-46/);
+  assert.match(sw, /cultivation-phone-47/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -3896,7 +3901,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
   const prices = WEAPONS.map(w => w.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-46/);
+  assert.match(sw, /cultivation-phone-47/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4175,7 +4180,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-46/);
+  assert.match(sw, /cultivation-phone-47/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4433,7 +4438,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-46/);
+  assert.match(sw, /cultivation-phone-47/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -4696,7 +4701,7 @@ await t('emblem: twenty-eight West Yorkshire symbols render, and old colour-only
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-46/);
+  assert.match(sw, /cultivation-phone-47/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -4899,7 +4904,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-46/);
+  assert.match(sw, /cultivation-phone-47/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -5050,6 +5055,24 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.notEqual(hall.emptyBg, 'rgb(251, 248, 240)');
     assert.match(hall.emptyImage, /newsprint-filthy|url\(/);
     assert.equal(hall.cashIcon, 'assets/icons/cash.png');
+    const paceUi = await evalJs(`(() => {
+      const words = document.querySelector('#resBar [data-res="words"]');
+      const lines = [...document.querySelectorAll('#cultBody .upkeep-bill .row')].map(el => el.textContent || '');
+      const band = document.querySelector('#cultBody .heat-band');
+      const sticker = document.querySelector('#paceSticker');
+      return {
+        words: words?.textContent || '',
+        lines,
+        band: band?.textContent || '',
+        sticker: sticker?.textContent || '',
+      };
+    })()`);
+    assert.match(paceUi.words, /4\/4/);
+    assert.match(paceUi.band, /Quiet/);
+    assert.match(paceUi.sticker, /4 \/ 4 WORDS/);
+    assert.ok(paceUi.lines.some(l => /Base rates/.test(l)));
+    assert.ok(paceUi.lines.some(l => /Tea & biscuits/.test(l)));
+    assert.ok(paceUi.lines.some(l => /Fuel/.test(l)));
     const stampCall = await evalJs(`window.__cv.playStampThwack()`);
     assert.equal(typeof stampCall.played, 'boolean');
 
@@ -5125,6 +5148,37 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.equal(stampBox.visible, true);
     assert.ok(stampBox.plateW > 40);
 
+    await evalJs(`document.getElementById('okBtn')?.click()`);
+    await delay(80);
+    await evalJs(`(async () => {
+      const cv = window.__cv;
+      const cult = cv.S.cult;
+      await cv.S.db.doc('cults/' + cv.S.uid).update({
+        xp: 0, properties: [], activeProperty: null, weapons: [],
+        leader: { ...cult.leader, stats: { devotion: 4, charm: 4, menace: 4, occult: 4 } },
+      });
+      cv.S.clockDays = 120;
+    })()`);
+    await delay(250);
+    await evalJs(`document.querySelector('[data-tab="map"]')?.click()`);
+    await delay(180);
+    const hinted = await evalJs(`(() => {
+      const spots = window.__cv.playableAnchors().filter(a => !a.sealed && a.st?.gate?.mythicLocked);
+      const a = spots[0];
+      if (!a) return { found: false };
+      window.__cv.anchorSheet(a);
+      return {
+        found: true,
+        hint: document.querySelector('.mythic-lock')?.textContent || '',
+        tier: a.st.tier.id,
+        raw: a.st.rawTier?.id || '',
+      };
+    })()`);
+    assert.equal(hinted.found, true, 'a long-unvisited spot should read as mythic and stay locked');
+    assert.equal(hinted.raw, 'mythic');
+    assert.equal(hinted.tier, 'epic');
+    assert.match(hinted.hint, /too odd for a young cult yet/);
+
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await delay(200);
     await evalJs(`document.getElementById('okBtn')?.click()`);
@@ -5136,15 +5190,21 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
       const icons = stats.map(el => el.querySelector('img.stat-icon')?.getBoundingClientRect().width || 0);
       const cap = document.querySelector('#cultBody .hall-cap')?.getBoundingClientRect();
       const cash = document.querySelector('#resBar [data-res="tin"] img.stat-icon')?.getBoundingClientRect();
+      const words = document.querySelector('#resBar [data-res="words"]');
+      const bill = document.querySelector('#cultBody .upkeep-bill');
       return {
         count: stats.length,
         icons,
         capW: cap ? cap.width : 0,
         cashW: cash ? cash.width : 0,
+        words: words?.textContent || '',
+        bill: bill?.textContent || '',
         overflow: document.documentElement.scrollWidth > 400,
       };
     })()`);
     assert.equal(phone.count, 4);
+    assert.match(phone.words, /4\/4|\d\/\d/);
+    assert.match(phone.bill, /Tea & biscuits/);
     assert.ok(phone.icons.every(n => n >= 14), 'phone Hall stickers should keep the woodcut icons');
     assert.ok(phone.capW > 140);
     assert.ok(phone.cashW >= 12);
@@ -5154,4 +5214,267 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     stop();
   }
 });
+await t('pace: launch spots stay common, uncommon, or rare', () => {
+  const counts = { common: 0, uncommon: 0, rare: 0, epic: 0, legendary: 0, mythic: 0 };
+  for (const a of geo.anchors) counts[E.anomalyState(a.id, null, CONFIG.launchAt).tier.id]++;
+  assert.equal(counts.epic + counts.legendary + counts.mythic, 0, JSON.stringify(counts));
+  assert.ok(counts.common >= 40, JSON.stringify(counts));
+  assert.ok(counts.uncommon >= 15, JSON.stringify(counts));
+  assert.ok(counts.rare >= 8 && counts.rare < geo.anchors.length * 0.25, JSON.stringify(counts));
+});
+await t('pace: mythics are earned, and a locked spot says so', () => {
+  const young = { xp: 0, leader: { stats: { occult: 2, devotion: 2, charm: 2, menace: 2 } }, properties: [], weapons: [], propertiesSchema: 1 };
+  assert.equal(canEncounterMythic(young, []), false);
+  assert.equal(canEncounterMythic({ ...young, xp: CONFIG.rankXp[3] }, []), true);
+  assert.equal(canEncounterMythic({ ...young, xp: CONFIG.rankXp[3] - 1 }, []), false);
+  assert.equal(canEncounterMythic({ ...young, properties: ['methodist-chapel'] }, []), true);
+  assert.equal(canEncounterMythic({ ...young, properties: ['pennine-farmhouse'] }, []), true);
+  assert.equal(canEncounterMythic({ ...young, properties: ['west-riding-manor'] }, []), true);
+  assert.equal(canEncounterMythic({ ...young, properties: ['back-to-back-terrace'] }, []), false);
+  assert.equal(canEncounterMythic({ ...young, leader: { stats: { occult: 10 } } }, []), true);
+  assert.equal(canEncounterMythic({ ...young, leader: { stats: { occult: 8 } }, properties: ['moorland-yurt'], weapons: ['yorkshire-billhook'] }, []), true);
+  assert.equal(canEncounterMythic({ ...young, leader: { stats: { occult: 9 } } }, []), false);
+  const locked = gatedRarity('common', { effect: { kind: 'rarityFloor', floor: 'mythic' } }, young, []);
+  assert.equal(locked.rarity, 'epic');
+  assert.equal(locked.mythicLocked, true);
+  assert.equal(locked.hint, MYTHIC_HINT);
+  assert.equal(gatedRarity('legendary', null, young, []).rarity, 'epic');
+  assert.equal(gatedRarity('legendary', null, young, []).mythicLocked, false);
+  assert.equal(gatedRarity('rare', null, young, []).rarity, 'rare');
+  const earned = gatedRarity('mythic', { effect: { kind: 'rarityFloor', floor: 'mythic' } }, { ...young, xp: CONFIG.rankXp[3] }, []);
+  assert.equal(earned.rarity, 'mythic');
+  assert.equal(earned.mythicLocked, false);
+  const cal = sharedCalendar(CONFIG.launchAt);
+  assert.equal(cal.key, '2026-12-18');
+  assert.equal(cal.day, E.worldDay(CONFIG.launchAt));
+});
+await t('pace: a young cult meets an epic, not a mythic, on an old spot', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of the Young', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  const spot = geo.anchors.find(a => a.town === 'Halifax') || geo.anchors[0];
+  await db.doc('anomalies/' + spot.id).set({ cycle: 0, readySince: now - 40 * E.WEEK });
+  const opened = await G.openEncounter(db, 'u1', spot, { E: spot.E, N: spot.N, accuracy: 5, at: now }, now);
+  assert.ok(opened.ok, opened.msg);
+  assert.equal(opened.stranger.rarity, 'epic');
+  assert.equal(opened.mythicLocked, true);
+  assert.match(opened.hint, /too odd for a young cult yet/);
+  await db.doc('cults/u1').update({ xp: CONFIG.rankXp[3] });
+  const later = now + (CONFIG.encounter.failCooldownHours + 1) * 3600e3;
+  await db.doc('anomalies/' + spot.id).set({ cycle: 1, readySince: later - 40 * E.WEEK });
+  const again = await G.openEncounter(db, 'u1', spot, { E: spot.E, N: spot.N, accuracy: 5, at: later }, later);
+  assert.ok(again.ok, again.msg);
+  assert.equal(again.stranger.rarity, 'mythic');
+  assert.equal(again.mythicLocked, false);
+});
+await t('pace: daily approaches, outreach, and the next shared day', async () => {
+  const bare = approachesState({ approachesDay: 3, approachesSpent: 4 }, [], 3);
+  assert.equal(bare.budget, 4);
+  assert.equal(bare.left, 0);
+  const reset = approachesState({ approachesDay: 3, approachesSpent: 4 }, [], 4);
+  assert.equal(reset.left, 4);
+  assert.equal(reset.spent, 0);
+  const one = { status: 'active', departmentId: 'outreach' };
+  assert.equal(approachesState({}, [one], 1).budget, 5);
+  assert.equal(approachesState({}, [one, one, one], 1).budget, 6);
+  assert.equal(approachesState({}, [{ status: 'deceased', departmentId: 'outreach' }], 1).budget, 4);
+  const spent = spendApproaches({ approachesDay: 2, approachesSpent: 3 }, [], 2, 1);
+  assert.equal(spent.ok, true);
+  assert.equal(spent.approachesSpent, 4);
+  const blocked = spendApproaches({ approachesDay: 2, approachesSpent: 4 }, [], 2, 1);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.msg, APPROACHES_EMPTY);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Ears', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await beefHall(db, 'u1');
+  const spot = geo.anchors.find(a => a.town === 'Halifax') || geo.anchors[0];
+  const pos = { E: spot.E, N: spot.N, accuracy: 5, at: now };
+  const opened = await G.openEncounter(db, 'u1', spot, pos, now);
+  assert.ok(opened.ok, opened.msg);
+  const rolled = await G.rollEncounter(db, 'u1', spot, pos, now, { approach: 'charm', recruiterId: 'leader' });
+  assert.ok(rolled.ok, rolled.msg);
+  assert.equal((await G.getCult(db, 'u1')).approachesSpent, 1);
+  if (rolled.nearMiss) {
+    const before = (await G.getCult(db, 'u1')).approachesSpent;
+    const push = await G.rerollEncounter(db, 'u1', spot, pos, now, { approach: 'charm', recruiterId: 'leader' });
+    assert.ok(push.ok, push.msg);
+    assert.equal((await G.getCult(db, 'u1')).approachesSpent, before);
+  }
+  await db.doc('cults/u1').update({ approachesSpent: 4, approachesDay: E.worldDay(now) });
+  const other = geo.anchors.find(a => a.id !== spot.id && a.town === 'Halifax') || geo.anchors.find(a => a.id !== spot.id);
+  const otherPos = { E: other.E, N: other.N, accuracy: 5, at: now };
+  const second = await G.openEncounter(db, 'u1', other, otherPos, now);
+  assert.ok(second.ok, second.msg);
+  const stopped = await G.rollEncounter(db, 'u1', other, otherPos, now, { approach: 'charm', recruiterId: 'leader' });
+  assert.equal(stopped.ok, false);
+  assert.equal(stopped.code, 'approaches');
+  assert.equal(stopped.msg, APPROACHES_EMPTY);
+  const tomorrow = now + E.DAY;
+  const thirdPos = { ...otherPos, at: tomorrow };
+  const resumed = await G.rollEncounter(db, 'u1', other, thirdPos, tomorrow, { approach: 'charm', recruiterId: 'leader' });
+  assert.ok(resumed.ok, resumed.msg);
+  const after = await G.getCult(db, 'u1');
+  assert.equal(after.approachesDay, E.worldDay(tomorrow));
+  assert.equal(after.approachesSpent, 1);
+  assert.equal(sharedCalendar(tomorrow).key > sharedCalendar(now).key, true);
+});
+await t('pace: weekly upkeep maths, solvent pay, short tin, and no backlog', async () => {
+  const chapel = { properties: ['methodist-chapel'], activeProperty: 'methodist-chapel', propertiesSchema: 1, vehicles: ['bedford-val-coach'], attrs: { resources: 0 } };
+  const living = [{ id: 'a', status: 'active', allegiance: 8 }, { id: 'b', status: 'active', allegiance: 8 }, { id: 'c', status: 'deceased', allegiance: 8 }];
+  const bill = weeklyUpkeepBreakdown(chapel, living);
+  assert.equal(bill.baseRates, Math.round(3200 * 0.06));
+  assert.equal(bill.tea, 8);
+  assert.equal(bill.fuel, Math.round(2400 * 0.03));
+  assert.equal(bill.total, bill.baseRates + bill.tea + bill.fuel);
+  assert.equal(weeklyUpkeepBreakdown({ properties: [], vehicles: [] }, living).baseRates, 0);
+  const solvent = applyUpkeepWeeks({ ...chapel, attrs: { resources: 5000 } }, living, 1);
+  assert.equal(solvent.short, false);
+  assert.equal(solvent.cash, 5000 - bill.total);
+  assert.equal(solvent.members[0].allegiance, 8);
+  const short = applyUpkeepWeeks({ ...chapel, attrs: { resources: 3 } }, living, 1);
+  assert.equal(short.short, true);
+  assert.equal(short.cash, 0);
+  assert.equal(short.slip, 2);
+  assert.equal(short.members[0].allegiance, 6);
+  assert.equal(short.members[2].allegiance, 8);
+  const halfCash = Math.ceil(bill.total / 2);
+  const half = applyUpkeepWeeks({ ...chapel, attrs: { resources: halfCash } }, living, 1);
+  assert.equal(half.slip, (bill.total - halfCash) > bill.total / 2 ? 2 : 1);
+  const day = E.worldDay(now);
+  assert.equal(advanceUpkeepDay(null, day).weeks, 0);
+  assert.equal(advanceUpkeepDay(day - 6, day).weeks, 0);
+  assert.equal(advanceUpkeepDay(day - 7, day).weeks, 1);
+  assert.equal(advanceUpkeepDay(day - 20, day).lastUpkeepDay, day - 20 + 14);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of the Tin', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await seedFollowers(db, 'u1', 2);
+  for (const m of await G.membersOf(db, 'u1')) await db.doc('members/' + m.id).update({ allegiance: 8, status: 'active' });
+  const rich = 5000;
+  await db.doc('cults/u1').update({
+    attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: rich },
+    properties: ['methodist-chapel'], activeProperty: 'methodist-chapel', propertiesSchema: 1,
+    vehicles: ['bedford-val-coach'],
+    lastUpkeepDay: day - 7,
+    lastSeenDay: day,
+  });
+  const paid = await G.lifeTick(db, 'u1', now);
+  assert.equal(paid.upkeep.short, false);
+  assert.equal(paid.upkeep.paid, bill.total);
+  const afterPay = await G.getCult(db, 'u1');
+  assert.equal(afterPay.attrs.resources, rich - bill.total);
+  assert.equal(afterPay.lastUpkeepDay, day);
+  assert.ok((await G.membersOf(db, 'u1')).every(m => (m.allegiance ?? 8) === 8));
+  await db.doc('cults/u1').update({
+    attrs: { ...afterPay.attrs, resources: 3 },
+    lastUpkeepDay: day - 7,
+    lastSeenDay: day,
+  });
+  const broke = await G.lifeTick(db, 'u1', now);
+  assert.equal(broke.upkeep.short, true);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 0);
+  assert.ok((await G.membersOf(db, 'u1')).every(m => m.allegiance === 6));
+  const chron = (await db.collection('chron').get()).docs.map(d => d.data()).flatMap(d => d.entries.map(e => e.text));
+  assert.ok(chron.some(t => t === UPKEEP_SHORT_LINE));
+  const cash = (await G.getCult(db, 'u1')).attrs.resources;
+  await db.doc('cults/u1').update({ lastUpkeepDay: null, attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 40 } });
+  const loaded = await G.lifeTick(db, 'u1', now);
+  assert.equal(loaded.upkeep, null);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 40);
+  assert.equal((await G.getCult(db, 'u1')).lastUpkeepDay, day);
+  assert.notEqual(cash, null);
+});
+await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', async () => {
+  assert.equal(notorietyBand(0).name, 'Quiet');
+  assert.equal(notorietyBand(39).name, 'Quiet');
+  assert.equal(notorietyBand(40).name, 'Watched');
+  assert.equal(notorietyBand(64).name, 'Watched');
+  assert.equal(notorietyBand(65).name, 'Investigated');
+  assert.equal(notorietyBand(84).name, 'Investigated');
+  assert.equal(notorietyBand(85).name, 'Raid Risk');
+  assert.equal(notorietyBand(100).name, 'Raid Risk');
+  assert.equal(notorietyBand(40).pitch, -1);
+  assert.equal(notorietyBand(70).pitch, -2);
+  assert.equal(notorietyBand(90).menaceHeat, 1);
+  assert.equal(bribeMultiplier(39), 1);
+  assert.equal(bribeMultiplier(40), 1.5);
+  assert.equal(bribeMultiplier(90), 1.5);
+  const stranger = { rarity: 'rare', stats: { devotion: 2, charm: 2, menace: 2, occult: 2 } };
+  assert.equal(E.bribeCostFor(stranger, { multiplier: 1.5 }), Math.round(E.bribeCostFor(stranger) * 1.5));
+  const speaker = { id: 'leader', isLeader: true, stats: { devotion: 4, charm: 4, menace: 4, occult: 4 } };
+  const calm = E.conversationChance({ speaker, cult: {}, stranger, approach: 'charm' });
+  assert.equal(E.conversationChance({ speaker, cult: {}, stranger, approach: 'charm', tension: -1 }), calm - 1);
+  assert.equal(E.conversationChance({ speaker, cult: {}, stranger, approach: 'charm', tension: -2 }), calm - 2);
+  assert.equal(raidChanceFor(84), 0);
+  assert.equal(raidChanceFor(85), 0.35);
+  assert.equal(raidChanceFor(94), 0.35);
+  assert.equal(raidChanceFor(95), 0.55);
+  const day0 = E.worldDay(now);
+  let weaponDay = null;
+  for (let d = day0 + 1; d < day0 + 80 && !weaponDay; d++) {
+    const raid = resolveRaidDay({ uid: 'u1', notoriety: 96, weapons: ['farm-shotgun'] }, [], d);
+    if (raid.hit && raid.kind === 'weapon') weaponDay = d;
+  }
+  assert.ok(weaponDay);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of the Nick', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await db.doc('cults/u1').update({
+    notoriety: 96,
+    weapons: ['farm-shotgun'],
+    lastSeenDay: weaponDay - 1,
+    lastUpkeepDay: weaponDay,
+    attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 200 },
+  });
+  const raided = await G.lifeTick(db, 'u1', CONFIG.worldEpoch + weaponDay * E.DAY + 3600e3);
+  assert.ok(raided.raids.some(r => r.kind === 'weapon'));
+  const stripped = await G.getCult(db, 'u1');
+  assert.ok(!(stripped.weapons || []).includes('farm-shotgun'));
+  assert.ok(stripped.notoriety <= 76);
+  const follower = (await G.membersOf(db, 'u1'))[0] || null;
+  await seedFollowers(db, 'u1', 1);
+  const held = (await G.membersOf(db, 'u1')).find(m => m.status !== 'deceased');
+  let holdDay = null;
+  for (let d = weaponDay + 1; d < weaponDay + 80 && !holdDay; d++) {
+    const raid = resolveRaidDay({ uid: 'u1', notoriety: 90, weapons: [] }, [held], d);
+    if (raid.hit && raid.kind === 'follower') holdDay = d;
+  }
+  assert.ok(holdDay, 'expected a day the nick hold someone');
+  await db.doc('cults/u1').update({ notoriety: 90, weapons: [], lastSeenDay: holdDay - 1, lastUpkeepDay: holdDay });
+  const heldNight = await G.lifeTick(db, 'u1', CONFIG.worldEpoch + holdDay * E.DAY + 3600e3);
+  assert.ok(heldNight.raids.some(r => r.kind === 'follower'));
+  const prisoner = (await G.membersOf(db, 'u1')).find(m => m.id === held.id);
+  assert.equal(prisoner.status, 'recovering');
+  assert.equal(prisoner.recoverUntilDay, holdDay + 1);
+  const quiet = layLowPlan({ notoriety: 0 }, [], day0, 'words');
+  assert.equal(quiet.ok, false);
+  const low = layLowPlan({ notoriety: 50, approachesDay: day0, approachesSpent: 0 }, [], day0, 'words');
+  assert.equal(low.ok, true);
+  assert.equal(low.patch.notoriety, 38);
+  assert.equal(low.patch.approachesSpent, 2);
+  const roof = roofFundPlan({ notoriety: 40, attrs: { resources: 100, faith: 1 } });
+  assert.equal(roof.ok, true);
+  assert.equal(roof.patch.notoriety, 25);
+  assert.equal(roof.patch.attrs.resources, 40);
+  assert.equal(roofFundPlan({ notoriety: 40, attrs: { resources: 10 } }).ok, false);
+  await db.doc('cults/u1').update({ notoriety: 50, approachesDay: E.worldDay(now), approachesSpent: 0, layLowDay: null, lastActionDay: null, attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 100 } });
+  const laid = await G.layLow(db, 'u1', 'words', now);
+  assert.ok(laid.ok, laid.msg);
+  assert.equal(laid.notoriety, 38);
+  assert.equal((await G.getCult(db, 'u1')).approachesSpent, 2);
+  const twice = await G.layLow(db, 'u1', 'errand', now);
+  assert.equal(twice.ok, false);
+  const nextDay = await G.layLow(db, 'u1', 'errand', now + E.DAY);
+  assert.ok(nextDay.ok, nextDay.msg);
+  assert.equal(nextDay.notoriety, 26);
+  assert.equal((await G.getCult(db, 'u1')).lastActionDay, E.worldDay(now + E.DAY));
+  const cheque = await G.roofFund(db, 'u1', now + E.DAY);
+  assert.ok(cheque.ok, cheque.msg);
+  assert.equal(cheque.notoriety, 11);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 40);
+  const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
+  assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /cultivation-phone-47/);
+  assert.match(sw, /js\/pace\.js/);
+  void follower;
+});
+
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

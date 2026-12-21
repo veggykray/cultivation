@@ -13,6 +13,10 @@ import { faithById, faithEffects, unalignedLabel } from './faiths.js';
 import { CASH_SCHEMA, CASH_UNIT, addCash, buyVehicle as purchaseVehicle, sellVehicle as disposeVehicle, formatCash, migrateCultCash, vehicleBonuses } from './vehicles.js';
 import { buyWeapon as purchaseWeapon, sellWeapon as disposeWeapon, gearSummary, heatChronicle, migrateCultWeapons, speakerWithGear, weaponHeat } from './weapons.js';
 import { buyProperty as purchaseProperty, sellProperty as disposeProperty, setActiveProperty as chooseActiveProperty, cooledHeat, defaultPropertyFields, migrateCultProperties, propertySummary } from './properties.js';
+import {
+  gatedRarity, spendApproaches, notorietyBand, bribeMultiplier, advanceUpkeepDay, applyUpkeepWeeks,
+  resolveRaidDay, releaseRecovering, layLowPlan, roofFundPlan, paceDefaults, UPKEEP_SHORT_LINE, APPROACHES_EMPTY,
+} from './pace.js';
 import { travelBadge } from './travel.js';
 import { SIGILS, emblemColors, normalizeSigil } from './art.js';
 
@@ -176,8 +180,9 @@ export async function createCult(db, uid, draft, now) {
     rolls: Object.fromEntries(Object.entries(rolls).map(([k, v]) => [k, { dice: v.dice, total: v.value, expr: v.expr, reroll: !!v.reroll }])),
     rollAttempt: rerollStat ? 1 : 0,
     rerollStat,
-    xp: 0, reputation: 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0,
+    xp: 0, reputation: 0, notoriety: 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0,
     rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: null, lastSeenDay: day,
+    ...paceDefaults(day),
     challengesOff: false, blocked: [], presets: {}, world: 'yorkshire-1970s', rulesVersion: CONFIG.rulesVersion,
     vehicles: [], weapons: [], cashSchema: CASH_SCHEMA, mapPos: null,
     ...defaultPropertyFields(),
@@ -317,7 +322,8 @@ export async function openEncounter(db, uid, anchor, pos, now, anchorIds = null)
     const used = usedPortraitIds(living);
     let hap = null;
     if (Array.isArray(anchorIds) && anchorIds.length) hap = E.activeHappenings(anchorIds, now).find(h => h.anchorId === anchor.id) || null;
-    const rarity = E.applyHappeningRarity(st.tier.id, hap);
+    const gate = gatedRarity(st.tier.id, hap, cult, livingCheck);
+    const rarity = gate.rarity;
     let stranger = E.genMember(E.encounterSeed(anchor.id, st.cycle), {
       id: mid, rarity, day, usedPortraits: used,
       origin: { kind: 'anomaly', anchor: anchor.id, portal: anchor.name, settlement: anchor.settlement, cycle: st.cycle, at: now, happening: happeningSnap(hap) },
@@ -329,7 +335,7 @@ export async function openEncounter(db, uid, anchor, pos, now, anchorIds = null)
       opening: E.prospectOpening(stranger),
     };
     await aref.set({ ...withPitch(prev, uid, encounter), cycle: st.cycle, readySince: prev?.readySince ?? st.readySince });
-    return { ok: true, encounter, stranger, cult, happening: hap, clue: E.prospectOpening(stranger), opening: encounter.opening };
+    return { ok: true, encounter, stranger, cult, happening: hap, clue: E.prospectOpening(stranger), opening: encounter.opening, mythicLocked: gate.mythicLocked, hint: gate.hint };
   });
 }
 
@@ -360,22 +366,30 @@ async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recr
   if (!speaker) return err('nobody', 'The leader is not here to speak.');
   const gearedSpeaker = speakerWithGear(speaker, cult, E.speakerStats(speaker));
   const cashNow = cult.attrs.resources || 0;
+  const band = notorietyBand(cult.notoriety || 0);
   const choices = E.conversationChoices({
     stranger: enc.stranger,
     cash: cashNow,
     seed: `${anchor.id}:${enc.cycle}:${enc.openedAt || 0}`,
     followUp: !!reroll,
+    bribeMultiplier: bribeMultiplier(cult.notoriety || 0),
   });
   const picked = choices.find(c => c.id === lineId) || choices.find(c => c.approach === approach) || choices[0];
   if (!picked) return err('invalid', 'Pick a way of asking.');
   const useApproach = picked.approach;
-  const bribe = picked.cash || (sweetener ? E.bribeCostFor(enc.stranger) : 0) || (useApproach === 'cash' ? E.bribeCostFor(enc.stranger) : 0);
+  const bribe = picked.cash || (sweetener ? E.bribeCostFor(enc.stranger, { multiplier: bribeMultiplier(cult.notoriety || 0) }) : 0) || (useApproach === 'cash' ? E.bribeCostFor(enc.stranger, { multiplier: bribeMultiplier(cult.notoriety || 0) }) : 0);
   if (bribe && cashNow < bribe) return err('tin', `You do not have enough Cash to slip them ${formatCash(bribe)}.`);
+  const firstPitch = !reroll && !(enc.attempts || []).length;
+  if (firstPitch) {
+    const spend = spendApproaches(cult, living, day, 1);
+    if (!spend.ok) return err('approaches', spend.msg || APPROACHES_EMPTY);
+    cult = { ...cult, approachesDay: spend.approachesDay, approachesSpent: spend.approachesSpent };
+  }
   const attempt = (enc.attempts || []).length;
   const held = await heldAnchorsFor(db, uid, [anchor]);
   const chance = E.conversationChance({
     speaker: gearedSpeaker, cult, stranger: enc.stranger, approach: useApproach === 'cash' || bribe ? 'cash' : useApproach,
-    cashOffered: bribe, pitchBonus: hallPitchBonus(cult, living, held), followUp: !!reroll,
+    cashOffered: bribe, pitchBonus: hallPitchBonus(cult, living, held), followUp: !!reroll, tension: band.pitch || 0,
   });
   const resolved = E.resolveConversation({
     chance,
@@ -394,8 +408,9 @@ async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recr
   });
   const spend = bribe;
   const lastRecruitLines = { ...(cult.lastRecruitLines || {}), [avoidKey]: outcomeLine };
-  const heat = cooledHeat(cult, useApproach === 'menace' ? weaponHeat(cult) : 0);
-  const heatNote = heat ? heatChronicle(cult) : '';
+  const menaceExtra = useApproach === 'menace' ? (band.menaceHeat || 0) : 0;
+  const heat = cooledHeat(cult, (useApproach === 'menace' ? weaponHeat(cult) : 0) + menaceExtra);
+  const heatNote = heat ? (heatChronicle(cult) || 'The nick are watching. That lean did not go unnoticed.') : '';
   const nextNotoriety = heat ? Math.min(100, (cult.notoriety || 0) + heat) : (cult.notoriety || 0);
   cult = {
     ...cult,
@@ -406,6 +421,10 @@ async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recr
   const cultPatch = { lastRecruitLines };
   if (spend) cultPatch.attrs = cult.attrs;
   if (heat) cultPatch.notoriety = cult.notoriety;
+  if (firstPitch) {
+    cultPatch.approachesDay = cult.approachesDay;
+    cultPatch.approachesSpent = cult.approachesSpent;
+  }
   await db.doc(`cults/${uid}`).update(cultPatch);
   const attemptRow = {
     at: now, approach: useApproach, lineId: picked.id, spoken: picked.text, recruiterId: speaker.id, recruiterName: speaker.name,
@@ -560,30 +579,112 @@ export async function dailyAction(db, uid, kind, opts, now) {
   });
 }
 
-// ---------- ageing, deaths, welcome-back (idempotent) ----------
+// ---------- ageing, deaths, welcome-back, upkeep, raids (idempotent) ----------
 export async function lifeTick(db, uid, now) {
-  const cult = await getCult(db, uid); if (!cult) return null;
-  const day = E.worldDay(now); const out = { died: [], away: 0 };
+  const cult0 = await getCult(db, uid); if (!cult0) return null;
+  const day = E.worldDay(now);
+  const out = { died: [], away: 0, raids: [], upkeep: null, heatCooled: 0 };
   for (const m of await membersOf(db, uid)) {
     if (m.status === 'deceased') continue;
     if (E.lifeState(m, day).dead && !m.lock) {
       await db.doc(`members/${m.id}`).update({ status: 'deceased', diedDay: m.bornDay + m.lifespan });
-      out.died.push(m); await chronicle(db, uid, now, `${m.name} has been struck from the followers after ${m.lifespan} days. Their place in the cult stays empty for a week.`, 'death');
+      out.died.push(m);
+      await chronicle(db, uid, now, `${m.name} has been struck from the followers after ${m.lifespan} days. Their place in the cult stays empty for a week.`, 'death');
     }
   }
-  if (cult.lastSeenDay != null && cult.lastSeenDay < day) {
+  let cult = cult0;
+  const before = await membersOf(db, uid);
+  const byId = new Map(before.map(m => [m.id, m]));
+  let roster = before.map(m => ({ ...m }));
+  let noto = cult.notoriety || 0;
+  let weapons = Array.isArray(cult.weapons) ? cult.weapons.slice() : [];
+  const patch = {};
+  let attrs = { ...(cult.attrs || {}) };
+  let attrsDirty = false;
+  // A save with no upkeep stamp starts its week today. No surprise backlog.
+  if (!Number.isFinite(cult.lastUpkeepDay)) {
+    cult = { ...cult, lastUpkeepDay: day };
+    patch.lastUpkeepDay = day;
+  }
+  if (cult.lastSeenDay == null) patch.lastSeenDay = day;
+  else if (cult.lastSeenDay < day) {
     out.away = day - cult.lastSeenDay;
-    const patch = { lastSeenDay: day };
-    if (out.away > CONFIG.graceDaysWelcomeBack) patch.attrs = { ...cult.attrs, doubt: Math.min(100, (cult.attrs.doubt || 0) + 2) };
     const cool = propertySummary(cult).bonuses.dailyHeatCool || 0;
-    if (cool && (cult.notoriety || 0) > 0) {
-      patch.notoriety = Math.max(0, (cult.notoriety || 0) - cool * out.away);
-      out.heatCooled = (cult.notoriety || 0) - patch.notoriety;
+    const startNoto = noto;
+    for (let d = cult.lastSeenDay + 1; d <= day; d++) {
+      roster = releaseRecovering(roster, d);
+      const raid = resolveRaidDay({ ...cult, notoriety: noto, weapons }, roster, d);
+      roster = raid.members || roster;
+      if (raid.hit) {
+        noto = raid.cult.notoriety;
+        weapons = raid.cult.weapons || weapons;
+        out.raids.push({ kind: raid.kind, note: raid.note, weaponId: raid.weapon?.id || null, memberId: raid.member?.id || null, day: d });
+        await chronicle(db, uid, now, raid.note, 'raid');
+      }
+      if (cool > 0 && noto > 0) noto = Math.max(0, noto - cool);
     }
-    await db.doc(`cults/${uid}`).update(patch);
+    if (out.away > CONFIG.graceDaysWelcomeBack) {
+      attrs = { ...attrs, doubt: Math.min(100, (attrs.doubt || 0) + 2) };
+      attrsDirty = true;
+    }
+    patch.lastSeenDay = day;
+    if (noto !== startNoto) patch.notoriety = noto;
+    const prevWeapons = Array.isArray(cult.weapons) ? cult.weapons : [];
+    if (weapons.length !== prevWeapons.length || weapons.some((id, i) => id !== prevWeapons[i])) patch.weapons = weapons;
+    out.heatCooled = Math.max(0, startNoto - noto);
+  }
+  const adv = advanceUpkeepDay(cult.lastUpkeepDay, day);
+  if (adv.weeks > 0) {
+    const applied = applyUpkeepWeeks({ ...cult, weapons, notoriety: noto, attrs }, roster, adv.weeks);
+    roster = applied.members;
+    attrs = { ...attrs, resources: applied.cash };
+    attrsDirty = true;
+    patch.lastUpkeepDay = adv.lastUpkeepDay;
+    out.upkeep = { paid: applied.paid, short: applied.short, slip: applied.slip, weeks: applied.weeks, bill: applied.bill, cash: applied.cash };
+    if (applied.short) await chronicle(db, uid, now, UPKEEP_SHORT_LINE, 'upkeep');
+    else if (applied.paid > 0) await chronicle(db, uid, now, `Weekly upkeep: ${formatCash(applied.paid)} for rates, tea and biscuits, and fuel.`, 'upkeep');
+  }
+  if (attrsDirty) patch.attrs = attrs;
+  if (Object.keys(patch).length) await db.doc(`cults/${uid}`).update(patch);
+  for (const m of roster) {
+    const prev = byId.get(m.id);
+    if (!prev) continue;
+    const mp = {};
+    if (m.status !== prev.status) mp.status = m.status;
+    if ((m.recoverUntilDay ?? null) !== (prev.recoverUntilDay ?? null)) mp.recoverUntilDay = m.recoverUntilDay ?? null;
+    if (m.allegiance != null && m.allegiance !== prev.allegiance) mp.allegiance = m.allegiance;
+    if (Object.keys(mp).length) await db.doc(`members/${m.id}`).update(mp);
   }
   await refreshTownUnlocks(db, uid, now);
   return out;
+}
+
+export async function layLow(db, uid, how, now) {
+  const cref = db.doc(`cults/${uid}`);
+  return withLease(cref, uid, async () => {
+    const cult = await getCult(db, uid);
+    if (!cult) return err('no_cult', 'Create your cult first.');
+    const day = E.worldDay(now);
+    const living = await livingOfHall(db, uid);
+    const plan = layLowPlan(cult, living, day, how === 'errand' ? 'errand' : 'words');
+    if (!plan.ok) return err(plan.code || 'used', plan.msg);
+    await cref.update(plan.patch);
+    await chronicle(db, uid, now, plan.msg, 'notoriety');
+    return { ok: true, notoriety: plan.patch.notoriety, cult: { ...cult, ...plan.patch }, msg: plan.msg };
+  });
+}
+
+export async function roofFund(db, uid, now) {
+  const cref = db.doc(`cults/${uid}`);
+  return withLease(cref, uid, async () => {
+    const cult = await getCult(db, uid);
+    if (!cult) return err('no_cult', 'Create your cult first.');
+    const plan = roofFundPlan(cult);
+    if (!plan.ok) return err(plan.code || 'tin', plan.msg);
+    await cref.update(plan.patch);
+    await chronicle(db, uid, now, 'Quiet cheque to the vicar\'s roof appeal. Notoriety slipped back a little.', 'notoriety');
+    return { ok: true, notoriety: plan.patch.notoriety, spent: 60, cult: { ...cult, ...plan.patch }, msg: plan.msg };
+  });
 }
 
 // ---------- multiplayer ----------
@@ -1052,7 +1153,18 @@ export async function migrateHallSave(db, uid, now, anchors = []) {
   if (!cult.leader?.stats) {
     patch.leader = { ...(cult.leader || {}), stats: defaultLeaderStats(cult) };
   }
-  if (cult.schemaVersion !== 2 || !cult.hallId || cashMig.changed || gearMig.changed || propMig.changed || !cult.leader?.stats) await db.doc(`cults/${uid}`).update(patch);
+  const dayNow = E.worldDay(now);
+  let paceMissing = false;
+  if (!Number.isFinite(cult.lastUpkeepDay)) {
+    patch.lastUpkeepDay = dayNow;
+    paceMissing = true;
+  }
+  if (!Number.isFinite(cult.approachesDay)) {
+    patch.approachesDay = dayNow;
+    patch.approachesSpent = 0;
+    paceMissing = true;
+  }
+  if (cult.schemaVersion !== 2 || !cult.hallId || cashMig.changed || gearMig.changed || propMig.changed || !cult.leader?.stats || paceMissing) await db.doc(`cults/${uid}`).update(patch);
   await db.doc(`accounts/${uid}`).set(accountDoc(uid, uid));
   for (const m of members) {
     const next = { ...defaultCareerFields(m), hallId: m.hallId || uid };
