@@ -136,7 +136,7 @@ header .grow,.mast{min-width:0}
 .view{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;padding:12px 12px 36px;display:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .view.on{display:block}
 #v-map{padding:6px 8px 8px;overflow:hidden}
-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:0;background:#efe8d6;padding:3px calc(4px + var(--safe-r)) calc(3px + var(--safe-b)) calc(4px + var(--safe-l));margin:0 8px 6px;box-shadow:3px 4px 10px rgba(0,0,0,.45);gap:3px;height:calc(54px + var(--safe-b));max-width:100%;overflow:hidden}
+nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:0;background:#efe8d6;padding:3px calc(4px + var(--safe-r)) calc(3px + var(--safe-b)) calc(4px + var(--safe-l));margin:0 8px 6px;box-shadow:3px 4px 10px rgba(0,0,0,.45);gap:3px;height:calc(54px + var(--safe-b));max-width:100%;overflow:hidden}
 nav button{border:2px solid transparent;border-radius:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;line-height:1.05;color:#0e0c0a;min-height:0;height:100%;padding:3px 2px;white-space:nowrap;box-shadow:none;font-family:"Archivo Black",sans-serif;letter-spacing:.03em;overflow:hidden}
 nav button[aria-current=page]{background:#17140f;color:#f1ead8;border-color:#0e0c0a}
 nav svg{width:18px;height:18px;flex:none}
@@ -154,7 +154,7 @@ nav svg{width:18px;height:18px;flex:none}
     <div class="name" id="hName">Cultivation</div>
     <div class="tiny mute" id="hSub">Loading…</div>
   </div>
-  <div id="resBar" hidden role="region" aria-label="Your resources"></div>
+  <div id="resBar" hidden role="region" aria-label="Your cash"></div>
   <button type="button" id="statsBtn" hidden aria-expanded="false" aria-controls="statsPop">Stats</button>
   <button type="button" class="music-btn" id="musicBtn" data-music-toggle="1" aria-pressed="true" aria-label="Music on">Music</button>
   <span id="hBadges" class="row"></span>
@@ -247,6 +247,7 @@ body:has(.parish.on) .toastbox{z-index:80}
   </div>
 </section>
 <section class="view" id="v-cult" aria-label="Cult"><div class="wrap" id="cultBody"></div></section>
+<section class="view" id="v-yard" aria-label="Yard"><div class="wrap" id="yardBody"></div></section>
 <section class="view" id="v-cards" aria-label="Cards"><div class="wrap" id="cardsBody"></div></section>
 <section class="view" id="v-rivals" aria-label="Rivals"><div class="wrap" id="rivalsBody"></div></section>
 <section class="view" id="v-chronicle" aria-label="Chronicle"><div class="wrap" id="chronBody"></div></section>
@@ -256,6 +257,7 @@ body:has(.parish.on) .toastbox{z-index:80}
 <nav id="tabs" aria-label="Main">
   <button data-tab="map" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Map</button>
   <button data-tab="cult"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2c3 4 5 6 5 10a5 5 0 0 1-10 0c0-4 2-6 5-10z"/><path d="M8 22h8"/></svg>Hall</button>
+  <button data-tab="yard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 16h13l3-5h2v5h1"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M3 16V9h9l3 4"/></svg>Yard</button>
   <button data-tab="cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="11" height="15" rx="2"/><path d="M17 4l4 1-3 15-4-1"/></svg>Followers</button>
   <button data-tab="rivals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20 14 10M14 10l3-6 3 3-6 3M20 20 10 10M10 10 7 4 4 7l6 3"/></svg>Rivals</button>
   <button data-tab="chronicle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3h11l3 3v15H5z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>Chronicle</button>
@@ -349,7 +351,7 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .host-stamp:after{content:"";position:absolute;left:-8px;right:-8px;top:-4px;bottom:-5px;border:2.5px solid #c4261d;border-radius:50% 46% 52% 48% / 58% 50% 54% 46%;transform:rotate(-3deg);opacity:.9;pointer-events:none}
 .leader-mini .polaroid{width:86px;padding:4px 4px 16px}
 .leader-mini .polaroid img,.leader-mini .plate-lost{width:78px;height:104px;aspect-ratio:auto}
-@media(max-width:389px){nav button{font-size:10px;letter-spacing:-.02em}h1{font-size:28px}.stand{grid-template-columns:72px minmax(0,1fr)}.leader-mini .polaroid{width:72px}}
+@media(max-width:389px){nav button{font-size:8.5px;letter-spacing:-.04em}h1{font-size:28px}.stand{grid-template-columns:72px minmax(0,1fr)}.leader-mini .polaroid{width:72px}}
 .mini{display:flex;gap:8px;align-items:center;padding:5px;border-radius:0;background:#f6f1e3;margin-bottom:5px;animation:rev .5s ease both;border:1px solid #17140f}
 .mini svg{width:34px;height:42px;border-radius:0;flex:none}
 .banner{border:2px dashed #b3231c;background:#f6f1e3;color:#0e0c0a;border-radius:0;padding:8px 12px;font-size:14px}
@@ -749,7 +751,18 @@ button.card:nth-child(even){transform:rotate(.5deg)}
 button.faith-card:nth-child(odd){transform:rotate(-.4deg)}
 button.faith-card:nth-child(even){transform:rotate(.4deg)}
 .stand button,.card,.faith-card{ }
-#cultBody h1,#cardsBody h1,#rivalsBody h1,#chronBody h1,#adminBody h1{margin-top:8px}
+#cultBody h1,#yardBody h1,#cardsBody h1,#rivalsBody h1,#chronBody h1,#adminBody h1{margin-top:8px}
+.yard-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;margin-top:14px}
+.veh-card{background:#f6f1e3;border:2px solid #17140f;padding:10px;box-shadow:3px 4px 10px rgba(0,0,0,.35)}
+.veh-card.owned{outline:3px solid #2f5a28;outline-offset:-3px}
+.veh-polaroid{margin:0 0 10px}
+.veh-polaroid img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#241c16;filter:contrast(1.08) saturate(.85)}
+.veh-meta h2{font-size:20px;margin:0 0 4px}
+.veh-price{font-family:"Anton",sans-serif;font-size:22px;margin:0 0 6px}
+.yard-stamp{font-family:"Caveat",cursive;font-weight:700;font-size:22px;color:#b3231c;display:inline-block;position:relative;margin:8px 0 0}
+.yard-stamp:after{content:"";position:absolute;left:-8px;right:-8px;top:-4px;bottom:-5px;border:2.5px solid #c4261d;border-radius:50% 46% 52% 48% / 58% 50% 54% 46%;transform:rotate(-3deg);opacity:.9;pointer-events:none}
+.yard-summary{margin-top:10px}
+@media(max-width:560px){.yard-grid{grid-template-columns:1fr}nav button{font-size:9px;letter-spacing:-.04em;padding:3px 0}nav svg{width:16px;height:16px}}
 .seat-callout,.pill.seat{box-shadow:0 0 0 2px #c4261d}
 pre{background:#f6f1e3;color:#0e0c0a;border:2px solid #17140f}
 @media(max-width:699px){

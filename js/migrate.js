@@ -2,6 +2,7 @@
 // Old procedural ids look like a-{E}-{N}. Those are mapped to the nearest
 // verified building. Unknown ids that cannot be parsed are dropped.
 import { RIVAL_CULTS } from './flavour.js';
+import { migrateCultCash } from './vehicles.js';
 
 export function parseOldAnchorId(id) {
   const m = /^a-(-?\d+)-(-?\d+)$/.exec(String(id || ''));
@@ -134,4 +135,18 @@ export async function migrateSavedAnchors(db, anchors, playerUid) {
     if (Object.keys(rest).length) await db.doc('cults/' + uid).update(rest);
   }
   return { ok: true, plan };
+}
+
+export async function migrateSavedCash(db) {
+  if (!db) return { ok: false };
+  const cultQ = await db.collection('cults').get();
+  let n = 0;
+  for (const doc of cultQ.docs) {
+    const cult = doc.data();
+    const mig = migrateCultCash(cult);
+    if (!mig.changed) continue;
+    await db.doc('cults/' + (cult.uid || doc.id)).update({ attrs: mig.cult.attrs, vehicles: mig.cult.vehicles, cashSchema: mig.cult.cashSchema });
+    n++;
+  }
+  return { ok: true, migrated: n };
 }

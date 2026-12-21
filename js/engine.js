@@ -1,6 +1,7 @@
 // Pure game rules. No DOM, no database: everything here is deterministic from its inputs,
 // so it can be unit-tested in Node and every player's device computes the same answer.
 import { CONFIG, ROLES, ROLE_LEAN, SYNERGIES, STAT_KEYS, STAT_LABELS, LEADER_TIER, APPROACHES } from './config.js';
+import { CASH_UNIT, addCash, formatCash, vehicleBonuses } from './vehicles.js';
 import { bedsFor, livingCap } from './halls.js';
 import { NAMES, NAME_POOLS, QUIRKS, PASTS, QUOTES, SIGNATURES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS, RECRUIT_LINES, namesForGender, genderOfName, nameFitsPortrait } from './flavour.js';
 import { pickLocal } from './portraits.js';
@@ -346,14 +347,19 @@ export function dailyAction(kind, cult, day, opts = {}) {
   const rooms = cult.rooms || {};
   const chaosUp = n => Math.max(0, n - (has('secrecy') ? 1 : 0));
   const out = { kind, effects: [], xp: 5 };
-  const add = (k, v) => { a[k] = clamp((a[k] || 0) + v, 0, 100); if (v) out.effects.push([k, v]); };
+  const add = (k, v) => {
+    a[k] = k === 'resources' ? addCash(a[k], v) : clamp((a[k] || 0) + v, 0, 100);
+    if (v) out.effects.push([k, v]);
+  };
   const perkCap = (key, cap) => Math.min(cap, Math.max(0, rosterPerkTotal(opts.members, key)));
+  const fleet = vehicleBonuses(cult);
+  const trainCost = CONFIG.cash?.train || 25;
   if (kind === 'ritual') {
     add('faith', r.int(1, 4) + (has('unity') ? 1 : 0) + perkCap('faith', 3)); add('mystery', r.int(0, 2));
     add('doubt', -(r.int(1, 6) + (has('unity') ? 1 : 0))); add('chaos', chaosUp(r.int(0, 3)));
     out.allegianceBoost = 1; out.text = 'The lamps were kept low in the back room and the old words were said, mostly in the right order. The cult feels closer, which is not always a comfort.';
   } else if (kind === 'recruit') {
-    if ((a.resources || 0) < CONFIG.recruit.cost) return { error: 'Not enough Resources. Recruiting wants 2 Resources.' };
+    if ((a.resources || 0) < CONFIG.recruit.cost) return { error: `Not enough Cash. Recruiting wants ${formatCash(CONFIG.recruit.cost)}.` };
     add('resources', -CONFIG.recruit.cost);
     const pull = (a.recruitment || 0) + perkCap('recruit', 3);
     const chance = Math.min(CONFIG.recruit.cap, CONFIG.recruit.base + CONFIG.recruit.perPoint * pull);
@@ -370,21 +376,21 @@ export function dailyAction(kind, cult, day, opts = {}) {
     if (!STAT_KEYS.includes(stat)) return { error: 'That is not a stat you can train.' };
     const cur = memberStats(m)[stat] || 0;
     if (cur >= statCapFor(m.rarity)) return { error: `${m.name} is already at the ${m.rarity} cap for that.` };
-    if ((a.resources || 0) < 1) return { error: 'Training wants 1 Resource.' };
-    add('resources', -1); out.train = { id: m.id, stat, xpGain: 10 + 5 * (rooms.training || 0) };
+    if ((a.resources || 0) < trainCost) return { error: `Training wants ${formatCash(trainCost)}.` };
+    add('resources', -trainCost); out.train = { id: m.id, stat, xpGain: 10 + 5 * (rooms.training || 0) };
     out.text = `${m.name} trained ${stat}.`;
   } else if (kind === 'gather') {
-    add('resources', r.int(1, 6) + (has('craft') ? 1 : 0) + (rooms.workshop || 0) + perkCap('resources', 4)); add('chaos', chaosUp(r.int(0, 1)));
-    out.text = 'Jumble sales, a sack of loom parts, and a widow who asked no questions. Resources went up.';
+    add('resources', (r.int(1, 6) + (has('craft') ? 1 : 0) + (rooms.workshop || 0) + perkCap('resources', 4)) * CASH_UNIT + (fleet.cashGather || 0)); add('chaos', chaosUp(r.int(0, 1)));
+    out.text = 'Jumble sales, a sack of loom parts, and a widow who asked no questions. Cash went up.';
   } else if (kind === 'upgrade') {
     const id = opts.room; const lvl = rooms[id] || 0;
     if (lvl >= CONFIG.roomMaxLevel) return { error: 'That room has gone as far as it will.' };
     const cost = CONFIG.roomCost(lvl);
-    if ((a.resources || 0) < cost) return { error: `The work wants ${cost} Resources.` };
+    if ((a.resources || 0) < cost) return { error: `The work wants ${formatCash(cost)}.` };
     add('resources', -cost); out.upgrade = id; out.xp = 10; out.text = `The ${id} is done for now: level ${lvl + 1}. It smells of damp and effort.`;
   } else if (kind === 'event') {
     const ev = eventFor(cult, day); const ch = ev.choices[opts.choice ?? 0];
-    for (const [k, v] of Object.entries(ch.fx)) add(k, v);
+    for (const [k, v] of Object.entries(ch.fx)) add(k, k === 'resources' ? v * CASH_UNIT : v);
     if (ch.recruit) out.recruit = { rarity: ch.recruit, seed: `event:${cult.uid}:${day}` };
     out.xp = 7; out.text = `${ev.title}: ${ch.result}`;
   } else return { error: 'Unknown action' };
@@ -407,7 +413,7 @@ function rollHappeningEffect(hr) {
     const floor = x < 0.5 ? 'rare' : x < 0.8 ? 'epic' : x < 0.95 ? 'legendary' : 'mythic';
     return { kind: 'rarityFloor', floor };
   }
-  if (u < 0.84) return { kind: 'bonus', resources: hr.int(2, 5), mystery: hr.int(1, 3) };
+  if (u < 0.84) return { kind: 'bonus', resources: hr.int(2, 5) * CASH_UNIT, mystery: hr.int(1, 3) };
   return { kind: 'omen', xp: hr.int(4, 10), mystery: hr.int(2, 4), faith: 1 };
 }
 
@@ -506,7 +512,7 @@ export function encounterOdds({ recruiter, cult, stranger, approach, sweetener =
   const stat = recruiter ? recruiterStat(recruiter, approach) : 0;
   const hall = hallRecruitBonus(cult);
   const sweet = sweetener ? CONFIG.encounter.sweetenerBonus : 0;
-  const faithPitch = Math.max(0, Math.min(1, pitchBonus || cult?.pitchBonus || 0));
+  const faithPitch = Math.max(0, Math.min(3, pitchBonus || cult?.pitchBonus || 0));
   const mods = stat + hall + sweet + faithPitch;
   const target = encounterTarget(stranger, approach);
   const dc = target.dc + Math.max(0, dcBonus || 0);
@@ -569,7 +575,7 @@ export function recruitOutcomeText(last, { rerollCost = CONFIG.encounter.rerollC
   });
   if (last.outcome === 'crit') return `Double-six. ${line}`;
   if (last.outcome === 'flop') return `Double-one. ${line}`;
-  if (last.outcome === 'near') return `Nearly. Missed by ${last.missBy}. ${line} You can push your luck once, by spending ${rerollCost} Resources.`;
+  if (last.outcome === 'near') return `Nearly. Missed by ${last.missBy}. ${line} You can push your luck once, by spending ${formatCash(rerollCost)}.`;
   return line;
 }
 

@@ -5,6 +5,7 @@
 import { CONFIG, STAT_KEYS } from './config.js';
 import { RIVAL_CULTS, SIGNATURES, genderOfName } from './flavour.js';
 import * as E from './engine.js';
+import { CASH_SCHEMA, addCash, formatCash, vehicleBonuses } from './vehicles.js';
 
 export { RIVAL_CULTS };
 
@@ -17,8 +18,8 @@ export const TURF_INTENTS = {
   },
   nick: {
     id: 'nick',
-    label: 'Steal resources',
-    hint: 'Uses Charm, with some Menace. The rival keeps the spot, but you take Resources.',
+    label: 'Nick cash',
+    hint: 'Uses Charm, with some Menace. The rival keeps the spot, but you take Cash.',
     weights: { devotion: 0.15, charm: 0.45, menace: 0.25, occult: 0.15 },
   },
   poach: {
@@ -159,6 +160,7 @@ function makeRivalCult(def, now) {
       rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: day, lastSeenDay: day,
       challengesOff: false, blocked: [], presets: {},
       world: 'yorkshire-1970s', rulesVersion: CONFIG.rulesVersion,
+      vehicles: [], cashSchema: CASH_SCHEMA,
       hostility: def.hostility, notoriety: def.notoriety,
       recent: [{ t: now, text: `${def.leaderName} founded ${def.name} at ${def.town}.` }],
       weights: def.weights,
@@ -467,7 +469,7 @@ function recordRivalDeltas(bag, before, after) {
   bag.playerFollowersLost += before.playerMembers - after.playerMembers;
   if (after.hostility === before.hostility && after.hostility >= 100) bag.hostilityClamped = true;
   if (after.notoriety === before.notoriety && after.notoriety >= 100) bag.notorietyClamped = true;
-  if (after.resources === before.resources && after.resources >= 100) bag.resourcesClamped = true;
+  if (after.resources === before.resources && after.resources >= (CONFIG.cash?.cap || 999999)) bag.resourcesClamped = true;
 }
 
 function signedDelta(n) {
@@ -489,8 +491,8 @@ function formatDigestEffects(bag) {
   else if (held > 1) bits.push(`your spots held (${held})`);
   if (bag.playerFollowersLost === 1) bits.push('-1 of your followers');
   else if (bag.playerFollowersLost > 1) bits.push(`-${bag.playerFollowersLost} of your followers`);
-  if (bag.resourcesDelta) bits.push(`Resources ${signedDelta(bag.resourcesDelta)}`);
-  else if (bag.happenings && bag.resourcesClamped) bits.push('Resources at 100');
+  if (bag.resourcesDelta) bits.push(`Cash ${bag.resourcesDelta > 0 ? '+' : '-'}${formatCash(Math.abs(bag.resourcesDelta))}`);
+  else if (bag.happenings && bag.resourcesClamped) bits.push('Cash at the ceiling');
   if (bag.notorietyDelta) bits.push(`Notoriety ${signedDelta(bag.notorietyDelta)}`);
   else if ((bag.expanded || bag.happenings || bag.recruited || bag.attacksWon || bag.poaches) && bag.notorietyClamped && !bag.notorietyDelta) bits.push('Notoriety at 100');
   if (bag.hostilityDelta) bits.push(`Hostility ${signedDelta(bag.hostilityDelta)}`);
@@ -514,14 +516,14 @@ function claimHappening(world, rival, anchor, hap, now, used) {
     lastClaimBy: rival.uid, lastClaimAt: now, lastMember: m.id, lastTier: m.rarity,
   };
   const fx = hap?.effect || {};
-  if (fx.resources) rival.attrs.resources = E.clamp((rival.attrs.resources || 0) + fx.resources, 0, 100);
-  else rival.attrs.resources = E.clamp((rival.attrs.resources || 0) + 2, 0, 100);
+  if (fx.resources) rival.attrs.resources = addCash(rival.attrs.resources, fx.resources);
+  else rival.attrs.resources = addCash(rival.attrs.resources, 50);
   return m;
 }
 
 function summarise(def, bag, opts = {}) {
   const bits = [];
-  if (bag.happenings) bits.push(bag.resourcesDelta ? 'reached an odd landmark first and gained Resources' : 'reached an odd landmark first');
+  if (bag.happenings) bits.push(bag.resourcesDelta ? 'reached an odd landmark first and gained Cash' : 'reached an odd landmark first');
   if (bag.expanded) bits.push(bag.expanded === 1 ? 'took an unclaimed spot' : `took ${bag.expanded} unclaimed spots`);
   if (bag.recruited) bits.push('came back with someone who had not planned to join anything');
   if (bag.attacksWon) bits.push('took one of your spots while you were away');
@@ -639,7 +641,7 @@ function attackPlayer(world, def, cult, bag, ctx, anchor) {
   const mul = fortified ? CONFIG.rivals.fortifyDefence : CONFIG.rivals.homeDefence;
   const atk = groupScore(attackers, def.weights, `raid:${def.id}:${anchor.id}:${ctx.step}`);
   const block = groupScore(defenders, def.weights, `hold:${anchor.id}:${ctx.step}`);
-  const defTotal = Math.round(block.total * mul);
+  const defTotal = Math.round(block.total * mul) + (vehicleBonuses(player).defence || 0);
   bag.attacks++;
   if (atk.total > defTotal) {
     const stand = attackers.slice(0, 2).map(m => m.id);
@@ -653,8 +655,9 @@ function attackPlayer(world, def, cult, bag, ctx, anchor) {
     pushRecent(cult, ctx.now, `Took your spot at ${place}.`);
     pushNotice(world, ctx.now, `${def.name} now hold ${place}.`, def.name);
     if (player && (player.attrs?.resources || 0) > 0) {
-      player.attrs = { ...player.attrs, resources: player.attrs.resources - 1 };
-      cult.attrs = { ...cult.attrs, resources: E.clamp((cult.attrs.resources || 0) + 1, 0, 100) };
+      const nick = Math.min(25, player.attrs.resources || 0);
+      player.attrs = { ...player.attrs, resources: addCash(player.attrs.resources, -nick) };
+      cult.attrs = { ...cult.attrs, resources: addCash(cult.attrs.resources, nick) };
     }
   } else {
     cult.hostility = E.clamp((cult.hostility || 0) + 2, 0, 100);
@@ -673,7 +676,7 @@ function tryPoach(world, def, cult, bag, ctx, pool, r) {
   }
   const talkers = topMembers(livingOf(world.members, def.id), { devotion: 0.1, charm: 0.6, menace: 0.1, occult: 0.2 }, 2, `poach:${def.id}:${ctx.step}`);
   const charm = groupScore(talkers, { devotion: 0.1, charm: 0.6, menace: 0.1, occult: 0.2 }, `poach-score:${def.id}:${target.id}:${ctx.step}`);
-  const resist = E.memberStats(target).devotion * 6 + (target.allegiance ?? 7) * 2;
+  const resist = E.memberStats(target).devotion * 6 + (target.allegiance ?? 7) * 2 + (vehicleBonuses(world.cults[ctx.playerUid]).poachResist || 0);
   if (charm.total > resist) {
     if (!transferMember(world, target, def.id, ctx.now, 'talked off the followers')) {
       pushRecent(cult, ctx.now, `Tried to talk ${target.name} over. Their hall is already full.`);
@@ -758,7 +761,7 @@ function eligibleAttacker(m, uid, day) {
 export function applyContest(world, opts) {
   const next = clone(world);
   const intent = TURF_INTENTS[opts.intent];
-  if (!intent) return { ok: false, code: 'intent', msg: 'Choose what you want: the spot, their Resources, or one of their followers.', world: next };
+  if (!intent) return { ok: false, code: 'intent', msg: 'Choose what you want: the spot, their Cash, or one of their followers.', world: next };
   const anchor = opts.anchor;
   if (!anchor?.id) return { ok: false, code: 'anchor', msg: 'That spot is not on the map.', world: next };
   const turf = next.turf.find(t => t.anchorId === anchor.id);
@@ -776,6 +779,7 @@ export function applyContest(world, opts) {
   let defenders = (turf.defenderIds || []).map(id => next.members.find(m => m.id === id && m.owner === rival.uid && m.status !== 'deceased')).filter(Boolean);
   if (!defenders.length) defenders = topMembers(livingOf(next.members, rival.uid).filter(m => !m.protected), weights, 2, 'def:' + anchor.id);
   const atk = groupScore(attackers, intent.weights, `contest:${opts.playerUid}:${anchor.id}:${opts.intent}:${ids.join(',')}`);
+  atk.total += vehicleBonuses(next.cults[opts.playerUid]).attack || 0;
   const block = groupScore(defenders, weights, `contest-def:${rival.uid}:${anchor.id}:${opts.intent}`);
   const defTotal = Math.round(block.total * CONFIG.rivals.rivalHome);
   const win = atk.total > defTotal;
@@ -787,9 +791,9 @@ export function applyContest(world, opts) {
   if (win && opts.intent === 'flip') {
     plantTurf(next, anchor, opts.playerUid, ids.slice(0, 2), opts.now);
     flipped = true;
-    if (tier === 'decisive') nicked = Math.min(2, rival.attrs?.resources || 0);
+    if (tier === 'decisive') nicked = Math.min(50, rival.attrs?.resources || 0);
   } else if (win && opts.intent === 'nick') {
-    nicked = Math.min(tier === 'decisive' ? 4 : tier === 'solid' ? 3 : 2, rival.attrs?.resources || 0);
+    nicked = Math.min(tier === 'decisive' ? 100 : tier === 'solid' ? 75 : 50, rival.attrs?.resources || 0);
   } else if (win && opts.intent === 'poach') {
     const roster = livingOf(next.members, rival.uid);
     const room = roster.filter(m => !m.protected && !m.lock);
@@ -798,19 +802,20 @@ export function applyContest(world, opts) {
       const sure = tier !== 'narrow' || (E.hash('poach-narrow:' + prefer.id + anchor.id) % 2 === 0);
       if (sure && prefer) poached = transferMember(next, prefer, opts.playerUid, opts.now, 'came over after the contest');
     }
-    if (!poached) nicked = Math.min(1, rival.attrs?.resources || 0);
+    if (!poached) nicked = Math.min(25, rival.attrs?.resources || 0);
   }
   if (nicked && rival.attrs) {
     rival.attrs = { ...rival.attrs, resources: Math.max(0, (rival.attrs.resources || 0) - nicked) };
-    if (player?.attrs) player.attrs = { ...player.attrs, resources: E.clamp((player.attrs.resources || 0) + nicked, 0, 100) };
+    if (player?.attrs) player.attrs = { ...player.attrs, resources: addCash(player.attrs.resources, nicked) };
   }
   if (!win && player?.attrs && (player.attrs.resources || 0) > 0 && (def.personality === 'menace' || def.personality === 'scavenge')) {
-    player.attrs = { ...player.attrs, resources: player.attrs.resources - 1 };
-    if (rival.attrs) rival.attrs = { ...rival.attrs, resources: E.clamp((rival.attrs.resources || 0) + 1, 0, 100) };
+    const lost = Math.min(25, player.attrs.resources || 0);
+    player.attrs = { ...player.attrs, resources: addCash(player.attrs.resources, -lost) };
+    if (rival.attrs) rival.attrs = { ...rival.attrs, resources: addCash(rival.attrs.resources, lost) };
   }
   rival.hostility = E.clamp((rival.hostility || 0) + (win ? 3 : 8), 0, 100);
   rival.notoriety = Math.min(100, (rival.notoriety || 0) + (win ? 0 : 1));
-  if (player) player.notoriety = Math.min(100, (player.notoriety || 0) + (win ? 2 : 0));
+  if (player) player.notoriety = Math.min(100, (player.notoriety || 0) + (win ? Math.max(0, 2 - (vehicleBonuses(player).notorietyResist || 0)) : 0));
   const text = contestText({ win, intent: opts.intent, tier, place, rival, nicked, flipped, poached, lostTin: !win && player?.attrs });
   pushRecent(rival, opts.now, text);
   refreshCounts(next);
@@ -828,13 +833,13 @@ function contestText({ win, intent, tier, place, rival, nicked, flipped, poached
     return `${who} kept ${place}. ${tier === 'draw' ? 'Nobody would budge, which they will call a win.' : 'Your lot came back lighter, and shorter of small talk.'}`;
   }
   if (intent === 'flip' && flipped) {
-    return `${place} is yours. ${who} has gone to be furious somewhere with a kettle.${nicked ? ` You also took ${nicked} Resources from them.` : ''}`;
+    return `${place} is yours. ${who} has gone to be furious somewhere with a kettle.${nicked ? ` You also took ${formatCash(nicked)} from them.` : ''}`;
   }
   if (intent === 'nick') {
-    return nicked ? `${who} still holds ${place}. You took ${nicked} Resources.` : `${who} still holds ${place}, and they had no Resources left to take.`;
+    return nicked ? `${who} still holds ${place}. You took ${formatCash(nicked)}.` : `${who} still holds ${place}, and they had no Cash left to take.`;
   }
   if (poached) return `${poached.name} came back with you from ${place}. ${who} will pretend it was the weather.`;
-  return `${who} would not let anyone leave ${place}.${nicked ? ` You took ${nicked} Resources.` : ' You have their attention, which is not a comfort.'}`;
+  return `${who} would not let anyone leave ${place}.${nicked ? ` You took ${formatCash(nicked)}.` : ' You have their attention, which is not a comfort.'}`;
 }
 
 export function applyFortify(world, opts) {
@@ -843,8 +848,9 @@ export function applyFortify(world, opts) {
   if (!player) return { ok: false, code: 'no_cult', msg: 'Create your cult first.', world: next };
   const turf = next.turf.find(t => t.anchorId === opts.anchor?.id);
   if (!turf || turf.holder !== opts.playerUid) return { ok: false, code: 'not_yours', msg: 'You do not hold that spot.', world: next };
-  if ((player.attrs?.resources || 0) < 1) return { ok: false, code: 'tin', msg: 'You need 1 Resource to fortify a spot.', world: next };
-  player.attrs = { ...player.attrs, resources: player.attrs.resources - 1 };
+  const fortifyCost = CONFIG.cash?.fortify || 25;
+  if ((player.attrs?.resources || 0) < fortifyCost) return { ok: false, code: 'tin', msg: `You need ${formatCash(fortifyCost)} to fortify a spot.`, world: next };
+  player.attrs = { ...player.attrs, resources: addCash(player.attrs.resources, -fortifyCost) };
   player.fortifiedAnchor = turf.anchorId;
   player.fortifyUntil = opts.now + CONFIG.rivals.tickMs;
   const place = opts.anchor.near || opts.anchor.name || 'the spot';

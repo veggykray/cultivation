@@ -1,7 +1,7 @@
 // Central, versioned balance config. Every number the rules use lives here.
 // Change a value, republish, and both client logic and the admin screen follow.
 export const CONFIG = {
-  rulesVersion: 'rules-0.5-recruitment-odds',
+  rulesVersion: 'rules-0.6-hard-cash',
   worldEpoch: Date.UTC(2026, 0, 1),          // world day 0 (UTC)
   launchAt: Date.UTC(2026, 11, 18),           // anomaly ready timestamp at launch
   // launch variety: [cumulative share, min weeks, max weeks] already unclaimed at launch
@@ -41,7 +41,7 @@ export const CONFIG = {
     absoluteCap: 50,
     tiers: [12, 20, 35, 50],
     tierNames: ['Back Room', 'Side Rooms', 'The Long Hall', 'Fifty Souls'],
-    expandCost: [8, 14, 22],
+    expandCost: [200, 350, 550],
     warnAt: 45,
     schemaVersion: 2,
   },
@@ -53,8 +53,8 @@ export const CONFIG = {
     recruitXp: 8,
     ritualXp: 4,
     holdSpotXp: 2,
-    promoteCost: 2,
-    appointCost: 1,
+    promoteCost: 50,
+    appointCost: 25,
     priestDevotion: 3,
     priestOccult: 2,
   },
@@ -82,20 +82,21 @@ export const CONFIG = {
   challengeExpiryHours: 72,
   lifespan: { min: 60, max: 10000, median: 1400, spread: 0.85 },
   attrRange: [0, 100],
+  cash: { unit: 25, cap: 999999, schema: 1, train: 25, fortify: 25, holdSpot: 20, holdSpotCap: 5 },
   rankXp: [0, 30, 80, 160, 280, 450, 700, 1000, 1400, 1900],
   doctrineSlotsAtRank: [1, 1, 1, 2, 2, 2, 3, 3, 3, 4],
   roomMaxLevel: 5,
-  roomCost: lvl => 4 + lvl * 4,
-  recruit: { base: 0.25, perPoint: 0.03, cap: 0.7, cost: 2 },
+  roomCost: lvl => 100 + lvl * 100,
+  recruit: { base: 0.25, perPoint: 0.03, cap: 0.7, cost: 50 },
   // Pavement pitch: 2d6 + recruiter stat + hall bonus + sweetener, against DC.
   // DC = rarity base + the stranger's matching stat. Hall bonus stays Recruitment / 3.
   // Bases sit a notch above the old 8–18 curve so a good Common/Uncommon match is
   // no longer a 97% lock, without pushing ordinary approaches down to 3%.
   encounter: {
     failCooldownHours: 5,
-    sweetenerCost: 2,
+    sweetenerCost: 50,
     sweetenerBonus: 2,
-    rerollCost: 2,
+    rerollCost: 50,
     consolationXp: 2,
     critXp: 4,
     critAllegianceBonus: 2,
@@ -180,7 +181,7 @@ export const DOCTRINES = [
   { id: 'knowledge', name: 'Doctrine of the Margin Note', text: 'Research yields +1 Mystery.' },
   { id: 'unity', name: 'Doctrine of the Shared Cup', text: 'Rites steady 1 extra Doubt and settle one wavering soul.' },
   { id: 'secrecy', name: 'Doctrine of the Shut Gate', text: 'Chaos rises 1 less from every daily action.' },
-  { id: 'craft', name: 'Doctrine of the Good Shed', text: 'Gathering yields +1 Resources.' },
+  { id: 'craft', name: 'Doctrine of the Good Shed', text: 'Gathering yields +£25 Cash.' },
   { id: 'veil', name: 'Doctrine of the Watched Road', text: 'Visiting a spot grants +5 extra cult XP.' },
 ];
 
@@ -190,13 +191,13 @@ export const ROOMS = [
   { id: 'training', name: 'Training cellar', text: '+1 XP when someone is trained per level' },
   { id: 'quarters', name: 'Reserve quarters', text: '+2 reserve followers per level' },
   { id: 'reliquary', name: 'The locked cupboard', text: '+1 follower who cannot be taken per level' },
-  { id: 'workshop', name: 'The shed', text: '+1 Resources from gathering per level' },
+  { id: 'workshop', name: 'The shed', text: '+£25 Cash from gathering per level' },
 ];
 
 export const ARCHETYPES = [
   { id: 'mystic', name: 'The Night-Shift Mystic', text: 'Faith-led. Starts with +2 Faith and a lamp that has opinions.', bonus: { faith: 2 } },
   { id: 'scholar', name: 'The Librarian who Stayed Late', text: 'Mystery-led. Starts with +2 Mystery and ink on the cuff.', bonus: { mystery: 2 } },
-  { id: 'merchant', name: 'The Man with the Van', text: 'Resource-led. Starts with +2 Resources and a story for the constable.', bonus: { resources: 2 } },
+  { id: 'merchant', name: 'The Man with the Van', text: 'Cash-led. Starts with +£50 and a story for the constable.', bonus: { resources: 2 } },
   { id: 'preacher', name: 'The Voice from the Back Room', text: 'Recruitment-led. Starts with +1 Recruitment and a carrying whisper.', bonus: { recruitment: 1 } },
 ];
 

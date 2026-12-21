@@ -9,6 +9,7 @@ import { zoneIdForHq, zoneIdForAnchor, zoneOpen, evaluateTownUnlocks, zoneById }
 import { landmarkTier, claimDcBonus, heldLandmarkEffects } from './landmarks.js';
 import { DEPARTMENTS, departmentById, defaultCareerFields, qualifyPromotion, qualifyAppoint, careerRankIndex, careerTitle, isPriest, priestsOf, awardCareerXp, departmentUnlocked } from './orders.js';
 import { faithById, faithEffects, unalignedLabel } from './faiths.js';
+import { CASH_SCHEMA, CASH_UNIT, addCash, buyVehicle as purchaseVehicle, formatCash, migrateCultCash, vehicleBonuses } from './vehicles.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const err = (code, msg, extra = {}) => ({ ok: false, code, msg, ...extra });
@@ -61,7 +62,7 @@ export function hallPitchBonus(cult, members, held) {
   const priest = priestsOf(members).length > 0;
   const faith = faithEffects(cult?.faithId, { priestPresent: priest });
   const land = heldLandmarkEffects(held);
-  return Math.max(0, Math.min(1, (faith.recruitmentPitchBonus || 0) + (land.pitchBonus || 0)));
+  return Math.max(0, Math.min(3, (faith.recruitmentPitchBonus || 0) + (land.pitchBonus || 0) + (vehicleBonuses(cult).pitch || 0)));
 }
 
 function applyHallBonuses(res, cult, members, held) {
@@ -69,10 +70,17 @@ function applyHallBonuses(res, cult, members, held) {
   const priest = priestsOf(members).length > 0;
   const faith = faithEffects(cult?.faithId, { priestPresent: priest });
   const land = heldLandmarkEffects(held);
-  const add = (k, v) => { if (!v) return; res.attrs[k] = E.clamp((res.attrs[k] || 0) + v, 0, 100); res.effects = [...(res.effects || []), [k, v]]; };
+  const add = (k, v) => {
+    if (!v) return;
+    res.attrs[k] = k === 'resources' ? addCash(res.attrs[k], v) : E.clamp((res.attrs[k] || 0) + v, 0, 100);
+    res.effects = [...(res.effects || []), [k, v]];
+  };
   if (res.kind === 'ritual') add('faith', (faith.dailyFaithBonus || 0) + (land.dailyFaith || 0));
   if (res.kind === 'research') add('mystery', (faith.researchMysteryBonus || 0) + (land.researchMystery || 0));
-  if (res.kind === 'gather') add('resources', (faith.resourceGatherBonus || 0) + (land.gatherResources || 0));
+  if (res.kind === 'gather') {
+    const spots = Math.min(CONFIG.cash?.holdSpotCap || 5, (held || []).length);
+    add('resources', ((faith.resourceGatherBonus || 0) + (land.gatherResources || 0)) * CASH_UNIT + spots * (CONFIG.cash?.holdSpot || 20));
+  }
   if (faith.chaosDelta) add('chaos', faith.chaosDelta);
 }
 
@@ -115,11 +123,12 @@ export async function createCult(db, uid, draft, now) {
     sigil: (draft.sigil | 0) % 8, color: /^#[0-9a-f]{6}$/i.test(draft.color) ? draft.color : '#d8b46a',
     bio: String(draft.bio || '').slice(0, 200), lore: String(draft.lore || '').slice(0, 200),
     hq: String(draft.hq || zone.hq), doctrines: [draft.doctrine || 'knowledge'],
-    attrs: { faith: rolls.faith.total, resources: rolls.resources.total, mystery: rolls.mystery.total, recruitment: rolls.recruitment.total, chaos: 0, doubt: 0 },
+    attrs: { faith: rolls.faith.total, resources: rolls.resources.total * CASH_UNIT, mystery: rolls.mystery.total, recruitment: rolls.recruitment.total, chaos: 0, doubt: 0 },
     rolls: Object.fromEntries(Object.entries(rolls).map(([k, v]) => [k, { dice: v.dice, total: v.total, expr: v.expr }])), rollAttempt: attempt,
     xp: 0, reputation: 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0,
     rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: null, lastSeenDay: day,
     challengesOff: false, blocked: [], presets: {}, world: 'yorkshire-1970s', rulesVersion: CONFIG.rulesVersion,
+    vehicles: [], cashSchema: CASH_SCHEMA,
     ...defaultHallFields(uid, { startingZone, unlockedZones: [startingZone] }),
   };
   await db.doc(`cults/${uid}`).set(cult);
@@ -154,7 +163,7 @@ async function rivalHoldError(db, uid, anchorId) {
   const prevTurf = ts.exists ? ts.data() : null;
   if (prevTurf?.holder && prevTurf.holder !== uid) {
     const holder = await getCult(db, prevTurf.holder);
-    if (holder?.ai) return err('held', `${holder.name} holds this spot. Contest it, or steal Resources from them.`);
+    if (holder?.ai) return err('held', `${holder.name} holds this spot. Contest it, or nick Cash from them.`);
   }
   return null;
 }
@@ -191,7 +200,11 @@ async function admitAnomalyMember(db, uid, cult, anchor, stranger, hap, now, ext
   });
   const attrs = { ...cult.attrs };
   const fx = hap?.effect || {};
-  for (const k of ['resources', 'mystery', 'faith']) if (fx[k]) attrs[k] = E.clamp((attrs[k] || 0) + fx[k], 0, 100);
+  for (const k of ['mystery', 'faith']) if (fx[k]) attrs[k] = E.clamp((attrs[k] || 0) + fx[k], 0, 100);
+  if (fx.resources || hap) {
+    const extra = hap ? (vehicleBonuses(cult).happeningCash || 0) : 0;
+    if (fx.resources || extra) attrs.resources = addCash(attrs.resources, (fx.resources || 0) + extra);
+  }
   const xp = 6 + (cult.doctrines.includes('veil') ? 5 : 0) + E.rarityIndex(stranger.rarity) * 2 + (fx.xp || 0) + (extra.crit ? CONFIG.encounter.critXp : 0);
   const patch = { discoveries: (cult.discoveries || 0) + 1, xp: (cult.xp || 0) + xp };
   if (fx.resources || fx.mystery || fx.faith) patch.attrs = attrs;
@@ -303,8 +316,8 @@ async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recr
   if (!recruiter) return err('nobody', 'Nobody among the active followers or reserve can make the pitch.');
   if (!E.APPROACHES.some(a => a.id === approach)) return err('invalid', 'Pick a way of asking.');
   const wantSweet = !!sweetener && !reroll;
-  if (wantSweet && (cult.attrs.resources || 0) < CONFIG.encounter.sweetenerCost) return err('tin', 'You do not have enough Resources to sweeten the pitch.');
-  if (reroll && (cult.attrs.resources || 0) < CONFIG.encounter.rerollCost) return err('tin', 'You do not have enough Resources to push your luck.');
+  if (wantSweet && (cult.attrs.resources || 0) < CONFIG.encounter.sweetenerCost) return err('tin', `You do not have enough Cash to sweeten the pitch. It wants ${formatCash(CONFIG.encounter.sweetenerCost)}.`);
+  if (reroll && (cult.attrs.resources || 0) < CONFIG.encounter.rerollCost) return err('tin', `You do not have enough Cash to push your luck. It wants ${formatCash(CONFIG.encounter.rerollCost)}.`);
   const attempt = (enc.attempts || []).length;
   const diceRoll = E.rollEncounterDice(E.encounterRollSeed(anchor.id, enc.cycle, uid, attempt, enc.openedAt));
   const held = await heldAnchorsFor(db, uid, [anchor]);
@@ -647,7 +660,7 @@ export async function createNpcCult(db, now, n = 0) {
   const uid = 'npc-' + (n % 4) + '-' + now.toString(36);
   const day = E.worldDay(now);
   const plate = E.portraitForSeed('npc-leader:' + uid, 'rare', [], E.genderOfName(leaders[n % 4]));
-  await db.doc(`cults/${uid}`).set({ uid, npc: true, name: names[n % 4] + ' (test rival)', leader: { name: leaders[n % 4], archetype: 'mystic', rarity: 'rare', gender: plate.gender || E.genderOfName(leaders[n % 4]), portrait: plate.id, portraitPath: plate.path, portraitProvider: plate.provider }, sigil: (n + 3) % 8, color: ['#8fb0a0', '#c96b5a', '#b3a2d8', '#d6c27a'][n % 4], bio: 'A cult run by the game for testing. It accepts a contest without being asked twice. Marked (test rival) so nobody confuses it for a neighbour.', hq: hqs[n % 4], doctrines: ['unity'], attrs: { faith: 10, resources: 8, mystery: 10, recruitment: 7, chaos: 0, doubt: 0 }, xp: 40, reputation: 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0, rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: day, lastSeenDay: day, challengesOff: false, blocked: [], presets: {} });
+  await db.doc(`cults/${uid}`).set({ uid, npc: true, name: names[n % 4] + ' (test rival)', leader: { name: leaders[n % 4], archetype: 'mystic', rarity: 'rare', gender: plate.gender || E.genderOfName(leaders[n % 4]), portrait: plate.id, portraitPath: plate.path, portraitProvider: plate.provider }, sigil: (n + 3) % 8, color: ['#8fb0a0', '#c96b5a', '#b3a2d8', '#d6c27a'][n % 4], bio: 'A cult run by the game for testing. It accepts a contest without being asked twice. Marked (test rival) so nobody confuses it for a neighbour.', hq: hqs[n % 4], doctrines: ['unity'], attrs: { faith: 10, resources: 200, mystery: 10, recruitment: 7, chaos: 0, doubt: 0 }, xp: 40, reputation: 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0, rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: day, lastSeenDay: day, challengesOff: false, blocked: [], presets: {}, vehicles: [], cashSchema: CASH_SCHEMA });
   const used = [];
   for (let i = 0; i < 10; i++) {
     const rar = ['common', 'common', 'common', 'uncommon', 'uncommon', 'rare', 'common', 'uncommon', 'common', 'rare'][i];
@@ -773,7 +786,7 @@ export async function expandHall(db, uid, now) {
   const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
   const next = nextHallTier(cult);
   if (!next) return err('max', 'The hall already holds fifty souls. That is the ceiling.');
-  if ((cult.attrs?.resources || 0) < next.cost) return err('tin', `Expanding the hall wants ${next.cost} Resources.`);
+  if ((cult.attrs?.resources || 0) < next.cost) return err('tin', `Expanding the hall wants ${formatCash(next.cost)}.`);
   await db.doc(`cults/${uid}`).update({
     hallTier: next.tier,
     attrs: { ...cult.attrs, resources: (cult.attrs.resources || 0) - next.cost },
@@ -913,7 +926,13 @@ export async function migrateHallSave(db, uid, now, anchors = []) {
   };
   const cap = occupancy({ ...cult, ...patch }, living);
   if (cap.overCap) patch.overCapGrandfathered = true;
-  if (cult.schemaVersion !== 2 || !cult.hallId) await db.doc(`cults/${uid}`).update(patch);
+  const cashMig = migrateCultCash({ ...cult, ...patch });
+  if (cashMig.changed) {
+    patch.attrs = cashMig.cult.attrs;
+    patch.vehicles = cashMig.cult.vehicles;
+    patch.cashSchema = cashMig.cult.cashSchema;
+  }
+  if (cult.schemaVersion !== 2 || !cult.hallId || cashMig.changed) await db.doc(`cults/${uid}`).update(patch);
   await db.doc(`accounts/${uid}`).set(accountDoc(uid, uid));
   for (const m of members) {
     const next = { ...defaultCareerFields(m), hallId: m.hallId || uid };
@@ -933,9 +952,31 @@ export async function prepareTestPriest(db, uid, now) {
     stats: { ...m.stats, devotion: Math.max(m.stats?.devotion || 0, 4), occult: Math.max(m.stats?.occult || 0, 3) },
   });
   const cult = await getCult(db, uid);
-  await db.doc(`cults/${uid}`).update({ firstPriestId: m.id, ordinationState: 'ordained', convocationPending: true, attrs: { ...cult.attrs, resources: Math.max(cult.attrs.resources || 0, 8) } });
+  await db.doc(`cults/${uid}`).update({ firstPriestId: m.id, ordinationState: 'ordained', convocationPending: true, attrs: { ...cult.attrs, resources: Math.max(cult.attrs.resources || 0, 200) } });
   await chronicle(db, uid, now, `${m.name} was prepared as a test Priest so the First Convocation can be tried.`, 'dev');
   return { ok: true, memberId: m.id };
+}
+
+export async function buyHallVehicle(db, uid, vehicleId, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const bought = purchaseVehicle(cult, vehicleId);
+  if (!bought.ok) return err(bought.code, bought.msg);
+  await db.doc(`cults/${uid}`).update({ attrs: bought.cult.attrs, vehicles: bought.cult.vehicles, cashSchema: bought.cult.cashSchema });
+  await chronicle(db, uid, now, `${bought.vehicle.name} was bought for the yard at ${formatCash(bought.spent)}.`, 'yard');
+  return { ok: true, vehicle: bought.vehicle, cash: bought.cult.attrs.resources };
+}
+
+export async function migrateSavedCash(db) {
+  if (!db) return { ok: false };
+  const cults = (await db.collection('cults').get()).docs.map(d => d.data());
+  let n = 0;
+  for (const cult of cults) {
+    const mig = migrateCultCash(cult);
+    if (!mig.changed) continue;
+    await db.doc('cults/' + cult.uid).update({ attrs: mig.cult.attrs, vehicles: mig.cult.vehicles, cashSchema: mig.cult.cashSchema });
+    n++;
+  }
+  return { ok: true, migrated: n };
 }
 
 export { occupancy, canAdmit, DEPARTMENTS, faithById };
