@@ -301,7 +301,7 @@ const RES_HELP = {
   errand: 'Daily action is the one proper job the cult can do today. Visiting a spot on the map does not spend it.',
   chaos: 'Chaos is how many outsiders have noticed the cult. Lower is safer; secrecy keeps it down.',
   doubt: 'Doubt is how many of your own followers are unconvinced. Lower is better; rites settle it.',
-  cap: 'Hall capacity is how many living followers this hall can hold. Expand the hall to raise it from 12 towards 50.',
+  cap: 'Hall capacity is how many living followers this hall can hold. Expand the hall to raise it from 12 towards 50. The back room adds 2 active spaces per level, and Reserve quarters adds 2 reserve spaces per level.',
 };
 let lastRes = null;
 function resourceItems() {
@@ -840,7 +840,7 @@ function capacityMeter(cult, members) {
   return `<div class="cap-meter" role="meter" aria-valuemin="0" aria-valuemax="${occ.living}" aria-valuenow="${occ.count}" aria-label="Hall capacity ${occ.label}">
     <div class="row"><b>Hall capacity</b><span class="grow"></span><b>${esc(occ.label)}</b></div>
     <div class="bar"><i style="width:${pct}%;background:${occ.full ? 'var(--wine)' : 'var(--brass)'}"></i></div>
-    <p class="tiny mute" style="margin:6px 0 0">One hall, fifty souls. Every living follower counts, including reserve, recovering, and those locked for a contest. The leader is separate.${occ.full ? ' The hall is full. Retire someone, or expand the hall, before taking anyone else in.' : ''}</p>
+    <p class="tiny mute" style="margin:6px 0 0">One hall, fifty souls. Every living follower counts, including reserve, recovering, and those locked for a contest. The leader is separate. The back room and Reserve quarters add spaces on top of the hall size.${occ.full ? ' The hall is full. Retire someone, expand the hall, or build those rooms before taking anyone else in.' : ''}</p>
   </div>`;
 }
 function renderCards() {
