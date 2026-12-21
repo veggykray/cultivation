@@ -20,7 +20,7 @@ import {
   buildingTypeLabel, buildingSubtitle, spotBackdrop, spotSceneKey, SPOT_BACKDROPS,
 } from '../js/cartography.js';
 import { resolveAnchorId, planAnchorMigration, migrateSavedAnchors } from '../js/migrate.js';
-import { occupancy, livingCap, canAdmit } from '../js/halls.js';
+import { occupancy, livingCap, canAdmit, bedsFor } from '../js/halls.js';
 import { TOWN_ZONES, zoneIdForAnchor, evaluateTownUnlocks } from '../js/towns.js';
 import { landmarkTier, SEAT_IDS, classifyAll, landmarkPerk } from '../js/landmarks.js';
 import { isPriest, qualifyPromotion } from '../js/orders.js';
@@ -1224,7 +1224,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-31/);
+  assert.match(sw, /cultivation-phone-32/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1235,7 +1235,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-31/);
+  assert.match(sw, /cultivation-phone-32/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1259,7 +1259,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-31/);
+  assert.match(sw, /cultivation-phone-32/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1394,6 +1394,145 @@ await t('capacity: a full hall refuses recruitment without spending the dice rol
   assert.ok(gone.ok, gone.msg);
   const again = await G.openEncounter(db, 'u1', anchor, at(), now);
   assert.ok(again.ok, again.msg);
+});
+async function fillLiving(db, uid, n, slotForIndex = i => (i < CONFIG.rosterBase ? 'active' : 'reserve')) {
+  const living = (await G.membersOf(db, uid)).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  for (let i = living.length; i < n; i++) {
+    const m = E.genMember('fill:' + uid + ':' + n + ':' + i, { rarity: 'common', day: E.worldDay(now) });
+    await db.doc('members/' + m.id).set({ ...m, owner: uid, hallId: uid, status: 'active', slot: slotForIndex(i), lock: null });
+  }
+}
+async function readyHallForRooms(db, uid) {
+  const cult = await G.getCult(db, uid);
+  await db.doc('cults/' + uid).update({ attrs: { ...cult.attrs, resources: 80, recruitment: 20 } });
+  for (const m of await G.membersOf(db, uid)) {
+    await db.doc('members/' + m.id).update({ stats: { devotion: 12, charm: 12, menace: 12, occult: 12 }, perks: [] });
+  }
+}
+await t('capacity: The back room adds +2 active spaces per level and lets the hall recruit them', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Rooms', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await fillLiving(db, 'u1', 12);
+  await readyHallForRooms(db, 'u1');
+  let cult = await G.getCult(db, 'u1');
+  let living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(living.length, 12);
+  assert.equal(livingCap(cult), 12);
+  assert.equal(E.capacity(cult).active, 12);
+  assert.equal(bedsFor(cult).active, 12);
+  assert.equal(occupancy(cult, living).label, '12 / 12');
+  assert.equal(canAdmit(cult, living).ok, false);
+  assert.equal((await G.openEncounter(db, 'u1', anchor, at(), now)).code, 'full');
+
+  const built1 = await G.dailyAction(db, 'u1', 'upgrade', { room: 'meeting' }, now);
+  assert.ok(built1.ok, built1.msg);
+  cult = await G.getCult(db, 'u1');
+  living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(cult.rooms.meeting, 1);
+  assert.equal(livingCap(cult), 14);
+  assert.equal(E.capacity(cult).active, 14);
+  assert.equal(E.capacity(cult).living, 14);
+  assert.equal(bedsFor(cult).active, 14);
+  assert.equal(occupancy(cult, living).label, '12 / 14');
+  assert.equal(canAdmit(cult, living).ok, true);
+
+  const extraSpots = [anchor, ...geo.anchors.filter(a => a.town === 'Halifax' && a.id !== anchor.id)].slice(0, 4);
+  const pitchAt = (spot, when) => ({ E: spot.E, N: spot.N, accuracy: 8, at: when });
+  const first = await winPitch(db, 'u1', extraSpots[0], pitchAt(extraSpots[0], now), now);
+  assert.ok(first.ok && first.success, first.msg || first.outcome);
+  assert.equal(first.member.slot, 'active');
+  const second = await winPitch(db, 'u1', extraSpots[1], pitchAt(extraSpots[1], now), now);
+  assert.ok(second.ok && second.success, second.msg || second.outcome);
+  assert.equal(second.member.slot, 'active');
+  cult = await G.getCult(db, 'u1');
+  living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(living.length, 14);
+  assert.equal(living.filter(m => m.slot === 'active').length, 14);
+  assert.equal(occupancy(cult, living).label, '14 / 14');
+  assert.equal(canAdmit(cult, living).ok, false);
+
+  await readyHallForRooms(db, 'u1');
+  const built2 = await G.dailyAction(db, 'u1', 'upgrade', { room: 'meeting' }, now + E.DAY);
+  assert.ok(built2.ok, built2.msg);
+  cult = await G.getCult(db, 'u1');
+  living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(cult.rooms.meeting, 2);
+  assert.equal(livingCap(cult), 16);
+  assert.equal(E.capacity(cult).active, 16);
+  assert.equal(occupancy(cult, living).label, '14 / 16');
+  assert.equal(canAdmit(cult, living).ok, true);
+  const third = await winPitch(db, 'u1', extraSpots[2], pitchAt(extraSpots[2], now + E.DAY), now + E.DAY);
+  assert.ok(third.ok && third.success, third.msg || third.outcome);
+  const fourth = await winPitch(db, 'u1', extraSpots[3], pitchAt(extraSpots[3], now + E.DAY), now + E.DAY);
+  assert.ok(fourth.ok && fourth.success, fourth.msg || fourth.outcome);
+  living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(living.length, 16);
+  assert.equal(living.filter(m => m.slot === 'active').length, 16);
+  assert.equal(occupancy(await G.getCult(db, 'u1'), living).label, '16 / 16');
+});
+await t('capacity: Reserve quarters adds +2 reserve spaces per level and lets the hall recruit them', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Quarters', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await fillLiving(db, 'u1', 12);
+  await readyHallForRooms(db, 'u1');
+  let cult = await G.getCult(db, 'u1');
+  let living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(E.capacity(cult).reserve, 0);
+  assert.equal(canAdmit(cult, living).ok, false);
+
+  const built1 = await G.dailyAction(db, 'u1', 'upgrade', { room: 'quarters' }, now);
+  assert.ok(built1.ok, built1.msg);
+  cult = await G.getCult(db, 'u1');
+  living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(cult.rooms.quarters, 1);
+  assert.equal(livingCap(cult), 14);
+  assert.equal(E.capacity(cult).active, 12);
+  assert.equal(E.capacity(cult).reserve, 2);
+  assert.equal(bedsFor(cult).reserve, 2);
+  assert.equal(occupancy(cult, living).label, '12 / 14');
+  assert.equal(canAdmit(cult, living).ok, true);
+
+  const extraSpots = [anchor, ...geo.anchors.filter(a => a.town === 'Halifax' && a.id !== anchor.id)].slice(0, 4);
+  const pitchAt = (spot, when) => ({ E: spot.E, N: spot.N, accuracy: 8, at: when });
+  const first = await winPitch(db, 'u1', extraSpots[0], pitchAt(extraSpots[0], now), now);
+  assert.ok(first.ok && first.success, first.msg || first.outcome);
+  assert.equal(first.member.slot, 'reserve');
+  const second = await winPitch(db, 'u1', extraSpots[1], pitchAt(extraSpots[1], now), now);
+  assert.ok(second.ok && second.success, second.msg || second.outcome);
+  assert.equal(second.member.slot, 'reserve');
+  cult = await G.getCult(db, 'u1');
+  living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(living.length, 14);
+  assert.equal(living.filter(m => m.slot === 'reserve').length, 2);
+  assert.equal(occupancy(cult, living).label, '14 / 14');
+  assert.equal(canAdmit(cult, living).ok, false);
+
+  await readyHallForRooms(db, 'u1');
+  const built2 = await G.dailyAction(db, 'u1', 'upgrade', { room: 'quarters' }, now + E.DAY);
+  assert.ok(built2.ok, built2.msg);
+  cult = await G.getCult(db, 'u1');
+  living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(cult.rooms.quarters, 2);
+  assert.equal(livingCap(cult), 16);
+  assert.equal(E.capacity(cult).reserve, 4);
+  assert.equal(occupancy(cult, living).label, '14 / 16');
+  const third = await winPitch(db, 'u1', extraSpots[2], pitchAt(extraSpots[2], now + E.DAY), now + E.DAY);
+  assert.ok(third.ok && third.success, third.msg || third.outcome);
+  assert.equal(third.member.slot, 'reserve');
+  const fourth = await winPitch(db, 'u1', extraSpots[3], pitchAt(extraSpots[3], now + E.DAY), now + E.DAY);
+  assert.ok(fourth.ok && fourth.success, fourth.msg || fourth.outcome);
+  assert.equal(fourth.member.slot, 'reserve');
+  living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(living.length, 16);
+  assert.equal(living.filter(m => m.slot === 'reserve').length, 4);
+  assert.equal(occupancy(await G.getCult(db, 'u1'), living).label, '16 / 16');
+});
+await t('capacity: room bonuses still stop at fifty souls', () => {
+  assert.equal(livingCap({ hallTier: 3, rooms: { meeting: 5, quarters: 5 } }), 50);
+  assert.equal(bedsFor({ hallTier: 0, rooms: { meeting: 1 } }).active, 14);
+  assert.equal(bedsFor({ hallTier: 0, rooms: { quarters: 1 } }).reserve, 2);
+  assert.equal(E.capacity({ hallTier: 0, rooms: { meeting: 2 }, xp: 0 }).active, 16);
+  assert.equal(E.capacity({ hallTier: 0, rooms: { quarters: 2 }, xp: 0 }).reserve, 4);
 });
 await t('careers: a common follower can be assigned, promoted, and ordained Priest', async () => {
   const db = createMemoryDB({ clock });
@@ -1577,7 +1716,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-31/);
+  assert.match(sw, /cultivation-phone-32/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -1689,7 +1828,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-31/);
+  assert.match(sw, /cultivation-phone-32/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -1760,7 +1899,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-31/);
+  assert.match(sw, /cultivation-phone-32/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -1916,7 +2055,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-31/);
+  assert.match(sw, /cultivation-phone-32/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -1940,7 +2079,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-31/);
+  assert.match(sw, /cultivation-phone-32/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {

@@ -61,7 +61,7 @@ Devotion, Charm, Menace, Occult. Each tier rolls a total inside a budget and res
 Every six hours a few map anchors misbehave. The pick is a pure function of the anchor ids and the clock. Going to look while a happening is up can raise the rarity floor (Rare, Epic, Legendary, or rarely Mythic) or leave a strange bonus in Resources.
 
 ## Halls, followers, faiths and towns
-One hall holds at most fifty living followers. A new hall starts at 12, then expands through 20 and 35 to 50. Every living follower counts, including reserve, recovering, and those locked for a contest. The leader is separate. If the hall is full, retire someone or expand the hall before recruiting.
+One hall holds at most fifty living followers. A new hall starts at 12, then expands through 20 and 35 to 50. The back room adds 2 active spaces per level, and Reserve quarters adds 2 reserve spaces per level, still within the fifty-soul ceiling. Every living follower counts, including reserve, recovering, and those locked for a contest. The leader is separate. If the hall is full, retire someone, expand the hall, or build those rooms before recruiting.
 
 Followers keep their occupation, stats, rarity, plate and backstory. They can be assigned to a department, earn career XP, and be promoted. Ordaining the first Priest opens the First Convocation, where the hall may adopt one of thirty fictional faiths or remain Independent. New halls start as **Unaligned — no ordained priest yet**.
 

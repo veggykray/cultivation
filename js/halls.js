@@ -1,4 +1,5 @@
 // Hall identity, living-follower count, and the 12 → 20 → 35 → 50 capacity ladder.
+// The back room and Reserve quarters add living beds on top of that ladder, up to fifty souls.
 import { CONFIG } from './config.js';
 
 export const SCHEMA_VERSION = CONFIG.population?.schemaVersion || 2;
@@ -25,11 +26,16 @@ export function hallTierOf(cult) {
   return 0;
 }
 
+export function roomLivingBonus(cult) {
+  const rooms = cult?.rooms || {};
+  return 2 * (rooms.meeting || 0) + 2 * (rooms.quarters || 0);
+}
+
 export function livingCap(cult) {
   const tiers = CONFIG.population?.tiers || [12, 20, 35, 50];
   const abs = CONFIG.population?.absoluteCap || 50;
   const cap = tiers[hallTierOf(cult)] ?? tiers[0];
-  return Math.min(abs, cap);
+  return Math.min(abs, cap + roomLivingBonus(cult));
 }
 
 export function nextHallTier(cult) {
@@ -83,8 +89,8 @@ export function occupancy(cult, members) {
 
 export function canAdmit(cult, members, n = 1) {
   const occ = occupancy(cult, members);
-  if (occ.grandfathered && occ.overCap) return { ok: false, code: 'over_cap', msg: `This hall is over its living cap (${occ.label}). Retire someone, or expand the hall, before taking anyone else in.`, occ };
-  if (occ.count + n > occ.living) return { ok: false, code: 'full', msg: `The hall is full (${occ.label}). Retire a follower, or expand the hall, before taking anyone else in.`, occ };
+  if (occ.grandfathered && occ.overCap) return { ok: false, code: 'over_cap', msg: `This hall is over its living cap (${occ.label}). Retire someone, expand the hall, or build The back room or Reserve quarters, before taking anyone else in.`, occ };
+  if (occ.count + n > occ.living) return { ok: false, code: 'full', msg: `The hall is full (${occ.label}). Retire a follower, expand the hall, or build The back room or Reserve quarters, before taking anyone else in.`, occ };
   if (occ.count + n > (CONFIG.population?.absoluteCap || 50)) return { ok: false, code: 'ceiling', msg: 'One hall, fifty souls. This hall cannot take another living follower.', occ };
   return { ok: true, occ };
 }
