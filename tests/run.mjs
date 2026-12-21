@@ -5,7 +5,7 @@ import * as E from '../js/engine.js';
 import { CONFIG, STAT_KEYS } from '../js/config.js';
 import { getManifest, portraitHTML, createRemoteProvider, PORTRAIT_PROVIDER_HOOK } from '../js/portraits.js';
 import { RIVAL_CULTS } from '../js/flavour.js';
-import { planRivalSync, applyContest, groupScore, TURF_INTENTS, rivalHoldCeiling } from '../js/rivals.js';
+import { planRivalSync, applyContest, groupScore, TURF_INTENTS, rivalHoldCeiling, IDLE_DIGEST_LINES } from '../js/rivals.js';
 import { wantsFreshStart, stripFreshParam, wipeLocalSave, wipeSavedGame, SAVE_PREFIX } from '../js/save.js';
 import {
   createMatch, placeCard, startPlay, scoreOf, chooseAiMove, legalMoves, isLegalMove,
@@ -1423,7 +1423,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-36/);
+  assert.match(sw, /cultivation-phone-37/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1434,7 +1434,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-36/);
+  assert.match(sw, /cultivation-phone-37/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1458,7 +1458,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-36/);
+  assert.match(sw, /cultivation-phone-37/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1915,7 +1915,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-36/);
+  assert.match(sw, /cultivation-phone-37/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2027,7 +2027,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-36/);
+  assert.match(sw, /cultivation-phone-37/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2098,7 +2098,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-36/);
+  assert.match(sw, /cultivation-phone-37/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2255,7 +2255,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-36/);
+  assert.match(sw, /cultivation-phone-37/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2279,7 +2279,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-36/);
+  assert.match(sw, /cultivation-phone-37/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2597,7 +2597,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-36/);
+  assert.match(sw, /cultivation-phone-37/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -2924,5 +2924,354 @@ await t('ui: Rivals header Polaroid visibly renders its photo in headless Chrome
   } finally {
     stop();
   }
+});
+function rivalTestAnchors(n = 12) {
+  const anchors = [];
+  for (const def of RIVAL_CULTS) {
+    for (let i = 0; i < n; i++) {
+      anchors.push({
+        id: `${def.hq}-${i}`,
+        E: 400000 + i * 90,
+        N: 400000 + (def.sigil * 1000),
+        name: `Lane ${i}`,
+        near: `${def.town} Lane ${i}`,
+        settlement: def.hq,
+      });
+    }
+  }
+  return anchors;
+}
+function dummyRivalMember(uid, i) {
+  return {
+    id: `${uid}-fill-${i}`, name: 'Filler ' + i, rarity: 'common', owner: uid, status: 'active', slot: 'reserve',
+    protected: false, allegiance: 8, lifespan: 9000, bornDay: 0,
+    stats: { devotion: 4, charm: 3, menace: 3, occult: 3 }, perks: [], history: [],
+  };
+}
+function fillRivalHolds(world, anchors, uid, n, now) {
+  const taken = new Set(world.turf.map(t => t.anchorId));
+  const def = RIVAL_CULTS.find(d => d.id === uid);
+  const pool = anchors.filter(a => a.settlement === def.hq && !taken.has(a.id));
+  while (world.turf.filter(t => t.holder === uid).length < n && pool.length) {
+    const a = pool.shift();
+    world.turf.push({ anchorId: a.id, holder: uid, since: now, defenderIds: [], name: a.name, near: a.near });
+  }
+}
+function fillRivalRoll(world, uid, n) {
+  let i = 0;
+  while (world.members.filter(m => m.owner === uid && m.status !== 'deceased').length < n) {
+    world.members.push(dummyRivalMember(uid, i++));
+  }
+}
+function snapshotRivalWorld(world, playerUid) {
+  const out = { playerSpots: 0, playerMembers: 0, rivals: {} };
+  if (playerUid) {
+    out.playerSpots = world.turf.filter(t => t.holder === playerUid).length;
+    out.playerMembers = world.members.filter(m => m.owner === playerUid && m.status !== 'deceased').length;
+  }
+  for (const def of RIVAL_CULTS) {
+    const cult = world.cults[def.id] || {};
+    out.rivals[def.id] = {
+      hostility: cult.hostility || 0,
+      notoriety: cult.notoriety || 0,
+      resources: cult.attrs?.resources || 0,
+      members: world.members.filter(m => m.owner === def.id && m.status !== 'deceased').length,
+      spots: world.turf.filter(t => t.holder === def.id).length,
+    };
+  }
+  return out;
+}
+function digestEffects(text) {
+  const m = /\(([^)]+)\)\.$/.exec(text || '');
+  return m ? m[1] : '';
+}
+function idleDigestFragment(text) {
+  return IDLE_DIGEST_LINES.find(line => (text || '').includes(line)) || null;
+}
+function seededRivalWorld(anchors, now, extra = {}) {
+  const seeded = planRivalSync({ cults: {}, members: [], turf: [], anomalies: {}, lastTick: tickSafe(now), notices: [], digest: [], digestTick: 0 }, { anchors, happenings: [], now, playerUid: extra.playerUid || null });
+  return structuredClone(seeded.world);
+}
+await t('rivals: idle away-digest lines stay unique, vary by tick, and always name Hostility', () => {
+  assert.ok(IDLE_DIGEST_LINES.length >= 20 && IDLE_DIGEST_LINES.length <= 24);
+  assert.equal(new Set(IDLE_DIGEST_LINES).size, IDLE_DIGEST_LINES.length);
+  assert.ok(IDLE_DIGEST_LINES.includes('nailed a notice up and went home for their tea'));
+  const anchors = rivalTestAnchors(14);
+  const world = seededRivalWorld(anchors, now);
+  for (const def of RIVAL_CULTS) {
+    fillRivalHolds(world, anchors, def.id, CONFIG.rivals.holdCap, now);
+    fillRivalRoll(world, def.id, CONFIG.rivals.rollCap);
+  }
+  world.lastTick = tickSafe(now) - 2;
+  const first = planRivalSync(world, { anchors, happenings: [], now, playerUid: null });
+  const idleLines = first.digest.filter(d => d.kind === 'rival').map(d => idleDigestFragment(d.text));
+  assert.equal(idleLines.length, RIVAL_CULTS.length, first.digest.map(d => d.text).join(' | '));
+  assert.ok(idleLines.every(Boolean), first.digest.map(d => d.text).join(' | '));
+  assert.equal(new Set(idleLines).size, idleLines.length, idleLines.join(' | '));
+  for (const row of first.digest.filter(d => d.kind === 'rival')) {
+    const before = world.cults[row.rivalId].hostility || 0;
+    const after = first.world.cults[row.rivalId].hostility || 0;
+    const delta = after - before;
+    const fx = digestEffects(row.text);
+    if (delta) assert.match(fx, new RegExp('Hostility \\+' + delta));
+    else assert.match(fx, /Hostility at 100|Hostility \+0 \(max\)/);
+    assert.match(row.text, /\([^)]+\)\.$/);
+  }
+  const laterNow = now + 11 * CONFIG.rivals.tickMs;
+  const laterWorld = structuredClone(first.world);
+  for (const def of RIVAL_CULTS) {
+    fillRivalHolds(laterWorld, anchors, def.id, CONFIG.rivals.holdCap, laterNow);
+    fillRivalRoll(laterWorld, def.id, CONFIG.rivals.rollCap);
+  }
+  laterWorld.lastTick = tickSafe(laterNow) - 2;
+  const second = planRivalSync(laterWorld, { anchors, happenings: [], now: laterNow, playerUid: null });
+  const laterIdle = second.digest.filter(d => d.kind === 'rival').map(d => idleDigestFragment(d.text));
+  assert.ok(laterIdle.every(Boolean), second.digest.map(d => d.text).join(' | '));
+  assert.equal(new Set(laterIdle).size, laterIdle.length);
+  assert.notDeepEqual(idleLines, laterIdle);
+  const recentIdle = [];
+  for (const def of RIVAL_CULTS) {
+    const texts = (first.world.cults[def.id].recent || []).map(r => r.text);
+    const idleRecent = texts.filter(text => IDLE_DIGEST_LINES.some(line => text.toLowerCase().includes(line)));
+    assert.ok(idleRecent.length >= 1, def.id + ' recent ' + texts.join(' | '));
+    recentIdle.push(...idleRecent);
+    assert.equal(new Set(idleRecent).size, idleRecent.length, def.id + ' repeated idle recent');
+  }
+  assert.ok(recentIdle.length >= RIVAL_CULTS.length);
+});
+await t('rivals: idle hostility clamp is reported honestly when Hostility is already 100', () => {
+  const anchors = rivalTestAnchors(14);
+  const world = seededRivalWorld(anchors, now);
+  for (const def of RIVAL_CULTS) {
+    fillRivalHolds(world, anchors, def.id, CONFIG.rivals.holdCap, now);
+    fillRivalRoll(world, def.id, CONFIG.rivals.rollCap);
+    world.cults[def.id].hostility = 100;
+  }
+  world.lastTick = tickSafe(now) - 2;
+  const plan = planRivalSync(world, { anchors, happenings: [], now, playerUid: null });
+  for (const row of plan.digest.filter(d => d.kind === 'rival')) {
+    assert.equal(plan.world.cults[row.rivalId].hostility, 100);
+    assert.match(digestEffects(row.text), /Hostility at 100|Hostility \+0 \(max\)/);
+    assert.doesNotMatch(digestEffects(row.text), /Hostility \+[1-9]/);
+  }
+});
+await t('rivals: away digest parentheticals match recruit, expand, happening, raid, and poach deltas', () => {
+  const anchors = rivalTestAnchors(14);
+  const recruitWorld = seededRivalWorld(anchors, now);
+  for (const def of RIVAL_CULTS) fillRivalHolds(recruitWorld, anchors, def.id, CONFIG.rivals.holdCap, now);
+  recruitWorld.lastTick = tickSafe(now) - 1;
+  const recruited = planRivalSync(recruitWorld, { anchors, happenings: [], now, playerUid: null });
+  const beforeRecruit = snapshotRivalWorld(recruitWorld, null);
+  let sawRecruit = 0;
+  for (const row of recruited.digest.filter(d => d.kind === 'rival')) {
+    const prev = beforeRecruit.rivals[row.rivalId];
+    const cult = recruited.world.cults[row.rivalId];
+    const members = recruited.world.members.filter(m => m.owner === row.rivalId && m.status !== 'deceased').length;
+    const memberDelta = members - prev.members;
+    const noto = (cult.notoriety || 0) - prev.notoriety;
+    const host = (cult.hostility || 0) - prev.hostility;
+    const fx = digestEffects(row.text);
+    if (memberDelta) {
+      sawRecruit++;
+      assert.match(row.text, /came back with someone who had not planned to join anything/);
+      assert.match(fx, new RegExp('\\+' + memberDelta + ' member'));
+      if (noto) assert.match(fx, new RegExp('Notoriety \\+' + noto));
+    }
+    if (host) assert.match(fx, new RegExp('Hostility \\+' + host));
+    assert.match(row.text, /\([^)]+\)\.$/);
+  }
+  assert.ok(sawRecruit >= 1, recruited.digest.map(d => d.text).join(' | '));
+
+  let expanded = null;
+  for (let hop = 1; hop <= 24 && !expanded; hop++) {
+    const when = now + hop * CONFIG.rivals.tickMs;
+    const world = seededRivalWorld(anchors, when);
+    for (const def of RIVAL_CULTS) fillRivalRoll(world, def.id, CONFIG.rivals.rollCap);
+    world.lastTick = tickSafe(when) - CONFIG.rivals.maxCatchup;
+    const plan = planRivalSync(world, { anchors, happenings: [], now: when, playerUid: null });
+    const hit = plan.digest.find(d => /unclaimed spot/.test(d.text));
+    if (hit) expanded = { world, plan, hit, when };
+  }
+  assert.ok(expanded, 'expected at least one rival expansion across catch-up seeds');
+  {
+    const prevSpots = expanded.world.turf.filter(t => t.holder === expanded.hit.rivalId).length;
+    const nextSpots = expanded.plan.world.turf.filter(t => t.holder === expanded.hit.rivalId).length;
+    const gained = nextSpots - prevSpots;
+    assert.ok(gained >= 1, 'expansion gained ' + gained);
+    const fx = digestEffects(expanded.hit.text);
+    assert.match(fx, gained === 1 ? /\+1 spot/ : new RegExp('\\+' + gained + ' spots'));
+    const noto = (expanded.plan.world.cults[expanded.hit.rivalId].notoriety || 0) - (expanded.world.cults[expanded.hit.rivalId].notoriety || 0);
+    if (noto) assert.match(fx, new RegExp('Notoriety \\+' + noto));
+  }
+
+  const hapWorld = seededRivalWorld(anchors, now);
+  const sluice = hapWorld.turf.find(t => t.holder === 'ai-sluice');
+  const hapAnchor = anchors.find(a => a.settlement === 'elland-calderdale' && !hapWorld.turf.some(t => t.anchorId === a.id));
+  assert.ok(sluice && hapAnchor);
+  for (const def of RIVAL_CULTS) if (def.id !== 'ai-sluice') fillRivalHolds(hapWorld, anchors, def.id, CONFIG.rivals.holdCap, now);
+  hapWorld.cults.u1 = { uid: 'u1', name: 'Order of the Kept Mug', hq: 'halifax-calderdale', homeTurfGifted: true, discoveries: 8, attrs: { resources: 8, faith: 4, mystery: 3, recruitment: 3, chaos: 0, doubt: 0 } };
+  hapWorld.members.push(
+    { id: 'keep', name: 'Old Keeper', owner: 'u1', status: 'active', slot: 'active', protected: true, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 8, charm: 4, menace: 3, occult: 2 }, perks: [] },
+    { id: 'p2', name: 'Second', owner: 'u1', status: 'active', slot: 'active', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 6, charm: 3, menace: 2, occult: 2 }, perks: [] },
+    { id: 'p3', name: 'Third', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 6, charm: 3, menace: 2, occult: 2 }, perks: [] },
+    { id: 'p4', name: 'Fourth', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 6, charm: 3, menace: 2, occult: 2 }, perks: [] },
+    { id: 'p5', name: 'Fifth', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 6, charm: 3, menace: 2, occult: 2 }, perks: [] },
+  );
+  hapWorld.anomalies[hapAnchor.id] = { cycle: 0, readySince: now - 1000 };
+  hapWorld.lastTick = tickSafe(now) - 1;
+  const beforeHap = snapshotRivalWorld(hapWorld, 'u1');
+  const happened = planRivalSync(hapWorld, {
+    anchors, now, playerUid: 'u1',
+    happenings: [{ id: 'hap-test', anchorId: hapAnchor.id, effect: { kind: 'bonus', resources: 4 } }],
+  });
+  const hapLine = happened.digest.find(d => d.rivalId === 'ai-sluice');
+  assert.ok(hapLine, happened.digest.map(d => d.text).join(' | '));
+  assert.match(hapLine.text, /odd landmark/);
+  const hapFx = digestEffects(hapLine.text);
+  const resDelta = (happened.world.cults['ai-sluice'].attrs.resources || 0) - beforeHap.rivals['ai-sluice'].resources;
+  const memDelta = happened.world.members.filter(m => m.owner === 'ai-sluice' && m.status !== 'deceased').length - beforeHap.rivals['ai-sluice'].members;
+  const spotDelta = happened.world.turf.filter(t => t.holder === 'ai-sluice').length - beforeHap.rivals['ai-sluice'].spots;
+  if (resDelta) assert.match(hapFx, new RegExp('Resources \\+' + resDelta));
+  if (memDelta) assert.match(hapFx, new RegExp('\\+' + memDelta + ' member'));
+  if (spotDelta) assert.match(hapFx, /\+1 spot/);
+  assert.match(hapLine.text, /\([^)]+\)\.$/);
+
+  let raidHit = null;
+  for (let hop = 0; hop < 20 && !raidHit; hop++) {
+    const when = now + hop * CONFIG.rivals.tickMs;
+    const raidAnchors = rivalTestAnchors(14);
+    const raidWorld = seededRivalWorld(raidAnchors, when);
+    const near = raidAnchors.find(a => a.settlement === 'halifax-calderdale' && !raidWorld.turf.some(t => t.anchorId === a.id));
+    raidWorld.cults.u1 = { uid: 'u1', name: 'Order of the Kept Mug', hq: 'halifax-calderdale', homeTurfGifted: true, discoveries: 8, attrs: { resources: 6, faith: 4, mystery: 3, recruitment: 3, chaos: 0, doubt: 0 } };
+    raidWorld.members.push(
+      { id: 'keep', name: 'Old Keeper', owner: 'u1', status: 'active', slot: 'active', protected: true, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 2, charm: 1, menace: 1, occult: 1 }, perks: [] },
+      { id: 'p2', name: 'Second', owner: 'u1', status: 'active', slot: 'active', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 2, charm: 1, menace: 1, occult: 1 }, perks: [] },
+      { id: 'p3', name: 'Third', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 2, charm: 1, menace: 1, occult: 1 }, perks: [] },
+      { id: 'p4', name: 'Fourth', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 2, charm: 1, menace: 1, occult: 1 }, perks: [] },
+      { id: 'p5', name: 'Fifth', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 2, charm: 1, menace: 1, occult: 1 }, perks: [] },
+    );
+    raidWorld.turf.push({ anchorId: near.id, holder: 'u1', since: when, defenderIds: ['keep', 'p2'], name: near.name, near: near.near });
+    for (const def of RIVAL_CULTS) {
+      fillRivalHolds(raidWorld, raidAnchors, def.id, CONFIG.rivals.holdCap, when);
+      fillRivalRoll(raidWorld, def.id, CONFIG.rivals.rollCap);
+    }
+    raidWorld.lastTick = tickSafe(when) - 1;
+    const beforeRaid = snapshotRivalWorld(raidWorld, 'u1');
+    const raid = planRivalSync(raidWorld, { anchors: raidAnchors, happenings: [], now: when, playerUid: 'u1' });
+    const raidLine = raid.digest.find(d => /took one of your spots|challenged one of your spots/.test(d.text));
+    if (raidLine) raidHit = { raid, raidLine, beforeRaid };
+  }
+  assert.ok(raidHit, 'expected a rival raid on the player spot');
+  {
+    const { raid, raidLine, beforeRaid } = raidHit;
+    const raidFx = digestEffects(raidLine.text);
+    const lostSpots = beforeRaid.playerSpots - raid.world.turf.filter(t => t.holder === 'u1').length;
+    const host = (raid.world.cults[raidLine.rivalId].hostility || 0) - beforeRaid.rivals[raidLine.rivalId].hostility;
+    const noto = (raid.world.cults[raidLine.rivalId].notoriety || 0) - beforeRaid.rivals[raidLine.rivalId].notoriety;
+    const res = (raid.world.cults[raidLine.rivalId].attrs.resources || 0) - beforeRaid.rivals[raidLine.rivalId].resources;
+    if (lostSpots) {
+      assert.match(raidLine.text, /took one of your spots/);
+      assert.match(raidFx, /-1 of your spots/);
+    } else {
+      assert.match(raidLine.text, /challenged one of your spots, and it held/);
+      assert.match(raidFx, /your spot held/);
+    }
+    if (host) assert.match(raidFx, new RegExp('Hostility \\+' + host));
+    if (noto) assert.match(raidFx, new RegExp('Notoriety \\+' + noto));
+    if (res) assert.match(raidFx, new RegExp('Resources \\+' + res));
+  }
+
+  const poachAnchors = rivalTestAnchors(14);
+  const poachWorld = seededRivalWorld(poachAnchors, now);
+  poachWorld.cults.u1 = { uid: 'u1', name: 'Order of the Kept Mug', hq: 'huddersfield-kirklees', homeTurfGifted: true, discoveries: 8, attrs: { resources: 6, faith: 4, mystery: 3, recruitment: 3, chaos: 0, doubt: 0 } };
+  poachWorld.members.push(
+    { id: 'keep', name: 'Old Keeper', owner: 'u1', status: 'active', slot: 'active', protected: true, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 8, charm: 4, menace: 3, occult: 2 }, perks: [] },
+    { id: 'waver', name: 'Wavering Wilf', owner: 'u1', status: 'active', slot: 'active', protected: false, allegiance: 2, lifespan: 9000, bornDay: 0, stats: { devotion: 1, charm: 1, menace: 1, occult: 1 }, perks: [] },
+    { id: 'p3', name: 'Third', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 6, charm: 3, menace: 2, occult: 2 }, perks: [] },
+    { id: 'p4', name: 'Fourth', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 6, charm: 3, menace: 2, occult: 2 }, perks: [] },
+    { id: 'p5', name: 'Fifth', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 6, charm: 3, menace: 2, occult: 2 }, perks: [] },
+    { id: 'p6', name: 'Sixth', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 6, charm: 3, menace: 2, occult: 2 }, perks: [] },
+  );
+  for (const def of RIVAL_CULTS) {
+    fillRivalHolds(poachWorld, poachAnchors, def.id, CONFIG.rivals.holdCap, now);
+    fillRivalRoll(poachWorld, def.id, Math.max(CONFIG.rivals.starterRoll, 10));
+  }
+  poachWorld.lastTick = tickSafe(now) - 1;
+  const beforePoach = snapshotRivalWorld(poachWorld, 'u1');
+  const poach = planRivalSync(poachWorld, { anchors: poachAnchors, happenings: [], now, playerUid: 'u1' });
+  const lostFollowers = beforePoach.playerMembers - poach.world.members.filter(m => m.owner === 'u1' && m.status !== 'deceased').length;
+  if (lostFollowers) {
+    const thief = poach.digest.find(d => /wavering followers/.test(d.text));
+    assert.ok(thief, poach.digest.map(d => d.text).join(' | '));
+    const fx = digestEffects(thief.text);
+    assert.match(fx, /−1 of your followers|-1 of your followers/);
+    const hostP = (poach.world.cults[thief.rivalId].hostility || 0) - beforePoach.rivals[thief.rivalId].hostility;
+    const notoP = (poach.world.cults[thief.rivalId].notoriety || 0) - beforePoach.rivals[thief.rivalId].notoriety;
+    if (hostP) assert.match(fx, new RegExp('Hostility \\+' + hostP));
+    if (notoP) assert.match(fx, new RegExp('Notoriety \\+' + notoP));
+  } else {
+    assert.ok(poach.digest.some(d => /\([^)]+\)\.$/.test(d.text)), poach.digest.map(d => d.text).join(' | '));
+  }
+
+  const mixedAnchors = rivalTestAnchors(14);
+  const mixed = seededRivalWorld(mixedAnchors, now);
+  mixed.cults.u1 = { uid: 'u1', name: 'Order of the Kept Mug', hq: 'halifax-calderdale', homeTurfGifted: true, discoveries: 8, attrs: { resources: 8, faith: 4, mystery: 3, recruitment: 3, chaos: 0, doubt: 0 } };
+  mixed.members.push(
+    { id: 'keep', name: 'Old Keeper', owner: 'u1', status: 'active', slot: 'active', protected: true, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 5, charm: 3, menace: 3, occult: 2 }, perks: [] },
+    { id: 'waver', name: 'Wavering Wilf', owner: 'u1', status: 'active', slot: 'active', protected: false, allegiance: 3, lifespan: 9000, bornDay: 0, stats: { devotion: 1, charm: 2, menace: 1, occult: 1 }, perks: [] },
+    { id: 'x1', name: 'Extra 1', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 3, charm: 3, menace: 3, occult: 3 }, perks: [] },
+    { id: 'x2', name: 'Extra 2', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 3, charm: 3, menace: 3, occult: 3 }, perks: [] },
+    { id: 'x3', name: 'Extra 3', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 3, charm: 3, menace: 3, occult: 3 }, perks: [] },
+  );
+  mixed.turf.push(
+    { anchorId: 'halifax-calderdale-10', holder: 'u1', since: now, defenderIds: ['keep'] },
+    { anchorId: 'halifax-calderdale-11', holder: 'u1', since: now, defenderIds: ['keep'] },
+  );
+  mixed.lastTick = tickSafe(now) - 3;
+  const beforeMixed = snapshotRivalWorld(mixed, 'u1');
+  const afterMixed = planRivalSync(mixed, { anchors: mixedAnchors, happenings: [], now, playerUid: 'u1' });
+  for (const row of afterMixed.digest.filter(d => d.kind === 'rival')) {
+    const prev = beforeMixed.rivals[row.rivalId];
+    const cult = afterMixed.world.cults[row.rivalId];
+    const fx = digestEffects(row.text);
+    const host = (cult.hostility || 0) - prev.hostility;
+    const noto = (cult.notoriety || 0) - prev.notoriety;
+    const res = (cult.attrs?.resources || 0) - prev.resources;
+    const spots = afterMixed.world.turf.filter(t => t.holder === row.rivalId).length - prev.spots;
+    const members = afterMixed.world.members.filter(m => m.owner === row.rivalId && m.status !== 'deceased').length - prev.members;
+    const lostSpots = beforeMixed.playerSpots - afterMixed.world.turf.filter(t => t.holder === 'u1').length;
+    const lostFollowersMixed = beforeMixed.playerMembers - afterMixed.world.members.filter(m => m.owner === 'u1' && m.status !== 'deceased').length;
+    assert.match(row.text, /\([^)]+\)\.$/, row.text);
+    if (host) assert.match(fx, new RegExp('Hostility \\+' + host), row.text);
+    else if ((cult.hostility || 0) >= 100 && /Hostility/.test(fx)) assert.match(fx, /Hostility at 100|Hostility \+0 \(max\)/);
+    if (noto) assert.match(fx, new RegExp('Notoriety \\+' + noto), row.text);
+    if (res) assert.match(fx, new RegExp('Resources \\+' + res), row.text);
+    if (spots && !(lostSpots && spots === lostSpots && /your spots/.test(fx))) {
+      const claimed = Math.max(0, spots - ( /took one of your spots/.test(row.text) ? 1 : 0));
+      if (claimed === 1) assert.match(fx, /\+1 spot/, row.text);
+      if (claimed > 1) assert.match(fx, new RegExp('\\+' + claimed + ' spots'), row.text);
+    }
+    if (/took one of your spots/.test(row.text)) assert.match(fx, /-1 of your spots/, row.text);
+    if (/it held/.test(row.text)) assert.match(fx, /your spot held/, row.text);
+    if (/wavering followers/.test(row.text)) assert.match(fx, /-1 of your followers/, row.text);
+    const street = members - (/wavering followers/.test(row.text) ? 1 : 0);
+    if (street === 1) assert.match(fx, /\+1 member/, row.text);
+    void lostFollowersMixed;
+  }
+});
+await t('ui: away digest parentheticals wrap cleanly on the While you were away modal', () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(app, /function digestLineHTML/);
+  assert.match(app, /digest-list/);
+  assert.match(app, /digest-fx/);
+  assert.match(app, /While you were away/);
+  assert.match(html, /\.digest-list \.digest-line\{overflow-wrap:break-word/);
+  assert.match(html, /\.digest-fx\{display:block/);
+  assert.match(app, /digest-fx/);
+  assert.match(app, /&nbsp;/);
+  assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
+  assert.match(sw, /cultivation-phone-37/);
 });
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

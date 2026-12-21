@@ -381,6 +381,123 @@ function plantTurf(world, anchor, uid, defenderIds, now) {
   return doc;
 }
 
+export const IDLE_DIGEST_LINES = [
+  'nailed a notice up and went home for their tea',
+  'left a wet glove on the step and said nowt',
+  'counted the milk bottles and went in out of the rain',
+  'chalked a hymn number on the coal-house and walked off',
+  'stood at the bus stop until the bus had gone',
+  'wiped their feet, then wiped a name off the book',
+  'left a pie with the wrong bite taken out of it',
+  'moved a chair to face the stairs and called it a meeting',
+  'pinned a receipt to the gate and would not say for what',
+  'watched the mill chimney until the light went',
+  'put a clean hook on the wall and left it there',
+  'turned every hymn board to the same number',
+  'left sweets in the passage, minus two, and a coat',
+  'measured the ginnel with a length of wet string',
+  'sat in the snug and wrote nothing down',
+  'knocked once, waited, and knocked the same knock again',
+  'took the long way round the churchyard for no stated reason',
+  'left a tin on the wall with the lid on tight',
+  'asked after the kettle and did not stay for it',
+  'drew a line on the towpath and dared the water to cross it',
+  'folded a notice into a paper boat and left it in the drain',
+  'stood under the lamp until the lamp thought better of it',
+  'borrowed a pencil, returned it shorter, and called that a full day',
+  'went home for their tea, having first made sure you knew they had been',
+];
+
+function idleRecentLine(fragment) {
+  const text = String(fragment || '');
+  return text.charAt(0).toUpperCase() + text.slice(1) + (text.endsWith('.') ? '' : '.');
+}
+
+function pickIdleDigestLine(rivalId, step, usedIdle) {
+  const start = E.hash(`idle:${rivalId}:${step}`) % IDLE_DIGEST_LINES.length;
+  for (let i = 0; i < IDLE_DIGEST_LINES.length; i++) {
+    const line = IDLE_DIGEST_LINES[(start + i) % IDLE_DIGEST_LINES.length];
+    if (!usedIdle || !usedIdle.has(line)) {
+      if (usedIdle) usedIdle.add(line);
+      return line;
+    }
+  }
+  return IDLE_DIGEST_LINES[start];
+}
+
+function pickIdleRecentLine(cult, rivalId, step) {
+  const start = E.hash(`idle-recent:${rivalId}:${step}`) % IDLE_DIGEST_LINES.length;
+  const prev = (cult.recent || [])[0]?.text;
+  for (let i = 0; i < IDLE_DIGEST_LINES.length; i++) {
+    const line = idleRecentLine(IDLE_DIGEST_LINES[(start + i) % IDLE_DIGEST_LINES.length]);
+    if (line !== prev) return line;
+  }
+  return idleRecentLine(IDLE_DIGEST_LINES[start]);
+}
+
+function emptyRivalBag() {
+  return {
+    expanded: 0, happenings: 0, recruited: 0, attacks: 0, attacksWon: 0, poaches: 0, notices: 0,
+    hostilityDelta: 0, notorietyDelta: 0, resourcesDelta: 0,
+    membersGained: 0, spotsGained: 0, playerSpotsLost: 0, playerFollowersLost: 0,
+    hostilityClamped: false, notorietyClamped: false, resourcesClamped: false,
+  };
+}
+
+function snapshotRival(world, uid, playerUid) {
+  const cult = world.cults[uid] || {};
+  return {
+    hostility: cult.hostility || 0,
+    notoriety: cult.notoriety || 0,
+    resources: cult.attrs?.resources || 0,
+    members: livingOf(world.members, uid).length,
+    spots: (world.turf || []).filter(t => t.holder === uid).length,
+    playerSpots: playerUid ? (world.turf || []).filter(t => t.holder === playerUid).length : 0,
+    playerMembers: playerUid ? livingOf(world.members, playerUid).length : 0,
+  };
+}
+
+function recordRivalDeltas(bag, before, after) {
+  bag.hostilityDelta += after.hostility - before.hostility;
+  bag.notorietyDelta += after.notoriety - before.notoriety;
+  bag.resourcesDelta += after.resources - before.resources;
+  bag.membersGained += after.members - before.members;
+  bag.spotsGained += after.spots - before.spots;
+  bag.playerSpotsLost += before.playerSpots - after.playerSpots;
+  bag.playerFollowersLost += before.playerMembers - after.playerMembers;
+  if (after.hostility === before.hostility && after.hostility >= 100) bag.hostilityClamped = true;
+  if (after.notoriety === before.notoriety && after.notoriety >= 100) bag.notorietyClamped = true;
+  if (after.resources === before.resources && after.resources >= 100) bag.resourcesClamped = true;
+}
+
+function signedDelta(n) {
+  return (n > 0 ? '+' : '') + n;
+}
+
+function formatDigestEffects(bag) {
+  const bits = [];
+  const claimed = Math.max(0, (bag.spotsGained || 0) - (bag.playerSpotsLost || 0));
+  const street = Math.max(0, (bag.membersGained || 0) - (bag.playerFollowersLost || 0));
+  if (claimed === 1) bits.push('+1 spot');
+  else if (claimed > 1) bits.push(`+${claimed} spots`);
+  if (street === 1) bits.push('+1 member');
+  else if (street > 1) bits.push(`+${street} members`);
+  if (bag.playerSpotsLost === 1) bits.push('-1 of your spots');
+  else if (bag.playerSpotsLost > 1) bits.push(`-${bag.playerSpotsLost} of your spots`);
+  const held = Math.max(0, (bag.attacks || 0) - (bag.attacksWon || 0));
+  if (held === 1) bits.push('your spot held');
+  else if (held > 1) bits.push(`your spots held (${held})`);
+  if (bag.playerFollowersLost === 1) bits.push('-1 of your followers');
+  else if (bag.playerFollowersLost > 1) bits.push(`-${bag.playerFollowersLost} of your followers`);
+  if (bag.resourcesDelta) bits.push(`Resources ${signedDelta(bag.resourcesDelta)}`);
+  else if (bag.happenings && bag.resourcesClamped) bits.push('Resources at 100');
+  if (bag.notorietyDelta) bits.push(`Notoriety ${signedDelta(bag.notorietyDelta)}`);
+  else if ((bag.expanded || bag.happenings || bag.recruited || bag.attacksWon || bag.poaches) && bag.notorietyClamped && !bag.notorietyDelta) bits.push('Notoriety at 100');
+  if (bag.hostilityDelta) bits.push(`Hostility ${signedDelta(bag.hostilityDelta)}`);
+  else if ((bag.notices || bag.attacks || bag.poaches) && bag.hostilityClamped && !bag.hostilityDelta) bits.push('Hostility at 100');
+  return bits;
+}
+
 function claimHappening(world, rival, anchor, hap, now, used) {
   const st = E.anomalyState(anchor.id, world.anomalies[anchor.id], now);
   if (!st.ready) return null;
@@ -402,20 +519,30 @@ function claimHappening(world, rival, anchor, hap, now, used) {
   return m;
 }
 
-function summarise(def, bag) {
+function summarise(def, bag, opts = {}) {
   const bits = [];
-  if (bag.happenings) bits.push('reached an odd landmark first and gained Resources');
+  if (bag.happenings) bits.push(bag.resourcesDelta ? 'reached an odd landmark first and gained Resources' : 'reached an odd landmark first');
   if (bag.expanded) bits.push(bag.expanded === 1 ? 'took an unclaimed spot' : `took ${bag.expanded} unclaimed spots`);
   if (bag.recruited) bits.push('came back with someone who had not planned to join anything');
   if (bag.attacksWon) bits.push('took one of your spots while you were away');
   else if (bag.attacks) bits.push('challenged one of your spots, and it held');
   if (bag.poaches) bits.push('recruited one of your wavering followers');
-  if (!bits.length && bag.notices) bits.push('nailed a notice up and went home for their tea');
+  if (!bits.length && bag.notices) bits.push(pickIdleDigestLine(def.id, opts.step, opts.usedIdle));
   if (!bits.length) return null;
-  return `${def.leaderName} (${def.name}) ${bits.join(', and ')}.`;
+  const fx = formatDigestEffects(bag);
+  const tail = fx.length ? ` (${fx.join(', ')})` : '';
+  return `${def.leaderName} (${def.name}) ${bits.join(', and ')}${tail}.`;
 }
 
 function rivalAct(world, def, ctx) {
+  const cult = world.cults[def.id];
+  if (!cult) return;
+  const before = snapshotRival(world, def.id, ctx.playerUid);
+  rivalTurn(world, def, ctx);
+  recordRivalDeltas(ctx.bags[def.id], before, snapshotRival(world, def.id, ctx.playerUid));
+}
+
+function rivalTurn(world, def, ctx) {
   const cult = world.cults[def.id];
   if (!cult) return;
   const bag = ctx.bags[def.id];
@@ -498,7 +625,7 @@ function rivalAct(world, def, ctx) {
   const line = def.notices[E.hash(`note:${def.id}:${ctx.step}`) % def.notices.length];
   bag.notices++;
   pushNotice(world, ctx.now, line, def.name);
-  pushRecent(cult, ctx.now, 'Left a notice and went home for their tea.');
+  pushRecent(cult, ctx.now, pickIdleRecentLine(cult, def.id, ctx.step));
   cult.hostility = E.clamp((cult.hostility || 0) + 1, 0, 100);
 }
 
@@ -591,7 +718,7 @@ export function planRivalSync(world, opts) {
   const gap = tickNow - last;
   const steps = Math.min(CONFIG.rivals.maxCatchup, gap);
   const truncated = gap > steps;
-  const bags = Object.fromEntries(RIVAL_CULTS.map(d => [d.id, { expanded: 0, happenings: 0, recruited: 0, attacks: 0, attacksWon: 0, poaches: 0, notices: 0 }]));
+  const bags = Object.fromEntries(RIVAL_CULTS.map(d => [d.id, emptyRivalBag()]));
   const ctx = {
     anchors, byId: new Map(anchors.map(a => [a.id, a])),
     happenings: opts.happenings || [],
@@ -610,8 +737,9 @@ export function planRivalSync(world, opts) {
   next.lastTick = tickNow;
   const lines = [];
   if (truncated && steps) lines.push({ kind: 'preface', text: 'You were away longer than the chronicle can list in full. This is the part that still matters.' });
+  const usedIdle = new Set();
   for (const id of order) {
-    const text = summarise(defOf(id), bags[id]);
+    const text = summarise(defOf(id), bags[id], { usedIdle, step: tickNow });
     if (text) lines.push({ kind: 'rival', rivalId: id, text });
   }
   if (lines.length) {
