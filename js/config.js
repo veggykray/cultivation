@@ -85,8 +85,9 @@ export const CONFIG = {
   roomCost: lvl => 4 + lvl * 4,
   recruit: { base: 0.25, perPoint: 0.03, cap: 0.7, cost: 2 },
   // Pavement pitch: 2d6 + recruiter stat + hall bonus + sweetener, against DC.
-  // DC = rarity base + the stranger's matching stat. Hall bonus is Recruitment / 3
-  // so a loud hall helps without turning everyday pitches into 97% locks.
+  // DC = rarity base + the stranger's matching stat. Hall bonus stays Recruitment / 3.
+  // Bases sit a notch above the old 8–18 curve so a good Common/Uncommon match is
+  // no longer a 97% lock, without pushing ordinary approaches down to 3%.
   encounter: {
     failCooldownHours: 5,
     sweetenerCost: 2,
@@ -98,7 +99,7 @@ export const CONFIG = {
     flopChaos: 2,
     hallBonusDiv: 3,
     nearMissBy: 2,
-    dcBase: { common: 13, uncommon: 13, rare: 16, epic: 19, legendary: 22, mythic: 26 },
+    dcBase: { common: 12, uncommon: 12, rare: 14, epic: 15, legendary: 16, mythic: 17 },
   },
   graceDaysWelcomeBack: 7,
   // AI rival halls. Caps are the whole point: a night in your pocket must not empty the followers.

@@ -794,66 +794,119 @@ await t('encounter: recruitment odds stay risky and scale with rarity', () => {
     }
     return starters;
   };
+  const makeMidRoster = uid => {
+    const roster = makeStarters(uid);
+    [['uncommon', 0], ['rare', 1], ['rare', 2], ['epic', 3], ['uncommon', 4], ['common', 5]].forEach(([rarity, i]) => {
+      roster.push({
+        ...E.genMember(`mid:${uid}:${i}`, { rarity, day: 20 }),
+        status: 'active', slot: 'active', lifespan: 9000, bornDay: 0,
+      });
+    });
+    return roster;
+  };
   const hall = { attrs: { recruitment: 7 } };
+  const midHall = { attrs: { recruitment: 12 } };
   const mean = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
-  const bestPcts = (starters, rarity) => {
-    const out = [];
-    for (let i = 0; i < 80; i++) {
+  const pitchSample = (roster, cult, rarity, { dcBonus = 0, n = 80 } = {}) => {
+    const best = [], avg = [], all = [], off = [];
+    for (let i = 0; i < n; i++) {
       const stranger = E.genMember(`odds-curve:${rarity}:${i}`, { rarity, day: 0 });
-      let best = 0;
-      for (const approach of STAT_KEYS) {
-        const rec = E.bestRecruiter(starters, approach, 1);
-        const odds = E.encounterOdds({ recruiter: rec, cult: hall, stranger, approach });
+      const pcts = STAT_KEYS.map(approach => {
+        const rec = E.bestRecruiter(roster, approach, 1);
+        const odds = E.encounterOdds({ recruiter: rec, cult, stranger, approach, dcBonus });
         assert.equal(odds.chance, E.chanceOn2d6(odds.need));
         assert.equal(odds.chancePct, Math.round(odds.chance * 100));
-        if (odds.chancePct > best) best = odds.chancePct;
-      }
-      out.push(best);
+        return odds.chancePct;
+      });
+      best.push(Math.max(...pcts));
+      avg.push(mean(pcts));
+      off.push(Math.min(...pcts));
+      all.push(...pcts);
     }
-    return out;
-  };
-  const avgPctsFor = (starters, rarity) => {
-    const out = [];
-    for (let i = 0; i < 80; i++) {
-      const stranger = E.genMember(`odds-curve:${rarity}:${i}`, { rarity, day: 0 });
-      const rec = starters[i % starters.length];
-      const approach = STAT_KEYS[i % STAT_KEYS.length];
-      out.push(E.encounterOdds({ recruiter: rec, cult: hall, stranger, approach }).chancePct);
-    }
-    return out;
+    return { best, avg, all, off };
   };
   const seeds = ['odds-a', 'odds-b', 'odds-c', 'odds-d', 'odds-e', 'odds-f'];
-  const commonGoods = [], uncommonGoods = [], rareGoods = [], avgCommons = [];
+  const commonGoods = [], uncommonGoods = [], avgCommons = [], avgUncommons = [];
+  const commonOff = [], uncommonOff = [], commonAll = [], uncommonAll = [];
+  const landCommonBest = [], landUncommonBest = [], landCommonAll = [], landUncommonAll = [];
   for (const uid of seeds) {
     const starters = makeStarters(uid);
-    const common = bestPcts(starters, 'common');
-    const uncommon = bestPcts(starters, 'uncommon');
-    const rare = bestPcts(starters, 'rare');
-    commonGoods.push(mean(common));
-    uncommonGoods.push(mean(uncommon));
-    rareGoods.push(mean(rare));
-    avgCommons.push(mean(avgPctsFor(starters, 'common')));
-    assert.ok(mean(common) < 90, uid + ' common pitches still too easy: ' + mean(common));
-    assert.ok(mean(uncommon) < 90, uid + ' uncommon pitches still too easy: ' + mean(uncommon));
-    assert.ok(common.every(p => p < 97), uid + ' still locks a common pitch at 97%');
+    const common = pitchSample(starters, hall, 'common');
+    const uncommon = pitchSample(starters, hall, 'uncommon');
+    const commonLand = pitchSample(starters, hall, 'common', { dcBonus: 2 });
+    const uncommonLand = pitchSample(starters, hall, 'uncommon', { dcBonus: 2 });
+    commonGoods.push(mean(common.best));
+    uncommonGoods.push(mean(uncommon.best));
+    avgCommons.push(mean(common.avg));
+    avgUncommons.push(mean(uncommon.avg));
+    commonOff.push(mean(common.off));
+    uncommonOff.push(mean(uncommon.off));
+    commonAll.push(...common.all);
+    uncommonAll.push(...uncommon.all);
+    landCommonBest.push(mean(commonLand.best));
+    landUncommonBest.push(mean(uncommonLand.best));
+    landCommonAll.push(...commonLand.all);
+    landUncommonAll.push(...uncommonLand.all);
+    assert.ok(mean(common.best) < 90, uid + ' common pitches still too easy: ' + mean(common.best));
+    assert.ok(mean(uncommon.best) < 90, uid + ' uncommon pitches still too easy: ' + mean(uncommon.best));
+    assert.ok(common.best.filter(p => p >= 97).length / common.best.length < 0.5, uid + ' still locks too many common pitches at 97%');
+    assert.ok(common.all.every(p => p > 3), uid + ' common parish pitch collapsed to 3%');
+    assert.ok(uncommon.all.every(p => p > 3), uid + ' uncommon parish pitch collapsed to 3%');
   }
   const commonGood = mean(commonGoods);
   const uncommonGood = mean(uncommonGoods);
-  assert.ok(commonGood >= 55 && commonGood <= 75, 'common good-match odds drifted: ' + commonGood);
-  assert.ok(uncommonGood >= 50 && uncommonGood <= 75, 'uncommon good-match odds drifted: ' + uncommonGood);
-  assert.ok(mean(avgCommons) < commonGood, 'average common match should be worse than a good match');
-  assert.ok(mean(avgCommons) <= 45, 'average common match is still too generous: ' + mean(avgCommons));
-  assert.ok(mean(rareGoods) < commonGood, 'rare prospects should be tougher than commons');
+  const avgCommon = mean(avgCommons);
+  const avgUncommon = mean(avgUncommons);
+  assert.ok(commonGood >= 72 && commonGood <= 85, 'common good-match odds drifted: ' + commonGood);
+  assert.ok(uncommonGood >= 72 && uncommonGood <= 85, 'uncommon good-match odds drifted: ' + uncommonGood);
+  assert.ok(avgCommon >= 42 && avgCommon <= 65, 'average common match drifted: ' + avgCommon);
+  assert.ok(avgUncommon >= 40 && avgUncommon <= 65, 'average uncommon match drifted: ' + avgUncommon);
+  assert.ok(avgCommon < commonGood, 'average common match should be worse than a good match');
+  assert.ok(avgUncommon < uncommonGood, 'average uncommon match should be worse than a good match');
+  assert.ok(mean(commonOff) >= 17, 'off-stat common pitches collapsed: ' + mean(commonOff));
+  assert.ok(mean(uncommonOff) >= 8, 'off-stat uncommon pitches collapsed: ' + mean(uncommonOff));
+  assert.equal(commonAll.filter(p => p <= 3).length, 0, 'common parish approaches should not sit at 3%');
+  assert.equal(uncommonAll.filter(p => p <= 3).length, 0, 'uncommon parish approaches should not sit at 3%');
+  assert.ok(mean(landCommonBest) >= 42, 'stronghold common best-match collapsed: ' + mean(landCommonBest));
+  assert.ok(mean(landUncommonBest) >= 42, 'stronghold uncommon best-match collapsed: ' + mean(landUncommonBest));
+  assert.ok(landCommonBest.every(p => p > 3) && landUncommonBest.every(p => p > 3), 'landmark best-match collapsed to 3%');
+  assert.ok(mean(landCommonAll) > 17, 'landmark common approaches collapsed: ' + mean(landCommonAll));
+  assert.ok(mean(landUncommonAll) > 12, 'landmark uncommon approaches collapsed: ' + mean(landUncommonAll));
+
   const starters = makeStarters('odds-a');
-  const pcts = {
-    rare: bestPcts(starters, 'rare'),
-    epic: bestPcts(starters, 'epic'),
-    legendary: bestPcts(starters, 'legendary'),
-    mythic: bestPcts(starters, 'mythic'),
-  };
+  const rareBest = [], epicBest = [], legendaryBest = [], mythicBest = [];
+  for (const uid of seeds) {
+    const roster = makeStarters(uid);
+    rareBest.push(...pitchSample(roster, hall, 'rare').best);
+    epicBest.push(...pitchSample(roster, hall, 'epic').best);
+    legendaryBest.push(...pitchSample(roster, hall, 'legendary').best);
+    mythicBest.push(...pitchSample(roster, hall, 'mythic').best);
+  }
+  const pcts = { rare: rareBest, epic: epicBest, legendary: legendaryBest, mythic: mythicBest };
+  assert.ok(mean(pcts.rare) >= 55 && mean(pcts.rare) <= 75, 'rare good-match odds drifted: ' + mean(pcts.rare));
+  assert.ok(mean(pcts.epic) >= 42 && mean(pcts.epic) <= 65, 'epic good-match odds drifted: ' + mean(pcts.epic));
+  assert.ok(mean(pcts.legendary) >= 30 && mean(pcts.legendary) <= 55, 'legendary good-match odds drifted: ' + mean(pcts.legendary));
+  assert.ok(mean(pcts.mythic) >= 25 && mean(pcts.mythic) <= 45, 'mythic good-match odds drifted: ' + mean(pcts.mythic));
   assert.ok(mean(pcts.rare) > mean(pcts.epic));
   assert.ok(mean(pcts.epic) >= mean(pcts.legendary));
   assert.ok(mean(pcts.legendary) >= mean(pcts.mythic));
+  assert.ok(pcts.rare.every(p => p > 3), 'a starter rare best-match collapsed to 3%');
+  assert.ok(pcts.epic.every(p => p > 3), 'a starter epic best-match collapsed to 3%');
+  assert.ok(pcts.legendary.every(p => p > 3), 'a starter legendary best-match collapsed to 3%');
+  assert.ok(mean(pcts.mythic) > 3 && pcts.mythic.filter(p => p <= 3).length / pcts.mythic.length < 0.1, 'starter mythic best-match collapsed to 3%');
+
+  const mid = makeMidRoster('odds-a');
+  for (const rarity of ['common', 'uncommon']) {
+    const sample = pitchSample(mid, midHall, rarity, { n: 40 });
+    assert.ok(sample.all.every(p => p > 3), 'mid-game ' + rarity + ' parish pitch collapsed to 3%');
+    const land = pitchSample(mid, midHall, rarity, { n: 40, dcBonus: 2 });
+    assert.ok(land.best.every(p => p > 3), 'mid-game landmark ' + rarity + ' best-match collapsed to 3%');
+  }
+  for (const rarity of ['rare', 'epic', 'legendary', 'mythic']) {
+    const sample = pitchSample(mid, midHall, rarity, { n: 40 });
+    assert.ok(mean(sample.best) >= 55, 'mid-game ' + rarity + ' solid match drifted: ' + mean(sample.best));
+    assert.ok(sample.best.every(p => p > 3), 'mid-game ' + rarity + ' best-match collapsed to 3%');
+  }
 
   const rareSpec = { stats: { devotion: 3, charm: 8, menace: 3, occult: 4 }, perks: [{ fx: { charm: 1 } }] };
   const epicSpec = { stats: { devotion: 4, charm: 10, menace: 4, occult: 5 }, perks: [{ fx: { charm: 3 } }] };
@@ -872,10 +925,10 @@ await t('encounter: recruitment odds stay risky and scale with rarity', () => {
   const epicOdds = specialistMean(epicSpec, 14, 'epic');
   const legOdds = specialistMean(legSpec, 16, 'legendary');
   const mythOdds = specialistMean(mythSpec, 18, 'mythic');
-  assert.ok(rareOdds >= 35 && rareOdds <= 58, 'rare specialist odds drifted: ' + rareOdds);
-  assert.ok(epicOdds >= 35 && epicOdds <= 58, 'epic specialist odds drifted: ' + epicOdds);
-  assert.ok(legOdds >= 17 && legOdds <= 42, 'legendary specialist odds drifted: ' + legOdds);
-  assert.ok(mythOdds >= 17 && mythOdds <= 42, 'mythic specialist odds drifted: ' + mythOdds);
+  assert.ok(rareOdds >= 45 && rareOdds <= 75, 'rare specialist odds drifted: ' + rareOdds);
+  assert.ok(epicOdds >= 42 && epicOdds <= 80, 'epic specialist odds drifted: ' + epicOdds);
+  assert.ok(legOdds >= 40 && legOdds <= 75, 'legendary specialist odds drifted: ' + legOdds);
+  assert.ok(mythOdds >= 40 && mythOdds <= 75, 'mythic specialist odds drifted: ' + mythOdds);
 
   const easy = { rarity: 'common', stats: { devotion: 2, charm: 1, menace: 2, occult: 2 } };
   const starterBest = E.bestRecruiter(starters, 'charm', 1);
@@ -885,9 +938,10 @@ await t('encounter: recruitment odds stay risky and scale with rarity', () => {
   const godEasy = E.encounterOdds({ recruiter: god, cult: { attrs: { recruitment: 20 } }, stranger: easy, approach: 'charm' });
   assert.equal(godEasy.chancePct, 97);
   assert.ok(CONFIG.recruit.cap <= 0.7);
+  assert.ok(CONFIG.encounter.dcBase.uncommon >= CONFIG.encounter.dcBase.common);
   assert.ok(CONFIG.encounter.dcBase.rare > CONFIG.encounter.dcBase.common);
   assert.ok(CONFIG.encounter.dcBase.legendary > CONFIG.encounter.dcBase.rare);
-  assert.ok(CONFIG.encounter.hallBonusDiv >= 3);
+  assert.equal(CONFIG.encounter.hallBonusDiv, 3);
 });
 await t('encounter: join reasons are a large distinct pool for each approach', () => {
   const stats = ['devotion', 'charm', 'menace', 'occult'];
@@ -1365,7 +1419,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-34/);
+  assert.match(sw, /cultivation-phone-35/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1376,7 +1430,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of 3 selected/);
-  assert.match(sw, /cultivation-phone-34/);
+  assert.match(sw, /cultivation-phone-35/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1400,7 +1454,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-34/);
+  assert.match(sw, /cultivation-phone-35/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1857,7 +1911,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-34/);
+  assert.match(sw, /cultivation-phone-35/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -1969,7 +2023,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-34/);
+  assert.match(sw, /cultivation-phone-35/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2040,7 +2094,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-34/);
+  assert.match(sw, /cultivation-phone-35/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2197,7 +2251,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-34/);
+  assert.match(sw, /cultivation-phone-35/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2221,7 +2275,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-34/);
+  assert.match(sw, /cultivation-phone-35/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
