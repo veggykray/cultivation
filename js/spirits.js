@@ -1,10 +1,10 @@
 // Spirits found with the Ouija board. Very special cult members: rare, named,
-// and useful. They take a hall place like any living follower.
+// and useful. A spirit takes a place in the hall.
 import { rng } from './engine.js';
 import { ownsWeapon } from './weapons.js';
 import { isLiving } from './halls.js';
 
-export const SPIRIT_CAP_NOTE = 'A spirit counts as a living follower and takes a hall place. The board will not bring another in if the hall is full.';
+export const SPIRIT_CAP_NOTE = 'A spirit takes a place in the hall. The board will not bring another in if the hall is full.';
 export const OUIJA_USED = 'The board has already been sat today. Come back tomorrow.';
 export const OUIJA_NEED = 'The Ouija board is not in the boot.';
 export const OUIJA_EMPTY = 'Every spirit the board knows has already been found.';
@@ -17,9 +17,9 @@ export const SPIRITS = [
     gender: 'f',
     photo: 'assets/spirits/mally-dunne.jpg',
     quote: 'I never clocked off. The hall still wants a word.',
-    backstory: 'A night presence in a brown overall, stood too still under the gallery. Folk in the hall say she keeps the last shift. That is a story, not a parish record.',
-    perk: { name: 'Last shift', text: 'Recruiting pitches +1 while she is in the hall.' },
-    pitch: 1,
+    backstory: 'A night presence in a brown overall, stood too still under the gallery. Folk in the hall say she keeps the last shift, and the new faces listen when she is in the room.',
+    perk: { name: 'Last shift', text: 'Recruiting pitches +3 while she is in the hall.' },
+    pitch: 3,
     stats: { devotion: 8, charm: 11, menace: 4, occult: 9 },
   },
   {
@@ -30,8 +30,8 @@ export const SPIRITS = [
     photo: 'assets/spirits/calder-watcher.jpg',
     quote: 'Keep to the towpath. I already heard the motor.',
     backstory: 'A wet coat on the Calder towpath after dusk. Nobody in the hall agrees on the face. The watch still feels a second pair of eyes.',
-    perk: { name: 'Towpath watch', text: 'Raid chance is a little lower while he is in the hall.' },
-    watchDrop: 0.08,
+    perk: { name: 'Towpath watch', text: 'Raid chance is 18% lower while he is in the hall.' },
+    watchDrop: 0.18,
     stats: { devotion: 7, charm: 5, menace: 10, occult: 8 },
   },
   {
@@ -41,9 +41,9 @@ export const SPIRITS = [
     gender: 'm',
     photo: 'assets/spirits/surveyor-hirst.jpg',
     quote: 'The sheet is wrong at that corner. I marked it in pencil.',
-    backstory: 'An old surveyor on a misty packhorse track, still reading a folded map. The hall treats him as a working rumour, not a named grave.',
-    perk: { name: 'Pencil on the sheet', text: 'Parish Survey staff gain +3 career XP each day while he is in the hall. Hidden spots still need a Master of the Map.' },
-    surveyXp: 3,
+    backstory: 'An old surveyor on a misty packhorse track, still reading a folded map. The Survey desk finds his pencil marks in the margin, and the staff learn faster for it.',
+    perk: { name: 'Pencil on the sheet', text: 'Parish Survey staff gain +8 career XP each day while he is in the hall. Hidden spots still need a Master of the Map.' },
+    surveyXp: 8,
     stats: { devotion: 6, charm: 7, menace: 3, occult: 10 },
   },
   {
@@ -54,8 +54,8 @@ export const SPIRITS = [
     photo: 'assets/spirits/mrs-kettle.jpg',
     quote: 'Sit down. The tea is still hot, love.',
     backstory: 'An elderly woman in a floral housecoat, pouring tea in the back room. New faces settle when a mug is put in their hands.',
-    perk: { name: 'The back-room pot', text: 'Each day, the most wavering follower gains 1 allegiance while she is in the hall.' },
-    careDaily: 1,
+    perk: { name: 'The back-room pot', text: 'Each day, the most wavering follower gains 2 allegiance while she is in the hall.' },
+    careDaily: 2,
     stats: { devotion: 12, charm: 9, menace: 2, occult: 7 },
   },
   {
@@ -65,9 +65,9 @@ export const SPIRITS = [
     gender: 'm',
     photo: 'assets/spirits/saddleworth-bound.jpg',
     quote: 'You asked. I came as far as the door.',
-    backstory: 'A thin man in a Sunday suit at a moorland farm door. The hall does not claim a historical haunting. The board brought him, and the Occult in the room rose.',
-    perk: { name: 'Door on the tops', text: 'Occult +2 while he is in the hall. Helps the hall reach the stranger Mythics.' },
-    occult: 2,
+    backstory: 'A thin man in a Sunday suit at a moorland farm door. The board brought him, and the Occult in the room rose.',
+    perk: { name: 'Door on the tops', text: 'Occult +4 while he is in the hall. Helps the hall reach the stranger Mythics.' },
+    occult: 4,
     stats: { devotion: 6, charm: 4, menace: 8, occult: 13 },
   },
 ];

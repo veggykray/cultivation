@@ -12,7 +12,7 @@ import { DEPARTMENTS, departmentById, defaultCareerFields, qualifyPromotion, qua
 import { faithById, faithEffects, unalignedLabel } from './faiths.js';
 import { CASH_SCHEMA, CASH_UNIT, addCash, buyVehicle as purchaseVehicle, sellVehicle as disposeVehicle, formatCash, migrateCultCash, vehicleBonuses } from './vehicles.js';
 import { buyWeapon as purchaseWeapon, sellWeapon as disposeWeapon, effectiveLeaderStats, gearPitchBonus, gearSummary, heatChronicle, migrateCultWeapons, ownedWeaponIds, speakerWithGear, weaponBonuses, weaponHeat, shownNotoriety } from './weapons.js';
-import { foundSpiritIds, makeSpiritMember, migrateCultSpirits, sitOuijaPlan, spiritBonuses } from './spirits.js';
+import { foundSpiritIds, makeSpiritMember, migrateCultSpirits, sitOuijaPlan, spiritBonuses, spiritById } from './spirits.js';
 import { buyProperty as purchaseProperty, sellProperty as disposeProperty, setActiveProperty as chooseActiveProperty, cooledHeat, defaultPropertyFields, migrateCultProperties, propertySummary } from './properties.js';
 import {
   gatedRarity, spendApproaches, notorietyBand, bribeMultiplier, advanceUpkeepDay, applyUpkeepWeeks,
@@ -1417,7 +1417,15 @@ export async function migrateHallSave(db, uid, now, anchors = []) {
   for (const m of members) {
     const next = { ...defaultCareerFields(m), hallId: m.hallId || uid };
     if (m.slot === 'pending' && living.length <= occupancy({ ...cult, ...patch }, living).living) next.slot = 'reserve';
-    if (!m.hallId || m.departmentId === undefined || m.careerXp == null) await db.doc(`members/${m.id}`).update(next);
+    const spirit = m.spirit && m.spiritId ? spiritById(m.spiritId) : null;
+    const staleSpirit = spirit && (m.backstory !== spirit.backstory || m.ability !== spirit.perk.text || m.perks?.[0]?.text !== spirit.perk.text);
+    if (staleSpirit) {
+      next.backstory = spirit.backstory;
+      next.ability = spirit.perk.text;
+      next.perks = [{ kind: 'perk', ...spirit.perk }];
+      next.quote = spirit.quote;
+    }
+    if (!m.hallId || m.departmentId === undefined || m.careerXp == null || staleSpirit) await db.doc(`members/${m.id}`).update(next);
   }
   await refreshTownUnlocks(db, uid, now, anchors);
   await revealHiddenSpotsIfReady(db, uid, now);

@@ -22,7 +22,7 @@ import {
 import { resolveAnchorId, planAnchorMigration, migrateSavedAnchors, migrateSavedCash } from '../js/migrate.js';
 import { VEHICLES, buyVehicle, sellVehicle, formatCash, migrateCultCash, vehicleBonuses, resaleValue, vehicleById } from '../js/vehicles.js';
 import { WEAPONS, buyWeapon, sellWeapon, migrateCultWeapons, weaponBonuses, gearContestBonus, gearDefenceBonus, speakerWithGear, weaponHeat, gearSummary, shownNotoriety, footHoursFactor, effectiveLeaderStats } from '../js/weapons.js';
-import { SPIRITS, sitOuijaPlan, migrateCultSpirits, spiritBonuses, makeSpiritMember, remainingSpirits } from '../js/spirits.js';
+import { SPIRITS, SPIRIT_CAP_NOTE, sitOuijaPlan, migrateCultSpirits, spiritBonuses, makeSpiritMember, remainingSpirits } from '../js/spirits.js';
 import {
   FOOT, arrivedAt, lerpPos, partyPosFromSave, transportOf, travelBadge, travelDurationMs, travelSpeed,
   travelHoursCost, hoursPerKm, travelHoursState, spendTravelHours, travelActionLabel, formatTravelHours, journeyHours,
@@ -1505,7 +1505,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-52/);
+  assert.match(sw, /cultivation-phone-53/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1516,7 +1516,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-52/);
+  assert.match(sw, /cultivation-phone-53/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1540,7 +1540,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-52/);
+  assert.match(sw, /cultivation-phone-53/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2044,7 +2044,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-52/);
+  assert.match(sw, /cultivation-phone-53/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2156,7 +2156,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-52/);
+  assert.match(sw, /cultivation-phone-53/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2227,7 +2227,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-52/);
+  assert.match(sw, /cultivation-phone-53/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2384,7 +2384,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-52/);
+  assert.match(sw, /cultivation-phone-53/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2408,7 +2408,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-52/);
+  assert.match(sw, /cultivation-phone-53/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2726,7 +2726,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-52/);
+  assert.match(sw, /cultivation-phone-53/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3385,7 +3385,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-52/);
+  assert.match(sw, /cultivation-phone-53/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -3923,7 +3923,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
     assert.ok(fs.existsSync(file), w.photo);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-52/);
+  assert.match(sw, /cultivation-phone-53/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4203,7 +4203,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-52/);
+  assert.match(sw, /cultivation-phone-53/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4461,7 +4461,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-52/);
+  assert.match(sw, /cultivation-phone-53/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -4724,7 +4724,7 @@ await t('emblem: twenty-eight West Yorkshire symbols render, and old colour-only
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-52/);
+  assert.match(sw, /cultivation-phone-53/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -4927,7 +4927,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-52/);
+  assert.match(sw, /cultivation-phone-53/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -5495,7 +5495,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-52/);
+  assert.match(sw, /cultivation-phone-53/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6281,6 +6281,34 @@ await t('kit: preaching, occult, survey, disguise, carry, walk, care and Ouija a
   const shortBare = applyUpkeepWeeks({ attrs: { resources: 0 }, weapons: [] }, [{ id: 'a', status: 'active', allegiance: 7 }], 1);
   const shortKit = applyUpkeepWeeks({ attrs: { resources: 0 }, weapons: ['tea-urn', 'blankets'] }, [{ id: 'a', status: 'active', allegiance: 7 }], 1);
   assert.ok(shortKit.slip < shortBare.slip);
+  assert.equal(weaponBonuses({ weapons: ['hymn-books'] }).devotion, 1);
+  assert.equal(weaponBonuses({ weapons: ['loudhailer'] }).charm, 1);
+  assert.equal(weaponBonuses({ weapons: ['loudhailer'] }).pitch, 1);
+  assert.equal(weaponBonuses({ weapons: ['collection-plate'] }).pitch, 1);
+  assert.equal(weaponBonuses({ weapons: ['gestetner'] }).pitch, 2);
+  assert.equal(weaponBonuses({ weapons: ['dowsing-rods'] }).occult, 1);
+  assert.equal(weaponBonuses({ weapons: ['pendulum-candles'] }).occult, 1);
+  assert.equal(weaponBonuses({ weapons: ['grimoire'] }).occult, 2);
+  assert.equal(weaponBonuses({ weapons: ['os-sheets'] }).surveyXp, 2);
+  assert.equal(weaponBonuses({ weapons: ['brass-compass'] }).surveyXp, 2);
+  assert.equal(weaponBonuses({ weapons: ['binoculars'] }).surveyXp, 3);
+  assert.equal(weaponBonuses({ weapons: ['theodolite'] }).surveyXp, 4);
+  assert.equal(shownNotoriety({ notoriety: 20, weapons: ['donkey-jacket'] }), 16);
+  assert.equal(shownNotoriety({ notoriety: 20, weapons: ['dog-collar'] }), 14);
+  assert.equal(shownNotoriety({ notoriety: 20, weapons: ['sunday-overcoat'] }), 12);
+  assert.equal(weaponBonuses({ weapons: ['hessian-sack'] }).bootAdd, 2);
+  assert.equal(weaponBonuses({ weapons: ['canvas-holdall'] }).bootAdd, 3);
+  assert.ok(footHoursFactor({ weapons: ['hobnail-boots'] }) < 1);
+  assert.ok(footHoursFactor({ weapons: ['flask-thermos'] }) < 1);
+  assert.ok(footHoursFactor({ weapons: ['waxed-jacket'] }) < 1);
+  assert.equal(weaponBonuses({ weapons: ['first-aid-tin'] }).careDaily, 1);
+  assert.equal(weaponBonuses({ weapons: ['tea-urn'] }).careSlipEase, 1);
+  assert.equal(weaponBonuses({ weapons: ['blankets'] }).careSlipEase, 1);
+  assert.equal(weaponBonuses({ weapons: ['ouija-board'] }).ouija, true);
+  assert.equal(weaponBonuses({ weapons: ['ouija-board'] }).occult, 1);
+  for (const w of WEAPONS.filter(item => item.kind !== 'weapon')) {
+    assert.ok(w.effect && w.blurb, w.id);
+  }
   assert.equal(G.recruitAllegiance({ weapons: ['blankets'] }), G.recruitAllegiance({ weapons: [] }) + 1);
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order of Kit', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
@@ -6297,12 +6325,34 @@ await t('kit: preaching, occult, survey, disguise, carry, walk, care and Ouija a
 
 await t('ouija: one sitting a day can find a spirit who takes a hall place and persists', async () => {
   assert.equal(SPIRITS.length, 5);
+  assert.equal(SPIRIT_CAP_NOTE, 'A spirit takes a place in the hall. The board will not bring another in if the hall is full.');
+  assert.doesNotMatch(SPIRIT_CAP_NOTE, /living follower/);
   for (const s of SPIRITS) {
     const file = new URL('../' + s.photo, import.meta.url);
     assert.ok(fs.existsSync(file), s.photo);
     const buf = fs.readFileSync(file);
     assert.equal(buf[0], 0xff); assert.equal(buf[1], 0xd8);
+    assert.doesNotMatch(s.backstory, /parish record|working rumour|named grave|historical haunting/);
+    assert.match(s.perk.text, /\d/);
   }
+  const byId = Object.fromEntries(SPIRITS.map(s => [s.id, s]));
+  assert.equal(byId['mally-dunne'].pitch, 3);
+  assert.ok(byId['mally-dunne'].pitch > weaponBonuses({ weapons: ['gestetner'] }).pitch);
+  assert.equal(byId['calder-watcher'].watchDrop, 0.18);
+  assert.ok(byId['calder-watcher'].watchDrop > 0.08);
+  assert.equal(byId['surveyor-hirst'].surveyXp, 8);
+  assert.ok(byId['surveyor-hirst'].surveyXp > weaponBonuses({ weapons: ['theodolite'] }).surveyXp);
+  assert.equal(byId['mrs-kettle'].careDaily, 2);
+  assert.ok(byId['mrs-kettle'].careDaily > weaponBonuses({ weapons: ['first-aid-tin'] }).careDaily);
+  assert.equal(byId['saddleworth-bound'].occult, 4);
+  assert.ok(byId['saddleworth-bound'].occult > weaponBonuses({ weapons: ['grimoire'] }).occult);
+  const boundMember = makeSpiritMember(byId['saddleworth-bound'], { uid: 'u1', day: 1, now, slot: 'reserve', allegiance: 8 });
+  assert.equal(effectiveLeaderStats({ leader: { stats: { occult: 5 } } }, [boundMember]).occult, 9);
+  const watched = raidChanceFor(90, [makeSpiritMember(byId['calder-watcher'], { uid: 'u1', day: 1, now, slot: 'reserve', allegiance: 8 })]);
+  assert.equal(watched, 0.17);
+  const pitchBare = E.conversationChance({ speaker: { stats: { devotion: 6, charm: 7, menace: 4, occult: 5 } }, cult: {}, stranger: { rarity: 'common', seed: 'spirit-pitch', stats: { devotion: 5, charm: 2, menace: 4, occult: 1 } }, approach: 'charm', pitchBonus: 6 });
+  const pitchSpirit = E.conversationChance({ speaker: { stats: { devotion: 6, charm: 7, menace: 4, occult: 5 } }, cult: {}, stranger: { rarity: 'common', seed: 'spirit-pitch', stats: { devotion: 5, charm: 2, menace: 4, occult: 1 } }, approach: 'charm', pitchBonus: 7 });
+  assert.ok(pitchSpirit > pitchBare, `pitch ${pitchSpirit} vs ${pitchBare}`);
   const old = migrateCultSpirits({ uid: 'old' });
   assert.equal(old.changed, true);
   assert.deepEqual(old.cult.foundSpirits, []);
@@ -6339,6 +6389,8 @@ await t('ouija: one sitting a day can find a spirit who takes a hall place and p
   assert.equal(occupancy(cult, living).count, living.length);
   const bonuses = spiritBonuses(members);
   assert.ok(bonuses.pitch + bonuses.watchDrop + bonuses.surveyXp + bonuses.careDaily + bonuses.occult > 0);
+  assert.match(found.member.perks?.[0]?.text || '', /\d/);
+  assert.doesNotMatch(found.member.backstory || '', /parish record|working rumour|historical haunting/);
   const made = makeSpiritMember(SPIRITS[0], { uid: 'u1', day: 1, now, slot: 'reserve', allegiance: 8 });
   assert.equal(made.spirit, true);
   assert.equal(remainingSpirits(cult, members).length, 4);

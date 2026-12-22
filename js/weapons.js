@@ -336,7 +336,7 @@ export const WEAPONS = [
     price: 52,
     photo: 'assets/weapons/ouija-board.jpg',
     blurb: 'A wooden board with YES, NO, and a planchette that has been handled too often. It is for finding spirits, not for a party trick.',
-    effect: 'Once a day, sit the board. A spirit may join as a very special cult member. Spirits take a hall place.',
+    effect: 'Once a day, sit the board. A spirit may join as a very special cult member. A spirit takes a place in the hall.',
     kind: 'ouija',
     occult: 1,
     ouija: true,
@@ -479,7 +479,7 @@ export function effectiveLeaderStats(cult, members = null) {
   const gear = weaponBonuses(cult);
   const hq = propertyBonuses(cult);
   const spiritOccult = Array.isArray(members)
-    ? members.filter(m => m?.spirit && m.status !== 'deceased' && m.status !== 'retired' && m.spiritId === 'saddleworth-bound').length * 2
+    ? members.filter(m => m?.spirit && m.status !== 'deceased' && m.status !== 'retired' && m.spiritId === 'saddleworth-bound').length * 4
     : 0;
   return {
     devotion: (Number(s.devotion) || 0) + hq.devotion + gear.devotion,
