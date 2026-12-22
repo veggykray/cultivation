@@ -239,6 +239,10 @@ export function resolveRaidDay(cult, members, day) {
   }
   const pool = (members || []).filter(m => isLiving(m) && m.status !== 'recovering');
   if (pool.length) {
+    if (spiritBonuses(members).raidHold) {
+      const note = `West Yorkshire Constabulary raided the hall. They would have held someone overnight, and left without a name. Notoriety fell to ${dropped}.`;
+      return { hit: true, kind: 'held-none', chance, roll, cult: { ...cult, notoriety: dropped }, members, note };
+    }
     const pick = pool[Math.floor(r() * pool.length)];
     const nextMembers = members.map(m => m.id === pick.id ? { ...m, status: 'recovering', recoverUntilDay: day + 1 } : m);
     const note = `West Yorkshire Constabulary raided the hall. ${pick.name} was held overnight. Notoriety fell to ${dropped}.`;

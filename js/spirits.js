@@ -1,19 +1,22 @@
 // Spirits found with the Ouija board. Very special cult members: rare, named,
 // and useful. A spirit takes a place in the hall.
 import { rng } from './engine.js';
-import { ownsWeapon } from './weapons.js';
+import { ownsWeapon, effectiveLeaderStats } from './weapons.js';
 import { isLiving } from './halls.js';
 
 export const SPIRIT_CAP_NOTE = 'A spirit takes a place in the hall. The board will not bring another in if the hall is full.';
 export const OUIJA_USED = 'The board has already been sat today. Come back tomorrow.';
 export const OUIJA_NEED = 'The Ouija board is not in the boot.';
 export const OUIJA_EMPTY = 'Every spirit the board knows has already been found.';
+export const OUIJA_MYTHIC_SHUT = 'The planchette stops short of the worse names. The board wants a named spirit already in the hall, and Occult of 12, before it will go further.';
+export const MYTHIC_SPIRIT_OCCULT = 12;
 
 export const SPIRITS = [
   {
     id: 'mally-dunne',
     name: 'Mally Dunne',
     role: 'Spirit',
+    rarity: 'legendary',
     gender: 'f',
     photo: 'assets/spirits/mally-dunne.jpg',
     quote: 'I never clocked off. The hall still wants a word.',
@@ -26,6 +29,7 @@ export const SPIRITS = [
     id: 'calder-watcher',
     name: 'The Calder Watcher',
     role: 'Spirit',
+    rarity: 'legendary',
     gender: 'm',
     photo: 'assets/spirits/calder-watcher.jpg',
     quote: 'Keep to the towpath. I already heard the motor.',
@@ -38,18 +42,20 @@ export const SPIRITS = [
     id: 'surveyor-hirst',
     name: 'Surveyor Hirst',
     role: 'Spirit',
+    rarity: 'legendary',
     gender: 'm',
     photo: 'assets/spirits/surveyor-hirst.jpg',
     quote: 'The sheet is wrong at that corner. I marked it in pencil.',
     backstory: 'An old surveyor on a misty packhorse track, still reading a folded map. The Survey desk finds his pencil marks in the margin, and the staff learn faster for it.',
     perk: { name: 'Pencil on the sheet', text: 'Parish Survey staff gain +8 career XP each day while he is in the hall. Hidden spots still need a Master of the Map.' },
     surveyXp: 8,
-    stats: { devotion: 6, charm: 7, menace: 3, occult: 10 },
+    stats: { devotion: 6, charm: 7, menace: 3, occult: 12 },
   },
   {
     id: 'mrs-kettle',
     name: 'Mrs Kettle',
     role: 'Spirit',
+    rarity: 'legendary',
     gender: 'f',
     photo: 'assets/spirits/mrs-kettle.jpg',
     quote: 'Sit down. The tea is still hot, love.',
@@ -62,13 +68,40 @@ export const SPIRITS = [
     id: 'saddleworth-bound',
     name: 'The Bound of Saddleworth',
     role: 'Spirit',
+    rarity: 'legendary',
     gender: 'm',
     photo: 'assets/spirits/saddleworth-bound.jpg',
     quote: 'You asked. I came as far as the door.',
     backstory: 'A thin man in a Sunday suit at a moorland farm door. The board brought him, and the Occult in the room rose.',
     perk: { name: 'Door on the tops', text: 'Occult +4 while he is in the hall. Helps the hall reach the stranger Mythics.' },
     occult: 4,
-    stats: { devotion: 6, charm: 4, menace: 8, occult: 13 },
+    stats: { devotion: 6, charm: 4, menace: 8, occult: 12 },
+  },
+  {
+    id: 'wessenden-overflow',
+    name: 'The Overflow at Wessenden',
+    role: 'Spirit',
+    rarity: 'mythic',
+    gender: 'f',
+    photo: 'assets/spirits/wessenden-overflow.jpg',
+    quote: 'The water counted you. Keep still.',
+    backstory: 'A drowned woman on the Wessenden overflow after dark, anorak still running, mouth open on black water. The flash took the eyes. She stands in the hall dripping, and nobody sits alone while she is in the room.',
+    perk: { name: 'The water keeps the count', text: 'Each day, every living follower below 7 allegiance gains 1 allegiance while she is in the hall.' },
+    careBelow: 7,
+    stats: { devotion: 14, charm: 5, menace: 8, occult: 12 },
+  },
+  {
+    id: 'pell-vestry',
+    name: 'Mr Pell of the Dark Vestry',
+    role: 'Spirit',
+    rarity: 'mythic',
+    gender: 'm',
+    photo: 'assets/spirits/pell-vestry.jpg',
+    quote: 'You used the flash. I kept the plate.',
+    backstory: 'A vestry figure photographed too near, hymn books stacked behind him, one side of the face gone grey and the smile pulled too wide. The Constabulary have come to the hall and left without a name.',
+    perk: { name: 'The vestry stays shut', text: 'A raid that would hold 1 follower overnight holds nobody while he is in the hall.' },
+    raidHold: true,
+    stats: { devotion: 6, charm: 4, menace: 14, occult: 13 },
   },
 ];
 
@@ -84,13 +117,32 @@ export function foundSpiritIds(cult, members = []) {
   return [...new Set([...fromCult, ...fromMembers])];
 }
 
-export function remainingSpirits(cult, members = []) {
+export function hallOccultForBoard(cult, members = [], occult) {
+  if (Number.isFinite(occult)) return Number(occult);
+  return effectiveLeaderStats(cult || {}, members).occult || 0;
+}
+
+// Mythic spirits stay off the board until a named Legendary spirit has already
+// come through, and hall Occult is 12. Ordinary Mythics open at Occult 10, Rank 3,
+// or a chapel base; the board asks for the quieter dead first, and a stranger Occult.
+export function mythicSpiritsReady(cult, members = [], occult) {
+  const found = foundSpiritIds(cult, members);
+  const named = found.some(id => spiritById(id)?.rarity === 'legendary');
+  return named && hallOccultForBoard(cult, members, occult) >= MYTHIC_SPIRIT_OCCULT;
+}
+
+export function unfoundSpirits(cult, members = []) {
   const found = new Set(foundSpiritIds(cult, members));
   return SPIRITS.filter(s => !found.has(s.id));
 }
 
+export function remainingSpirits(cult, members = [], opts = {}) {
+  const ready = mythicSpiritsReady(cult, members, opts.occult);
+  return unfoundSpirits(cult, members).filter(s => s.rarity !== 'mythic' || ready);
+}
+
 export function spiritBonuses(members) {
-  const out = { pitch: 0, watchDrop: 0, surveyXp: 0, careDaily: 0, occult: 0 };
+  const out = { pitch: 0, watchDrop: 0, surveyXp: 0, careDaily: 0, careBelow: 0, occult: 0, raidHold: false };
   for (const m of livingSpirits(members)) {
     const s = spiritById(m.spiritId) || SPIRITS.find(x => x.name === m.name);
     if (!s) continue;
@@ -98,7 +150,9 @@ export function spiritBonuses(members) {
     out.watchDrop += s.watchDrop || 0;
     out.surveyXp += s.surveyXp || 0;
     out.careDaily += s.careDaily || 0;
+    out.careBelow = Math.max(out.careBelow, s.careBelow || 0);
     out.occult += s.occult || 0;
+    if (s.raidHold) out.raidHold = true;
   }
   return out;
 }
@@ -118,6 +172,36 @@ export function migrateCultSpirits(cult) {
   return { cult: { ...cult, foundSpirits, ouijaDay }, changed: true };
 }
 
+export function spiritNeedsRefresh(member, spirit) {
+  if (!member || !spirit) return false;
+  const stats = member.stats || {};
+  const want = spirit.stats || {};
+  const statsStale = ['devotion', 'charm', 'menace', 'occult'].some(k => Number(stats[k]) !== Number(want[k]));
+  return member.rarity !== spirit.rarity
+    || member.backstory !== spirit.backstory
+    || member.ability !== spirit.perk.text
+    || member.perks?.[0]?.text !== spirit.perk.text
+    || member.quote !== spirit.quote
+    || member.portraitPath !== spirit.photo
+    || statsStale;
+}
+
+export function refreshedSpiritFields(spirit) {
+  return {
+    rarity: spirit.rarity,
+    stats: { ...spirit.stats },
+    backstory: spirit.backstory,
+    ability: spirit.perk.text,
+    perks: [{ kind: 'perk', ...spirit.perk }],
+    quote: spirit.quote,
+    portrait: spirit.id,
+    portraitPath: spirit.photo,
+    portraitProvider: 'custom',
+    name: spirit.name,
+    role: spirit.role,
+  };
+}
+
 export function makeSpiritMember(spirit, { uid, hallId, day, now, slot, allegiance }) {
   const id = `spirit-${spirit.id}-${uid}`;
   return {
@@ -125,7 +209,7 @@ export function makeSpiritMember(spirit, { uid, hallId, day, now, slot, allegian
     seed: id,
     name: spirit.name,
     role: spirit.role,
-    rarity: 'mythic',
+    rarity: spirit.rarity || 'legendary',
     spirit: true,
     spiritId: spirit.id,
     gender: spirit.gender,
@@ -165,8 +249,10 @@ export function sitOuijaPlan(cult, members, day, { occult = 0, hallFull = false 
   if (!cult) return { ok: false, code: 'no_cult', msg: 'Create your cult first.' };
   if (!ownsWeapon(cult, 'ouija-board')) return { ok: false, code: 'board', msg: OUIJA_NEED };
   if (cult.ouijaDay === day) return { ok: false, code: 'used', msg: OUIJA_USED };
-  const left = remainingSpirits(cult, members);
-  if (!left.length) return { ok: false, code: 'empty', msg: OUIJA_EMPTY };
+  const unfound = unfoundSpirits(cult, members);
+  if (!unfound.length) return { ok: false, code: 'empty', msg: OUIJA_EMPTY };
+  const left = remainingSpirits(cult, members, { occult });
+  if (!left.length) return { ok: false, code: 'mythic_shut', msg: OUIJA_MYTHIC_SHUT };
   if (hallFull) return { ok: false, code: 'full', msg: `The hall is full. ${SPIRIT_CAP_NOTE}` };
   const chance = ouijaChance(occult);
   const roll = Math.floor(rng(`ouija:${cult.uid || 'cult'}:${day}`)() * 100) + 1;
