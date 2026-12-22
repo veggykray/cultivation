@@ -8,6 +8,8 @@ import * as E from './engine.js';
 import { CASH_SCHEMA, addCash, formatCash, vehicleBonuses } from './vehicles.js';
 import { gearContestBonus, gearDefenceBonus, heatChronicle, weaponHeat } from './weapons.js';
 import { cooledHeat, propertyHeatResist } from './properties.js';
+import { contestPartyCap, partyFits, resolveGetaway } from './crew.js';
+import { rivalPressure, townControl, TOWN_SEATS } from './turf.js';
 
 export { RIVAL_CULTS };
 
@@ -592,7 +594,13 @@ function rivalTurn(world, def, ctx) {
     return;
   }
 
+  const heldTowns = ctx.playerUid ? Object.keys(TOWN_SEATS).filter(z => townControl(z, { anchors: ctx.anchors, turf: world.turf, uid: ctx.playerUid }).heldTown).length : 0;
+  const pressure = rivalPressure((world.turf || []).filter(t => t.holder === ctx.playerUid).length, heldTowns);
   if (def.personality === 'menace' && ctx.budget.anchor > 0 && inReach) {
+    attackPlayer(world, def, cult, bag, ctx, border.anchor);
+    return;
+  }
+  if (pressure.harder && ctx.budget.anchor > 0 && inReach && r() < 0.45) {
     attackPlayer(world, def, cult, bag, ctx, border.anchor);
     return;
   }
@@ -650,6 +658,13 @@ function attackPlayer(world, def, cult, bag, ctx, anchor) {
     player.notoriety = Math.min(100, (player.notoriety || 0) + heat);
     const note = heatChronicle(player);
     if (note) pushRecent(player, ctx.now, note);
+  }
+  const slip = resolveGetaway(player, `raid-away:${ctx.playerUid}:${anchor.id}:${ctx.step}`);
+  if (atk.total > defTotal && slip.slipped) {
+    cult.hostility = E.clamp((cult.hostility || 0) + 2, 0, 100);
+    pushRecent(cult, ctx.now, `Came for ${anchor.near || anchor.name}. Your motor was already turning out of the ginnel.`);
+    pushNotice(world, ctx.now, `${def.name} found ${anchor.near || anchor.name} empty of your lot. The yard had been quicker.`, def.name);
+    return;
   }
   if (atk.total > defTotal) {
     const stand = attackers.slice(0, 2).map(m => m.id);
@@ -734,7 +749,13 @@ export function planRivalSync(world, opts) {
     anchors, byId: new Map(anchors.map(a => [a.id, a])),
     happenings: opts.happenings || [],
     playerUid, now, bags,
-    budget: { anchor: CONFIG.rivals.maxAnchorLoss, poach: CONFIG.rivals.maxPoach },
+    budget: {
+      anchor: CONFIG.rivals.maxAnchorLoss + (playerUid && rivalPressure(
+        (next.turf || []).filter(t => t.holder === playerUid).length,
+        Object.keys(TOWN_SEATS).filter(z => townControl(z, { anchors, turf: next.turf, uid: playerUid }).heldTown).length,
+      ).extraLoss),
+      poach: CONFIG.rivals.maxPoach,
+    },
     step: last,
   };
   const order = RIVAL_CULTS.map(d => d.id).sort();
@@ -779,7 +800,10 @@ export function applyContest(world, opts) {
   if (!rival?.ai) return { ok: false, code: 'not_ai', msg: 'That cult is run by another player. Challenge them from the Challenges tab.', world: next };
   const day = E.worldDay(opts.now);
   const ids = [...new Set(opts.handIds || [])];
-  if (ids.length < 1 || ids.length > CONFIG.rivals.party) return { ok: false, code: 'hand', msg: `Send between 1 and ${CONFIG.rivals.party}.`, world: next };
+  const contestCap = contestPartyCap(next.cults[opts.playerUid]);
+  if (ids.length < 1 || ids.length > contestCap) return { ok: false, code: ids.length > contestCap ? 'seats' : 'hand', msg: `Send between 1 and ${contestCap}. The motor's seats and a contest cap of 6 both apply.`, world: next };
+  const rideFit = partyFits(next.cults[opts.playerUid], ids.length, contestCap);
+  if (!rideFit.ok) return { ok: false, code: rideFit.code, msg: rideFit.msg, world: next };
   const attackers = ids.map(id => next.members.find(m => m.id === id));
   if (attackers.some(m => !m || !eligibleAttacker(m, opts.playerUid, day))) return { ok: false, code: 'hand', msg: 'One of those followers cannot go: deceased, already locked for a contest, or still in overflow.', world: next };
   const def = defOf(rival.uid) || { weights: rival.weights, notices: [], leaderName: rival.leader?.name, name: rival.name };
@@ -818,9 +842,12 @@ export function applyContest(world, opts) {
     if (player?.attrs) player.attrs = { ...player.attrs, resources: addCash(player.attrs.resources, nicked) };
   }
   if (!win && player?.attrs && (player.attrs.resources || 0) > 0 && (def.personality === 'menace' || def.personality === 'scavenge')) {
-    const lost = Math.min(25, player.attrs.resources || 0);
-    player.attrs = { ...player.attrs, resources: addCash(player.attrs.resources, -lost) };
-    if (rival.attrs) rival.attrs = { ...rival.attrs, resources: addCash(rival.attrs.resources, lost) };
+    const slip = resolveGetaway(player, `contest-away:${opts.playerUid}:${anchor.id}:${opts.now}`);
+    if (!slip.slipped) {
+      const lost = Math.min(25, player.attrs.resources || 0);
+      player.attrs = { ...player.attrs, resources: addCash(player.attrs.resources, -lost) };
+      if (rival.attrs) rival.attrs = { ...rival.attrs, resources: addCash(rival.attrs.resources, lost) };
+    }
   }
   rival.hostility = E.clamp((rival.hostility || 0) + (win ? 3 : 8), 0, 100);
   rival.notoriety = Math.min(100, (rival.notoriety || 0) + (win ? 0 : 1));

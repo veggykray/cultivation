@@ -407,8 +407,9 @@ export function dailyAction(kind, cult, day, opts = {}) {
     add('doubt', -(r.int(1, 6) + (has('unity') ? 1 : 0))); add('chaos', chaosUp(r.int(0, 3)));
     out.allegianceBoost = 1; out.text = 'The lamps were kept low in the back room and the old words were said, mostly in the right order. The cult feels closer, which is not always a comfort.';
   } else if (kind === 'recruit') {
-    if ((a.resources || 0) < CONFIG.recruit.cost) return { error: `Not enough Cash. Recruiting wants ${formatCash(CONFIG.recruit.cost)}.` };
-    add('resources', -CONFIG.recruit.cost);
+    const noticeCost = cult.recruitCost || CONFIG.recruit.cost;
+    if ((a.resources || 0) < noticeCost) return { error: `Not enough Cash. Recruiting wants ${formatCash(noticeCost)}.` };
+    add('resources', -noticeCost);
     const pull = (a.recruitment || 0) + perkCap('recruit', 3);
     const chance = Math.min(CONFIG.recruit.cap, CONFIG.recruit.base + CONFIG.recruit.perPoint * pull);
     const hit = r() < chance; add('chaos', chaosUp(r.int(0, 2)));
@@ -582,7 +583,7 @@ export function speakerStats(speaker) {
   };
 }
 
-export function conversationChance({ speaker, cult, stranger, approach, cashOffered = 0, pitchBonus = 0, followUp = false, tension = 0 }) {
+export function conversationChance({ speaker, cult, stranger, approach, cashOffered = 0, pitchBonus = 0, followUp = false, tension = 0, menacePitch = 0 }) {
   const stats = speakerStats(speaker);
   const lean = prospectLean(stranger);
   const rarity = stranger?.rarity || 'common';
@@ -597,6 +598,7 @@ export function conversationChance({ speaker, cult, stranger, approach, cashOffe
   } else {
     const key = STAT_KEYS.includes(approach) ? approach : 'charm';
     pct += Math.max(0, stats[key] || 0) * 5;
+    if (key === 'menace') pct += Math.max(0, Number(menacePitch) || 0) * 5;
     if (!lean.even && key === lean.worst) pct += 14;
     if (!lean.even && key === lean.best) pct -= 12;
   }

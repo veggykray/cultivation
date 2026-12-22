@@ -65,6 +65,47 @@ export const FAITHS = [
   faith({ id: 'last-bus', group: 'yorkshire', name: 'The Fraternity of the Last Bus', inspiration: 'Wholly original Yorkshire faith', inspirationNote: 'An invented local faith. A bus marked OUT OF SERVICE passes at impossible times.', lore: 'A bus with no passengers, keeping a timetable the depot never printed.', colour: '#6b8fb3', sigil: 'last-bus', departments: ['survey', 'treasury'], ceremony: 'The Unscheduled Stop', primary: { resourceGatherBonus: 1 }, secondary: { careAllegianceBonus: 1 }, tradeoff: { dailyFaithBonus: -1 }, doctrines: [{ id: 'lb-route', name: 'The Impossible Route', text: 'Fictional mission connections share a little resource.' }, { id: 'lb-watch', name: 'The Empty Upper Deck', text: 'Specialist contest bonuses are fewer.' }] }),
 ];
 
+const SIGNATURES = {
+  'black-flame': { name: 'The Unshared Lamp', text: 'Once a day, train the will: +1 career XP to one follower, and held spots stand a little firmer.', kind: 'train' },
+  'clear-assembly': { name: 'The Quiet Audit', text: 'Once a day, audit the front desk: +1 approach tomorrow is not needed — one extra word today.', kind: 'approach' },
+  'violet-lantern': { name: 'The Shared Shelf', text: 'Once a day, open the comparative note: +1 Mystery.', kind: 'mystery' },
+  'drowned-star': { name: 'The Wet Chart', text: 'Once a day, sound the canal: a hint toward an odd spot.', kind: 'hint' },
+  'third-chair': { name: 'The Laid Place', text: 'Once a day, keep the empty chair: +1 allegiance to a wavering follower.', kind: 'care' },
+  'hedge-lantern': { name: 'The Gatepost Lamp', text: 'Once a day, leave the lamp: gathering yields a little more Cash.', kind: 'cash' },
+  'brass-mirror': { name: 'The Polished Disc', text: 'Once a day, work the bench: +£25 Cash.', kind: 'cash' },
+  'seventh-window': { name: 'The Unlisted Pane', text: 'Once a day, look through the seventh window: +1 Mystery.', kind: 'mystery' },
+  'rose-key': { name: 'The Pressed Rose', text: 'Once a day, sit the infirmary: +1 allegiance.', kind: 'care' },
+  'compass-will': { name: 'The Drawn Circle', text: 'Once a day, the private lesson: +2 career XP to one follower.', kind: 'train' },
+  'ascending-lamp': { name: 'The Higher Wick', text: 'Once a day, climb the extra stair: +1 Faith.', kind: 'faith' },
+  'hidden-stair': { name: 'The Inner Door', text: 'Once a day, take the quiet step: +1 Faith and a settled follower.', kind: 'rite' },
+  'silent-lyre': { name: 'The Unplayed Chord', text: 'Once a day, remember the tune: +1 allegiance.', kind: 'care' },
+  'room-beneath': { name: 'The Low Table', text: 'Once a day, keep the hill watch: Notoriety slips by 2.', kind: 'cool' },
+  'numbered-choir': { name: 'The Counted Rest', text: 'Once a day, count the rest: +1 Mystery.', kind: 'mystery' },
+  'correspondence': { name: 'The Unstamped Reply', text: 'Once a day, read the unstamped letter: a parish hint.', kind: 'hint' },
+  'ash-circle': { name: 'The Ash Ring', text: 'Once a day, walk the ring: +1 allegiance.', kind: 'care' },
+  'misprinted-book': { name: 'The Wrong Page', text: 'Once a day, read the extra footnote: a hint, and Chaos may tick.', kind: 'hint' },
+  'unwritten-sign': { name: 'The Blank Board', text: 'Once a day, rewrite the sign: +1 approach today.', kind: 'approach' },
+  'ninth-loom': { name: 'The Ninth Shuttle', text: 'Once a day, the unheard loom pays £40 Cash.', kind: 'cash-rich' },
+  'drowned-bell': { name: 'The Underwater Hour', text: 'Once a day, keep the hour: +1 Mystery and a survey hint.', kind: 'hint' },
+  'unnumbered-road': { name: 'The Wrong Fold', text: 'Once a day, fold the map: +1 approach today.', kind: 'approach' },
+  'last-light-elland': { name: 'The Kept Flame', text: 'Once a day, tend the lamp: +1 allegiance and Notoriety slips by 1.', kind: 'care-cool' },
+  'empty-mug': { name: 'The Poured Absence', text: 'Once a day, set the mug: +1 approach and a settled follower.', kind: 'welcome' },
+  'second-shadow': { name: 'The Extra Shoulder', text: 'Once a day, develop the plate: a listening hint.', kind: 'hint' },
+  'crooked-clock': { name: 'The Missing Eleven', text: 'Once a day, borrow the minute: +£20 Cash.', kind: 'cash' },
+  'stone-dreams': { name: 'The Unbuilt Street', text: 'Once a day, read the millstone: +1 Mystery.', kind: 'mystery' },
+  'tin-moon': { name: 'The Unreturned Coin', text: 'Once a day, the collection balances: +£35 Cash.', kind: 'cash' },
+  'unfinished-sentence': { name: 'The Open Line', text: 'Once a day, leave the page open: +1 Mystery.', kind: 'mystery' },
+  'last-bus': { name: 'The Unscheduled Stop', text: 'Once a day, wait for the bus that is not due: +£20 Cash and a settled follower.', kind: 'route' },
+};
+
+export function faithSignature(faithId) {
+  const f = faithById(faithId);
+  if (!f) return null;
+  const sig = SIGNATURES[f.id];
+  if (!sig) return { id: f.id, name: f.ceremony, text: 'Once a day, keep the hall\'s own rite.', kind: 'faith' };
+  return { id: f.id, ...sig };
+}
+
 export const faithById = id => FAITHS.find(f => f.id === id) || null;
 
 export function faithEffects(faithId, { priestPresent = true } = {}) {
@@ -89,6 +130,7 @@ export function validateFaithCatalogue() {
     names.add(f.name);
     if (!f.lore || !f.inspiration || !f.sigil || !f.colour) errors.push(f.id + ' incomplete');
     if (!f.primary || !f.secondary || !f.tradeoff) errors.push(f.id + ' missing effects');
+    if (!faithSignature(f.id)?.name) errors.push(f.id + ' missing signature');
     if ((f.doctrines || []).length > 3) errors.push(f.id + ' too many doctrines');
     const fx = faithEffects(f.id);
     if (fx.recruitmentPitchBonus > 1) errors.push(f.id + ' pitch over cap');

@@ -16,6 +16,9 @@ export const CULT_LEADERS = [
     portraitPath: 'assets/leaders/arthur-sutcliffe.jpg',
     bio: 'Ex-radio repairman from Sowerby Bridge. He still hears shipping forecasts after the set is unplugged, and the static answers when nobody else will.',
     flavour: 'Keeps a Bakelite wireless on the hall shelf. It is not always switched off.',
+    style: 'moorland-occultist',
+    styleName: 'Moorland occultist',
+    play: 'Hears odd spots sooner. Mythics still have to be earned, but Rank 2 is enough.',
   },
   {
     id: 'brenda-crabtree',
@@ -29,6 +32,9 @@ export const CULT_LEADERS = [
     portraitPath: 'assets/leaders/brenda-crabtree.jpg',
     bio: 'Former canteen supervisor at the dye-works. Fierce warmth, a full urn, and a devotion that makes leaving feel like walking out on your own tea.',
     flavour: 'The kettle is already on. Refusal is treated as a failure of manners.',
+    style: 'chapel-preacher',
+    styleName: 'Chapel preacher',
+    play: 'Window notices cost less, and new followers start more settled.',
   },
   {
     id: 'colin-ackroyd',
@@ -42,6 +48,9 @@ export const CULT_LEADERS = [
     portraitPath: 'assets/leaders/colin-ackroyd.jpg',
     bio: 'Market-stall hustler from Halifax borough market. Smooth patter, two coats against the weather, and pockets that always find another folded note.',
     flavour: 'He can sell a damp scarf as a relic if the rain is heavy enough.',
+    style: 'market-hustler',
+    styleName: 'Market hustler',
+    play: 'Gathering trips bring an extra £15, if the boot will take it.',
   },
   {
     id: 'doreen-pickles',
@@ -55,6 +64,9 @@ export const CULT_LEADERS = [
     portraitPath: 'assets/leaders/doreen-pickles.jpg',
     bio: 'Tea-leaf reader from a back kitchen in Hebden Bridge. Quiet occult certainty: she has already seen the cup, and she does not raise her voice about it.',
     flavour: 'The leaves settle in a shape she will not name until you have sat down.',
+    style: 'moorland-occultist',
+    styleName: 'Moorland occultist',
+    play: 'Reads odd spots in the leaves. Mythics come at Rank 2, never on the first morning.',
   },
   {
     id: 'gareth-helliwell',
@@ -68,6 +80,9 @@ export const CULT_LEADERS = [
     portraitPath: 'assets/leaders/gareth-helliwell.jpg',
     bio: 'Ex-quarry foreman. Pure intimidation, a voice like wet stone, and a custody plate that still reads W.Y.C. 417-74 if anyone is foolish enough to ask.',
     flavour: 'West Yorkshire Constabulary kept the photograph. The quarry kept the rest.',
+    style: 'mugshot-heavy',
+    styleName: 'Mugshot heavy',
+    play: 'Recruits by Menace. Starts with Notoriety. The nick already have the plate.',
   },
   {
     id: 'valerie-greenwood',
@@ -81,6 +96,9 @@ export const CULT_LEADERS = [
     portraitPath: 'assets/leaders/valerie-greenwood.jpg',
     bio: 'Former clerk at the town hall. Sharp books, sharper persuasion, and a clipboard that makes a yes feel like the only tidy answer.',
     flavour: 'She has already written your name in the margin. The ink is still wet.',
+    style: 'town-clerk',
+    styleName: 'Town-hall clerk',
+    play: 'Keeps the books tidy. Window notices cost £10 less, and promotions are cheaper.',
   },
   {
     id: 'malcolm-bairstow',
@@ -94,6 +112,9 @@ export const CULT_LEADERS = [
     portraitPath: 'assets/leaders/malcolm-bairstow.jpg',
     bio: 'Nocturnal print-shop hand from Brighouse. Eerie fascination, ink under the nails, and a habit of appearing beside the lamp when the street has gone quiet.',
     flavour: 'The last edition was never collected. He still smells of warm type.',
+    style: 'moorland-occultist',
+    styleName: 'Moorland occultist',
+    play: 'Finds the streets that went odd overnight. Mythics wait until Rank 2.',
   },
   {
     id: 'jean-earnshaw',
@@ -107,6 +128,9 @@ export const CULT_LEADERS = [
     portraitPath: 'assets/leaders/jean-earnshaw.jpg',
     bio: 'Parish treasurer from Elland. Thrifty, deeply persuasive, and able to make a collection plate feel like an invitation rather than a demand.',
     flavour: 'The tin is labelled for the organ fund. The organ has not been tuned since 1968.',
+    style: 'parish-treasurer',
+    styleName: 'Parish treasurer',
+    play: 'Starts with £20 more in the tin. Weekly upkeep is a little lighter.',
   },
   {
     id: 'trevor-priestley',
@@ -120,6 +144,9 @@ export const CULT_LEADERS = [
     portraitPath: 'assets/leaders/trevor-priestley.jpg',
     bio: 'Disgraced polytechnic lecturer. Volatile zeal, a lecture nobody finished, and a Halifax custody number — HALIFAX 209-75 — that the college still pretends not to know.',
     flavour: 'He washed in cold water after the hearing. The zeal did not go with the soap.',
+    style: 'mugshot-heavy',
+    styleName: 'Mugshot heavy',
+    play: 'Zeal on a custody plate. Menace pitches land harder, and Notoriety starts warm.',
   },
   {
     id: 'mavis-haigh',
@@ -133,6 +160,9 @@ export const CULT_LEADERS = [
     portraitPath: 'assets/leaders/mavis-haigh.jpg',
     bio: 'Formidable boarding-house landlady in Huddersfield. Iron authority, a rent book with opinions, and a mugshot numbered HUDD. 088-73 that the lodgers do not mention at breakfast.',
     flavour: 'The ledger is closed. That does not mean the account is settled.',
+    style: 'mugshot-heavy',
+    styleName: 'Mugshot heavy',
+    play: 'Leans on the street by Menace. The nick already know the house. Notoriety starts up.',
   },
   {
     id: 'norman-clegg',
@@ -146,6 +176,9 @@ export const CULT_LEADERS = [
     portraitPath: 'assets/leaders/norman-clegg.jpg',
     bio: 'Silent mill night-watchman from Dewsbury. Brooding dread, a torch that never quite finds the far wall, and a custody slip marked DEWS. 614-74.',
     flavour: 'He does not raise his voice. The mill does that for him after midnight.',
+    style: 'mugshot-heavy',
+    styleName: 'Mugshot heavy',
+    play: 'Night-watch menace. Recruits by leaning, and starts known to the Dewsbury nick.',
   },
   {
     id: 'sylvia-broadbent',
@@ -159,6 +192,9 @@ export const CULT_LEADERS = [
     portraitPath: 'assets/leaders/sylvia-broadbent.jpg',
     bio: 'Telephone-exchange operator from Huddersfield. She listens to everything, including the calls that should have been cut off, and she remembers the pauses.',
     flavour: 'The switchboard is quiet. She is not.',
+    style: 'moorland-occultist',
+    styleName: 'Moorland occultist',
+    play: 'Hears odd spots on the line. Mythics open at Rank 2, not on founding day.',
   },
 ];
 
@@ -189,6 +225,39 @@ export function leaderPortraitMember(leader) {
 export function leaderCaption(leader) {
   if (!leader) return '';
   return leader.mugshot ? `${leader.epithet} · ${leader.mugshot}` : leader.epithet;
+}
+
+export function leaderStyle(leaderOrCult) {
+  const named = leaderOrCult?.style
+    ? leaderOrCult
+    : leaderById(leaderOrCult?.leader?.id || leaderOrCult?.id) || leaderByName(leaderOrCult?.leader?.name || leaderOrCult?.name);
+  return named?.style || null;
+}
+
+export function leaderPlay(leaderOrCult) {
+  const named = leaderOrCult?.play
+    ? leaderOrCult
+    : leaderById(leaderOrCult?.leader?.id || leaderOrCult?.id) || leaderByName(leaderOrCult?.leader?.name || leaderOrCult?.name);
+  if (!named) return { style: null, styleName: '', play: '', startNotoriety: 0, recruitCostDelta: 0, allegianceBonus: 0, gatherBonus: 0, startCash: 0, upkeepEase: 0, menacePitch: 0, mythicRank: 3, oddSense: false, promoteEase: 0 };
+  const style = named.style;
+  const mug = style === 'mugshot-heavy';
+  const chapel = style === 'chapel-preacher';
+  const occult = style === 'moorland-occultist';
+  return {
+    style,
+    styleName: named.styleName || '',
+    play: named.play || '',
+    startNotoriety: mug ? 18 : 0,
+    recruitCostDelta: chapel ? -15 : style === 'town-clerk' ? -10 : 0,
+    allegianceBonus: chapel ? 2 : 0,
+    gatherBonus: style === 'market-hustler' ? 15 : 0,
+    startCash: style === 'parish-treasurer' ? 20 : 0,
+    upkeepEase: style === 'parish-treasurer' ? 10 : 0,
+    menacePitch: mug ? 2 : 0,
+    mythicRank: occult ? 2 : 3,
+    oddSense: occult,
+    promoteEase: style === 'town-clerk' ? 10 : 0,
+  };
 }
 
 export function defaultLeaderStats(cult) {

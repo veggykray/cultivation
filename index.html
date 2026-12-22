@@ -814,6 +814,12 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .dept-card:active{transform:translateY(1px)}
 .dept-card.is-locked{opacity:.62;cursor:not-allowed}
 .dept-card-top{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.dept-output,.leader-play,.crew-limits,.town-status,.faith-sig-line{display:block;margin-top:4px}
+.town-grid{display:grid;grid-template-columns:1fr;gap:8px}
+.town-chip{padding:8px 10px;border:2px solid #17140f;background:#f6f1e3;box-shadow:2px 3px 0 #15120e}
+.town-chip.is-held{background:#e7d7a8;outline:2px solid #9e1e18}
+.town-chip b{display:block;font-family:"IM Fell English",serif;font-size:18px;font-weight:400}
+@media(min-width:700px){.town-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .dept-card-top b{font-family:"IM Fell English",serif;font-size:20px;font-weight:400}
 .dept-faces{display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap;margin-top:2px}
 .dept-faces .polaroid{width:42px;padding:3px 3px 12px}
