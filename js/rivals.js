@@ -8,7 +8,7 @@ import * as E from './engine.js';
 import { CASH_SCHEMA, addCash, formatCash, vehicleBonuses } from './vehicles.js';
 import { gearContestBonus, gearDefenceBonus, heatChronicle, weaponHeat } from './weapons.js';
 import { cooledHeat, propertyHeatResist } from './properties.js';
-import { partyFits, resolveGetaway } from './crew.js';
+import { contestPartyCap, partyFits, resolveGetaway } from './crew.js';
 import { rivalPressure, townControl, TOWN_SEATS } from './turf.js';
 
 export { RIVAL_CULTS };
@@ -800,8 +800,9 @@ export function applyContest(world, opts) {
   if (!rival?.ai) return { ok: false, code: 'not_ai', msg: 'That cult is run by another player. Challenge them from the Challenges tab.', world: next };
   const day = E.worldDay(opts.now);
   const ids = [...new Set(opts.handIds || [])];
-  if (ids.length < 1 || ids.length > CONFIG.rivals.party) return { ok: false, code: 'hand', msg: `Send between 1 and ${CONFIG.rivals.party}.`, world: next };
-  const rideFit = partyFits(next.cults[opts.playerUid], ids.length, CONFIG.rivals.party);
+  const contestCap = contestPartyCap(next.cults[opts.playerUid]);
+  if (ids.length < 1 || ids.length > contestCap) return { ok: false, code: ids.length > contestCap ? 'seats' : 'hand', msg: `Send between 1 and ${contestCap}. The motor's seats and a contest cap of 6 both apply.`, world: next };
+  const rideFit = partyFits(next.cults[opts.playerUid], ids.length, contestCap);
   if (!rideFit.ok) return { ok: false, code: rideFit.code, msg: rideFit.msg, world: next };
   const attackers = ids.map(id => next.members.find(m => m.id === id));
   if (attackers.some(m => !m || !eligibleAttacker(m, opts.playerUid, day))) return { ok: false, code: 'hand', msg: 'One of those followers cannot go: deceased, already locked for a contest, or still in overflow.', world: next };

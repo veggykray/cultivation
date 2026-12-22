@@ -28,7 +28,7 @@ import { TOWN_ZONES, zoneById, zoneIdForAnchor, zoneBounds, unlockedZonesOf, loc
 import { landmarkTier, landmarkLabel, landmarkPerk, heldLandmarkEffects, claimDcBonus } from './landmarks.js';
 import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked, departmentById } from './orders.js';
 import { FAITHS, FAITH_GROUPS, faithById, faithEffects, faithSigilSVG, faithSignature, unalignedLabel } from './faiths.js';
-import { seatsFor, bootOf, bootCashCap, partyCap, crewLine, getawayLine } from './crew.js';
+import { seatsFor, bootOf, bootCashCap, partyCap, contestPartyCap, crewLine, getawayLine } from './crew.js';
 import { departmentOutputLine } from './output.js';
 import { townControl, townStatusLine, heldTownsOf } from './turf.js';
 import { wantsFreshStart, stripFreshParam, wipeLocalSave, wipeIndexedSave } from './save.js';
@@ -1418,7 +1418,7 @@ function gatherPicker() {
   const draw = () => {
     modal(`<h2>Gathering trip</h2>
       <p class="small crew-limits">${esc(crewLine(c))}</p>
-      <p class="small mute">Boot space limits the Cash this trip brings home. Pick up to ${cap} for the seats. The leader can go alone if the hall is empty.</p>
+      <p class="small mute">Boot space limits the Cash and gear this trip brings home. Pick up to ${cap} for the seats. The leader can go alone if the hall is empty.</p>
       ${elig.length ? `<div class="grid2">${elig.slice(0, 12).map(m => cardHTML(m, { sel: sel.includes(m.id) })).join('')}</div>` : '<p class="banner">Nobody else is in. The leader will take the tin on their own.</p>'}
       <div class="box" style="margin-top:12px"><button class="primary" id="gatherGo">Send the trip</button> <span class="tiny mute">${sel.length} of ${cap} seats filled.</span></div>`);
     $('modalBody').onclick = async e => {
@@ -1880,7 +1880,7 @@ async function openContest(anchor, intent) {
   let chosen = TURF_INTENTS[intent] ? intent : 'flip';
   const elig = sortMembers(living().filter(m => !m.lock && m.slot !== 'pending' && !E.lifeState(m, today()).dead), 'power');
   const sel = [];
-  const seatCap = partyCap(S.cult, CONFIG.rivals?.party || 3);
+  const seatCap = contestPartyCap(S.cult);
   let drawn = false;
   const draw = () => {
     const spec = TURF_INTENTS[chosen];
@@ -1892,9 +1892,9 @@ async function openContest(anchor, intent) {
     modal(`${spotBanner(anchor)}<h2>${esc(spec.label)}</h2><p class="small">${esc(anchor.name)} · ${esc(spotLine(anchor))} · ${esc(cult.name)}. Their followers lean to <b>${esc(STAT_LABELS[lean.best])}</b>. ${esc(spec.hint)}</p>
       <div class="tabs2">${Object.values(TURF_INTENTS).map(it => `<button data-intent="${it.id}" aria-pressed="${chosen === it.id}">${it.label}</button>`).join('')}</div>
       <p class="small crew-limits">${esc(crewLine(S.cult))} Raids and contests need a seat for everyone sent.</p>
-      <p class="small">Send up to ${seatCap}. Your contest score so far: <b>${previewTotal}</b>${gearBonus ? ` (gear ${gearBonus > 0 ? '+' : ''}${gearBonus})` : ''}. A small random swing still applies.</p>
+      <p class="small">Send up to ${seatCap}. Seats on this motor: ${seatsFor(S.cult)}. Contests take at most 6. Your contest score so far: <b>${previewTotal}</b>${gearBonus ? ` (gear ${gearBonus > 0 ? '+' : ''}${gearBonus})` : ''}. A small random swing still applies.</p>
       ${elig.length ? `<div class="grid2">${elig.slice(0, 12).map(m => cardHTML(m, { sel: sel.includes(m.id) })).join('')}</div>` : '<p class="banner">Nobody among the active followers can stand.</p>'}
-      <div class="box" style="margin-top:12px"><button class="primary" id="contestGo" ${sel.length ? '' : 'disabled'}>Send ${sel.length || ''} </button> <span class="tiny mute">${sel.length} of ${seatCap} selected. ${sel.length} of 3 selected.</span></div>`, { keepScroll: drawn });
+      <div class="box" style="margin-top:12px"><button class="primary" id="contestGo" ${sel.length ? '' : 'disabled'}>Send ${sel.length || ''} </button> <span class="tiny mute">${sel.length} of ${seatCap} selected.</span></div>`, { keepScroll: drawn });
     drawn = true;
     $('modalBody').onclick = async e => {
       const intentBtn = e.target.closest('[data-intent]');

@@ -3,6 +3,7 @@
 import { formatCash } from './vehicles.js';
 import { FOOT, transportOf, travelSeats, travelSpeed } from './travel.js';
 import { rng } from './engine.js';
+import { WEAPONS, ownedWeaponIds, weaponById } from './weapons.js';
 
 export const FOOT_BOOT = 4;
 export const CASH_PER_BOOT = 25;
@@ -42,8 +43,16 @@ export function seatsFor(cult) {
   return Math.max(1, travelSeats(cult) || 1);
 }
 
+// Contests and raids used to stop at 3. Seats still bind, and a larger motor
+// can send more than 3, capped at 6 so a coach cannot empty the hall.
+export const CONTEST_PARTY_MAX = 6;
+
 export function partyCap(cult, hardMax = 3) {
   return Math.max(1, Math.min(hardMax, seatsFor(cult)));
+}
+
+export function contestPartyCap(cult) {
+  return partyCap(cult, CONTEST_PARTY_MAX);
 }
 
 export function partyFits(cult, count, hardMax = 3) {
@@ -76,6 +85,21 @@ export function crewLine(cult) {
   const boot = bootOf(cult);
   const ride = transportOf(cult) || FOOT;
   return `${ride.badge || ride.name}: ${seats} seat${seats === 1 ? '' : 's'}, boot ${boot} (${formatCash(bootCashCap(cult))}).`;
+}
+
+export function gatherGearFind(cult, day) {
+  const owned = new Set(ownedWeaponIds(cult));
+  const spare = WEAPONS.filter(w => !owned.has(w.id));
+  if (!spare.length) return null;
+  const r = rng(`gather-gear:${cult?.uid || 'cult'}:${day}`);
+  if (r() > 0.22) return null;
+  return spare[Math.floor(r() * spare.length)] || null;
+}
+
+export function gearName(piece) {
+  if (!piece) return '';
+  if (typeof piece === 'string') return weaponById(piece)?.name || piece;
+  return piece.name || weaponById(piece.id)?.name || 'a piece of gear';
 }
 
 export function applyBootToHaul(cult, cash, gear = []) {

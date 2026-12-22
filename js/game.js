@@ -11,7 +11,7 @@ import { landmarkTier, claimDcBonus, heldLandmarkEffects } from './landmarks.js'
 import { DEPARTMENTS, departmentById, defaultCareerFields, qualifyPromotion, qualifyAppoint, careerRankIndex, careerTitle, isPriest, priestsOf, awardCareerXp, departmentUnlocked } from './orders.js';
 import { faithById, faithEffects, unalignedLabel } from './faiths.js';
 import { CASH_SCHEMA, CASH_UNIT, addCash, buyVehicle as purchaseVehicle, sellVehicle as disposeVehicle, formatCash, migrateCultCash, vehicleBonuses } from './vehicles.js';
-import { buyWeapon as purchaseWeapon, sellWeapon as disposeWeapon, gearSummary, heatChronicle, migrateCultWeapons, speakerWithGear, weaponHeat } from './weapons.js';
+import { buyWeapon as purchaseWeapon, sellWeapon as disposeWeapon, gearSummary, heatChronicle, migrateCultWeapons, ownedWeaponIds, speakerWithGear, weaponHeat } from './weapons.js';
 import { buyProperty as purchaseProperty, sellProperty as disposeProperty, setActiveProperty as chooseActiveProperty, cooledHeat, defaultPropertyFields, migrateCultProperties, propertySummary } from './properties.js';
 import {
   gatedRarity, spendApproaches, notorietyBand, bribeMultiplier, advanceUpkeepDay, applyUpkeepWeeks,
@@ -23,7 +23,7 @@ import {
 } from './travel.js';
 import { SIGILS, emblemColors, normalizeSigil } from './art.js';
 import { leaderPlay } from './leaders.js';
-import { applyBootToHaul, partyFits, seatsFor } from './crew.js';
+import { applyBootToHaul, gatherGearFind, gearName, partyFits, seatsFor } from './crew.js';
 import { departmentDayPlan } from './output.js';
 import { faithSignature } from './faiths.js';
 import { heldTownsOf, townDailyCash, townOccultBonus } from './turf.js';
@@ -600,16 +600,25 @@ export async function dailyAction(db, uid, kind, opts, now) {
         res.text = `${res.text || ''} Up on the moor the haul was heavier than the valley allows.`.trim();
       }
     }
+    let broughtGear = null;
     if (kind === 'gather') {
       const gained = (res.effects || []).filter(([k, v]) => k === 'resources' && v > 0).reduce((sum, [, v]) => sum + v, 0);
-      const packed = applyBootToHaul(cult, gained, []);
-      if (packed.leftBehind) {
-        res.attrs.resources = addCash(res.attrs.resources, -packed.leftBehind);
+      const found = gatherGearFind(cult, day);
+      const packed = applyBootToHaul(cult, gained, found ? [found] : []);
+      if (packed.cash !== gained) {
+        res.attrs.resources = addCash(res.attrs.resources, packed.cash - gained);
         res.effects = (res.effects || []).map(([k, v]) => k === 'resources' && v > 0 ? [k, packed.cash] : [k, v]);
         res.text = `${res.text || ''} The boot only took ${formatCash(packed.cash)}. The rest stayed on the stall.`.trim();
       }
+      if (found && packed.gear.length) {
+        broughtGear = found;
+        res.text = `${res.text || ''} The boot also brought home ${gearName(found)}.`.trim();
+      } else if (found && packed.droppedGear.length) {
+        res.text = `${res.text || ''} ${gearName(found)} would not fit in the boot.`.trim();
+      }
     }
     const patch = { attrs: res.attrs, xp: (cult.xp || 0) + res.xp, lastActionDay: day };
+    if (broughtGear) patch.weapons = [...ownedWeaponIds(cult), broughtGear.id];
     if (res.upgrade) patch.rooms = { ...(cult.rooms || {}), [res.upgrade]: ((cult.rooms || {})[res.upgrade] || 0) + 1 };
     let recruited = null;
     if (res.recruit) {
