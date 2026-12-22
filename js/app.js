@@ -14,7 +14,8 @@ import { parishTrickFor } from './parish.js';
 import { buildingSubtitle, buildingTypeLabel, spotPlace, spotSceneKey } from './cartography.js';
 import { migrateSavedAnchors, migrateSavedCash } from './migrate.js';
 import { VEHICLES, fleetSummary, formatCash, ownedVehicleIds, ownsVehicle, resaleValue, vehicleById } from './vehicles.js';
-import { WEAPONS, effectiveLeaderStats, gearContestBonus, gearSummary, heaviestWeapon, ownedWeaponIds, ownsWeapon, weaponById } from './weapons.js';
+import { WEAPONS, GEAR_KINDS, effectiveLeaderStats, gearContestBonus, gearSummary, heaviestWeapon, ownedWeaponIds, ownsWeapon, shownNotoriety, weaponById } from './weapons.js';
+import { SPIRIT_CAP_NOTE, livingSpirits } from './spirits.js';
 import {
   arrivedAt, lerpPos, partyPosFromSave, transportOf, travelBadge, travelDurationMs, travelSeats, travelSpeed,
   travelHoursState, travelActionLabel, journeyHours, travelHoursAfford, requiredVehicleTier, bestAccessTier,
@@ -381,7 +382,7 @@ const RES_HELP = {
   upkeep: 'Weekly upkeep is base rates, tea and biscuits, and fuel. It leaves the tin every seven days. A short tin slips allegiance.',
   menace: 'Menace is how hard the hall can lean. Owned gear in the boot adds to the leader\'s Menace.',
   occult: 'Occult is how well the hall can show the uncanny. The Yorkshire Hedge Billhook adds +1. A moorland yurt adds +1, and the West Riding Manor adds +2.',
-  gear: 'Gear is what sits in the boot: cues, iron, blades, and worse. It raises Menace, and the billhook raises Occult.',
+  gear: 'Gear is what sits in the boot: weapons, kits, and the Ouija board. Each piece states its own effect.',
   devotion: 'Devotion is how tightly the hall holds the rite. A disused Methodist chapel or the West Riding Manor adds +2.',
   base: 'The current headquarters. Buy a base in The Yard, under Bases. Capacity follows the best owned property.',
   errand: 'Daily action is the one proper job the cult can do today. Visiting a spot on the map does not spend it.',
@@ -391,13 +392,16 @@ const RES_HELP = {
 };
 let lastRes = null;
 function gearStatLabel(c, key) {
-  const stats = effectiveLeaderStats(c);
+  const stats = effectiveLeaderStats(c, living());
   const base = Number(c?.leader?.stats?.[key]) || 0;
   const bits = [];
   if (key === 'menace' && stats.gearMenace) bits.push(`gear ${stats.gearMenace}`);
   if (key === 'occult' && stats.gearOccult) bits.push(`gear ${stats.gearOccult}`);
+  if (key === 'occult' && stats.spiritOccult) bits.push(`spirit ${stats.spiritOccult}`);
   if (key === 'occult' && stats.propertyOccult) bits.push(`base ${stats.propertyOccult}`);
+  if (key === 'devotion' && stats.gearDevotion) bits.push(`gear ${stats.gearDevotion}`);
   if (key === 'devotion' && stats.propertyDevotion) bits.push(`base ${stats.propertyDevotion}`);
+  if (key === 'charm' && stats.gearCharm) bits.push(`gear ${stats.gearCharm}`);
   if (!bits.length) return String((key === 'devotion' || key === 'occult' || key === 'menace' ? stats[key] : stats[key]) || base);
   return `${stats[key]} (${base} + ${bits.join(' + ')})`;
 }
@@ -424,7 +428,7 @@ function resourceItems() {
   const c = S.cult, a = c.attrs || {}, used = c.lastActionDay === today();
   const words = wordsNow();
   const bill = upkeepNow();
-  const band = P.notorietyBand(c.notoriety || 0);
+  const band = P.notorietyBand(shownNotoriety(c));
   const due = bill.daysUntil <= 0 ? 'due' : (bill.daysUntil === 1 ? '1d' : bill.daysUntil + 'd');
   return [
     { id: 'tin', label: 'Cash', value: formatCash(a.resources ?? 0), low: (a.resources ?? 0) < CONFIG.recruit.cost },
@@ -435,9 +439,10 @@ function resourceItems() {
     { id: 'mystery', label: 'Mystery', value: a.mystery ?? 0 },
     { id: 'pull', label: 'Recruitment', value: a.recruitment ?? 0 },
     { id: 'rank', label: 'Rank', value: E.rankOf(c.xp) },
-    { id: 'name', label: 'Notoriety', value: `${c.notoriety ?? c.reputation ?? 0} · ${band.name}`, hot: band.id !== 'quiet' },
+    { id: 'name', label: 'Notoriety', value: `${shownNotoriety(c)} · ${band.name}`, hot: band.id !== 'quiet' },
     { id: 'upkeep', label: 'Upkeep', value: `${formatCash(bill.total)} ${due}` },
     { id: 'devotion', label: 'Devotion', value: gearStatLabel(c, 'devotion') },
+    { id: 'charm', label: 'Charm', value: gearStatLabel(c, 'charm') },
     { id: 'menace', label: 'Menace', value: gearStatLabel(c, 'menace') },
     { id: 'occult', label: 'Occult', value: gearStatLabel(c, 'occult') },
     { id: 'gear', label: 'Gear', value: gearSummary(c).count ? `${gearSummary(c).count} · ${gearSummary(c).line}` : 'None' },
@@ -492,7 +497,7 @@ function renderPaceSticker() {
   const el = $('paceSticker'); if (!el) return;
   if (!S.cult) { el.hidden = true; el.innerHTML = ''; return; }
   const words = wordsNow();
-  const band = P.notorietyBand(S.cult.notoriety || 0);
+  const band = P.notorietyBand(shownNotoriety(S.cult));
   const hours = travelNow();
   el.hidden = false;
   el.innerHTML = `<span class="pace-words">${words.left} / ${words.budget} WORDS</span><span class="pace-travel">${formatTravelHours(hours.left)} / ${hours.budget}h TRAVEL</span><span class="heat-band${band.id === 'quiet' ? '' : ' hot'}">${esc(band.name)}</span>`;
@@ -848,7 +853,7 @@ function talkChoices(p) {
     cash: S.cult?.attrs?.resources || 0,
     seed: `${p.anchor?.id || 'spot'}:${enc.cycle || 0}:${enc.openedAt || 0}`,
     followUp: near,
-    bribeMultiplier: P.bribeMultiplier(S.cult?.notoriety || 0),
+    bribeMultiplier: P.bribeMultiplier(shownNotoriety(S.cult)),
   });
 }
 function drawPitch() {
@@ -1062,9 +1067,10 @@ function hqSheet(h) {
 // ---------- cards ----------
 function cardHTML(m, o = {}) {
   const t = tier(m.rarity), life = E.lifeState(m, today());
-  return `<button class="card${o.sel ? ' sel' : ''}" data-mid="${esc(m.id)}" aria-label="${esc(m.name)}, ${t.name} ${esc(m.role)}, total stats ${E.power(m)}" ${o.disabled ? 'disabled' : ''}>
+  const rankName = m.spirit ? 'Spirit' : t.name;
+  return `<button class="card${o.sel ? ' sel' : ''}${m.spirit ? ' spirit-card' : ''}" data-mid="${esc(m.id)}" aria-label="${esc(m.name)}, ${rankName} ${esc(m.role)}, total stats ${E.power(m)}" ${o.disabled ? 'disabled' : ''}>
   <span class="art">${portraitHTML(m)}</span>
-  <span class="rk"><span class="pill" style="background:#000a">${tierIconSVG(t, 14)}${t.name}</span></span>
+  <span class="rk"><span class="pill${m.spirit ? ' spirit-pill' : ''}" style="background:#000a">${m.spirit ? 'Spirit' : `${tierIconSVG(t, 14)}${t.name}`}</span></span>
   ${m.lock ? '<span class="lockb pill" style="background:#000a">Promised</span>' : S.favs.has(m.id) ? '<span class="lockb pill" style="background:#000a">★</span>' : ''}
   <span class="meta"><span class="nm">${esc(m.name)}</span><br><span class="tiny mute">${esc(m.role)} · ${esc(careerTitle(m))} · ${life.dead ? 'Deceased' : m.status === 'retired' ? 'Retired' : life.label}${m.protected ? ' · Kept' : ''}</span>
   <span class="perkline tiny">${perkLine(m)}</span>
@@ -1182,7 +1188,8 @@ async function memberDetail(id, { keepScroll = false } = {}) {
   modal(`<div class="row" style="align-items:flex-start;gap:16px"><div style="flex:1 1 220px;max-width:280px">${portraitHTML(m)}</div>
   <div style="flex:2 1 280px"><h2 style="margin:0">${esc(m.name)}</h2>
   ${mine && m.status !== 'deceased' ? `<div class="rename-row"><label for="renameIn">Name in the hall</label><div class="row"><input id="renameIn" maxlength="40" value="${esc(m.name)}" autocomplete="nickname"><button type="button" id="renameGo">Keep this name</button></div><p class="tiny mute">A new name is kept in the save, and used wherever this follower is mentioned.</p></div>` : ''}
-  <div class="row small">${tierIconSVG(t, 18)} ${t.name} ${esc(m.role)} · Total stats ${E.power(m)} <span class="tiny mute">(cap ${E.statCapFor(m.rarity)} a stat)</span></div>
+  <div class="row small">${m.spirit ? '<span class="pill spirit-pill">Spirit</span>' : `${tierIconSVG(t, 18)} ${t.name}`} ${esc(m.role)} · Total stats ${E.power(m)} <span class="tiny mute">(cap ${E.statCapFor(m.rarity)} a stat)</span></div>
+  ${m.spirit ? `<p class="small spirit-note">A very special cult member, found with the Ouija board. ${esc(SPIRIT_CAP_NOTE)}</p>` : ''}
   ${statBars(m)}
   ${perks}
   ${trickBlock}
@@ -1252,6 +1259,8 @@ function weaponHallTag(w) {
   const bits = [];
   if (w.menace) bits.push(`+${w.menace} Menace`);
   if (w.occult) bits.push(`+${w.occult} Occult`);
+  if (w.charm) bits.push(`+${w.charm} Charm`);
+  if (w.devotion) bits.push(`+${w.devotion} Devotion`);
   if (w.heat) bits.push(`heat ${w.heat}`);
   return bits.join(' · ') || w.effect || '';
 }
@@ -1386,11 +1395,11 @@ function dueLabel(days) {
 function parishBooksHTML(c) {
   const words = wordsNow();
   const bill = upkeepNow();
-  const band = P.notorietyBand(c.notoriety || 0);
+  const band = P.notorietyBand(shownNotoriety(c));
   const laid = c.layLowDay === today();
   const errandSpent = c.lastActionDay === today();
   const cash = c.attrs?.resources || 0;
-  const quiet = (c.notoriety || 0) <= 0;
+  const quiet = shownNotoriety(c) <= 0;
   return `<section class="parish-books" aria-label="Notoriety and upkeep">
     <div class="row" style="align-items:flex-end">
       <span class="heat-band${band.id === 'quiet' ? '' : ' hot'}">${esc(band.name)}</span>
@@ -1465,14 +1474,14 @@ function renderCult() {
   const faith = c.faithId ? faithById(c.faithId) : null;
   const priests = priestsOf(living());
   const nextHall = nextHallTier(c);
-  const statsNow = effectiveLeaderStats(c);
+  const statsNow = effectiveLeaderStats(c, living());
   const town = zoneById(startingZoneOf(c)).name;
   $('cultBody').innerHTML = `${hallBanner(c)}<div class="hall-head">
     <div class="hall-leader">${portraitHTML({ name: c.leader.name, rarity: c.leader.rarity || 'uncommon', portrait: c.leader.portrait, portraitPath: c.leader.portraitPath, portraitProvider: c.leader.portraitProvider, gender: c.leader.gender }, { eager: true })}</div>
     <div class="hall-head-copy">
       <div class="row hall-badge-row">${cultEmblem(c, 36)}<h1 style="margin:0">${esc(c.name)}</h1><button type="button" class="hall-edit-badge" id="editBadge">Edit badge</button></div>
       <p class="hall-kept">Kept by ${esc(c.leader.name)} · ${esc(town)}</p>
-      ${c.leader.stats ? `<div class="hall-stats" aria-label="Leader stats">${hallStatHTML('devotion', statsNow.devotion)}${hallStatHTML('charm', c.leader.stats.charm)}${hallStatHTML('menace', statsNow.menace)}${hallStatHTML('occult', statsNow.occult)}</div>` : ''}
+      ${c.leader.stats ? `<div class="hall-stats" aria-label="Leader stats">${hallStatHTML('devotion', statsNow.devotion)}${hallStatHTML('charm', statsNow.charm)}${hallStatHTML('menace', statsNow.menace)}${hallStatHTML('occult', statsNow.occult)}</div>` : ''}
       ${hallCapHTML(c, living())}
       <p class="tiny mute">${faith ? esc(faith.name) : esc(priests.length ? 'Independent' : unalignedLabel())}${priests.length ? ` · Priest: ${esc(priests[0].name)}` : ''}</p>
       ${nextHall ? `<p class="small"><button id="expandHall" ${c.attrs.resources < nextHall.cost ? 'disabled' : ''}>Expand the hall to ${nextHall.to} (${formatCash(nextHall.cost)})</button></p>` : ''}
@@ -1566,6 +1575,21 @@ $('cultBody').addEventListener('click', async e => {
   if (b.dataset.doc) { await S.db.doc('cults/' + S.uid).update({ doctrines: [...S.cult.doctrines, b.dataset.doc] }); await G.chronicle(S.db, S.uid, now(), `The cult adopted the ${DOCTRINES.find(d => d.id === b.dataset.doc).name}.`, 'doctrine'); }
 });
 $('cultBody').addEventListener('change', async e => { if (e.target.id === 'chOff') await S.db.doc('cults/' + S.uid).update({ challengesOff: !e.target.checked }); });
+function openOuijaResult(r) {
+  const board = weaponById('ouija-board');
+  const spirit = r.member || r.spirit;
+  const plate = r.found && spirit
+    ? `<figure class="polaroid photo-zoom" data-photo-src="${esc(spirit.portraitPath || r.spirit.photo)}" data-photo-caption="${esc(spirit.name)}" data-photo-meta="Spirit" role="button" tabindex="0"><img src="${esc(spirit.portraitPath || r.spirit.photo)}" alt="${esc(spirit.name)}"><figcaption class="plab">${esc(spirit.name)}</figcaption></figure>`
+    : `<figure class="polaroid"><img src="${esc(board.photo)}" alt="Ouija Board"><figcaption class="plab">The board</figcaption></figure>`;
+  modal(`<h2>The Ouija board</h2>
+    ${plate}
+    <p>${esc(r.msg)}</p>
+    ${r.found && r.member ? `<p class="small"><b>${esc(r.member.name)}</b> is a very special cult member. ${esc(r.member.perks?.[0]?.text || '')}</p><p class="tiny mute">${esc(SPIRIT_CAP_NOTE)}</p><p><button type="button" class="primary" data-mid="${esc(r.member.id)}">See their card</button></p>` : `<p class="tiny mute">One sitting a day. Occult makes a finding more likely.</p>`}`);
+  $('modalBody').onclick = e => {
+    const card = e.target.closest('[data-mid]');
+    if (card) { closeModal(); memberDetail(card.dataset.mid); }
+  };
+}
 function yardTab() {
   return S.yardTab === 'gear' || S.yardTab === 'bases' ? S.yardTab : 'motors';
 }
@@ -1619,11 +1643,15 @@ function renderYard() {
     ${tabs}
     <p>The boot, the back shelf, and Polaroids that still smell of the flashbulb. Cash in the tin: <b>${formatCash(cash)}</b>. Older pieces can go back over the counter at 60%.</p>
     <div class="box yard-summary"><b>${gear.count} of ${gear.total} in the boot</b><p class="small" style="margin:6px 0 0">${esc(gear.list)}</p><p class="small" style="margin:6px 0 0">${esc(gear.line)}</p></div>
-    <div class="yard-grid">${WEAPONS.map(w => {
+    ${GEAR_KINDS.map(kind => {
+      const pieces = WEAPONS.filter(w => (w.kind || 'weapon') === kind.id);
+      if (!pieces.length) return '';
+      return `<h2 class="yard-kind">${esc(kind.name)}</h2><div class="yard-grid">${pieces.map(w => {
       const owned = ownsWeapon(c, w.id);
       const canBuy = !owned && cash >= w.price;
       const refund = resaleValue(w.price);
-      return `<article class="veh-card wep-card${owned ? ' owned' : ''}">
+      const sit = w.ouija && owned ? `<button class="primary" data-sit-ouija ${c.ouijaDay === today() ? 'disabled' : ''}>Sit the board</button>` : '';
+      return `<article class="veh-card wep-card${owned ? ' owned' : ''}${w.ouija ? ' ouija-card' : ''}">
         <figure class="polaroid veh-polaroid photo-zoom" data-photo-src="${esc(w.photo)}" data-photo-caption="${esc(w.name)}" data-photo-meta="${esc(formatCash(w.price))}" role="button" tabindex="0" aria-label="Enlarge photograph: ${esc(w.name)}">
           <img src="${esc(w.photo)}" alt="${esc(w.name)}" decoding="async" loading="eager">
           <figcaption class="plab">${esc(w.name)}</figcaption>
@@ -1634,10 +1662,12 @@ function renderYard() {
           <p class="small">${esc(w.blurb)}</p>
           <p><span class="pill">${esc(w.effect)}</span></p>
           ${w.heat ? `<p class="tiny mute">Flashing this raises Notoriety by ${w.heat}.</p>` : ''}
-          ${owned ? `<p class="yard-stamp">IN THE BOOT</p><button class="wine" data-sell-wep="${esc(w.id)}">Sell for ${formatCash(refund)} (60%)</button>` : `<button class="primary" data-buy-wep="${esc(w.id)}" ${canBuy ? '' : 'disabled'}>Buy (${formatCash(w.price)})</button>`}
+          ${w.ouija ? `<p class="tiny mute">${esc(SPIRIT_CAP_NOTE)} One sitting a day. Spirits found: ${livingSpirits(living()).length}.</p>` : ''}
+          ${owned ? `<p class="yard-stamp">IN THE BOOT</p>${sit}<button class="wine" data-sell-wep="${esc(w.id)}">Sell for ${formatCash(refund)} (60%)</button>` : `<button class="primary" data-buy-wep="${esc(w.id)}" ${canBuy ? '' : 'disabled'}>Buy (${formatCash(w.price)})</button>`}
         </div>
       </article>`;
     }).join('')}</div>`;
+    }).join('')}`;
     bindSceneFades(body);
     return;
   }
@@ -1696,6 +1726,18 @@ $('yardBody')?.addEventListener('click', async e => {
     hqProp.disabled = true;
     const r = await G.setHallProperty(S.db, S.uid, hqProp.dataset.hqProp, now());
     toast(r.ok ? `${r.property.name} is the headquarters now.` : r.msg);
+    renderYard();
+    return;
+  }
+  const sitBoard = e.target.closest('[data-sit-ouija]');
+  if (sitBoard && !sitBoard.disabled) {
+    sitBoard.disabled = true;
+    const r = await G.sitHallOuija(S.db, S.uid, now());
+    if (r.ok) {
+      await refreshHallMembers();
+      S.cult = await G.getCult(S.db, S.uid);
+      openOuijaResult(r);
+    } else toast(r.msg);
     renderYard();
     return;
   }

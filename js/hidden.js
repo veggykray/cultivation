@@ -4,6 +4,7 @@ import { CONFIG } from './config.js';
 import { careerRankIndex, careerTitle, careerXpOf } from './orders.js';
 import { isLiving } from './halls.js';
 import { rarityIndex } from './engine.js';
+import { weaponBonuses } from './weapons.js';
 
 export const SURVEY_HIDDEN_RANK = 4;
 export const SURVEY_HIDDEN_TITLE = 'Master of the Map';
@@ -275,6 +276,8 @@ export function surveyHiddenProgress(cult, members) {
   else if (!staff.length) line = `${total} spots still hidden. Nobody is walking the sheet. A Master of the Map finds the blank corners.`;
   else if (bestRank >= SURVEY_HIDDEN_RANK) line = `${total} spots still hidden. A Master of the Map is on the desk.`;
   else line = `${total} spots still hidden. Highest Survey rank: ${bestTitle}. Master of the Map finds them. ${bestXp} / ${xpNeed} career XP.`;
+  const rumour = !found && weaponBonuses(cult).surveyRumour ? HIDDEN_SPOTS[Math.abs((cult?.uid || 'cult').length + total) % HIDDEN_SPOTS.length] : null;
+  if (rumour) line = `${line} Survey kit names a rumour: ${rumour.name}. The corner stays off the sheet until Master of the Map.`;
   return {
     found,
     total,

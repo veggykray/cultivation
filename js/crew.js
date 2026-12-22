@@ -3,7 +3,7 @@
 import { formatCash } from './vehicles.js';
 import { FOOT, transportOf, travelSeats, travelSpeed } from './travel.js';
 import { rng } from './engine.js';
-import { WEAPONS, ownedWeaponIds, weaponById } from './weapons.js';
+import { WEAPONS, gearBootBonus, ownedWeaponIds, weaponById } from './weapons.js';
 
 export const FOOT_BOOT = 4;
 export const CASH_PER_BOOT = 25;
@@ -31,8 +31,8 @@ const BOOT_BY_ID = {
 
 export function bootOf(cult) {
   const ride = transportOf(cult);
-  if (!ride || ride.id === 'foot') return FOOT_BOOT;
-  return BOOT_BY_ID[ride.id] || Math.max(FOOT_BOOT, (ride.seats || 1) + 3);
+  const base = !ride || ride.id === 'foot' ? FOOT_BOOT : (BOOT_BY_ID[ride.id] || Math.max(FOOT_BOOT, (ride.seats || 1) + 3));
+  return base + gearBootBonus(cult);
 }
 
 export function bootCashCap(cult) {

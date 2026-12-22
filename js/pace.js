@@ -6,7 +6,8 @@ import { applyHappeningRarity, rarityIndex, rankOf, rng, worldDay, DAY } from '.
 import { isLiving } from './halls.js';
 import { activeProperty, ownedPropertyIds } from './properties.js';
 import { ownedVehicleIds, vehicleById, formatCash } from './vehicles.js';
-import { effectiveLeaderStats, heaviestWeapon, ownedWeaponIds } from './weapons.js';
+import { effectiveLeaderStats, heaviestWeapon, ownedWeaponIds, shownNotoriety, weaponBonuses } from './weapons.js';
+import { spiritBonuses } from './spirits.js';
 import { leaderPlay } from './leaders.js';
 import { resolveGetaway } from './crew.js';
 import { watchRaidDrop } from './output.js';
@@ -51,8 +52,8 @@ export function paceDefaults(day) {
   };
 }
 
-export function effectiveOccult(cult) {
-  const base = effectiveLeaderStats(cult || {}).occult || 0;
+export function effectiveOccult(cult, members = null) {
+  const base = effectiveLeaderStats(cult || {}, members).occult || 0;
   const moor = (cult?.heldTowns || []).filter(id => townKind(id) === 'moor').length;
   return base + moor;
 }
@@ -68,7 +69,7 @@ export function canEncounterMythic(cult, members) {
   if (!cult) return false;
   if (rankOf(cult.xp || 0) >= mythicRankNeed(cult)) return true;
   if (ownedPropertyIds(cult).some(id => MYTHIC_BASES.includes(id))) return true;
-  if (effectiveOccult(cult) >= 10) return true;
+  if (effectiveOccult(cult, members) >= 10) return true;
   return false;
 }
 
@@ -179,12 +180,13 @@ export function applyUpkeepWeeks(cult, members, weeks) {
     slip += shortfall > bill.total / 2 ? 2 : 1;
     shortWeeks++;
   }
+  const eased = Math.max(0, slip - (weaponBonuses(cult).careSlipEase || 0));
   const nextMembers = (members || []).map(m => {
-    if (!slip || !isLiving(m)) return m;
-    const allegiance = Math.max(1, (m.allegiance ?? 7) - slip);
+    if (!eased || !isLiving(m)) return m;
+    const allegiance = Math.max(1, (m.allegiance ?? 7) - eased);
     return allegiance === m.allegiance ? m : { ...m, allegiance };
   });
-  return { bill, cash, paid, slip, shortWeeks, weeks: count, members: nextMembers, short: shortWeeks > 0 };
+  return { bill, cash, paid, slip: eased, shortWeeks, weeks: count, members: nextMembers, short: shortWeeks > 0 };
 }
 
 export function notorietyBand(notoriety) {
@@ -203,7 +205,7 @@ export function raidChanceFor(notoriety, members = null) {
   const n = Math.max(0, Math.min(100, Math.round(Number(notoriety) || 0)));
   if (n < 85) return 0;
   const base = n >= 95 ? 0.55 : 0.35;
-  const drop = members ? watchRaidDrop(members) : 0;
+  const drop = (members ? watchRaidDrop(members) : 0) + (members ? spiritBonuses(members).watchDrop : 0);
   return Math.max(0.08, Math.round((base - drop) * 100) / 100);
 }
 
@@ -216,7 +218,7 @@ export function releaseRecovering(members, day) {
 }
 
 export function resolveRaidDay(cult, members, day) {
-  const notoriety = Math.max(0, Math.min(100, Math.round(Number(cult?.notoriety) || 0)));
+  const notoriety = shownNotoriety(cult);
   const chance = raidChanceFor(notoriety, members);
   const r = rng(`raid:${cult?.uid || 'cult'}:${day}`);
   const roll = r();

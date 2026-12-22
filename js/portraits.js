@@ -117,7 +117,7 @@ export function portraitHTML(member, opts = {}) {
   const name = member?.name || 'Unnamed';
   const alt = esc(`${name}, ${tier} portrait`);
   const lost = `<span class="plate-lost"${ref?.path ? ' hidden' : ''}><b>${esc(initials(name))}</b><small>plate lost</small></span>`;
-  const label = `<span class="plab">${esc(tier)}</span>`;
+  const label = `<span class="plab">${esc(member?.spirit ? 'spirit' : tier)}</span>`;
   const zoom = opts.zoom !== false;
   const zoomAttrs = zoom && ref?.path
     ? ` data-photo-src="${esc(ref.path)}" data-photo-caption="${esc(name)}" data-photo-meta="${esc(tier)}" role="button" tabindex="0" aria-label="Enlarge photograph of ${alt}"`

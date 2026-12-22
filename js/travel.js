@@ -6,6 +6,7 @@ import { dist, rarityIndex } from './engine.js';
 import { dayKeyFromDay } from './pace.js';
 import { zoneIdForAnchor } from './towns.js';
 import { ownedVehicleIds, vehicleById } from './vehicles.js';
+import { footHoursFactor } from './weapons.js';
 
 export const FOOT = {
   id: 'foot',
@@ -215,7 +216,10 @@ export function travelHoursCost(distanceKm, bestVehicle) {
 
 export function journeyHours(from, to, cult) {
   if (!from || !to) return 0;
-  return travelHoursCost(dist(from, to) / 1000, transportOf(cult));
+  const ride = transportOf(cult);
+  const hours = travelHoursCost(dist(from, to) / 1000, ride);
+  if (!ride || ride.id === 'foot') return roundHours(hours * footHoursFactor(cult));
+  return hours;
 }
 
 export function formatTravelHours(h) {

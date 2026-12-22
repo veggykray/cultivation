@@ -602,7 +602,7 @@ export function conversationChance({ speaker, cult, stranger, approach, cashOffe
     if (!lean.even && key === lean.worst) pct += 14;
     if (!lean.even && key === lean.best) pct -= 12;
   }
-  pct += Math.max(0, Math.min(3, pitchBonus || cult?.pitchBonus || 0)) * 3;
+  pct += Math.max(0, Math.min(10, pitchBonus || cult?.pitchBonus || 0)) * 3;
   pct += hallRecruitBonus(cult);
   pct += Number(tension) || 0;
   if (followUp) pct -= 6;
