@@ -1067,10 +1067,10 @@ function hqSheet(h) {
 // ---------- cards ----------
 function cardHTML(m, o = {}) {
   const t = tier(m.rarity), life = E.lifeState(m, today());
-  const rankName = m.spirit ? 'Spirit' : t.name;
-  return `<button class="card${o.sel ? ' sel' : ''}${m.spirit ? ' spirit-card' : ''}" data-mid="${esc(m.id)}" aria-label="${esc(m.name)}, ${rankName} ${esc(m.role)}, total stats ${E.power(m)}" ${o.disabled ? 'disabled' : ''}>
+  const rankName = t.name;
+  return `<button class="card${o.sel ? ' sel' : ''}${m.spirit ? ' spirit-card' : ''}" data-mid="${esc(m.id)}" aria-label="${esc(m.name)}, ${m.spirit ? 'Spirit ' : ''}${rankName} ${esc(m.role)}, total stats ${E.power(m)}" ${o.disabled ? 'disabled' : ''}>
   <span class="art">${portraitHTML(m)}</span>
-  <span class="rk"><span class="pill${m.spirit ? ' spirit-pill' : ''}" style="background:#000a">${m.spirit ? 'Spirit' : `${tierIconSVG(t, 14)}${t.name}`}</span></span>
+  <span class="rk"><span class="pill${m.spirit ? ' spirit-pill' : ''}" style="background:#000a">${m.spirit ? `Spirit · ${tierIconSVG(t, 14)}${t.name}` : `${tierIconSVG(t, 14)}${t.name}`}</span></span>
   ${m.lock ? '<span class="lockb pill" style="background:#000a">Promised</span>' : S.favs.has(m.id) ? '<span class="lockb pill" style="background:#000a">★</span>' : ''}
   <span class="meta"><span class="nm">${esc(m.name)}</span><br><span class="tiny mute">${esc(m.role)} · ${esc(careerTitle(m))} · ${life.dead ? 'Deceased' : m.status === 'retired' ? 'Retired' : life.label}${m.protected ? ' · Kept' : ''}</span>
   <span class="perkline tiny">${perkLine(m)}</span>
@@ -1188,7 +1188,7 @@ async function memberDetail(id, { keepScroll = false } = {}) {
   modal(`<div class="row" style="align-items:flex-start;gap:16px"><div style="flex:1 1 220px;max-width:280px">${portraitHTML(m)}</div>
   <div style="flex:2 1 280px"><h2 style="margin:0">${esc(m.name)}</h2>
   ${mine && m.status !== 'deceased' ? `<div class="rename-row"><label for="renameIn">Name in the hall</label><div class="row"><input id="renameIn" maxlength="40" value="${esc(m.name)}" autocomplete="nickname"><button type="button" id="renameGo">Keep this name</button></div><p class="tiny mute">A new name is kept in the save, and used wherever this follower is mentioned.</p></div>` : ''}
-  <div class="row small">${m.spirit ? '<span class="pill spirit-pill">Spirit</span>' : `${tierIconSVG(t, 18)} ${t.name}`} ${esc(m.role)} · Total stats ${E.power(m)} <span class="tiny mute">(cap ${E.statCapFor(m.rarity)} a stat)</span></div>
+  <div class="row small">${m.spirit ? `<span class="pill spirit-pill">Spirit</span> ${tierIconSVG(t, 18)} ${t.name}` : `${tierIconSVG(t, 18)} ${t.name}`} ${esc(m.role)} · Total stats ${E.power(m)} <span class="tiny mute">(cap ${E.statCapFor(m.rarity)} a stat)</span></div>
   ${m.spirit ? `<p class="small spirit-note">A very special cult member, found with the Ouija board. ${esc(SPIRIT_CAP_NOTE)}</p>` : ''}
   ${statBars(m)}
   ${perks}

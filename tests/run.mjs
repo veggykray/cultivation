@@ -22,7 +22,7 @@ import {
 import { resolveAnchorId, planAnchorMigration, migrateSavedAnchors, migrateSavedCash } from '../js/migrate.js';
 import { VEHICLES, buyVehicle, sellVehicle, formatCash, migrateCultCash, vehicleBonuses, resaleValue, vehicleById } from '../js/vehicles.js';
 import { WEAPONS, buyWeapon, sellWeapon, migrateCultWeapons, weaponBonuses, gearContestBonus, gearDefenceBonus, speakerWithGear, weaponHeat, gearSummary, shownNotoriety, footHoursFactor, effectiveLeaderStats } from '../js/weapons.js';
-import { SPIRITS, SPIRIT_CAP_NOTE, sitOuijaPlan, migrateCultSpirits, spiritBonuses, makeSpiritMember, remainingSpirits } from '../js/spirits.js';
+import { SPIRITS, SPIRIT_CAP_NOTE, OUIJA_MYTHIC_SHUT, sitOuijaPlan, migrateCultSpirits, spiritBonuses, makeSpiritMember, remainingSpirits, mythicSpiritsReady } from '../js/spirits.js';
 import {
   FOOT, arrivedAt, lerpPos, partyPosFromSave, transportOf, travelBadge, travelDurationMs, travelSpeed,
   travelHoursCost, hoursPerKm, travelHoursState, spendTravelHours, travelActionLabel, formatTravelHours, journeyHours,
@@ -1505,7 +1505,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-54/);
+  assert.match(sw, /cultivation-phone-56/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1516,7 +1516,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-54/);
+  assert.match(sw, /cultivation-phone-56/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1540,7 +1540,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-54/);
+  assert.match(sw, /cultivation-phone-56/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2044,7 +2044,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-54/);
+  assert.match(sw, /cultivation-phone-56/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2156,7 +2156,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-54/);
+  assert.match(sw, /cultivation-phone-56/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2227,7 +2227,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-54/);
+  assert.match(sw, /cultivation-phone-56/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2384,7 +2384,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-54/);
+  assert.match(sw, /cultivation-phone-56/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2408,7 +2408,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-54/);
+  assert.match(sw, /cultivation-phone-56/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2726,7 +2726,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-54/);
+  assert.match(sw, /cultivation-phone-56/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3385,7 +3385,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-54/);
+  assert.match(sw, /cultivation-phone-56/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -3923,7 +3923,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
     assert.ok(fs.existsSync(file), w.photo);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-54/);
+  assert.match(sw, /cultivation-phone-56/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4203,7 +4203,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-54/);
+  assert.match(sw, /cultivation-phone-56/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4461,7 +4461,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-54/);
+  assert.match(sw, /cultivation-phone-56/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -4724,7 +4724,7 @@ await t('emblem: twenty-eight West Yorkshire symbols render, and old colour-only
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-54/);
+  assert.match(sw, /cultivation-phone-56/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -4927,7 +4927,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-54/);
+  assert.match(sw, /cultivation-phone-56/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -5495,7 +5495,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-54/);
+  assert.match(sw, /cultivation-phone-56/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6324,18 +6324,28 @@ await t('kit: preaching, occult, survey, disguise, carry, walk, care and Ouija a
 });
 
 await t('ouija: one sitting a day can find a spirit who takes a hall place and persists', async () => {
-  assert.equal(SPIRITS.length, 5);
+  assert.equal(SPIRITS.length, 7);
   assert.equal(SPIRIT_CAP_NOTE, 'A spirit takes a place in the hall. The board will not bring another in if the hall is full.');
   assert.doesNotMatch(SPIRIT_CAP_NOTE, /living follower/);
+  const statSum = s => ['devotion', 'charm', 'menace', 'occult'].reduce((n, k) => n + s.stats[k], 0);
   for (const s of SPIRITS) {
     const file = new URL('../' + s.photo, import.meta.url);
     assert.ok(fs.existsSync(file), s.photo);
     const buf = fs.readFileSync(file);
     assert.equal(buf[0], 0xff); assert.equal(buf[1], 0xd8);
-    assert.doesNotMatch(s.backstory, /parish record|working rumour|named grave|historical haunting/);
+    assert.doesNotMatch(s.backstory, /parish record|working rumour|named grave|historical haunting|that is a story|fictional/);
     assert.match(s.perk.text, /\d/);
+    const [lo, hi] = CONFIG.statBudget[s.rarity];
+    const sum = statSum(s);
+    assert.ok(sum >= lo && sum <= hi, s.id + ' budget ' + sum);
+    assert.ok(Object.values(s.stats).every(v => v >= 0 && v <= CONFIG.statCap[s.rarity]), s.id + ' cap');
   }
   const byId = Object.fromEntries(SPIRITS.map(s => [s.id, s]));
+  for (const id of ['mally-dunne', 'calder-watcher', 'surveyor-hirst', 'mrs-kettle', 'saddleworth-bound']) {
+    assert.equal(byId[id].rarity, 'legendary', id);
+  }
+  assert.equal(byId['wessenden-overflow'].rarity, 'mythic');
+  assert.equal(byId['pell-vestry'].rarity, 'mythic');
   assert.equal(byId['mally-dunne'].pitch, 3);
   assert.ok(byId['mally-dunne'].pitch > weaponBonuses({ weapons: ['gestetner'] }).pitch);
   assert.equal(byId['calder-watcher'].watchDrop, 0.18);
@@ -6346,7 +6356,10 @@ await t('ouija: one sitting a day can find a spirit who takes a hall place and p
   assert.ok(byId['mrs-kettle'].careDaily > weaponBonuses({ weapons: ['first-aid-tin'] }).careDaily);
   assert.equal(byId['saddleworth-bound'].occult, 4);
   assert.ok(byId['saddleworth-bound'].occult > weaponBonuses({ weapons: ['grimoire'] }).occult);
+  assert.equal(byId['wessenden-overflow'].careBelow, 7);
+  assert.equal(byId['pell-vestry'].raidHold, true);
   const boundMember = makeSpiritMember(byId['saddleworth-bound'], { uid: 'u1', day: 1, now, slot: 'reserve', allegiance: 8 });
+  assert.equal(boundMember.rarity, 'legendary');
   assert.equal(effectiveLeaderStats({ leader: { stats: { occult: 5 } } }, [boundMember]).occult, 9);
   const watched = raidChanceFor(90, [makeSpiritMember(byId['calder-watcher'], { uid: 'u1', day: 1, now, slot: 'reserve', allegiance: 8 })]);
   assert.equal(watched, 0.17);
@@ -6358,6 +6371,42 @@ await t('ouija: one sitting a day can find a spirit who takes a hall place and p
   assert.deepEqual(old.cult.foundSpirits, []);
   const noBoard = sitOuijaPlan({ uid: 'u1', weapons: [] }, [], 10, { occult: 12 });
   assert.equal(noBoard.ok, false);
+  const young = { uid: 'young', weapons: ['ouija-board'], foundSpirits: [] };
+  assert.equal(mythicSpiritsReady(young, [], 12), false);
+  assert.equal(remainingSpirits(young, [], { occult: 15 }).every(s => s.rarity === 'legendary'), true);
+  assert.equal(remainingSpirits(young, [], { occult: 15 }).length, 5);
+  const afterNamed = { uid: 'named', weapons: ['ouija-board'], foundSpirits: ['mally-dunne'] };
+  assert.equal(mythicSpiritsReady(afterNamed, [], 11), false);
+  assert.equal(remainingSpirits(afterNamed, [], { occult: 11 }).some(s => s.rarity === 'mythic'), false);
+  assert.equal(mythicSpiritsReady(afterNamed, [], 12), true);
+  assert.equal(remainingSpirits(afterNamed, [], { occult: 12 }).filter(s => s.rarity === 'mythic').length, 2);
+  const shut = sitOuijaPlan({ uid: 'shut', weapons: ['ouija-board'], foundSpirits: SPIRITS.filter(s => s.rarity === 'legendary').map(s => s.id) }, [], 4, { occult: 11 });
+  assert.equal(shut.ok, false);
+  assert.equal(shut.code, 'mythic_shut');
+  assert.equal(shut.msg, OUIJA_MYTHIC_SHUT);
+  assert.equal(byId['wessenden-overflow'].perk.text, 'Each day, every living follower with allegiance below 7, including spirits, gains 1 allegiance, up to 10, while she is in the hall.');
+  assert.equal(byId['pell-vestry'].perk.text, 'If a raid reaches the hall while he is in it, the police take no weapon and hold nobody overnight. Notoriety still falls by 20.');
+  const pell = makeSpiritMember(byId['pell-vestry'], { uid: 'u1', day: 1, now, slot: 'reserve', allegiance: 8 });
+  assert.equal(pell.rarity, 'mythic');
+  assert.equal(raidChanceFor(90, [pell]), 0.35);
+  assert.ok(raidChanceFor(90, [pell]) > raidChanceFor(90, [makeSpiritMember(byId['calder-watcher'], { uid: 'u1', day: 1, now, slot: 'reserve', allegiance: 8 })]));
+  let vestryShut = null;
+  for (let d = 1; d < 80 && !vestryShut; d++) {
+    const raid = resolveRaidDay({ uid: 'u1', notoriety: 90, weapons: ['farm-shotgun'] }, [pell, { id: 'live', name: 'Live', status: 'active', allegiance: 8 }], d);
+    if (raid.hit && raid.kind === 'vestry-shut') vestryShut = raid;
+  }
+  assert.ok(vestryShut, 'Pell should keep a raid that reaches the hall from taking a weapon');
+  assert.deepEqual(vestryShut.cult.weapons, ['farm-shotgun']);
+  assert.equal(vestryShut.members.find(m => m.id === 'live').status, 'active');
+  assert.match(vestryShut.note, /took no weapon and held nobody/);
+  assert.equal(vestryShut.cult.notoriety, 70);
+  let heldNone = null;
+  for (let d = 1; d < 80 && !heldNone; d++) {
+    const raid = resolveRaidDay({ uid: 'u1', notoriety: 90, weapons: [] }, [pell, { id: 'live', name: 'Live', status: 'active', allegiance: 8 }], d);
+    if (raid.hit && raid.kind === 'vestry-shut') heldNone = raid;
+  }
+  assert.ok(heldNone, 'Pell should keep a raid from holding a follower');
+  assert.equal(heldNone.members.find(m => m.id === 'live').status, 'active');
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order of the Board', leaderId: 'colin-ackroyd', hq: 'halifax-calderdale' }, now);
   const blocked = await G.sitHallOuija(db, 'u1', now);
@@ -6380,6 +6429,7 @@ await t('ouija: one sitting a day can find a spirit who takes a hall place and p
   }
   assert.ok(found?.member, 'the board should find a spirit within twelve days at high Occult');
   assert.equal(found.member.spirit, true);
+  assert.equal(found.member.rarity, 'legendary');
   assert.match(found.member.portraitPath, /assets\/spirits\//);
   const members = await G.membersOf(db, 'u1');
   assert.ok(members.some(m => m.spirit && m.spiritId === found.member.spiritId));
@@ -6388,12 +6438,66 @@ await t('ouija: one sitting a day can find a spirit who takes a hall place and p
   const living = members.filter(m => m.status !== 'deceased' && m.status !== 'retired');
   assert.equal(occupancy(cult, living).count, living.length);
   const bonuses = spiritBonuses(members);
-  assert.ok(bonuses.pitch + bonuses.watchDrop + bonuses.surveyXp + bonuses.careDaily + bonuses.occult > 0);
+  assert.ok(bonuses.pitch + bonuses.watchDrop + bonuses.surveyXp + bonuses.careDaily + bonuses.occult + bonuses.careBelow + (bonuses.raidHold ? 1 : 0) > 0);
   assert.match(found.member.perks?.[0]?.text || '', /\d/);
   assert.doesNotMatch(found.member.backstory || '', /parish record|working rumour|historical haunting/);
   const made = makeSpiritMember(SPIRITS[0], { uid: 'u1', day: 1, now, slot: 'reserve', allegiance: 8 });
   assert.equal(made.spirit, true);
-  assert.equal(remainingSpirits(cult, members).length, 4);
+  assert.equal(made.rarity, 'legendary');
+  assert.equal(remainingSpirits(cult, members).length, 6);
+  const overflow = makeSpiritMember(byId['wessenden-overflow'], { uid: 'u1', day: 1, now, slot: 'reserve', allegiance: 5 });
+  await db.doc('members/' + overflow.id).set(overflow);
+  await db.doc('cults/u1').update({ foundSpirits: [...(cult.foundSpirits || []), overflow.spiritId], kitCareDay: null });
+  const livingNow = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  const waver = livingNow.find(m => !m.spirit);
+  const settled = livingNow.find(m => !m.spirit && m.id !== waver?.id);
+  if (waver) await db.doc('members/' + waver.id).update({ allegiance: 4 });
+  if (settled) await db.doc('members/' + settled.id).update({ allegiance: 7 });
+  await G.lifeTick(db, 'u1', dayNow, geo.anchors);
+  const afterCare = await G.membersOf(db, 'u1');
+  if (waver) {
+    const cared = afterCare.find(m => m.id === waver.id);
+    assert.equal(cared.allegiance, 5, 'overflow should lift a living follower below 7');
+  }
+  if (settled) {
+    const kept = afterCare.find(m => m.id === settled.id);
+    assert.equal(kept.allegiance, 7, 'overflow should leave allegiance of 7 unchanged');
+  }
+  const overflowAfter = afterCare.find(m => m.spiritId === 'wessenden-overflow');
+  assert.equal(overflowAfter.allegiance, 6, 'overflow should lift a spirit below 7 as well');
+  const staleDb = createMemoryDB({ clock });
+  await G.createCult(staleDb, 'old-spirit', { name: 'Old Plate', leaderId: 'colin-ackroyd', hq: 'halifax-calderdale' }, now);
+  const stale = {
+    ...makeSpiritMember(byId['mally-dunne'], { uid: 'old-spirit', day: 1, now, slot: 'reserve', allegiance: 8 }),
+    rarity: 'mythic',
+    stats: { devotion: 8, charm: 11, menace: 4, occult: 9 },
+  };
+  await staleDb.doc('members/' + stale.id).set(stale);
+  await staleDb.doc('cults/old-spirit').update({ foundSpirits: ['mally-dunne'] });
+  const staleMig = await G.migrateHallSave(staleDb, 'old-spirit', now, geo.anchors);
+  assert.ok(staleMig.ok);
+  const loaded = (await G.membersOf(staleDb, 'old-spirit')).find(m => m.spiritId === 'mally-dunne');
+  assert.equal(loaded.rarity, 'legendary');
+  assert.deepEqual(loaded.stats, byId['mally-dunne'].stats);
+  const hirstStale = {
+    ...makeSpiritMember(byId['surveyor-hirst'], { uid: 'old-spirit', day: 1, now, slot: 'reserve', allegiance: 8 }),
+    rarity: 'mythic',
+    stats: { devotion: 6, charm: 7, menace: 3, occult: 10 },
+  };
+  await staleDb.doc('members/' + hirstStale.id).set(hirstStale);
+  const boundStale = {
+    ...makeSpiritMember(byId['saddleworth-bound'], { uid: 'old-spirit', day: 1, now, slot: 'reserve', allegiance: 8 }),
+    rarity: 'mythic',
+    stats: { devotion: 6, charm: 4, menace: 8, occult: 13 },
+  };
+  await staleDb.doc('members/' + boundStale.id).set(boundStale);
+  await G.migrateHallSave(staleDb, 'old-spirit', now, geo.anchors);
+  const hirstLoaded = (await G.membersOf(staleDb, 'old-spirit')).find(m => m.spiritId === 'surveyor-hirst');
+  const boundLoaded = (await G.membersOf(staleDb, 'old-spirit')).find(m => m.spiritId === 'saddleworth-bound');
+  assert.equal(hirstLoaded.rarity, 'legendary');
+  assert.equal(hirstLoaded.stats.occult, 12);
+  assert.equal(boundLoaded.rarity, 'legendary');
+  assert.equal(boundLoaded.stats.occult, 12);
   const legacy = createMemoryDB({ clock });
   await legacy.doc('cults/legacy-spirit').set({
     uid: 'legacy-spirit', name: 'Old Board', leader: { name: 'Ann', archetype: 'mystic', rarity: 'rare' },
