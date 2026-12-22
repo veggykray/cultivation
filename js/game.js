@@ -27,6 +27,10 @@ import { applyBootToHaul, gatherGearFind, gearName, partyFits, seatsFor } from '
 import { departmentDayPlan } from './output.js';
 import { faithSignature } from './faiths.js';
 import { heldTownsOf, townDailyCash, townOccultBonus } from './turf.js';
+import {
+  hiddenSpotAllowed, hiddenSpotsRevealed, hiddenRarity, hiddenCashBonus, isHiddenSpot,
+  surveyCanRevealHidden, knownAnchors,
+} from './hidden.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const err = (code, msg, extra = {}) => ({ ok: false, code, msg, ...extra });
@@ -273,15 +277,17 @@ async function admitAnomalyMember(db, uid, cult, anchor, stranger, hap, now, ext
   const fx = hap?.effect || {};
   for (const k of ['mystery', 'faith']) if (fx[k]) attrs[k] = E.clamp((attrs[k] || 0) + fx[k], 0, 100);
   let moorBonus = 0;
+  let hiddenBonus = 0;
   if (fx.resources || hap) {
     const extra = hap ? (vehicleBonuses(cult).happeningCash || 0) : 0;
     const base = (fx.resources || 0) + extra;
     moorBonus = isMoorlandAnchor(anchor) ? moorlandCashBonus(base) : 0;
-    if (base || moorBonus) attrs.resources = addCash(attrs.resources, base + moorBonus);
+    hiddenBonus = isHiddenSpot(anchor) ? hiddenCashBonus(base) : 0;
+    if (base || moorBonus || hiddenBonus) attrs.resources = addCash(attrs.resources, base + moorBonus + hiddenBonus);
   }
   const xp = 6 + (cult.doctrines.includes('veil') ? 5 : 0) + E.rarityIndex(stranger.rarity) * 2 + (fx.xp || 0) + (extra.crit ? CONFIG.encounter.critXp : 0);
   const patch = { discoveries: (cult.discoveries || 0) + 1, xp: (cult.xp || 0) + xp };
-  if (fx.resources || fx.mystery || fx.faith || moorBonus) patch.attrs = attrs;
+  if (fx.resources || fx.mystery || fx.faith || moorBonus || hiddenBonus) patch.attrs = attrs;
   await db.doc(`cults/${uid}`).update(patch);
   await tref.set({
     anchorId: anchor.id, holder: uid,
@@ -317,6 +323,8 @@ export async function openEncounter(db, uid, anchor, pos, now, anchorIds = null)
   if (!pc.ok) return err(pc.code, pc.msg);
   const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
   if (!zoneOpen(cult, anchor)) return err('sealed', `${anchor.town || 'That town'} is still sealed. Open the neighbouring town before visiting this spot.`);
+  const hiddenMembers = await membersOf(db, uid);
+  if (!hiddenSpotAllowed(anchor, cult, hiddenMembers)) return err('hidden', 'That corner of the sheet is still blank.');
   if (!vehicleAllowsAnchor(cult, anchor)) {
     const need = requiredVehicleTier(anchor, cult);
     return err('vehicle', tierNotice(need), { tier: need });
@@ -351,7 +359,7 @@ export async function openEncounter(db, uid, anchor, pos, now, anchorIds = null)
     const used = usedPortraitIds(living);
     let hap = null;
     if (Array.isArray(anchorIds) && anchorIds.length) hap = E.activeHappenings(anchorIds, now).find(h => h.anchorId === anchor.id) || null;
-    const gate = gatedRarity(moorlandRarity(st.tier.id, anchor), hap, cult, livingCheck);
+    const gate = gatedRarity(hiddenRarity(moorlandRarity(st.tier.id, anchor), anchor), hap, cult, livingCheck);
     const rarity = gate.rarity;
     let stranger = E.genMember(E.encounterSeed(anchor.id, st.cycle), {
       id: mid, rarity, day, usedPortraits: used,
@@ -600,6 +608,15 @@ export async function dailyAction(db, uid, kind, opts, now) {
         res.text = `${res.text || ''} Up on the moor the haul was heavier than the valley allows.`.trim();
       }
     }
+    if (kind === 'gather' && opts?.hidden) {
+      const gained = (res.effects || []).filter(([k, v]) => k === 'resources' && v > 0).reduce((sum, [, v]) => sum + v, 0);
+      const bonus = hiddenCashBonus(gained);
+      if (bonus) {
+        res.attrs.resources = addCash(res.attrs.resources, bonus);
+        res.effects = [...(res.effects || []), ['resources', bonus]];
+        res.text = `${res.text || ''} The blank corner paid better than the printed sheet.`.trim();
+      }
+    }
     let broughtGear = null;
     if (kind === 'gather') {
       const gained = (res.effects || []).filter(([k, v]) => k === 'resources' && v > 0).reduce((sum, [, v]) => sum + v, 0);
@@ -659,6 +676,10 @@ export async function dailyAction(db, uid, kind, opts, now) {
 // ---------- ageing, deaths, welcome-back, upkeep, raids (idempotent) ----------
 export async function lifeTick(db, uid, now, anchors = []) {
   const cult0 = await getCult(db, uid); if (!cult0) return null;
+  await revealHiddenSpotsIfReady(db, uid, now);
+  const revealedCult = await getCult(db, uid);
+  const revealedMembers = await membersOf(db, uid);
+  anchors = knownAnchors((anchors || []).filter(a => !isHiddenSpot(a)), revealedCult, revealedMembers);
   const day = E.worldDay(now);
   const out = { died: [], away: 0, raids: [], upkeep: null, heatCooled: 0, departments: null, towns: null };
   for (const m of await membersOf(db, uid)) {
@@ -1078,8 +1099,11 @@ async function persistRivalWorld(db, before, after, now, playerUid) {
 export async function syncRivals(db, playerUid, anchors, now) {
   const body = async () => {
     const before = await loadRivalWorld(db);
-    const happenings = E.activeHappenings((anchors || []).map(a => a.id), now);
-    const plan = planRivalSync(before, { anchors: anchors || [], happenings, now, playerUid });
+    const cult = playerUid ? await getCult(db, playerUid) : null;
+    const members = playerUid ? await membersOf(db, playerUid) : [];
+    const openAnchors = knownAnchors((anchors || []).filter(a => !isHiddenSpot(a)), cult, members);
+    const happenings = E.activeHappenings(openAnchors.map(a => a.id), now);
+    const plan = planRivalSync(before, { anchors: openAnchors, happenings, now, playerUid });
     await persistRivalWorld(db, before, plan.world, now, playerUid);
     if (plan.ticksRun && plan.digest?.length && playerUid && before.cults[playerUid]) {
       await chronicle(db, playerUid, now, plan.digest.map(d => d.text).join(' '), 'rivals');
@@ -1093,6 +1117,9 @@ export async function syncRivals(db, playerUid, anchors, now) {
 
 export async function contestTurf(db, playerUid, anchor, intent, handIds, now) {
   return withLease(db.doc('config/rivals'), playerUid, () => withLease(db.doc('cults/' + playerUid), playerUid, async () => {
+    const cult = await getCult(db, playerUid);
+    const members = await membersOf(db, playerUid);
+    if (!hiddenSpotAllowed(anchor, cult, members)) return err('hidden', 'That corner of the sheet is still blank.');
     const before = await loadRivalWorld(db);
     const res = applyContest(before, { playerUid, anchor, intent, handIds, now });
     if (!res.ok) return res;
@@ -1173,7 +1200,8 @@ export async function assignDepartment(db, uid, memberId, departmentId, now) {
     careerTitle: careerTitle({ ...m, departmentId }),
   });
   await chronicle(db, uid, now, `${m.name} was assigned to ${dept.name}.`, 'career');
-  return { ok: true };
+  const hidden = await revealHiddenSpotsIfReady(db, uid, now);
+  return { ok: true, hidden };
 }
 
 export async function unassignDepartment(db, uid, memberId, now) {
@@ -1190,6 +1218,27 @@ export async function unassignDepartment(db, uid, memberId, now) {
     careerTitle: 'New Face',
   });
   await chronicle(db, uid, now, `${m.name} stepped back from ${dept?.name || 'their department'} to general duties.`, 'career');
+  return { ok: true };
+}
+
+export async function revealHiddenSpotsIfReady(db, uid, now) {
+  const cult = await getCult(db, uid);
+  if (!cult) return { ok: false };
+  if (cult.hiddenSpotsFound) return { ok: true, already: true, revealed: false };
+  const members = await membersOf(db, uid);
+  if (!surveyCanRevealHidden(members) && !hiddenSpotsRevealed(cult, members)) {
+    return { ok: true, revealed: false };
+  }
+  await db.doc(`cults/${uid}`).update({ hiddenSpotsFound: true, hiddenSpotsFoundAt: now, hiddenNoticeAck: false });
+  await chronicle(db, uid, now, 'Parish Survey marked the blank corners. The sheet now shows places the old map left off.', 'survey');
+  return { ok: true, revealed: true };
+}
+
+export async function ackHiddenNotice(db, uid) {
+  const cult = await getCult(db, uid);
+  if (!cult) return { ok: false };
+  if (cult.hiddenNoticeAck) return { ok: true, unchanged: true };
+  await db.doc(`cults/${uid}`).update({ hiddenNoticeAck: true });
   return { ok: true };
 }
 
@@ -1212,7 +1261,8 @@ export async function promoteMember(db, uid, memberId, now) {
     convocation = true;
   }
   await refreshTownUnlocks(db, uid, now);
-  return { ok: true, member: next, convocation, title: q.title };
+  const hidden = await revealHiddenSpotsIfReady(db, uid, now);
+  return { ok: true, member: next, convocation, title: q.title, hidden };
 }
 
 export async function appointHead(db, uid, memberId, officeId, now) {
@@ -1332,6 +1382,8 @@ export async function migrateHallSave(db, uid, now, anchors = []) {
   if (!Array.isArray(cult.parishHints)) { patch.parishHints = []; paceMissing = true; }
   if (!Array.isArray(cult.heldTowns)) { patch.heldTowns = []; paceMissing = true; }
   if (cult.townPayDay === undefined) { patch.townPayDay = null; paceMissing = true; }
+  if (cult.hiddenSpotsFound === undefined) { patch.hiddenSpotsFound = false; paceMissing = true; }
+  if (cult.hiddenNoticeAck === undefined) { patch.hiddenNoticeAck = false; paceMissing = true; }
   if (cult.schemaVersion !== 2 || !cult.hallId || cashMig.changed || gearMig.changed || propMig.changed || !cult.leader?.stats || paceMissing) await db.doc(`cults/${uid}`).update(patch);
   await db.doc(`accounts/${uid}`).set(accountDoc(uid, uid));
   for (const m of members) {
@@ -1340,6 +1392,7 @@ export async function migrateHallSave(db, uid, now, anchors = []) {
     if (!m.hallId || m.departmentId === undefined || m.careerXp == null) await db.doc(`members/${m.id}`).update(next);
   }
   await refreshTownUnlocks(db, uid, now, anchors);
+  await revealHiddenSpotsIfReady(db, uid, now);
   return { ok: true, overCap: !!patch.overCapGrandfathered, living: living.length };
 }
 

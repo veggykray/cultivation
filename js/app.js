@@ -31,6 +31,10 @@ import { FAITHS, FAITH_GROUPS, faithById, faithEffects, faithSigilSVG, faithSign
 import { seatsFor, bootOf, bootCashCap, partyCap, contestPartyCap, crewLine, getawayLine } from './crew.js';
 import { departmentOutputLine } from './output.js';
 import { townControl, townStatusLine, heldTownsOf } from './turf.js';
+import {
+  HIDDEN_SPOTS, HIDDEN_HAUL_NOTE, knownAnchors, allKnownAnchorRecords, hiddenSpotsRevealed,
+  hiddenRarity, isHiddenSpot, surveyHiddenProgress, hiddenDispatchItems,
+} from './hidden.js';
 import { wantsFreshStart, stripFreshParam, wipeLocalSave, wipeIndexedSave } from './save.js';
 import { initMusic, musicToggleHTML, syncMusicToggles } from './music.js';
 import { playStampThwack } from './sfx.js';
@@ -277,8 +281,11 @@ function anchorById(id) { return allAnchors().find(a => a.id === id); }
 
 // ---------- anchors (approved neutral outdoor positions) ----------
 export function allAnchors() {
-  const base = S.geo.anchors;
+  const base = knownAnchors(S.geo.anchors, S.cult, S.members);
   return base.map(a => { const rv = S.review.anchors[a.id]; return rv?.dE || rv?.dN ? { ...a, E: a.E + (rv.dE || 0), N: a.N + (rv.dN || 0), review: rv } : { ...a, review: rv }; });
+}
+function knownAnchorRecords() {
+  return allKnownAnchorRecords(S.geo?.anchors || []);
 }
 function spotLine(a) { return buildingSubtitle(a) || a?.near || ''; }
 function heldMineAnchors() {
@@ -290,10 +297,12 @@ function openZoneIds() {
 }
 function spotState(a, t, hap) {
   const st = E.anomalyState(a.id, S.anomalies?.[a.id], t);
-  const gate = P.gatedRarity(moorlandRarity(st.tier.id, a), hap, S.cult, S.members);
+  const lifted = hiddenRarity(moorlandRarity(st.tier.id, a), a);
+  const gate = P.gatedRarity(lifted, hap, S.cult, S.members);
   const tier = E.tierById(gate.rarity);
   let next = st.nextTier;
   if (next && isMoorlandAnchor(a)) next = E.tierById(moorlandRarity(next.id, a));
+  if (next && isHiddenSpot(a)) next = E.tierById(hiddenRarity(next.id, a));
   const hideNext = next && !P.canEncounterMythic(S.cult, S.members) && E.rarityIndex(next.id) > E.rarityIndex('epic');
   if (hideNext || (next && next.id === tier.id)) next = null;
   return {
@@ -323,6 +332,7 @@ function playableAnchors() {
       vehicleTier,
       vehicleLocked: S.cult ? !tierAllows(have, vehicleTier) : false,
       moorland: isMoorlandAnchor(a),
+      hiddenSpot: isHiddenSpot(a),
       unreviewed: !!(S.owner && S.showCandidates && a.review?.s !== 'approved'),
       st: spotState(a, t, hapBy.get(a.id) || null),
     };
@@ -400,6 +410,10 @@ function travelNow() {
 function partyOnMoor() {
   if (!S.pos) return false;
   return playableAnchors().some(a => a.moorland && !a.sealed && arrivedAt(S.pos, a));
+}
+function partyOnHidden() {
+  if (!S.pos) return false;
+  return playableAnchors().some(a => a.hiddenSpot && !a.sealed && arrivedAt(S.pos, a));
 }
 function upkeepNow() {
   const bill = P.weeklyUpkeepBreakdown(S.cult, living());
@@ -562,7 +576,7 @@ function mapState() {
   const odd = new Set(currentHappenings().map(h => h.anchorId));
   const open = new Set(openZoneIds());
   const zones = TOWN_ZONES.map(z => ({ ...z, sealed: S.cult ? !open.has(z.id) : false, bounds: zoneBounds(allAnchors(), z.id), lock: S.cult ? lockReason(S.cult, z.id, { heldAnchors: heldMineAnchors() }) : '' }));
-  return { anchors: visibleAnchors().map(a => { const hold = holdOf(a.id); const row = odd.has(a.id) ? { ...a, happening: true } : { ...a }; if (hold) row.hold = hold; return row; }), hqs: Object.entries(hq).map(([id, h]) => ({ ...h, id })), pos: S.pos, travel: S.travel, focus: S.focus, zones };
+  return { anchors: visibleAnchors().map(a => { const hold = holdOf(a.id); const row = odd.has(a.id) ? { ...a, happening: true } : { ...a }; if (hold) row.hold = hold; return row; }), hiddenAnchors: hiddenSpotsRevealed(S.cult, S.members) ? HIDDEN_SPOTS : [], hqs: Object.entries(hq).map(([id, h]) => ({ ...h, id })), pos: S.pos, travel: S.travel, focus: S.focus, zones };
 }
 function hqFallback() {
   const hq = sett(S.cult?.hq);
@@ -732,7 +746,7 @@ function anchorSheet(a) {
   const shortHours = !!(cost > 0 && hours && !travelHoursAfford(S.cult, today(), cost));
   const notice = locked ? tierNotice(a.vehicleTier || requiredVehicleTier(a, S.cult)) : '';
   setScene(encounterScene(a), { lock: true });
-  const lockBlock = locked ? `<div class="banner vehicle-lock">${esc(notice)}</div>${a.moorland ? `<p class="small moor-haul">${esc(MOOR_HAUL_NOTE)}</p>` : ''}<div class="row" style="margin:8px 0 12px"><button type="button" class="primary journey" data-yard-motors="1">Browse Motors</button><button id="centerBtn">Centre map</button></div>` : '';
+  const lockBlock = locked ? `<div class="banner vehicle-lock">${esc(notice)}</div>${a.moorland ? `<p class="small moor-haul">${esc(MOOR_HAUL_NOTE)}</p>` : ''}${a.hiddenSpot ? `<p class="small hidden-haul">${esc(HIDDEN_HAUL_NOTE)}</p>` : ''}<div class="row" style="margin:8px 0 12px"><button type="button" class="primary journey" data-yard-motors="1">Browse Motors</button><button id="centerBtn">Centre map</button></div>` : '';
   sheet(`${lockBlock}${spotBanner(a)}<div class="row" style="align-items:flex-start;gap:14px"><div aria-hidden="true">${sigilSVG(E.hash(a.id) % SIGILS, hold?.color || (st.ready ? t.color : '#6b5f4b'), 64)}</div><div class="grow">
     <h2 style="margin:0">${esc(a.name)}</h2><div class="mute small">${esc(buildingTypeLabel(a))} · ${esc(a.town || settName(a.settlement))} · built ${esc(a.built || 'before 1940')}</div>
     ${a.note ? `<p class="small" style="margin:6px 0 0">${esc(a.note)}</p>` : ''}
@@ -742,6 +756,7 @@ function anchorSheet(a) {
     ${hap ? `<div class="banner" style="margin-top:10px"><b>Something is off.</b> ${esc(E.happeningText(hap, place))}<br><span class="tiny">People who visit while it is still odd tend to come back with stranger company, or with more Cash than they should. Rival cults know this too.</span></div>` : ''}
     ${st.gate?.mythicLocked ? `<div class="banner mythic-lock">${esc(st.gate.hint || P.MYTHIC_HINT)}</div>` : ''}
     ${!locked && a.moorland ? `<p class="small moor-haul">${esc(MOOR_HAUL_NOTE)}</p>` : ''}
+    ${!locked && a.hiddenSpot ? `<p class="small hidden-haul">${esc(HIDDEN_HAUL_NOTE)}</p>` : ''}
     ${st.ready ? `<p class="small">Left alone for ${st.weeks.toFixed(1)} weeks. ${st.nextTier ? `Rarity will rise to <b>${st.nextTier.name}</b> in ${fmtDur(st.nextIn)} if nobody visits.` : 'This is the highest rarity this spot can reach.'}</p>` : `<p class="small">${prev?.lastClaimBy ? `Last looked at by ${esc(prev.lastClaimBy === S.uid ? 'your cult' : cultName(prev.lastClaimBy))}.` : ''} Every cult sees the same wait.</p>`}
     ${words ? `<p class="small pace-words-line">Approaches: <b>${words.left} / ${words.budget}</b> today</p>` : ''}
     ${hours && !locked ? `<p class="small journey-cost">This journey: <b>${esc(label)}</b>${hours ? ` · ${formatTravelHours(hours.left)} left today` : ''}</p>` : ''}
@@ -1198,6 +1213,7 @@ async function memberDetail(id, { keepScroll = false } = {}) {
   if ($('promoteBtn')) $('promoteBtn').onclick = async () => {
     const r = await G.promoteMember(S.db, S.uid, m.id, now());
     toast(r.ok ? `${m.name} is now ${r.title}.` : r.msg);
+    if (r.ok && r.hidden?.revealed) toast('Parish Survey marked the blank corners. The sheet has extra places now.');
     if (r.ok && r.convocation) openConvocation(m);
     else if (r.ok) memberDetail(m.id, { keepScroll: true });
   };
@@ -1279,6 +1295,7 @@ function departmentsHTML() {
       <span class="dept-card-top"><b>${esc(d.name)}</b><span class="pill">${open ? assigned.length + ' assigned' : 'Locked'}</span></span>
       <span class="tiny mute">${esc(role)}</span>
       <span class="tiny dept-output">${esc(departmentOutputLine(d.id))}</span>
+      ${d.id === 'survey' ? `<span class="tiny dept-hidden">${esc(surveyHiddenProgress(S.cult, L).line)}</span>` : ''}
       ${assigned.length ? deptFacesHTML(assigned) : `<span class="tiny mute">${open ? 'Tap to add followers' : `Opens at ${d.unlockFollowers} followers`}</span>`}
     </button>`;
   }).join('')}</div>`;
@@ -1318,6 +1335,7 @@ function departmentPickerHTML(deptId) {
     <h2>${esc(dept.name)}</h2>
     <p class="small mute">${esc(dept.purpose)}</p>
     <p class="small dept-output"><b>Daily output.</b> ${esc(departmentOutputLine(dept.id))}</p>
+    ${dept.id === 'survey' ? `<p class="small dept-hidden">${esc(surveyHiddenProgress(S.cult, L).line)}</p>` : ''}
     <h3>Assigned here</h3>
     <div class="dept-pick-list">${here.map(m => deptPickerRow(m, dept, { assigned: true })).join('') || '<p class="small mute">Nobody is on this desk yet.</p>'}</div>
     <h3>Add followers</h3>
@@ -1714,7 +1732,7 @@ $('yardBody')?.addEventListener('click', async e => {
 });
 async function runAction(kind, opts) {
   document.querySelectorAll('#cultBody button').forEach(x => (x.disabled = true));
-  const r = await G.dailyAction(S.db, S.uid, kind, { ...opts, moorland: kind === 'gather' && partyOnMoor() }, now());
+  const r = await G.dailyAction(S.db, S.uid, kind, { ...opts, moorland: kind === 'gather' && partyOnMoor(), hidden: kind === 'gather' && partyOnHidden() }, now());
   if (!r.ok) { toast(r.msg); renderCult(); return; }
   S.lastResult = r.res.text + ' ' + r.res.effects.map(([k, v]) => k === 'resources' ? `Cash ${v > 0 ? '+' : '-'}${formatCash(Math.abs(v))}` : `${k} ${v > 0 ? '+' : ''}${v}`).join(', ');
   closeModal(); if (r.recruited) reveal(r.recruited);
@@ -2202,6 +2220,7 @@ function dispatchItems() {
   for (const note of (S.rivalMeta?.notices || []).filter(n => n?.text)) {
     items.push({ id: 'note:' + (note.by || '') + ':' + note.text, kind: 'note', title: (note.by || 'Another cult') + '.', text: note.text });
   }
+  items.push(...hiddenDispatchItems(S.cult, { dismissed: S.dispatchDismissed }));
   return items.filter(item => !S.dispatchDismissed.has(item.id));
 }
 function shownDispatch() {
@@ -2242,7 +2261,7 @@ export function renderTicker() {
   el.innerHTML = collapsed
     ? `<button type="button" class="dispatch-badge" id="dispatchBadge">${items.length} dispatch${items.length === 1 ? '' : 'es'}</button>`
     : `<div class="dispatch-card" id="dispatchCard"${canJump ? ` data-anchor-id="${esc(item.anchorId)}"` : ''}>
-        <button type="button" class="dispatch-body" id="${item.kind === 'hap' ? 'hapBtn' : 'noteBtn'}"${canJump ? ' aria-label="Find this place on the map"' : ''}><b>${esc(item.title)}</b> ${esc(item.text)}</button>
+        <button type="button" class="dispatch-body" id="${item.kind === 'hap' || item.kind === 'hidden' ? 'hapBtn' : 'noteBtn'}"${canJump ? ' aria-label="Find this place on the map"' : ''}><b>${esc(item.title)}</b> ${esc(item.text)}</button>
         <div class="dispatch-actions">
           ${canJump ? '<button type="button" class="dispatch-find" id="dispatchFind" aria-label="Find this place on the map">Find</button>' : ''}
           ${items.length > 1 ? '<button type="button" id="dispatchCycle" aria-label="Next dispatch">›</button>' : ''}
@@ -2291,6 +2310,7 @@ async function tick() {
     if (r?.upkeep?.short) toast(P.UPKEEP_SHORT_LINE);
     else if (r?.upkeep?.paid) toast(`Weekly upkeep: ${formatCash(r.upkeep.paid)} for rates, tea and biscuits, and fuel.`);
     if (r?.departments?.notes?.length) toast(r.departments.notes[0]);
+    if (S.cult?.hiddenSpotsFound && !S.cult?.hiddenNoticeAck) renderTicker();
     if (r?.towns?.cash) toast(`Held mill towns brought ${formatCash(r.towns.cash)}.`);
     await G.sweepExpired(S.db, S.uid, now());
   } catch (e) { console.warn(e); }
@@ -2344,9 +2364,9 @@ async function syncRivalsSafe() {
   renderChips(); renderLegend();
   $('hSub').textContent = 'Loading other cults…';
   await connect();
-  try { await migrateSavedAnchors(S.db, S.geo.anchors, S.uid); } catch (e) { console.warn(e); }
+  try { await migrateSavedAnchors(S.db, knownAnchorRecords(), S.uid); } catch (e) { console.warn(e); }
   try { await migrateSavedCash(S.db); } catch (e) { console.warn(e); }
-  try { if (S.uid) await G.migrateHallSave(S.db, S.uid, now(), S.geo.anchors); } catch (e) { console.warn(e); }
+  try { if (S.uid) await G.migrateHallSave(S.db, S.uid, now(), knownAnchorRecords()); } catch (e) { console.warn(e); }
   subscribe();
   syncRivalsSafe();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -2365,6 +2385,7 @@ async function syncRivalsSafe() {
       const items = dispatchItems();
       const item = items[S.dispatchIndex] || items[0];
       if (item) S.dispatchDismissed.add(item.id);
+      if (item?.kind === 'hidden' && S.db && S.uid) G.ackHiddenNotice(S.db, S.uid).catch(() => {});
       S.dispatchIndex = 0;
       renderTicker();
       return;
