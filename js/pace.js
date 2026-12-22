@@ -7,6 +7,10 @@ import { isLiving } from './halls.js';
 import { activeProperty, ownedPropertyIds } from './properties.js';
 import { ownedVehicleIds, vehicleById, formatCash } from './vehicles.js';
 import { effectiveLeaderStats, heaviestWeapon, ownedWeaponIds } from './weapons.js';
+import { leaderPlay } from './leaders.js';
+import { resolveGetaway } from './crew.js';
+import { watchRaidDrop } from './output.js';
+import { townKind } from './turf.js';
 
 export const MYTHIC_BASES = ['methodist-chapel', 'pennine-farmhouse', 'west-riding-manor'];
 export const MYTHIC_HINT = 'Something stranger lingers here — too odd for a young cult yet. Reach Rank 3, a chapel base, or Occult 10.';
@@ -41,18 +45,28 @@ export function paceDefaults(day) {
     layLowDay: null,
     travelHoursDay: day,
     travelHoursUsed: 0,
+    deptOutputDay: null,
+    faithActionDay: null,
+    parishHints: [],
   };
 }
 
 export function effectiveOccult(cult) {
-  return effectiveLeaderStats(cult || {}).occult || 0;
+  const base = effectiveLeaderStats(cult || {}).occult || 0;
+  const moor = (cult?.heldTowns || []).filter(id => townKind(id) === 'moor').length;
+  return base + moor;
 }
 
 // Mythics are earned. Rank 3, a chapel-or-larger base, or Occult 10 (leader + base + gear).
+// Moorland occultists reach Rank 2 sooner, never on founding day.
+export function mythicRankNeed(cult) {
+  return leaderPlay(cult).mythicRank || 3;
+}
+
 export function canEncounterMythic(cult, members) {
   void members;
   if (!cult) return false;
-  if (rankOf(cult.xp || 0) >= 3) return true;
+  if (rankOf(cult.xp || 0) >= mythicRankNeed(cult)) return true;
   if (ownedPropertyIds(cult).some(id => MYTHIC_BASES.includes(id))) return true;
   if (effectiveOccult(cult) >= 10) return true;
   return false;
@@ -115,13 +129,14 @@ export function weeklyUpkeepBreakdown(cult, members) {
   const baseRates = hq?.price ? Math.round(hq.price * 0.06) : 0;
   const followers = (members || []).filter(isLiving).length;
   const tea = followers * FOLLOWER_KEEP;
+  const ease = leaderPlay(cult).upkeepEase || 0;
   const motorTotal = ownedVehicleIds(cult).reduce((sum, id) => sum + (vehicleById(id)?.price || 0), 0);
   const fuel = Math.round(motorTotal * 0.03);
   return {
     baseRates,
     tea,
     fuel,
-    total: baseRates + tea + fuel,
+    total: Math.max(0, baseRates + tea + fuel - ease),
     followers,
     baseName: hq?.name || 'the pavement',
     motorTotal,
@@ -184,11 +199,12 @@ export function bribeMultiplier(notoriety) {
   return 1 + (notorietyBand(notoriety).bribeSurcharge || 0);
 }
 
-export function raidChanceFor(notoriety) {
+export function raidChanceFor(notoriety, members = null) {
   const n = Math.max(0, Math.min(100, Math.round(Number(notoriety) || 0)));
   if (n < 85) return 0;
-  if (n >= 95) return 0.55;
-  return 0.35;
+  const base = n >= 95 ? 0.55 : 0.35;
+  const drop = members ? watchRaidDrop(members) : 0;
+  return Math.max(0.08, Math.round((base - drop) * 100) / 100);
 }
 
 export function releaseRecovering(members, day) {
@@ -201,10 +217,16 @@ export function releaseRecovering(members, day) {
 
 export function resolveRaidDay(cult, members, day) {
   const notoriety = Math.max(0, Math.min(100, Math.round(Number(cult?.notoriety) || 0)));
-  const chance = raidChanceFor(notoriety);
+  const chance = raidChanceFor(notoriety, members);
   const r = rng(`raid:${cult?.uid || 'cult'}:${day}`);
   const roll = r();
   if (!chance || roll >= chance) return { hit: false, chance, roll, cult, members };
+  const away = resolveGetaway(cult, `getaway:${cult?.uid || 'cult'}:${day}`);
+  if (away.slipped) {
+    const dropped = Math.max(0, notoriety - 8);
+    const note = `West Yorkshire Constabulary came to the hall. The motor was already turning out of the ginnel. Notoriety fell to ${dropped}.`;
+    return { hit: true, kind: 'getaway', chance, roll, getaway: away, cult: { ...cult, notoriety: dropped }, members, note };
+  }
   const dropped = Math.max(0, notoriety - 20);
   const weapon = heaviestWeapon(cult);
   if (weapon) {
