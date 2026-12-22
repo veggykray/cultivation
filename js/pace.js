@@ -230,6 +230,10 @@ export function resolveRaidDay(cult, members, day) {
     return { hit: true, kind: 'getaway', chance, roll, getaway: away, cult: { ...cult, notoriety: dropped }, members, note };
   }
   const dropped = Math.max(0, notoriety - 20);
+  if (spiritBonuses(members).raidHold) {
+    const note = `West Yorkshire Constabulary raided the hall. They took no weapon and held nobody. Notoriety fell to ${dropped}.`;
+    return { hit: true, kind: 'vestry-shut', chance, roll, cult: { ...cult, notoriety: dropped }, members, note };
+  }
   const weapon = heaviestWeapon(cult);
   if (weapon) {
     const weapons = ownedWeaponIds(cult).filter(id => id !== weapon.id);
@@ -239,10 +243,6 @@ export function resolveRaidDay(cult, members, day) {
   }
   const pool = (members || []).filter(m => isLiving(m) && m.status !== 'recovering');
   if (pool.length) {
-    if (spiritBonuses(members).raidHold) {
-      const note = `West Yorkshire Constabulary raided the hall. They would have held someone overnight, and left without a name. Notoriety fell to ${dropped}.`;
-      return { hit: true, kind: 'held-none', chance, roll, cult: { ...cult, notoriety: dropped }, members, note };
-    }
     const pick = pool[Math.floor(r() * pool.length)];
     const nextMembers = members.map(m => m.id === pick.id ? { ...m, status: 'recovering', recoverUntilDay: day + 1 } : m);
     const note = `West Yorkshire Constabulary raided the hall. ${pick.name} was held overnight. Notoriety fell to ${dropped}.`;
