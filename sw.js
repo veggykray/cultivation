@@ -1,6 +1,6 @@
 // Tiny app shell. Relative URLs so the same worker serves
 // https://veggykray.github.io/cultivation/ and a local /.
-const CACHE = 'cultivation-phone-53';
+const CACHE = 'cultivation-phone-54';
 const CORE = [
   './',
   './index.html',
