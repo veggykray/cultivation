@@ -630,7 +630,8 @@ export class MapView {
   }
   paintOpenClearing(g, open) {
     const openIds = new Set(open.map(z => z.id));
-    const spots = (this.geo.anchors || []).filter(a => openIds.has(zoneIdForAnchor(a)));
+    const extra = this.h.state()?.hiddenAnchors || [];
+    const spots = [...(this.geo.anchors || []), ...extra].filter(a => openIds.has(zoneIdForAnchor(a)));
     const r = Math.max(20, 820 * this.view.s);
     for (const a of spots) {
       const [x, y] = this.toScreen(a.E, a.N);

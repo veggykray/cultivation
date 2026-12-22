@@ -32,6 +32,7 @@ import { CULT_LEADERS, leaderById } from '../js/leaders.js';
 import { occupancy, livingCap, canAdmit, bedsFor } from '../js/halls.js';
 import { PROPERTIES, buyProperty, sellProperty, migrateCultProperties, propertyBonuses, propertyLivingCap, setActiveProperty, cooledHeat } from '../js/properties.js';
 import { TOWN_ZONES, zoneIdForAnchor, zoneIdForHq, neighbourOrder, evaluateTownUnlocks, milestoneForZoneIndex, zoneBounds } from '../js/towns.js';
+import { townControl } from '../js/turf.js';
 import { landmarkTier, SEAT_IDS, classifyAll, landmarkPerk } from '../js/landmarks.js';
 import { isPriest, qualifyPromotion } from '../js/orders.js';
 import { FAITHS, validateFaithCatalogue, faithEffects } from '../js/faiths.js';
@@ -55,6 +56,10 @@ import {
   DISPATCH_FIND_ZOOM, happeningNoticeId, happeningDispatchItems,
   currentDispatchItem, dispatchJumpAnchorId, nextDispatchIndex,
 } from '../js/dispatch.js';
+import {
+  HIDDEN_SPOTS, SURVEY_HIDDEN_RANK, SURVEY_HIDDEN_TITLE, knownAnchors, hiddenSpotsRevealed,
+  surveyHiddenProgress, hiddenDispatchItems, hiddenRarity, isHiddenSpot, anchorsForRivals,
+} from '../js/hidden.js';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
@@ -1499,7 +1504,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-50/);
+  assert.match(sw, /cultivation-phone-51/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1510,7 +1515,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-50/);
+  assert.match(sw, /cultivation-phone-51/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1534,7 +1539,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-50/);
+  assert.match(sw, /cultivation-phone-51/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2038,7 +2043,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-50/);
+  assert.match(sw, /cultivation-phone-51/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2150,7 +2155,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-50/);
+  assert.match(sw, /cultivation-phone-51/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2221,7 +2226,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-50/);
+  assert.match(sw, /cultivation-phone-51/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2378,7 +2383,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-50/);
+  assert.match(sw, /cultivation-phone-51/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2402,7 +2407,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-50/);
+  assert.match(sw, /cultivation-phone-51/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2720,7 +2725,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-50/);
+  assert.match(sw, /cultivation-phone-51/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3379,7 +3384,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-50/);
+  assert.match(sw, /cultivation-phone-51/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -3911,7 +3916,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
   const prices = WEAPONS.map(w => w.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-50/);
+  assert.match(sw, /cultivation-phone-51/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4190,7 +4195,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-50/);
+  assert.match(sw, /cultivation-phone-51/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4448,7 +4453,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-50/);
+  assert.match(sw, /cultivation-phone-51/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -4711,7 +4716,7 @@ await t('emblem: twenty-eight West Yorkshire symbols render, and old colour-only
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-50/);
+  assert.match(sw, /cultivation-phone-51/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -4914,7 +4919,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-50/);
+  assert.match(sw, /cultivation-phone-51/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -5482,7 +5487,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-50/);
+  assert.match(sw, /cultivation-phone-51/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6132,6 +6137,99 @@ await t('ui: seats, department outputs, town turf, leaders, and faith signatures
   } finally {
     stop();
   }
+});
+
+await t('hidden spots: stay off the sheet below Master of the Map, appear at that rank, and stay closed to rivals while hidden', async () => {
+  assert.equal(HIDDEN_SPOTS.length, 10);
+  assert.equal(SURVEY_HIDDEN_RANK, 4);
+  assert.equal(SURVEY_HIDDEN_TITLE, 'Master of the Map');
+  const names = HIDDEN_SPOTS.map(s => s.name);
+  assert.equal(new Set(names).size, 10);
+  const publicIds = new Set(geo.anchors.map(a => a.id));
+  for (const spot of HIDDEN_SPOTS) {
+    assert.ok(spot.id.startsWith('h-'), spot.id);
+    assert.ok(!publicIds.has(spot.id), spot.id);
+    assert.ok(E.pointInRings(spot.E, spot.N, regionRings), spot.id);
+    assert.ok(spot.name && spot.town && spot.built && spot.note);
+    assert.ok(!geo.anchors.some(a => a.name === spot.name), spot.name);
+    const p = E.wgs84ToBng(spot.lat, spot.lng);
+    assert.ok(Math.hypot(p.E - spot.E, p.N - spot.N) < 10, spot.id);
+  }
+  const towns = new Set(HIDDEN_SPOTS.map(s => zoneIdForAnchor(s)));
+  assert.ok(towns.size >= 6, 'hidden spots should sit across the map');
+
+  const low = [{ id: 's1', status: 'active', departmentId: 'survey', careerRank: 3, careerXp: 120, careerTitle: 'Wayfinder' }];
+  const high = [{ id: 's1', status: 'active', departmentId: 'survey', careerRank: 4, careerXp: 220, careerTitle: 'Master of the Map' }];
+  const other = [{ id: 's1', status: 'active', departmentId: 'archive', careerRank: 4, careerXp: 220, careerTitle: 'Magister' }];
+  assert.equal(hiddenSpotsRevealed({}, low), false);
+  assert.equal(hiddenSpotsRevealed({}, other), false);
+  assert.equal(hiddenSpotsRevealed({}, high), true);
+  assert.equal(hiddenSpotsRevealed({ hiddenSpotsFound: true }, low), true);
+  assert.equal(knownAnchors(geo.anchors, {}, low).length, 190);
+  assert.equal(knownAnchors(geo.anchors, {}, high).length, 200);
+  assert.ok(!knownAnchors(geo.anchors, {}, low).some(a => isHiddenSpot(a)));
+  assert.ok(knownAnchors(geo.anchors, {}, high).some(a => a.id === 'h-bankfield-halifax'));
+
+  const progress = surveyHiddenProgress({}, low);
+  assert.equal(progress.hiddenCount, 10);
+  assert.match(progress.line, /10 spots still hidden/);
+  assert.match(progress.line, /Wayfinder/);
+  assert.doesNotMatch(progress.line, /Bankfield|Bridestones|Widdop|Bilberry|Gomersal|Birstall|Lightcliffe|Clayton West|Longley|Ringstone/);
+  assert.equal(surveyHiddenProgress({}, high).hiddenCount, 0);
+
+  const halifaxHidden = townControl('halifax', { anchors: knownAnchors(geo.anchors, {}, low), turf: [], uid: 'u1' });
+  const halifaxOpen = townControl('halifax', { anchors: knownAnchors(geo.anchors, {}, high), turf: [], uid: 'u1' });
+  assert.ok(halifaxOpen.spots > halifaxHidden.spots);
+  assert.equal(halifaxHidden.spots, geo.anchors.filter(a => zoneIdForAnchor(a) === 'halifax').length);
+
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann', startingZone: 'halifax', hq: 'halifax-calderdale' }, now);
+  await seedFollowers(db, 'u1', 5);
+  const members = await G.membersOf(db, 'u1');
+  const surveyor = members[0];
+  await db.doc('members/' + surveyor.id).update({
+    departmentId: 'survey', careerRank: 3, careerXp: 220, careerTitle: 'Wayfinder',
+    stats: { devotion: 3, charm: 5, menace: 2, occult: 3 },
+  });
+  await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 500 }, unlockedZones: TOWN_ZONES.map(z => z.id) });
+  const hidden = HIDDEN_SPOTS.find(s => s.id === 'h-bankfield-halifax');
+  const blocked = await G.openEncounter(db, 'u1', hidden, { E: hidden.E, N: hidden.N, accuracy: 8, at: now }, now);
+  assert.equal(blocked.code, 'hidden');
+  const contest = await G.contestTurf(db, 'u1', hidden, 'flip', [], now);
+  assert.equal(contest.code, 'hidden');
+
+  await G.syncRivals(db, 'u1', geo.anchors, now);
+  const turfHidden = (await db.collection('turf').get()).docs.map(d => d.data());
+  assert.ok(!turfHidden.some(t => isHiddenSpot(t.anchorId)));
+  assert.equal(anchorsForRivals(geo.anchors, await G.getCult(db, 'u1'), await G.membersOf(db, 'u1')).some(a => isHiddenSpot(a)), false);
+
+  const promo = await G.promoteMember(db, 'u1', surveyor.id, now);
+  assert.ok(promo.ok, promo.msg);
+  assert.equal(promo.title, 'Master of the Map');
+  assert.equal(promo.hidden?.revealed, true);
+  const cult = await G.getCult(db, 'u1');
+  assert.equal(cult.hiddenSpotsFound, true);
+  const after = await G.membersOf(db, 'u1');
+  assert.equal(knownAnchors(geo.anchors, cult, after).length, 200);
+  const opened = await G.openEncounter(db, 'u1', hidden, { E: hidden.E, N: hidden.N, accuracy: 8, at: now }, now);
+  assert.ok(opened.ok, opened.msg);
+
+  const notices = hiddenDispatchItems(cult);
+  assert.equal(notices.length, 10);
+  assert.equal(dispatchJumpAnchorId(notices[0]), notices[0].anchorId);
+  assert.match(notices[0].title, /blank corner/);
+
+  assert.equal(hiddenRarity('legendary', hidden), 'mythic');
+  assert.equal(gatedRarity(hiddenRarity('legendary', hidden), null, cult, after).rarity, 'epic');
+  assert.equal(hiddenRarity('rare', geo.anchors[0]), 'rare');
+
+  const legacy = createMemoryDB({ clock });
+  await legacy.doc('cults/legacy').set({ uid: 'legacy', name: 'Old Hall', hq: 'halifax-calderdale', attrs: { resources: 40 }, leader: { name: 'Ann' } });
+  const mig = await G.migrateHallSave(legacy, 'legacy', now, geo.anchors);
+  assert.ok(mig.ok);
+  const saved = await G.getCult(legacy, 'legacy');
+  assert.equal(saved.hiddenSpotsFound, false);
+  assert.equal(knownAnchors(geo.anchors, saved, []).length, 190);
 });
 
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

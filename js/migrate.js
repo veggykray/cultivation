@@ -15,6 +15,7 @@ export function parseOldAnchorId(id) {
 export function resolveAnchorId(id, anchors) {
   if (!id || !Array.isArray(anchors) || !anchors.length) return null;
   if (anchors.some(a => a.id === id)) return id;
+  if (String(id).startsWith('h-')) return null;
   const old = parseOldAnchorId(id);
   if (!old) return null;
   let best = null, bd = Infinity;

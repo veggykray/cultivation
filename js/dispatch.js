@@ -33,7 +33,7 @@ export function currentDispatchItem(items, index) {
 }
 
 export function dispatchJumpAnchorId(item) {
-  return item?.kind === 'hap' && item.anchorId ? item.anchorId : null;
+  return (item?.kind === 'hap' || item?.kind === 'hidden') && item.anchorId ? item.anchorId : null;
 }
 
 export function nextDispatchIndex(items, index) {

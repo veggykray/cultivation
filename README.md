@@ -38,6 +38,8 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/orders.js` | Departments, career ranks, promotions, and office appointments |
 | `js/faiths.js` | Thirty playable faiths, with fictional paths and bounded effects |
 | `js/landmarks.js` | Parish Spot, Stronghold, and Seat of Power tiers for all 190 real spots |
+| `js/hidden.js` | Ten real pre-1940 hidden spots, kept off the sheet until Parish Survey reaches Master of the Map |
+| `data/hidden-spots.json` | Verified hidden churches, halls, moorland landmarks and reservoirs |
 | `js/towns.js` | Nine town zones, including Holmfirth, Kirkburton & Denby Dale, and Mirfield & Dewsbury |
 | `data/portraits.json` | 240-plate manifest (`id`, `tier`, `path`, `gender`, `vibe`, `setting`, `props`) |
 | `assets/portraits/` | The plates, `assets/portraits/<tier>/<tier>-NNN.webp` |
@@ -77,7 +79,7 @@ A new cult starts with no owned base, meeting on the pavement or in a borrowed b
 
 Followers keep their occupation, stats, rarity, plate and backstory. They can be assigned to a department, earn career XP, and be promoted. Each staffed department pays a daily output on the shared calendar day: Treasury brings Cash, Watch lowers raid risk, Outreach adds approaches, Care restores allegiance, Archive and Survey leave odd-spot hints, Listening hears the valley, and Ministry keeps its rites and the path to a Priest. Ordaining the first Priest opens the First Convocation, where the hall may adopt one of thirty fictional faiths or remain Independent. Each faith has a signature action, kept once a shared day. New halls start as **Unaligned — no ordained priest yet**.
 
-The 190 real spots are Parish Spots, Strongholds, or Seats of Power. Seats of Power use a double-ringed crowned mark on the map. At founding you choose a starting town: Halifax, Huddersfield, Hebden Bridge & Heptonstall, Todmorden, Brighouse & Rastrick, Sowerby Bridge & Elland, Holmfirth & the Holme Valley, Kirkburton & Denby Dale, or Mirfield & Dewsbury. Other towns stay sealed until milestones open them. A town is held when you control most of its spots and its Seat of Power. Held mill towns bring Cash; held moorland towns bring Occult. Rivals push harder as you grow and can take a town back. Existing saves keep their home town, and any town where they already hold a spot.
+The 190 real spots are Parish Spots, Strongholds, or Seats of Power. Ten further real pre-1940 places stay off the map, the nearby list, town counts and rival claims until a follower in Parish Survey reaches Master of the Map. Once marked, they appear like other spots, with stranger company and a heavier haul, still under the earned-Mythic and vehicle-access rules. Seats of Power use a double-ringed crowned mark on the map. At founding you choose a starting town: Halifax, Huddersfield, Hebden Bridge & Heptonstall, Todmorden, Brighouse & Rastrick, Sowerby Bridge & Elland, Holmfirth & the Holme Valley, Kirkburton & Denby Dale, or Mirfield & Dewsbury. Other towns stay sealed until milestones open them. A town is held when you control most of its spots and its Seat of Power. Held mill towns bring Cash; held moorland towns bring Occult. Rivals push harder as you grow and can take a town back. Existing saves keep their home town, and any town where they already hold a spot.
 
 A development fixture, **Prepare a test Priest**, is on the Settings and Admin screens so the First Convocation can be tried at once.
 
@@ -119,4 +121,4 @@ Four rival cults share the valley. They hold spots, recruit, race you to landmar
 ## Known limits
 - The party walks the parish map. There is no real-world GPS gate.
 - There is no separate game server: rules run on each player's device against the shared store, so it suits people you trust.
-- Coverage: 179 settlements and 190 verified historic anchors (141 pre-1940 buildings plus 49 woods, castles and manors), including the Holme Valley, Denby Dale and the Heavy Woollen towns south and east of Huddersfield. 18 audit names are unplaced (see the keeper's book). Spawn points are real churches, mills, town halls, graveyards, Masonic halls, woods, castles and towers, and historic manors, not procedural road points.
+- Coverage: 179 settlements and 190 verified historic anchors (141 pre-1940 buildings plus 49 woods, castles and manors), including the Holme Valley, Denby Dale and the Heavy Woollen towns south and east of Huddersfield. Ten further real pre-1940 places stay hidden until Parish Survey reaches Master of the Map. 18 audit names are unplaced (see the keeper's book). Spawn points are real churches, mills, town halls, graveyards, Masonic halls, woods, castles and towers, and historic manors, not procedural road points.
