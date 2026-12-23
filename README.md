@@ -8,6 +8,7 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | Path | What it is |
 |---|---|
 | `index.html` | App shell and styles |
+| `js/theme.js` | Daylight paper, and UV Dark: the same stained slips under a forensic blacklight |
 | `js/config.js` | **All balance numbers** (tiers, stat budgets and caps, cooldown, dice, hand size, happenings) |
 | `js/engine.js` | Pure, deterministic rules: RNG, rarity, dice, member generation, perks, daily errands, happenings, pavement recruitment odds, `DemoResolver`, transfers, WGS84→BNG |
 | `js/flavour.js` | Names, quirks, pasts, quotes, perks, liabilities, and the odd things that happen to streets |
@@ -44,6 +45,7 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `data/portraits.json` | 240-plate manifest (`id`, `tier`, `path`, `gender`, `vibe`, `setting`, `props`) |
 | `assets/portraits/` | The plates, `assets/portraits/<tier>/<tier>-NNN.webp` |
 | `assets/backdrops/` | Yorkshire scene plates used as screen backdrops and banners |
+| `assets/textures/` | Filthy newsprint, kraft desk, and card stock; UV Dark swaps in blacklight plates where the old stains fluoresce |
 | `data/geo.json` | Built region data (boundaries, settlements, verified building and POI anchors, waterways, roads, railways, NHLE records) |
 | `data/real-buildings.json` | 141 verified pre-1940 churches, mills, town halls, graveyards and Masonic halls |
 | `data/real-pois.json` | 49 verified historic woods, castles and towers, and manors |

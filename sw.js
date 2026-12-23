@@ -1,6 +1,6 @@
 // Tiny app shell. Relative URLs so the same worker serves
 // https://veggykray.github.io/cultivation/ and a local /.
-const CACHE = 'cultivation-phone-56';
+const CACHE = 'cultivation-phone-57';
 const CORE = [
   './',
   './index.html',
@@ -30,6 +30,7 @@ const CORE = [
   './js/faiths.js',
   './js/save.js',
   './js/music.js',
+  './js/theme.js',
   './js/sfx.js',
   './js/dispatch.js',
   './js/vehicles.js',
@@ -133,6 +134,14 @@ const CORE = [
   './assets/textures/desk-filthy-kraft.jpg',
   './assets/textures/card-manila.jpg',
   './assets/textures/card-oxblood.jpg',
+  './assets/textures/newsprint-uv-1.jpg',
+  './assets/textures/newsprint-uv-2.jpg',
+  './assets/textures/desk-uv.jpg',
+  './assets/textures/card-manila-uv.jpg',
+  './assets/textures/card-oxblood-uv.jpg',
+  './assets/textures/uv-spatter-1.png',
+  './assets/textures/uv-spatter-2.png',
+  './assets/textures/uv-spatter-3.png',
   './assets/textures/masking-tape.png',
   './assets/ui/coin-heads.png',
   './assets/ui/coin-tails.png',
