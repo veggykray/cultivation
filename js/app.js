@@ -38,6 +38,7 @@ import {
 } from './hidden.js';
 import { wantsFreshStart, stripFreshParam, wipeLocalSave, wipeIndexedSave } from './save.js';
 import { initMusic, musicToggleHTML, syncMusicToggles } from './music.js';
+import { initTheme, themeToggleHTML, syncThemeToggles } from './theme.js';
 import { playStampThwack } from './sfx.js';
 import {
   DISPATCH_FIND_ZOOM, happeningDispatchItems, currentDispatchItem,
@@ -490,7 +491,8 @@ function renderResources() {
   }
   if (pop) {
     pop.hidden = !S.statsOpen;
-    pop.innerHTML = S.statsOpen ? items.map(i => resButton(i, changed)).join('') : '';
+    pop.innerHTML = S.statsOpen ? items.map(i => resButton(i, changed)).join('') + `<div class="stats-theme">${themeToggleHTML()}${musicToggleHTML()}</div>` : '';
+    if (S.statsOpen) { syncThemeToggles(pop); syncMusicToggles(pop); }
   }
 }
 function renderPaceSticker() {
@@ -2067,12 +2069,13 @@ function renderChron() {
   $('chronBody').innerHTML = `${sceneBanner('woods')}<h1>Chronicle</h1><div class="tabs2">${[['log', 'Chronicle'], ['ach', 'Achievements'], ['set', 'Settings']].map(([k, l]) => `<button data-ct="${k}" aria-pressed="${S.chronTab === k}">${l}</button>`).join('')}</div>${body}`;
   bindSceneFades($('chronBody'));
   syncMusicToggles($('chronBody'));
+  syncThemeToggles($('chronBody'));
 }
 function settingsHTML() {
   const src = S.geo.meta.sources;
   return `${S.owner ? '<div class="box" style="margin-bottom:12px"><b>You keep the map.</b> Review spots, check coverage, import landmark lists, and add a test rival. <button class="primary" id="openAdmin">Open admin</button></div>' : ''}
   <h2>Music</h2>
-  <p>${musicToggleHTML()} <span class="tiny mute">The hall wireless. It stays quiet until you tap, then loops under the map and the Parish Board.</span></p>
+  <p>${musicToggleHTML()} ${themeToggleHTML()} <span class="tiny mute">The hall wireless. It stays quiet until you tap, then loops under the map and the Parish Board. UV Dark inspects the same stained slips under a blacklight.</span></p>
   <h2>Development tools</h2><p class="banner">For testing. They wear a DEV badge wherever they're on. A proper hosted build would leave them in the shed.</p>
   <p><button id="prepPriest">Prepare a test Priest</button> <span class="tiny mute">DEV fixture. Ordains a Priest so the First Convocation and faith directory can be tried at once.</span></p>
   <label for="clockIn">Development clock (days ahead)</label><div class="row"><input id="clockIn" type="number" min="0" max="400" step="1" value="${S.clockDays}" style="width:120px"><button id="clockGo">Wind it</button></div>
@@ -2415,6 +2418,8 @@ async function syncRivalsSafe() {
   bindParish({ S, toast, now, liveAnchors: liveAnchorRecords });
   initMusic();
   syncMusicToggles();
+  initTheme();
+  syncThemeToggles();
   window.__cv = { S, map, anchorSheet, goToAnchor, startTravel, finishTravel, travelTo, playableAnchors, currentHappenings, openContest, openParishBoard, ensurePartyPos, renderYard, renderCult, openDepartmentPicker, playStampThwack };
   go(location.hash.slice(1) || 'map');
   setInterval(() => { map.dirty = true; renderHeader(); }, 30000);

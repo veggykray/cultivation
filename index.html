@@ -10,6 +10,19 @@
 <title>Cultivation</title>
 <meta name="claude:search" content="Cultivation is a deadpan 1970s West Yorkshire folk-horror game set in Calderdale and Huddersfield. Players keep a hall, walk a hand-drawn map of real streets, collect 1970s Polaroid plates of shifty locals, run one daily errand, and contest other halls for members. Mobile-first.">
 <meta name="theme-color" content="#1e1914">
+<script>
+(function(){
+  try {
+    var raw = localStorage.getItem('cv:uvDark');
+    var on = raw === '1' || raw === 'true' || raw === '"true"';
+    if (!on && raw) { try { on = JSON.parse(raw) === true; } catch (e) {} }
+    if (on) {
+      document.documentElement.setAttribute('data-theme', 'uv');
+      document.documentElement.style.colorScheme = 'dark';
+    }
+  } catch (e) {}
+})();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
 <link rel="icon" href="assets/icons/icon-192.png" sizes="192x192">
@@ -148,6 +161,10 @@ header .grow,.mast{min-width:0}
 #statsBtn[aria-expanded=true]{background:#17140f;color:#f1ead8}
 .music-btn{flex:none;min-height:24px;height:24px;padding:0 7px;font-size:10px;box-shadow:1px 1px 0 #17140f;background:#f6f1e3;color:#0e0c0a}
 .music-btn.off{opacity:.72;text-decoration:line-through}
+.uv-btn{flex:none;min-height:24px;height:24px;padding:0 7px;font-size:10px;box-shadow:1px 1px 0 #17140f;background:#f6f1e3;color:#0e0c0a}
+.uv-btn.on{background:#17140f;color:#dce8ff;box-shadow:1px 1px 0 #8aa4d8}
+.parish .uv-btn{min-height:32px;height:32px;padding:0 8px;font-size:11px;align-self:center}
+.pb-shell.play .uv-btn{min-height:28px;height:28px}
 .parish .music-btn{min-height:32px;height:32px;padding:0 8px;font-size:11px;align-self:center}
 .pb-shell.play .music-btn{min-height:28px;height:28px}
 #hBadges{flex:none;max-width:none;display:flex;gap:4px;justify-content:flex-end;align-items:center}
@@ -156,6 +173,8 @@ header .grow,.mast{min-width:0}
 .stats-pop[hidden]{display:none}
 .stats-pop .res{width:100%;justify-content:space-between;height:auto;min-height:32px;padding:4px 8px}
 .stats-pop .res .rl{font-size:10px}
+.stats-theme{grid-column:1/-1;display:flex;justify-content:flex-end}
+.stats-theme .uv-btn{min-height:32px;height:32px;padding:0 10px;font-size:11px}
 #main{position:relative;overflow:hidden;min-height:0}
 .view{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;padding:12px 12px 56px;display:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .view.on{display:block}
@@ -180,6 +199,7 @@ nav svg{width:18px;height:18px;flex:none}
   </div>
   <div id="resBar" hidden role="region" aria-label="Your cash"></div>
   <button type="button" id="statsBtn" hidden aria-expanded="false" aria-controls="statsPop">Stats</button>
+  <button type="button" class="uv-btn" id="uvBtn" data-theme-toggle="1" aria-pressed="false" aria-label="UV Dark" title="UV Dark">UV</button>
   <button type="button" class="music-btn" id="musicBtn" data-music-toggle="1" aria-pressed="true" aria-label="Music on">Music</button>
   <span id="hBadges" class="row"></span>
 </header>
@@ -913,7 +933,7 @@ button.journey{text-transform:none;font-family:"Special Elite","Courier New",mon
   .res[data-res=words] .rl{display:none}
   .res[data-res=words]{padding:0 5px}
   header{margin:3px 4px 0;padding:3px 4px;gap:3px;align-items:center;height:calc(44px + var(--safe-t));max-height:calc(48px + var(--safe-t));flex-wrap:nowrap}
-  .mast{max-width:108px;flex:0 0 auto;overflow:hidden}
+  .mast{max-width:88px;flex:0 0 auto;overflow:hidden}
   header .name{display:none}
   #resBar{margin-left:auto;gap:3px;flex:0 0 auto}
   .res{padding:0 4px;gap:3px}
@@ -934,10 +954,17 @@ button.journey{text-transform:none;font-family:"Special Elite","Courier New",mon
   .key-dock{bottom:14px}
 }
 @media(max-width:420px){
-  .mast{max-width:96px}
+  .mast{max-width:78px}
   .ransom .r1{font-size:12px}.ransom .r2{font-size:11px}.ransom .r4{font-size:10px}
-  #statsBtn{padding:0 5px;font-size:9px}
+  #statsBtn{padding:0 4px;font-size:9px}
   #hBadges .pill{padding:1px 4px;font-size:9px}
+  header .uv-btn,header .music-btn{min-height:22px;height:22px;padding:0 5px;font-size:9px}
+  header .music-btn{display:none}
+  header{gap:2px}
+  #resBar{gap:2px}
+}
+@media(max-width:699px){
+  header .music-btn{display:none}
 }
 /* Photographic filthy newsprint. One crop per surface, never tiled. */
 .newsprint,header,nav,.view:not(#v-map) .wrap,.sheet,.modal .inner,.box,.card,.stand,.mini,.banner,.act,.faith-card,.stats-pop,.chips,.legend,.dispatch-card,.toast,.mapbar input,.mapbar button,.fab button,#keyBtn,.res,.cap-meter,pre,.pb-shell:not(.play),.pb-rival,.pb-toss,.pb-inspect,.pb-result,.lightbox-card,.map-attr{
@@ -1210,6 +1237,345 @@ button.primary b,button.primary strong,button.wine b,button.wine strong,.pitch-a
 .rename-row .row{gap:8px}
 .rename-row input{flex:1 1 160px}
 @media(max-width:560px){.leader-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.leader-card{padding:6px}.talk-line{font-size:16px}}
+/* UV Dark: same stained slips, inspected under a forensic blacklight. */
+html[data-theme="uv"]{
+  color-scheme:dark;
+  --bg:#0b0a12;--bg2:#16141f;--card:#16141f;--line:#c9d4ee;--ink:#e7e4f4;--mute:#c5c1d6;--ink-muted:#c5c1d6;--ink-soft:#c5c1d6;--muted:#c5c1d6;--stone:#c5c1d6;
+  --paper:#171522;--news:#16141f;--cream:#ddd8ee;--kraft:#0b0a12;--desk:#0b0a12;
+  --paper-halo:0 0 3px rgba(6,5,12,.92),0 1px 0 rgba(6,5,12,.7);
+  --paper-1:url(assets/textures/newsprint-uv-1.jpg);
+  --paper-2:url(assets/textures/newsprint-uv-2.jpg);
+  --desk-photo:url(assets/textures/desk-uv.jpg);
+  --card-manila:url(assets/textures/card-manila-uv.jpg);
+  --card-oxblood:url(assets/textures/card-oxblood-uv.jpg);
+  --uv-spatter-1:url(assets/textures/uv-spatter-1.png);
+  --uv-spatter-2:url(assets/textures/uv-spatter-2.png);
+  --uv-spatter-3:url(assets/textures/uv-spatter-3.png);
+  --paper-tint:linear-gradient(rgba(12,10,22,.38),rgba(12,10,22,.38));
+  --paper-tint-inner:linear-gradient(rgba(10,8,20,.46),rgba(10,8,20,.46));
+  --tape:rgba(92,108,148,.72);
+}
+html[data-theme="uv"] body,
+html[data-theme="uv"] #scene{background-color:#0b0a12;color:#e7e4f4}
+html[data-theme="uv"] .scene-vignette{background:radial-gradient(ellipse at 50% 50%,transparent 52%,rgba(8,6,18,.55) 100%)}
+html[data-theme="uv"] b,html[data-theme="uv"] strong{color:#f2eefc}
+html[data-theme="uv"] h1,html[data-theme="uv"] h2,html[data-theme="uv"] h3{color:#ece8f8}
+html[data-theme="uv"] header,
+html[data-theme="uv"] nav,
+html[data-theme="uv"] .view:not(#v-map) .wrap,
+html[data-theme="uv"] .sheet,
+html[data-theme="uv"] .modal .inner,
+html[data-theme="uv"] .box,
+html[data-theme="uv"] .card,
+html[data-theme="uv"] .stand,
+html[data-theme="uv"] .mini,
+html[data-theme="uv"] .banner,
+html[data-theme="uv"] .act,
+html[data-theme="uv"] .faith-card,
+html[data-theme="uv"] .stats-pop,
+html[data-theme="uv"] .chips,
+html[data-theme="uv"] .legend,
+html[data-theme="uv"] .dispatch-card,
+html[data-theme="uv"] .toast,
+html[data-theme="uv"] .mapbar input,
+html[data-theme="uv"] .mapbar button,
+html[data-theme="uv"] .fab button,
+html[data-theme="uv"] #keyBtn,
+html[data-theme="uv"] .res,
+html[data-theme="uv"] .cap-meter,
+html[data-theme="uv"] pre,
+html[data-theme="uv"] .pb-shell:not(.play),
+html[data-theme="uv"] .pb-rival,
+html[data-theme="uv"] .pb-toss,
+html[data-theme="uv"] .pb-inspect,
+html[data-theme="uv"] .pb-result,
+html[data-theme="uv"] .lightbox-card,
+html[data-theme="uv"] .map-attr,
+html[data-theme="uv"] .hall-stat,
+html[data-theme="uv"] .hall-cap,
+html[data-theme="uv"] .hall-empty-frame,
+html[data-theme="uv"] .found-stat,
+html[data-theme="uv"] .ouija-card,
+html[data-theme="uv"] .pace-words,
+html[data-theme="uv"] .pace-travel,
+html[data-theme="uv"] .heat-band,
+html[data-theme="uv"] .dept-card,
+html[data-theme="uv"] .town-chip,
+html[data-theme="uv"] .veh-card,
+html[data-theme="uv"] .leader-card,
+html[data-theme="uv"] .spot-rival,
+html[data-theme="uv"] .pb-facing,
+html[data-theme="uv"] .pb-edge-key,
+html[data-theme="uv"] .pb-trick,
+html[data-theme="uv"] .pb-trickpop,
+html[data-theme="uv"] .pb-setup-trick,
+html[data-theme="uv"] .travel-badge,
+html[data-theme="uv"] .die,
+html[data-theme="uv"] .die6{
+  color:#e7e4f4;
+  background-color:#14121c;
+}
+html[data-theme="uv"] .newsprint,
+html[data-theme="uv"] header,
+html[data-theme="uv"] nav,
+html[data-theme="uv"] .view:not(#v-map) .wrap,
+html[data-theme="uv"] .sheet,
+html[data-theme="uv"] .modal .inner,
+html[data-theme="uv"] .box,
+html[data-theme="uv"] .card,
+html[data-theme="uv"] .stand,
+html[data-theme="uv"] .mini,
+html[data-theme="uv"] .banner,
+html[data-theme="uv"] .act,
+html[data-theme="uv"] .faith-card,
+html[data-theme="uv"] .stats-pop,
+html[data-theme="uv"] .chips,
+html[data-theme="uv"] .legend,
+html[data-theme="uv"] .dispatch-card,
+html[data-theme="uv"] .toast,
+html[data-theme="uv"] .mapbar input,
+html[data-theme="uv"] .mapbar button,
+html[data-theme="uv"] .fab button,
+html[data-theme="uv"] #keyBtn,
+html[data-theme="uv"] .res,
+html[data-theme="uv"] .cap-meter,
+html[data-theme="uv"] pre,
+html[data-theme="uv"] .pb-shell:not(.play),
+html[data-theme="uv"] .pb-rival,
+html[data-theme="uv"] .pb-toss,
+html[data-theme="uv"] .pb-inspect,
+html[data-theme="uv"] .pb-result,
+html[data-theme="uv"] .lightbox-card,
+html[data-theme="uv"] .map-attr{
+  background-image:var(--uv-spatter-1),var(--paper-tint-inner),var(--paper-1);
+  background-repeat:no-repeat,no-repeat,no-repeat;
+  background-size:cover,cover,cover;
+  box-shadow:inset 0 0 22px rgba(8,6,18,.55),inset 0 0 0 1px rgba(150,170,220,.16),3px 5px 12px rgba(0,0,0,.62);
+}
+html[data-theme="uv"] nav,
+html[data-theme="uv"] .sheet,
+html[data-theme="uv"] .stats-pop,
+html[data-theme="uv"] .chips,
+html[data-theme="uv"] .legend,
+html[data-theme="uv"] .dispatch-card,
+html[data-theme="uv"] .card:nth-child(4n+2),
+html[data-theme="uv"] .stand:nth-child(even),
+html[data-theme="uv"] .box:nth-child(even),
+html[data-theme="uv"] .faith-card:nth-child(even),
+html[data-theme="uv"] .act:nth-child(even),
+html[data-theme="uv"] .mapbar button,
+html[data-theme="uv"] .banner,
+html[data-theme="uv"] .mini,
+html[data-theme="uv"] .cap-meter,
+html[data-theme="uv"] pre,
+html[data-theme="uv"] .pb-rival,
+html[data-theme="uv"] .pb-inspect,
+html[data-theme="uv"] .pb-result,
+html[data-theme="uv"] .pb-shell:not(.play),
+html[data-theme="uv"] .hall-stat:nth-child(2),
+html[data-theme="uv"] .hall-stat:nth-child(4),
+html[data-theme="uv"] .hall-cap,
+html[data-theme="uv"] .found-stat:nth-child(even){
+  background-image:var(--uv-spatter-2),var(--paper-tint-inner),var(--paper-2);
+}
+html[data-theme="uv"] .view:not(#v-map) .wrap,
+html[data-theme="uv"] .sheet,
+html[data-theme="uv"] .modal .inner{
+  background-image:var(--uv-spatter-3),var(--paper-tint),var(--paper-1);
+}
+html[data-theme="uv"] .sheet,
+html[data-theme="uv"] .pb-shell:not(.play){
+  background-image:var(--uv-spatter-2),var(--paper-tint),var(--paper-2);
+}
+html[data-theme="uv"] header{color:#e7e4f4}
+html[data-theme="uv"] #hSub,
+html[data-theme="uv"] .mute,
+html[data-theme="uv"] .sub,
+html[data-theme="uv"] .hint,
+html[data-theme="uv"] .note,
+html[data-theme="uv"] .desc,
+html[data-theme="uv"] .stats,
+html[data-theme="uv"] .perkline,
+html[data-theme="uv"] .res .rl,
+html[data-theme="uv"] .res b,
+html[data-theme="uv"] nav button,
+html[data-theme="uv"] .scene-banner figcaption,
+html[data-theme="uv"] .polaroid .plab,
+html[data-theme="uv"] .lightbox-card figcaption,
+html[data-theme="uv"] .lightbox-card figcaption span,
+html[data-theme="uv"] .pb-legend,
+html[data-theme="uv"] .pb-score-you,
+html[data-theme="uv"] .pb-turn,
+html[data-theme="uv"] .pb-hand-label,
+html[data-theme="uv"] .pb-strength,
+html[data-theme="uv"] .pb-shell.play .mute,
+html[data-theme="uv"] .pb-shell.play .tiny,
+html[data-theme="uv"] .map-attr,
+html[data-theme="uv"] .ticker .dispatch-body,
+html[data-theme="uv"] button.hit,
+html[data-theme="uv"] .hall-kit-badge,
+html[data-theme="uv"] .dept-more,
+html[data-theme="uv"] .access-badge{color:#ddd8ee}
+html[data-theme="uv"] .r2{background:#1c1a28;color:#ece8f8;border-color:#c9d4ee}
+html[data-theme="uv"] .res,
+html[data-theme="uv"] .music-btn,
+html[data-theme="uv"] .uv-btn,
+html[data-theme="uv"] #statsBtn,
+html[data-theme="uv"] .pill,
+html[data-theme="uv"] .chip,
+html[data-theme="uv"] .mapbar input,
+html[data-theme="uv"] .mapbar button,
+html[data-theme="uv"] .fab button,
+html[data-theme="uv"] #keyBtn{background-color:#1a1826;color:#ece8f8;border-color:#c9d4ee}
+html[data-theme="uv"] .uv-btn.on,
+html[data-theme="uv"] #statsBtn[aria-expanded=true],
+html[data-theme="uv"] nav button[aria-current=page],
+html[data-theme="uv"] #filtersBtn[aria-expanded=true],
+html[data-theme="uv"] #keyBtn[aria-expanded=true],
+html[data-theme="uv"] .tabs2 button[aria-pressed=true],
+html[data-theme="uv"] .pitch-act[aria-pressed=true]{background-color:#0c0a14;color:#e8f0ff;background-image:none}
+html[data-theme="uv"] button,
+html[data-theme="uv"] input,
+html[data-theme="uv"] select,
+html[data-theme="uv"] textarea{color:#ece8f8;border-color:#c9d4ee;background-color:#1a1826;background-image:var(--grain),linear-gradient(180deg,#221f30,#16141f)}
+html[data-theme="uv"] .view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help),
+html[data-theme="uv"] .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
+html[data-theme="uv"] .sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.spot-rival),
+html[data-theme="uv"] .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.pb-card):not(.x),
+html[data-theme="uv"] .tabs2 button{
+  background-color:#1a1826;
+  background-image:var(--card-manila);
+  color:#ece8f8;
+}
+html[data-theme="uv"] .view:not(#v-map) button.primary:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help),
+html[data-theme="uv"] .view:not(#v-map) button.wine:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help),
+html[data-theme="uv"] .modal button.primary:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
+html[data-theme="uv"] .modal button.wine:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
+html[data-theme="uv"] .sheet button.primary:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
+html[data-theme="uv"] .sheet button.wine:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
+html[data-theme="uv"] .parish button.primary:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.pb-card):not(.x),
+html[data-theme="uv"] button.primary,
+html[data-theme="uv"] button.wine,
+html[data-theme="uv"] .dev,
+html[data-theme="uv"] .dispatch-badge,
+html[data-theme="uv"] .dispatch-actions .dispatch-find{
+  background-color:#6a1816;
+  background-image:var(--card-oxblood);
+  color:#f6f1e8;
+}
+html[data-theme="uv"] a,
+html[data-theme="uv"] .host-stamp,
+html[data-theme="uv"] .stat-high,
+html[data-theme="uv"] .stat-high b,
+html[data-theme="uv"] .stat-broken,
+html[data-theme="uv"] .stat-broken b,
+html[data-theme="uv"] .perkline .bad,
+html[data-theme="uv"] .liability,
+html[data-theme="uv"] .pb-score-riv,
+html[data-theme="uv"] .career-lock,
+html[data-theme="uv"] .wep-card .wep-price,
+html[data-theme="uv"] .yard-stamp,
+html[data-theme="uv"] .ticker b{color:#f0a8a0}
+html[data-theme="uv"] .polaroid{
+  background-color:#1c1a24;
+  background-image:var(--grain),linear-gradient(180deg,#262432,#16141e);
+  color:#ece8f8;
+  filter:none;
+  box-shadow:2px 4px 10px rgba(0,0,0,.55), inset 0 0 18px rgba(140,170,230,.08);
+}
+html[data-theme="uv"] .polaroid img{filter:contrast(1.06) saturate(.7) brightness(.92)}
+html[data-theme="uv"] .plate-lost{background:repeating-linear-gradient(135deg,#2a2834 0 8px,#221f2c 8px 16px);color:#ece8f8}
+html[data-theme="uv"] .scene-banner{background:#1c1a24}
+html[data-theme="uv"] .pb-polaroid{
+  background-color:#2a2834;
+  background-image:var(--grain),linear-gradient(180deg,#32303c,#221f2c);
+  color:#ece8f8;
+  box-shadow:0 1px 0 #8aa4d833,0 8px 14px #0008,inset 0 0 0 1px #4a4860;
+}
+html[data-theme="uv"] .pb-polaroid[data-wear="3"]::after{background:#9eb6e033}
+html[data-theme="uv"] .pb-card{color:#ece8f8}
+html[data-theme="uv"] .pb-shell.play,
+html[data-theme="uv"] .parish{background-color:#0b0a12;background-image:var(--desk-photo);color:#e7e4f4}
+html[data-theme="uv"] .pb-shell.play header.pb-topbar,
+html[data-theme="uv"] .pb-hand-label{background:#16141f;color:#ece8f8}
+html[data-theme="uv"] .pb-hand-label{background-image:var(--uv-spatter-1),var(--paper-tint-inner),var(--paper-1);background-size:cover}
+html[data-theme="uv"] #mapc{background:#15131d;box-shadow:4px 8px 18px rgba(0,0,0,.7),0 0 0 6px #16141f,0 0 0 8px #8aa4d8;filter:none}
+html[data-theme="uv"] .stat-icon{mix-blend-mode:screen;filter:invert(1) hue-rotate(180deg) brightness(1.15)}
+html[data-theme="uv"] .bar{background:#2a2834;border-color:#c9d4ee}
+html[data-theme="uv"] .bar i{background:#d8d4ea}
+html[data-theme="uv"] .bar i.stat-high,
+html[data-theme="uv"] .bar i.stat-broken{background:#f0a8a0}
+html[data-theme="uv"] .list>*{border-bottom-color:#6a6780}
+html[data-theme="uv"] table th,html[data-theme="uv"] table td{border-bottom-color:#6a6780}
+html[data-theme="uv"] .sheet .x,
+html[data-theme="uv"] .modal .x,
+html[data-theme="uv"] .lightbox-x{color:#ece8f8;background:#1a1826;border-color:#c9d4ee}
+html[data-theme="uv"] .sheet .grab{background:#c9d4ee}
+html[data-theme="uv"] .modal.on::before{background:radial-gradient(ellipse at 50% 36%,#1a183055 0%,#0b0a12cc 62%,#07060cf2 100%)}
+html[data-theme="uv"] .recruited-stamp{background:rgba(28,24,42,.9);color:#f0a8a0;border-color:#f0a8a0}
+html[data-theme="uv"] .emblem-preview,
+html[data-theme="uv"] .dept-pick-row,
+html[data-theme="uv"] .hall-kit-badge{background:#1a1826;color:#ece8f8;border-color:#c9d4ee}
+html[data-theme="uv"] .leader-card.is-on{background:#221f30}
+html[data-theme="uv"] .dept-card:hover,
+html[data-theme="uv"] .dept-card:focus-visible{background:#221f30}
+html[data-theme="uv"] #modalBody .promo-box button#promoteBtn:disabled{background-color:#2a2834;color:#c5c1d6}
+html[data-theme="uv"] .mapbar input::placeholder{color:#c5c1d6}
+html[data-theme="uv"] .fab button.on{background:#1a1826;color:#f0a8a0;border-color:#f0a8a0}
+html[data-theme="uv"] .pb-trick.locked{background:#1a1826}
+html[data-theme="uv"] .pb-trick.armed{background:#2a2430}
+html[data-theme="uv"] .town-chip.is-held{background:#2a2430}
+html[data-theme="uv"] .heat-band.hot{color:#f6efe2;background-color:#4a1418}
+html[data-theme="uv"] .digest-fx{color:#f0c2b8}
+html[data-theme="uv"] .scene-banner figcaption,
+html[data-theme="uv"] .polaroid .plab{text-shadow:0 0 3px #0b0a12,0 1px 0 #0b0a12}
+html[data-theme="uv"] .stats b,
+html[data-theme="uv"] .pb-shell,
+html[data-theme="uv"] .pb-rival-total,
+html[data-theme="uv"] .pb-nm,
+html[data-theme="uv"] .pb-inspect-trick,
+html[data-theme="uv"] .pb-inspect-stats,
+html[data-theme="uv"] .pb-trickpop-effect,
+html[data-theme="uv"] .pb-trickpop-reason,
+html[data-theme="uv"] .pb-trickpop-state,
+html[data-theme="uv"] .pb-setup-trick span,
+html[data-theme="uv"] .pb-inspect-empty span,
+html[data-theme="uv"] .pb-inspect-kicker,
+html[data-theme="uv"] .pb-inspect-perk,
+html[data-theme="uv"] .parish .box,
+html[data-theme="uv"] .parish .pb-shell.setup,
+html[data-theme="uv"] .parish .pb-shell:not(.play),
+html[data-theme="uv"] .pb-side,
+html[data-theme="uv"] .pb-side .mute,
+html[data-theme="uv"] .pb-side .tiny,
+html[data-theme="uv"] .pb-side .pb-hand-label,
+html[data-theme="uv"] .hall-stat,
+html[data-theme="uv"] .hall-stat b,
+html[data-theme="uv"] .hall-stat .hall-stat-n,
+html[data-theme="uv"] .hall-empty-frame,
+html[data-theme="uv"] .card .nm,
+html[data-theme="uv"] .stand,
+html[data-theme="uv"] .legend,
+html[data-theme="uv"] .chip,
+html[data-theme="uv"] .toast,
+html[data-theme="uv"] .banner,
+html[data-theme="uv"] .die,
+html[data-theme="uv"] .act,
+html[data-theme="uv"] .faith-card,
+html[data-theme="uv"] .veh-card,
+html[data-theme="uv"] .leader-card,
+html[data-theme="uv"] .dept-card,
+html[data-theme="uv"] .town-chip,
+html[data-theme="uv"] .found-stat,
+html[data-theme="uv"] .cap-meter,
+html[data-theme="uv"] pre,
+html[data-theme="uv"] .mini,
+html[data-theme="uv"] .box,
+html[data-theme="uv"] .wrap{color:#e7e4f4}
+html[data-theme="uv"] .pb-side{background:#16141f;background-image:var(--uv-spatter-2),var(--paper-tint-inner),var(--paper-2);background-size:cover}
+@media(max-width:420px){
+  html[data-theme="uv"] .uv-btn, .uv-btn{padding:0 5px;font-size:9px}
+}
 </style>
 <div class="sheet-back" id="sheetBack"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="grab"></div><button class="x" id="sheetX" aria-label="Close">×</button><div id="sheetBody"></div></div>
