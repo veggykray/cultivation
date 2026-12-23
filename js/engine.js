@@ -1,8 +1,10 @@
 // Pure game rules. No DOM, no database: everything here is deterministic from its inputs,
 // so it can be unit-tested in Node and every player's device computes the same answer.
 import { CONFIG, ROLES, ROLE_LEAN, SYNERGIES, STAT_KEYS, STAT_LABELS, LEADER_TIER, APPROACHES } from './config.js';
+import { CASH_UNIT, addCash, formatCash, vehicleBonuses } from './vehicles.js';
 import { bedsFor, livingCap } from './halls.js';
-import { NAMES, NAME_POOLS, QUIRKS, PASTS, QUOTES, SIGNATURES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS, namesForGender, genderOfName, nameFitsPortrait } from './flavour.js';
+import { NAMES, NAME_POOLS, QUIRKS, PASTS, QUOTES, SIGNATURES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS, RECRUIT_LINES, PROSPECT_OPENINGS, CONVERSATION_LINES, namesForGender, genderOfName, nameFitsPortrait } from './flavour.js';
+import { leaderById, leaderAsSpeaker } from './leaders.js';
 import { pickLocal } from './portraits.js';
 
 // ---------- seeded randomness ----------
@@ -63,12 +65,11 @@ export const tierById = id => CONFIG.tiers.find(t => t.id === id) || CONFIG.tier
 // ---------- geography ----------
 export const dist = (a, b) => Math.hypot(a.E - b.E, a.N - b.N);
 export function checkClaimPosition(pos, anchor, now) {
-  if (!pos) return { ok: false, code: 'no_position', msg: 'No fix yet. Allow location, or tap to stroll to the spot.' };
-  if (now - pos.at > 2 * 60 * 1000) return { ok: false, code: 'stale', msg: 'That fix is more than two minutes old. Take it again and step up.' };
-  if (pos.accuracy > CONFIG.maxAccuracyM) return { ok: false, code: 'inaccurate', msg: `The fix is wobbling (only good to ${Math.round(pos.accuracy)} m). Step out under open sky and try again.` };
+  void now;
+  if (!pos) return { ok: false, code: 'no_position', msg: 'The party is not on the map yet. Found the cult, then walk or ride to the spot.' };
   const d = dist(pos, anchor);
   const r = anchor.radius || CONFIG.claimRadiusM;
-  if (d > r) return { ok: false, code: 'range', msg: `You are ${Math.round(d)} m off. Come within ${r} m and stay on the public pavement.`, d };
+  if (d > r) return { ok: false, code: 'range', msg: `The party is still ${Math.round(d)} m off on the map. Walk or ride over, then try again.`, d };
   return { ok: true, d };
 }
 // WGS84 lat/lon -> British National Grid (Helmert + Transverse Mercator), ~5 m accuracy
@@ -140,7 +141,20 @@ function weightedIndex(r, weights) {
   return weights.length - 1;
 }
 
-export function rollStats(r, rarity, role) {
+export const STAT_SHAPES = {
+  devotion: { primary: 0 },
+  charm: { primary: 1 },
+  menace: { primary: 2 },
+  occult: { primary: 3 },
+  diagonal: { diagonal: true },
+};
+
+export function starterShapeFor(index) {
+  const shapes = CONFIG.parish?.starterShapes || ['devotion', 'charm', 'menace', 'occult', 'diagonal'];
+  return shapes[Math.abs(index | 0) % shapes.length];
+}
+
+export function rollStats(r, rarity, role, shape) {
   const range = CONFIG.statBudget[rarity] || CONFIG.statBudget.common;
   const [lo, hi] = range;
   const cap = statCapFor(rarity);
@@ -148,15 +162,28 @@ export function rollStats(r, rarity, role) {
   const ri = Math.max(0, rarityIndex(rarity));
   const lean = ROLE_LEAN[role] || [1, 1, 1, 1];
   const weights = lean.map(w => Math.max(0.25, w));
-  const primary = weightedIndex(r, weights);
-  const secondary = weightedIndex(r, weights.map((w, i) => i === primary ? 0 : w));
+  const forced = shape && STAT_SHAPES[shape] ? shape : null;
+  let primary;
+  let secondary;
+  if (forced === 'diagonal') {
+    const flip = r() < 0.5;
+    primary = flip ? 0 : 1;
+    secondary = flip ? 2 : 3;
+  } else if (forced) {
+    primary = STAT_SHAPES[forced].primary;
+    secondary = weightedIndex(r, weights.map((w, i) => i === primary ? 0 : w));
+  } else {
+    primary = weightedIndex(r, weights);
+    secondary = weightedIndex(r, weights.map((w, i) => i === primary ? 0 : w));
+  }
   const floor = ri < 2 ? 1 : 0;
   const st = [floor, floor, floor, floor];
   let remain = budget - floor * 4;
-  const spike = [0.55, 0.6, 0.7, 0.72, 0.75, 0.78][ri] ?? 0.6;
-  const givePrimary = Math.min(cap - st[primary], Math.max(0, Math.round(remain * spike)));
+  const spike = forced && forced !== 'diagonal' ? 0.92 : forced === 'diagonal' ? 0.48 : ([0.55, 0.6, 0.7, 0.72, 0.75, 0.78][ri] ?? 0.6);
+  const givePrimary = Math.min(cap - st[primary], Math.max(0, forced && forced !== 'diagonal' ? remain : Math.round(remain * spike)));
   st[primary] += givePrimary; remain -= givePrimary;
-  const giveSec = Math.min(cap - st[secondary], Math.max(0, Math.min(remain, Math.round(remain * (ri >= 2 ? 0.8 : 0.6)))));
+  const secShare = forced === 'diagonal' ? 0.88 : forced ? 0.35 : (ri >= 2 ? 0.8 : 0.6);
+  const giveSec = Math.min(cap - st[secondary], Math.max(0, Math.min(remain, Math.round(remain * secShare))));
   st[secondary] += giveSec; remain -= giveSec;
   const others = [0, 1, 2, 3].filter(i => i !== primary && i !== secondary);
   for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
@@ -211,7 +238,7 @@ export function genMember(seed, opts = {}) {
   const r = rng('member:' + seed);
   const rarity = opts.rarity || 'common';
   const role = opts.role || r.pick(ROLES);
-  const rolled = rollStats(r, rarity, role);
+  const rolled = rollStats(r, rarity, role, opts.shape);
   const plate = pickLocal(rarity, r, opts.usedPortraits || [], opts.gender || null);
   const portraitGender = plate.gender || 'any';
   const nameGender = opts.gender === 'm' || opts.gender === 'f' ? opts.gender : portraitGender;
@@ -235,6 +262,7 @@ export function genMember(seed, opts = {}) {
     quirk: flav.quirk, quote: flav.quote, backstory: flav.backstory, perks,
     bestStat: rolled.bestStat,
     worstStat: rolled.worstStat,
+    statShape: opts.shape || null,
     ability: perks.map(p => `${p.name}: ${p.text}`).join(' '),
     portrait: plate.id,
     portraitPath: plate.path,
@@ -284,6 +312,54 @@ export function rollRarityForRecruit(r, bonus = 0) {
 }
 
 // ---------- onboarding ----------
+export const FOUNDING_STATS = CONFIG.founding?.stats || ['devotion', 'charm', 'menace', 'occult', 'cash'];
+
+export function rollFoundingStat(uid, leaderId, stat, { reroll = false } = {}) {
+  const r = rng(`founding:${uid}:${leaderId || 'anon'}:${stat}:${reroll ? 1 : 0}`);
+  const founding = CONFIG.founding || {};
+  if (stat === 'cash') {
+    const min = founding.cashMin || 30;
+    const max = founding.cashMax || 180;
+    const step = founding.cashStep || 5;
+    const steps = Math.round((max - min) / step);
+    const n = r.int(0, steps);
+    const value = min + n * step;
+    return { stat, value, dice: [n], expr: `£${min}–£${max}`, reroll: !!reroll };
+  }
+  const d6 = r.int(1, 6);
+  const d4 = r.int(1, 4);
+  let value = d6 + d4;
+  const named = leaderById(leaderId);
+  if (named?.lean === stat) value += 1;
+  const cap = founding.statCap || 10;
+  const floor = founding.statFloor || 2;
+  value = clamp(value, floor, cap);
+  return { stat, value, dice: [d6, d4], expr: named?.lean === stat ? '1d6+1d4+1' : '1d6+1d4', lean: named?.lean === stat, reroll: !!reroll };
+}
+
+export function rollFoundingSet(uid, leaderId, { rerollStat = null } = {}) {
+  const out = {};
+  for (const stat of FOUNDING_STATS) {
+    out[stat] = rollFoundingStat(uid, leaderId, stat, { reroll: rerollStat === stat });
+  }
+  return out;
+}
+
+export function foundingHallAttrs(rolls) {
+  const devotion = rolls.devotion?.value ?? 4;
+  const charm = rolls.charm?.value ?? 4;
+  const occult = rolls.occult?.value ?? 4;
+  return {
+    faith: clamp(6 + devotion, 0, 100),
+    resources: rolls.cash?.value ?? 30,
+    mystery: clamp(4 + occult, 0, 100),
+    recruitment: clamp(2 + charm, 0, 100),
+    chaos: 0,
+    doubt: 0,
+  };
+}
+
+// Kept so older callers still receive a dice-shaped object. New founding uses rollFoundingSet.
 export function rollLeader(uid, attempt, archetype) {
   const r = rng(`leader:${uid}:${attempt}`);
   const R = CONFIG.rolls;
@@ -319,15 +395,21 @@ export function dailyAction(kind, cult, day, opts = {}) {
   const rooms = cult.rooms || {};
   const chaosUp = n => Math.max(0, n - (has('secrecy') ? 1 : 0));
   const out = { kind, effects: [], xp: 5 };
-  const add = (k, v) => { a[k] = clamp((a[k] || 0) + v, 0, 100); if (v) out.effects.push([k, v]); };
+  const add = (k, v) => {
+    a[k] = k === 'resources' ? addCash(a[k], v) : clamp((a[k] || 0) + v, 0, 100);
+    if (v) out.effects.push([k, v]);
+  };
   const perkCap = (key, cap) => Math.min(cap, Math.max(0, rosterPerkTotal(opts.members, key)));
+  const fleet = vehicleBonuses(cult);
+  const trainCost = CONFIG.cash?.train || 25;
   if (kind === 'ritual') {
     add('faith', r.int(1, 4) + (has('unity') ? 1 : 0) + perkCap('faith', 3)); add('mystery', r.int(0, 2));
     add('doubt', -(r.int(1, 6) + (has('unity') ? 1 : 0))); add('chaos', chaosUp(r.int(0, 3)));
     out.allegianceBoost = 1; out.text = 'The lamps were kept low in the back room and the old words were said, mostly in the right order. The cult feels closer, which is not always a comfort.';
   } else if (kind === 'recruit') {
-    if ((a.resources || 0) < CONFIG.recruit.cost) return { error: 'Not enough Resources. Recruiting wants 2 Resources.' };
-    add('resources', -CONFIG.recruit.cost);
+    const noticeCost = cult.recruitCost || CONFIG.recruit.cost;
+    if ((a.resources || 0) < noticeCost) return { error: `Not enough Cash. Recruiting wants ${formatCash(noticeCost)}.` };
+    add('resources', -noticeCost);
     const pull = (a.recruitment || 0) + perkCap('recruit', 3);
     const chance = Math.min(CONFIG.recruit.cap, CONFIG.recruit.base + CONFIG.recruit.perPoint * pull);
     const hit = r() < chance; add('chaos', chaosUp(r.int(0, 2)));
@@ -343,21 +425,21 @@ export function dailyAction(kind, cult, day, opts = {}) {
     if (!STAT_KEYS.includes(stat)) return { error: 'That is not a stat you can train.' };
     const cur = memberStats(m)[stat] || 0;
     if (cur >= statCapFor(m.rarity)) return { error: `${m.name} is already at the ${m.rarity} cap for that.` };
-    if ((a.resources || 0) < 1) return { error: 'Training wants 1 Resource.' };
-    add('resources', -1); out.train = { id: m.id, stat, xpGain: 10 + 5 * (rooms.training || 0) };
+    if ((a.resources || 0) < trainCost) return { error: `Training wants ${formatCash(trainCost)}.` };
+    add('resources', -trainCost); out.train = { id: m.id, stat, xpGain: 10 + 5 * (rooms.training || 0) };
     out.text = `${m.name} trained ${stat}.`;
   } else if (kind === 'gather') {
-    add('resources', r.int(1, 6) + (has('craft') ? 1 : 0) + (rooms.workshop || 0) + perkCap('resources', 4)); add('chaos', chaosUp(r.int(0, 1)));
-    out.text = 'Jumble sales, a sack of loom parts, and a widow who asked no questions. Resources went up.';
+    add('resources', (r.int(1, 6) + (has('craft') ? 1 : 0) + (rooms.workshop || 0) + perkCap('resources', 4)) * CASH_UNIT + (fleet.cashGather || 0)); add('chaos', chaosUp(r.int(0, 1)));
+    out.text = 'Jumble sales, a sack of loom parts, and a widow who asked no questions. Cash went up.';
   } else if (kind === 'upgrade') {
     const id = opts.room; const lvl = rooms[id] || 0;
     if (lvl >= CONFIG.roomMaxLevel) return { error: 'That room has gone as far as it will.' };
     const cost = CONFIG.roomCost(lvl);
-    if ((a.resources || 0) < cost) return { error: `The work wants ${cost} Resources.` };
+    if ((a.resources || 0) < cost) return { error: `The work wants ${formatCash(cost)}.` };
     add('resources', -cost); out.upgrade = id; out.xp = 10; out.text = `The ${id} is done for now: level ${lvl + 1}. It smells of damp and effort.`;
   } else if (kind === 'event') {
     const ev = eventFor(cult, day); const ch = ev.choices[opts.choice ?? 0];
-    for (const [k, v] of Object.entries(ch.fx)) add(k, v);
+    for (const [k, v] of Object.entries(ch.fx)) add(k, k === 'resources' ? v * CASH_UNIT : v);
     if (ch.recruit) out.recruit = { rarity: ch.recruit, seed: `event:${cult.uid}:${day}` };
     out.xp = 7; out.text = `${ev.title}: ${ch.result}`;
   } else return { error: 'Unknown action' };
@@ -380,7 +462,7 @@ function rollHappeningEffect(hr) {
     const floor = x < 0.5 ? 'rare' : x < 0.8 ? 'epic' : x < 0.95 ? 'legendary' : 'mythic';
     return { kind: 'rarityFloor', floor };
   }
-  if (u < 0.84) return { kind: 'bonus', resources: hr.int(2, 5), mystery: hr.int(1, 3) };
+  if (u < 0.84) return { kind: 'bonus', resources: hr.int(2, 5) * CASH_UNIT, mystery: hr.int(1, 3) };
   return { kind: 'omen', xp: hr.int(4, 10), mystery: hr.int(2, 4), faith: 1 };
 }
 
@@ -433,10 +515,10 @@ export function recruiterStat(m, stat) {
 }
 export function hallRecruitBonus(cult) {
   const rec = Number(cult?.attrs?.recruitment) || 0;
-  return Math.max(0, Math.floor(rec / (CONFIG.encounter.hallBonusDiv || 2)));
+  return Math.max(0, Math.floor(rec / (CONFIG.encounter.hallBonusDiv || 3)));
 }
 export function eligibleRecruiters(members, day) {
-  return (members || []).filter(m => m && m.status !== 'deceased' && m.status !== 'retired' && !lifeState(m, day).dead && !m.lock && m.slot !== 'pending');
+  return (members || []).filter(m => m && m.status !== 'deceased' && m.status !== 'retired' && m.status !== 'recovering' && !lifeState(m, day).dead && !m.lock && m.slot !== 'pending');
 }
 export function bestRecruiter(members, approach, day) {
   const pool = eligibleRecruiters(members, day);
@@ -452,6 +534,130 @@ export function temperamentClue(stranger) {
   }
   if (best === worst) return 'They give nothing away. Any approach is equally uncertain.';
   return `They hide behind ${STAT_LABELS[best]}. ${STAT_LABELS[worst]} is their weak point.`;
+}
+
+export function prospectLean(stranger) {
+  const s = memberStats(stranger);
+  let best = STAT_KEYS[0], worst = STAT_KEYS[0];
+  for (const k of STAT_KEYS) {
+    if (s[k] > s[best]) best = k;
+    if (s[k] < s[worst]) worst = k;
+  }
+  return { best, worst, even: best === worst };
+}
+
+export function prospectOpening(stranger) {
+  const lean = prospectLean(stranger);
+  const pool = PROSPECT_OPENINGS[lean.even ? 'charm' : lean.best] || PROSPECT_OPENINGS.charm;
+  const r = rng('opening:' + (stranger?.seed || stranger?.id || stranger?.name || 'prospect'));
+  return r.pick(pool);
+}
+
+export function bribeCostFor(stranger, opts = {}) {
+  const rarity = stranger?.rarity || 'common';
+  const idx = Math.max(0, rarityIndex(rarity));
+  const min = CONFIG.encounter.bribeMin || 15;
+  const max = CONFIG.encounter.bribeMax || 40;
+  const base = clamp(min + idx * 5, min, max);
+  const mult = Number(opts.multiplier) || 1;
+  if (mult === 1) return base;
+  return Math.max(1, Math.round(base * mult));
+}
+
+export function speakerStats(speaker) {
+  if (!speaker) return { devotion: 0, charm: 0, menace: 0, occult: 0 };
+  if (speaker.isLeader || speaker.id === 'leader') {
+    const s = speaker.stats || {};
+    return {
+      devotion: Number(s.devotion) || 0,
+      charm: Number(s.charm) || 0,
+      menace: Number(s.menace) || 0,
+      occult: Number(s.occult) || 0,
+    };
+  }
+  return {
+    devotion: recruiterStat(speaker, 'devotion'),
+    charm: recruiterStat(speaker, 'charm'),
+    menace: recruiterStat(speaker, 'menace'),
+    occult: recruiterStat(speaker, 'occult'),
+  };
+}
+
+export function conversationChance({ speaker, cult, stranger, approach, cashOffered = 0, pitchBonus = 0, followUp = false, tension = 0, menacePitch = 0 }) {
+  const stats = speakerStats(speaker);
+  const lean = prospectLean(stranger);
+  const rarity = stranger?.rarity || 'common';
+  const rarityHit = { common: 0, uncommon: 4, rare: 8, epic: 12, legendary: 16, mythic: 20 }[rarity] || 0;
+  let pct = 22 - rarityHit;
+  if (approach === 'cash') {
+    const bribe = Math.max(0, Number(cashOffered) || 0);
+    const want = bribeCostFor(stranger);
+    pct += 8 + Math.max(0, stats.charm) * 3 + Math.min(22, Math.round((bribe / Math.max(1, want)) * 16));
+    if (lean.best === 'charm') pct += 6;
+    if (lean.worst === 'menace') pct += 4;
+  } else {
+    const key = STAT_KEYS.includes(approach) ? approach : 'charm';
+    pct += Math.max(0, stats[key] || 0) * 5;
+    if (key === 'menace') pct += Math.max(0, Number(menacePitch) || 0) * 5;
+    if (!lean.even && key === lean.worst) pct += 14;
+    if (!lean.even && key === lean.best) pct -= 12;
+  }
+  pct += Math.max(0, Math.min(10, pitchBonus || cult?.pitchBonus || 0)) * 3;
+  pct += hallRecruitBonus(cult);
+  pct += Number(tension) || 0;
+  if (followUp) pct -= 6;
+  const floor = CONFIG.encounter.chanceFloor || 8;
+  const cap = CONFIG.encounter.chanceCap || 86;
+  return clamp(Math.round(pct), floor, cap);
+}
+
+export function resolveConversation({ chance, seed, followUp = false }) {
+  const r = rng('talk:' + seed);
+  const roll = Math.floor(r() * 100) + 1;
+  const need = clamp(Math.round(chance), 1, 99);
+  if (roll <= need) return { roll, chance: need, outcome: 'success', success: true, nearMiss: false, missBy: 0 };
+  const missBy = roll - need;
+  const band = CONFIG.encounter.nearBand || 12;
+  if (!followUp && missBy <= band) return { roll, chance: need, outcome: 'near', success: false, nearMiss: true, missBy };
+  return { roll, chance: need, outcome: 'fail', success: false, nearMiss: false, missBy };
+}
+
+function fillCashLine(line, cash) {
+  return String(line || '').replaceAll('{cash}', formatCash(cash));
+}
+
+export function conversationChoices({ stranger, cash = 0, seed = 'talk', followUp = false, bribeMultiplier = 1 } = {}) {
+  const r = rng('lines:' + seed + (followUp ? ':follow' : ''));
+  const bribe = bribeCostFor(stranger, { multiplier: bribeMultiplier });
+  if (followUp) {
+    const pool = [...(CONVERSATION_LINES.follow || [])];
+    const picks = sampleWithoutReplacement(pool, Math.min(3, pool.length), r);
+    const approaches = ['charm', 'devotion', 'cash'];
+    return picks.map((text, i) => ({
+      id: 'follow-' + i,
+      approach: approaches[i] === 'cash' && cash >= bribe ? 'cash' : (approaches[i] === 'cash' ? 'charm' : approaches[i]),
+      cash: approaches[i] === 'cash' && cash >= bribe ? bribe : 0,
+      text: approaches[i] === 'cash' && cash >= bribe ? fillCashLine('Put {cash} in their hand and ask once more.', bribe) : text,
+      kind: approaches[i] === 'cash' && cash >= bribe ? 'cash' : 'talk',
+    }));
+  }
+  const choices = STAT_KEYS.map(approach => {
+    const pool = CONVERSATION_LINES[approach] || [];
+    const text = pool.length ? r.pick(pool) : 'Say something ordinary.';
+    return { id: approach, approach, cash: 0, text, kind: 'talk' };
+  });
+  if (cash >= bribe) {
+    const pool = CONVERSATION_LINES.cash || [];
+    const text = fillCashLine(pool.length ? r.pick(pool) : 'Take {cash} and come as far as the hall.', bribe);
+    choices.push({ id: 'cash', approach: 'cash', cash: bribe, text, kind: 'cash' });
+  }
+  return choices;
+}
+
+export function pickConversationSpeaker(cult, members, recruiterId, day) {
+  if (!recruiterId || recruiterId === 'leader') return leaderAsSpeaker(cult);
+  const pool = eligibleRecruiters(members, day);
+  return pool.find(m => m.id === recruiterId) || leaderAsSpeaker(cult);
 }
 export function encounterTarget(stranger, approach) {
   const rarity = stranger?.rarity || 'common';
@@ -479,7 +685,7 @@ export function encounterOdds({ recruiter, cult, stranger, approach, sweetener =
   const stat = recruiter ? recruiterStat(recruiter, approach) : 0;
   const hall = hallRecruitBonus(cult);
   const sweet = sweetener ? CONFIG.encounter.sweetenerBonus : 0;
-  const faithPitch = Math.max(0, Math.min(1, pitchBonus || cult?.pitchBonus || 0));
+  const faithPitch = Math.max(0, Math.min(3, pitchBonus || cult?.pitchBonus || 0));
   const mods = stat + hall + sweet + faithPitch;
   const target = encounterTarget(stranger, approach);
   const dc = target.dc + Math.max(0, dcBonus || 0);
@@ -507,6 +713,43 @@ export function rollEncounterDice(seed) {
 }
 export function failCooldownMs() {
   return (CONFIG.encounter.failCooldownHours || 5) * 3600e3;
+}
+
+const RECRUIT_LINE_KINDS = { success: 'join', join: 'join', crit: 'crit', flop: 'flop', fail: 'fail', near: 'near' };
+export function recruitLineKind(outcome) {
+  return RECRUIT_LINE_KINDS[outcome] || 'fail';
+}
+export function recruitLinePool(approach, outcome = 'success') {
+  const kind = recruitLineKind(outcome);
+  const pools = RECRUIT_LINES[kind] || RECRUIT_LINES.join;
+  const key = STAT_KEYS.includes(approach) ? approach : 'fallback';
+  const pool = pools[key] || pools.fallback || [];
+  return pool.filter(line => typeof line === 'string' && line.trim());
+}
+export function pickRecruitLine({ approach, outcome = 'success', seed, avoid } = {}) {
+  const pool = recruitLinePool(approach, outcome);
+  if (!pool.length) return '';
+  const r = rng(seed || `recruit-line:${approach || 'fallback'}:${outcome || 'success'}`);
+  let line = r.pick(pool);
+  if (avoid && pool.length > 1 && line === avoid) {
+    const start = pool.indexOf(line);
+    const step = 1 + Math.floor(r() * (pool.length - 1));
+    line = pool[(Math.max(0, start) + step) % pool.length];
+  }
+  return line;
+}
+export function recruitOutcomeText(last, { rerollCost = CONFIG.encounter.rerollCost } = {}) {
+  if (!last) return '';
+  const approach = last.approach;
+  const line = last.line || pickRecruitLine({
+    approach,
+    outcome: last.outcome,
+    seed: `recruit-line:${approach || 'fallback'}:${last.outcome || 'fail'}:${(last.dice || []).join('-')}:${last.total || 0}:${last.mods || 0}`,
+  });
+  if (last.outcome === 'crit') return `Double-six. ${line}`;
+  if (last.outcome === 'flop') return `Double-one. ${line}`;
+  if (last.outcome === 'near') return `Nearly. Missed by ${last.missBy}. ${line} You can push your luck once, by spending ${formatCash(rerollCost)}.`;
+  return line;
 }
 
 // ---------- battle (PROVISIONAL DEMO RESOLVER) ----------

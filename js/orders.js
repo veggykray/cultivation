@@ -51,7 +51,7 @@ export const DEPARTMENTS = [
     id: 'treasury',
     name: 'Treasury & Workshop',
     office: 'The Workshop',
-    purpose: 'Resources, room work, and purely game-world curios.',
+    purpose: 'Cash, room work, and purely game-world curios.',
     stats: ['charm', 'occult'],
     ranks: ['Assistant', 'Hand', 'Steward', 'Treasurer', 'Master of the Works'],
     head: 'Master of the Works',
@@ -155,7 +155,7 @@ export function qualifyPromotion(m, cult, members) {
     if ((stats.occult || 0) < occNeed) return { ok: false, msg: `A Priest wants Occult ${occNeed}. ${m.name} has ${stats.occult || 0}.` };
   }
   const cost = CONFIG.career?.promoteCost || 2;
-  if ((cult?.attrs?.resources || 0) < cost) return { ok: false, msg: `Promotion wants ${cost} Resources.` };
+  if ((cult?.attrs?.resources || 0) < cost) return { ok: false, msg: `Promotion wants £${cost}.` };
   return { ok: true, nextRank: rank + 1, title: dept.ranks[rank + 1], cost, priest: dept.id === 'priesthood' && rank + 1 >= (CONFIG.career?.priestRank ?? 2) && rank < (CONFIG.career?.priestRank ?? 2) };
 }
 

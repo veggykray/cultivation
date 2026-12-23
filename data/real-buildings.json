@@ -1,13 +1,13 @@
 {
   "bounds": {
     "description": "Cultivation map extent = bounding box of data/geo.json regions.calderdale + regions.hudFootprint (the area map.js fit() frames). Playable area is the union of those two polygons, not the whole rectangle.",
-    "lat_min": 53.5977,
+    "lat_min": 53.53613,
     "lat_max": 53.82563,
     "lng_min": -2.17329,
-    "lng_max": -1.71044,
+    "lng_max": -1.57308,
     "bng_e_min": 388663,
-    "bng_e_max": 419240,
-    "bng_n_min": 411257,
+    "bng_e_max": 428200,
+    "bng_n_min": 404400,
     "bng_n_max": 436597,
     "crs_in_repo": "EPSG:27700 British National Grid (anchors stored as E/N metres)",
     "anchor_extent_observed": {
@@ -140,7 +140,7 @@
     },
     {
       "id": "heptonstall-old-church",
-      "name": "St Thomas à Becket (Old Church), Heptonstall",
+      "name": "St Thomas \u00e0 Becket (Old Church), Heptonstall",
       "category": "church",
       "town": "Heptonstall",
       "lat": 53.748909,
@@ -997,6 +997,436 @@
       "lng": -1.753231,
       "built": "1840",
       "note": "Grade II Gothic Revival church by R. D. Chantrell"
+    },
+    {
+      "id": "holmfirth-holy-trinity",
+      "name": "Holy Trinity Church, Holmfirth",
+      "category": "church",
+      "town": "Holmfirth",
+      "lat": 53.5701,
+      "lng": -1.78571,
+      "built": "c. 1780",
+      "note": "Grade II parish church on Towngate, rebuilt about 1780 by Joseph Jagger on the site of the old Holmfirth chapel. The east tower still keeps the weather off the Holme."
+    },
+    {
+      "id": "holmfirth-civic-hall",
+      "name": "Holmfirth Civic Hall",
+      "category": "town_hall",
+      "town": "Holmfirth",
+      "lat": 53.57234,
+      "lng": -1.78626,
+      "built": "Late 19th century",
+      "note": "Civic hall on Huddersfield Road, used for town meetings, dances and the long business of a valley that still counts its rain."
+    },
+    {
+      "id": "holmfirth-methodist-burial",
+      "name": "Holmfirth Methodist Burial Ground",
+      "category": "graveyard",
+      "town": "Holmfirth",
+      "lat": 53.57121,
+      "lng": -1.78504,
+      "built": "19th century",
+      "note": "Old Methodist burial ground above the town, where the stones lean towards the river and the names are worn to initials."
+    },
+    {
+      "id": "bottoms-mill-holmfirth",
+      "name": "Bottoms Mill, Holmfirth",
+      "category": "mill",
+      "town": "Holmfirth",
+      "lat": 53.56415,
+      "lng": -1.80238,
+      "built": "19th century",
+      "note": "Valley mill at Holmfirth Bottoms, one of the stone weaving blocks that kept the Holme busy after dark."
+    },
+    {
+      "id": "victoria-mills-holmfirth",
+      "name": "Victoria Mills, Holmfirth",
+      "category": "mill",
+      "town": "Holmfirth",
+      "lat": 53.56585,
+      "lng": -1.79845,
+      "built": "19th century",
+      "note": "Large stone mill beside the Holme at the south end of Holmfirth, still reading as a mill even after the looms went quiet."
+    },
+    {
+      "id": "prickleden-mill",
+      "name": "Prickleden Mill",
+      "category": "mill",
+      "town": "Upperthong",
+      "lat": 53.56762,
+      "lng": -1.79319,
+      "built": "19th century",
+      "note": "Waterside mill on the Holme at Prickleden, between Holmfirth and Upperthong."
+    },
+    {
+      "id": "holmbridge-mill",
+      "name": "Holmbridge Mill",
+      "category": "mill",
+      "town": "Holmbridge",
+      "lat": 53.55647,
+      "lng": -1.81827,
+      "built": "19th century",
+      "note": "Stone mill at Holmbridge, where the Holme comes down off the moss and the windows face the weather."
+    },
+    {
+      "id": "hinchliffe-mill",
+      "name": "Hinchliffe Mill",
+      "category": "mill",
+      "town": "Hinchliffe Mill",
+      "lat": 53.56028,
+      "lng": -1.80951,
+      "built": "19th century",
+      "note": "Valley mill at Hinchliffe Mill, a working name that stayed on the map after the cloth trade thinned."
+    },
+    {
+      "id": "meltham-st-bartholomew",
+      "name": "St Bartholomew's Church, Meltham",
+      "category": "church",
+      "town": "Meltham",
+      "lat": 53.59223,
+      "lng": -1.85136,
+      "built": "1786",
+      "note": "Grade II* parish church rebuilt in 1786, with a west tower that looks down Town Gate and the old Meltham mills."
+    },
+    {
+      "id": "holmbridge-st-david",
+      "name": "St David's Church, Holmbridge",
+      "category": "church",
+      "town": "Holmbridge",
+      "lat": 53.55724,
+      "lng": -1.81899,
+      "built": "1840",
+      "note": "Parish church at Holmbridge on Woodhead Road, built for the upper Holme Valley in 1840."
+    },
+    {
+      "id": "hepworth-holy-trinity",
+      "name": "Holy Trinity Church, Hepworth",
+      "category": "church",
+      "town": "Hepworth",
+      "lat": 53.55896,
+      "lng": -1.75566,
+      "built": "19th century",
+      "note": "Parish church at Hepworth, south of New Mill, serving the farms above the infant Dearne."
+    },
+    {
+      "id": "thongsbridge-st-andrew",
+      "name": "St Andrew's Church, Thongsbridge",
+      "category": "church",
+      "town": "Thongsbridge",
+      "lat": 53.58317,
+      "lng": -1.77734,
+      "built": "19th century",
+      "note": "Parish church at Thongsbridge, between Holmfirth and Honley, with the Holme running close by."
+    },
+    {
+      "id": "netherthong-all-saints",
+      "name": "All Saints' Church, Netherthong",
+      "category": "church",
+      "town": "Netherthong",
+      "lat": 53.58306,
+      "lng": -1.7908,
+      "built": "1830",
+      "note": "Hill church at Netherthong, looking across the Holme Valley towards Holmfirth."
+    },
+    {
+      "id": "upperthong-st-john",
+      "name": "St John's Church, Upperthong",
+      "category": "church",
+      "town": "Upperthong",
+      "lat": 53.56902,
+      "lng": -1.79488,
+      "built": "19th century",
+      "note": "Parish church at Upperthong on the west bank of the Holme, above Holmfirth."
+    },
+    {
+      "id": "wilshaw-st-mary",
+      "name": "St Mary's Church, Wilshaw",
+      "category": "church",
+      "town": "Wilshaw",
+      "lat": 53.58452,
+      "lng": -1.82676,
+      "built": "19th century",
+      "note": "Small parish church at Wilshaw, on the Meltham side of the Holme Valley."
+    },
+    {
+      "id": "brockholes-methodist",
+      "name": "Brockholes Methodist Church",
+      "category": "church",
+      "town": "Brockholes",
+      "lat": 53.59425,
+      "lng": -1.77109,
+      "built": "19th century",
+      "note": "Methodist church at Brockholes, beside the Holme where the valley opens towards Honley."
+    },
+    {
+      "id": "wooldale-methodist",
+      "name": "Wooldale Methodist Church",
+      "category": "church",
+      "town": "Wooldale",
+      "lat": 53.57632,
+      "lng": -1.77102,
+      "built": "19th century",
+      "note": "Methodist church at Wooldale, on the New Mill side of Holmfirth."
+    },
+    {
+      "id": "kirkburton-all-hallows",
+      "name": "All Hallows Church, Kirkburton",
+      "category": "church",
+      "town": "Kirkburton",
+      "lat": 53.60869,
+      "lng": -1.70225,
+      "built": "c. 1200",
+      "note": "Grade I parish church dating from about 1200, with a west tower and a churchyard that has watched the Dearne road for eight centuries."
+    },
+    {
+      "id": "kirkburton-masonic-hall",
+      "name": "Kirkburton Masonic Hall",
+      "category": "masonic",
+      "town": "Kirkburton",
+      "lat": 53.60899,
+      "lng": -1.70131,
+      "built": "19th century",
+      "note": "Masonic hall in Kirkburton village, a short step from All Hallows and the old stocks of the parish."
+    },
+    {
+      "id": "brookfield-mills-kirkburton",
+      "name": "Brookfield Mills, Kirkburton",
+      "category": "mill",
+      "town": "Kirkburton",
+      "lat": 53.61335,
+      "lng": -1.71481,
+      "built": "19th century",
+      "note": "Stone mill at Kirkburton, one of the blocks that turned the village from a church town into a weaving town."
+    },
+    {
+      "id": "shepley-st-paul",
+      "name": "St Paul's Church, Shepley",
+      "category": "church",
+      "town": "Shepley",
+      "lat": 53.5837,
+      "lng": -1.71211,
+      "built": "19th century",
+      "note": "Parish church at Shepley, on the ridge between the Holme Valley and Denby Dale."
+    },
+    {
+      "id": "shelley-methodist",
+      "name": "Shelley Methodist Church",
+      "category": "church",
+      "town": "Shelley",
+      "lat": 53.59445,
+      "lng": -1.69654,
+      "built": "19th century",
+      "note": "Methodist church at Shelley, east of Kirkburton, where the lanes run towards Skelmanthorpe."
+    },
+    {
+      "id": "denby-dale-methodist",
+      "name": "Denby Dale Methodist Church",
+      "category": "church",
+      "town": "Denby Dale",
+      "lat": 53.57377,
+      "lng": -1.65738,
+      "built": "19th century",
+      "note": "Methodist church in Denby Dale, below the railway viaduct and the long parish pie stories."
+    },
+    {
+      "id": "emley-st-michael",
+      "name": "St Michael's Church, Emley",
+      "category": "church",
+      "town": "Emley",
+      "lat": 53.61586,
+      "lng": -1.63127,
+      "built": "Medieval",
+      "note": "Parish church at Emley, older than the concrete tower on the moor and still the village's proper landmark on a clear day."
+    },
+    {
+      "id": "skelmanthorpe-methodist",
+      "name": "Skelmanthorpe Methodist Church",
+      "category": "church",
+      "town": "Skelmanthorpe",
+      "lat": 53.59291,
+      "lng": -1.64627,
+      "built": "19th century",
+      "note": "Methodist church at Skelmanthorpe, in the old fancy-waistcoat weaving village above the Dearne."
+    },
+    {
+      "id": "skelmanthorpe-cemetery",
+      "name": "Skelmanthorpe Cemetery",
+      "category": "graveyard",
+      "town": "Skelmanthorpe",
+      "lat": 53.58769,
+      "lng": -1.63783,
+      "built": "19th century",
+      "note": "Village cemetery at Skelmanthorpe, laid out when the churchyard could no longer keep up with the mills."
+    },
+    {
+      "id": "barncliffe-mills-shepley",
+      "name": "Barncliffe Mills, Shepley",
+      "category": "mill",
+      "town": "Shepley",
+      "lat": 53.59097,
+      "lng": -1.68736,
+      "built": "19th century",
+      "note": "Mill buildings at Barncliffe near Shepley, still reading as a mill yard from the Denby Dale road."
+    },
+    {
+      "id": "mirfield-st-mary",
+      "name": "St Mary the Virgin, Mirfield",
+      "category": "church",
+      "town": "Mirfield",
+      "lat": 53.6798,
+      "lng": -1.68123,
+      "built": "1826",
+      "note": "Grade II* parish church of 1826 at Mirfield, on the hill above the Calder and the old fording place."
+    },
+    {
+      "id": "mirfield-st-paul",
+      "name": "St Paul's Church, Mirfield",
+      "category": "church",
+      "town": "Mirfield",
+      "lat": 53.67338,
+      "lng": -1.6956,
+      "built": "19th century",
+      "note": "Parish church of St Paul at Mirfield, nearer the station and the Calder & Hebble than the hill church."
+    },
+    {
+      "id": "holme-bank-mills-mirfield",
+      "name": "Holme Bank Mills, Mirfield",
+      "category": "mill",
+      "town": "Mirfield",
+      "lat": 53.66968,
+      "lng": -1.68897,
+      "built": "19th century",
+      "note": "Riverside mills at Mirfield, working the Calder long after the valley had learned the smell of wet wool."
+    },
+    {
+      "id": "dewsbury-minster",
+      "name": "Dewsbury Minster",
+      "category": "church",
+      "town": "Dewsbury",
+      "lat": 53.68961,
+      "lng": -1.62931,
+      "built": "13th century; rebuilt 1767 and 1880s",
+      "note": "Minster Church of All Saints, a parish church since the 13th century and one of West Yorkshire's three minsters. The bells still carry over the Heavy Woollen streets."
+    },
+    {
+      "id": "dewsbury-town-hall",
+      "name": "Dewsbury Town Hall",
+      "category": "town_hall",
+      "town": "Dewsbury",
+      "lat": 53.69145,
+      "lng": -1.62672,
+      "built": "1886-1889",
+      "note": "Grade II* town hall by Holtom and Fox, built 1886-1889 at the head of the market place, with a clock tower that still tells the town when to go home."
+    },
+    {
+      "id": "dewsbury-cemetery",
+      "name": "Dewsbury Cemetery",
+      "category": "graveyard",
+      "town": "Dewsbury",
+      "lat": 53.68598,
+      "lng": -1.65167,
+      "built": "19th century",
+      "note": "Victorian cemetery at Dewsbury, laid out when the parish yards filled and the town kept growing anyway."
+    },
+    {
+      "id": "thornhill-st-michael",
+      "name": "St Michael and All Angels, Thornhill",
+      "category": "church",
+      "town": "Thornhill",
+      "lat": 53.66561,
+      "lng": -1.61819,
+      "built": "Medieval",
+      "note": "Grade I parish church at Thornhill, with medieval work, the Savile chapel, and a hilltop view over the Calder towards Dewsbury."
+    },
+    {
+      "id": "ravensthorpe-st-john",
+      "name": "St John the Evangelist, Ravensthorpe",
+      "category": "church",
+      "town": "Ravensthorpe",
+      "lat": 53.69196,
+      "lng": -1.65087,
+      "built": "19th century",
+      "note": "Parish church at Ravensthorpe, between Dewsbury and Mirfield, serving the mill streets by the Calder."
+    },
+    {
+      "id": "calderwharf-mills-ravensthorpe",
+      "name": "Calderwharf Mills, Ravensthorpe",
+      "category": "mill",
+      "town": "Ravensthorpe",
+      "lat": 53.67865,
+      "lng": -1.65547,
+      "built": "19th century",
+      "note": "Riverside mills at Ravensthorpe, working the Calder between Dewsbury and Mirfield after the valley had learned the smell of wet wool."
+    },
+    {
+      "id": "batley-all-saints",
+      "name": "All Saints' Church, Batley",
+      "category": "church",
+      "town": "Batley",
+      "lat": 53.71607,
+      "lng": -1.63587,
+      "built": "c. 1485",
+      "note": "Grade I Perpendicular church on Stocks Lane, incorporating 13th-century work and the Mirfield chapel with its alabaster tombs."
+    },
+    {
+      "id": "batley-town-hall",
+      "name": "Batley Town Hall",
+      "category": "town_hall",
+      "town": "Batley",
+      "lat": 53.71392,
+      "lng": -1.63319,
+      "built": "1905",
+      "note": "Edwardian town hall at Batley, built when the shoddy and mungo town wanted a civic front to match Dewsbury."
+    },
+    {
+      "id": "batley-cemetery",
+      "name": "Batley Cemetery",
+      "category": "graveyard",
+      "town": "Batley",
+      "lat": 53.71541,
+      "lng": -1.64408,
+      "built": "19th century",
+      "note": "Victorian cemetery at Cross Bank, Batley, with the usual long rows and a view back towards the town hall tower."
+    },
+    {
+      "id": "holy-trinity-batley-carr",
+      "name": "Holy Trinity Church, Batley Carr",
+      "category": "church",
+      "town": "Batley",
+      "lat": 53.70137,
+      "lng": -1.63596,
+      "built": "19th century",
+      "note": "Parish church at Batley Carr, on the Dewsbury side of Batley, serving the streets between the two towns."
+    },
+    {
+      "id": "heckmondwike-urc",
+      "name": "Heckmondwike United Reformed Church",
+      "category": "church",
+      "town": "Heckmondwike",
+      "lat": 53.70951,
+      "lng": -1.66413,
+      "built": "19th century",
+      "note": "Old dissenting church at Heckmondwike, from the years when the blanket town kept more chapels than public clocks."
+    },
+    {
+      "id": "heckmondwike-cemetery",
+      "name": "Heckmondwike Cemetery",
+      "category": "graveyard",
+      "town": "Heckmondwike",
+      "lat": 53.71331,
+      "lng": -1.66986,
+      "built": "19th century",
+      "note": "Victorian cemetery at Heckmondwike, opened when the old chapel yards ran out of room."
+    },
+    {
+      "id": "brookroyd-mills-heckmondwike",
+      "name": "Brookroyd Mills, Heckmondwike",
+      "category": "mill",
+      "town": "Heckmondwike",
+      "lat": 53.72639,
+      "lng": -1.65359,
+      "built": "19th century",
+      "note": "Mill block at Brookroyd, on the Batley side of Heckmondwike, still a mill in outline if not in noise."
     }
   ]
 }

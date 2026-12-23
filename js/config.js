@@ -1,11 +1,12 @@
 // Central, versioned balance config. Every number the rules use lives here.
 // Change a value, republish, and both client logic and the admin screen follow.
 export const CONFIG = {
-  rulesVersion: 'rules-0.4-halls-and-orders',
+  rulesVersion: 'rules-0.7-solo-start',
   worldEpoch: Date.UTC(2026, 0, 1),          // world day 0 (UTC)
   launchAt: Date.UTC(2026, 11, 18),           // anomaly ready timestamp at launch
-  // launch variety: [cumulative share, min weeks, max weeks] already unclaimed at launch
-  launchStagger: [[0.55, 0, 0.9], [0.8, 1, 1.9], [0.92, 2, 3.9], [0.975, 4, 7.9], [0.995, 8, 11.9], [1, 12, 13]],
+  // launch variety: [cumulative share, min weeks, max weeks] already unclaimed at launch.
+  // Common, Uncommon, and an occasional Rare. Epic begins at 4 weeks, so day one stays under that.
+  launchStagger: [[0.58, 0, 0.85], [0.88, 1, 1.85], [1, 2, 3.35]],
   cooldownDays: 7,
   claimRadiusM: 100,
   maxAccuracyM: 60,
@@ -31,19 +32,29 @@ export const CONFIG = {
   rolls: { faith: '3d6', resources: '2d6', mystery: '1d20', followers: '1d8', recruitment: '2d6' },
   yorkshireBonus: 1,
   starterRerolls: 1,
+  founding: {
+    stats: ['devotion', 'charm', 'menace', 'occult', 'cash'],
+    cashMin: 30,
+    cashMax: 180,
+    cashStep: 5,
+    statFloor: 2,
+    statCap: 10,
+  },
   protectedStarters: 3,
   handSize: 5,
   rosterBase: 12,
   reserveBase: 6,
   rosterFloor: 5,
-  // ONE HALL, FIFTY SOULS. Living cap starts at 12 and expands 12 → 20 → 35 → 50.
+  // New cults meet on the pavement (cap 6) and buy a base. Old hall tiers stay for legacy saves.
   population: {
-    absoluteCap: 50,
+    absoluteCap: 85,
+    baseCap: 6,
     tiers: [12, 20, 35, 50],
     tierNames: ['Back Room', 'Side Rooms', 'The Long Hall', 'Fifty Souls'],
-    expandCost: [8, 14, 22],
-    warnAt: 45,
+    expandCost: [200, 350, 550],
+    warnAt: 78,
     schemaVersion: 2,
+    propertiesSchema: 1,
   },
   career: {
     xp: [0, 20, 60, 120, 220],
@@ -53,8 +64,8 @@ export const CONFIG = {
     recruitXp: 8,
     ritualXp: 4,
     holdSpotXp: 2,
-    promoteCost: 2,
-    appointCost: 1,
+    promoteCost: 50,
+    appointCost: 25,
     priestDevotion: 3,
     priestOccult: 2,
   },
@@ -68,6 +79,9 @@ export const CONFIG = {
     zone3: { priest: true, stronghold: true },
     zone4: { faith: true, spots: 5 },
     zone5: { seat: true, hallTier: 2, followers: 15 },
+    zone6: { spots: 8, followers: 18 },
+    zone7: { seats: 2, spots: 10 },
+    zone8: { seats: 2, spots: 12, followers: 22 },
   },
   margin: { narrow: 0.15, solid: 0.35 },
   transfersByTier: { draw: 0, narrow: 1, solid: 2, decisive: 3 },
@@ -79,36 +93,50 @@ export const CONFIG = {
   challengeExpiryHours: 72,
   lifespan: { min: 60, max: 10000, median: 1400, spread: 0.85 },
   attrRange: [0, 100],
+  cash: { unit: 25, cap: 999999, schema: 1, train: 25, fortify: 25, holdSpot: 20, holdSpotCap: 5 },
   rankXp: [0, 30, 80, 160, 280, 450, 700, 1000, 1400, 1900],
   doctrineSlotsAtRank: [1, 1, 1, 2, 2, 2, 3, 3, 3, 4],
   roomMaxLevel: 5,
-  roomCost: lvl => 4 + lvl * 4,
-  recruit: { base: 0.25, perPoint: 0.03, cap: 0.7, cost: 2 },
-  // Pavement pitch: 2d6 + recruiter stat + hall Recruitment + sweetener, against DC.
+  roomCost: lvl => 100 + lvl * 100,
+  recruit: { base: 0.25, perPoint: 0.03, cap: 0.7, cost: 50 },
+  // Pavement pitch: 2d6 + recruiter stat + hall bonus + sweetener, against DC.
+  // DC = rarity base + the stranger's matching stat. Hall bonus stays Recruitment / 3.
+  // Bases sit a notch above the old 8–18 curve so a good Common/Uncommon match is
+  // no longer a 97% lock, without pushing ordinary approaches down to 3%.
   encounter: {
     failCooldownHours: 5,
-    sweetenerCost: 2,
+    sweetenerCost: 50,
     sweetenerBonus: 2,
-    rerollCost: 2,
+    rerollCost: 50,
     consolationXp: 2,
     critXp: 4,
     critAllegianceBonus: 2,
     flopChaos: 2,
-    hallBonusDiv: 2,
+    hallBonusDiv: 3,
     nearMissBy: 2,
-    dcBase: { common: 8, uncommon: 10, rare: 12, epic: 14, legendary: 16, mythic: 18 },
+    dcBase: { common: 12, uncommon: 12, rare: 14, epic: 15, legendary: 16, mythic: 17 },
+    bribeMin: 15,
+    bribeMax: 40,
+    chanceFloor: 8,
+    chanceCap: 86,
+    nearBand: 12,
   },
   graceDaysWelcomeBack: 7,
   // AI rival halls. Caps are the whole point: a night in your pocket must not empty the followers.
+  // Expansion is deliberately slow so a new hall is not buried under rival spots.
   rivals: {
-    tickMs: 30 * 60 * 1000,
-    maxCatchup: 8,
-    startHolds: 3,
+    tickMs: 90 * 60 * 1000,
+    maxCatchup: 4,
+    startHolds: 1,
     homeGift: 2,
-    holdCap: 8,
+    holdCap: 5,
     rollCap: 16,
     starterRoll: 8,
-    maxExpand: 2,
+    maxExpand: 1,
+    expandChance: 0.38,
+    expandEveryTicks: 2,
+    earlyLead: 1,
+    earlyUntil: 6,
     maxRecruit: 1,
     maxAnchorLoss: 1,
     maxPoach: 1,
@@ -118,13 +146,51 @@ export const CONFIG = {
     rivalHome: 1.08,
     reachM: 25000,
   },
+  // Shared-clock daylight. One budget for the cult, reset with the same world day as approaches.
+  travel: {
+    hoursPerDay: 12,
+    footPerKm: 1.2,
+    footMin: 0.25,
+    bikePerKm: 0.45,
+    bikeMin: 0.2,
+    lightPerKm: 0.22,
+    lightMin: 0.15,
+    motorMin: 0.15,
+    motorSlow: 0.14,
+    motorFast: 0.10,
+    motorSlowSpeed: 3.25,
+    motorFastSpeed: 7.2,
+    footReachM: 2500,
+    moorCash: 0.35,
+    moorRaritySteps: 1,
+  },
   // Parish Board practice matches. Test play only: no transfers, no ranked lockouts.
   parish: {
     board: 3,
     handSize: 5,
     weirdBonus: 2,
+    // Opening five lean on different edges so the first match is not five clones.
+    starterShapes: ['devotion', 'charm', 'menace', 'occult', 'diagonal'],
     aiPauseMs: [500, 700],
     chainBeatMs: 280,
+    tricks: {
+      smudgeEdges: 2,
+      fullSmudgeEdges: 4,
+      curdlePenalty: 2,
+      aiUnknownEdge: 4,
+      upsideFollowers: 3,
+      pinFollowers: 6,
+      curdleFollowers: 8,
+      fullSmudgeFollowers: 12,
+      fullSmudgeHallTier: 1,
+      switchFollowers: 15,
+      switchHallTier: 2,
+      rivalUpsideHostility: 40,
+      rivalPinHostility: 44,
+      rivalCurdleHostility: 50,
+      rivalFullSmudgeHostility: 55,
+      rivalSwitchHostility: 62,
+    },
   },
 };
 
@@ -149,7 +215,7 @@ export const DOCTRINES = [
   { id: 'knowledge', name: 'Doctrine of the Margin Note', text: 'Research yields +1 Mystery.' },
   { id: 'unity', name: 'Doctrine of the Shared Cup', text: 'Rites steady 1 extra Doubt and settle one wavering soul.' },
   { id: 'secrecy', name: 'Doctrine of the Shut Gate', text: 'Chaos rises 1 less from every daily action.' },
-  { id: 'craft', name: 'Doctrine of the Good Shed', text: 'Gathering yields +1 Resources.' },
+  { id: 'craft', name: 'Doctrine of the Good Shed', text: 'Gathering yields +£25 Cash.' },
   { id: 'veil', name: 'Doctrine of the Watched Road', text: 'Visiting a spot grants +5 extra cult XP.' },
 ];
 
@@ -159,13 +225,13 @@ export const ROOMS = [
   { id: 'training', name: 'Training cellar', text: '+1 XP when someone is trained per level' },
   { id: 'quarters', name: 'Reserve quarters', text: '+2 reserve followers per level' },
   { id: 'reliquary', name: 'The locked cupboard', text: '+1 follower who cannot be taken per level' },
-  { id: 'workshop', name: 'The shed', text: '+1 Resources from gathering per level' },
+  { id: 'workshop', name: 'The shed', text: '+£25 Cash from gathering per level' },
 ];
 
 export const ARCHETYPES = [
   { id: 'mystic', name: 'The Night-Shift Mystic', text: 'Faith-led. Starts with +2 Faith and a lamp that has opinions.', bonus: { faith: 2 } },
   { id: 'scholar', name: 'The Librarian who Stayed Late', text: 'Mystery-led. Starts with +2 Mystery and ink on the cuff.', bonus: { mystery: 2 } },
-  { id: 'merchant', name: 'The Man with the Van', text: 'Resource-led. Starts with +2 Resources and a story for the constable.', bonus: { resources: 2 } },
+  { id: 'merchant', name: 'The Man with the Van', text: 'Cash-led. Starts with +£50 and a story for the constable.', bonus: { resources: 2 } },
   { id: 'preacher', name: 'The Voice from the Back Room', text: 'Recruitment-led. Starts with +1 Recruitment and a carrying whisper.', bonus: { recruitment: 1 } },
 ];
 

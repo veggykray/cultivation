@@ -8,7 +8,10 @@ async def main():
     pg.on('console', lambda m: errs.append(m.type+': '+m.text) if m.type in ('error',) else None)
     pg.on('pageerror', lambda e: errs.append('PAGEERR '+str(e)))
     await pg.goto('http://localhost:8123/index.html'); await pg.wait_for_timeout(2000)
-    await pg.click('#obNext'); await pg.fill('#lName','Mother Hester Lumb'); await pg.click('#obNext'); await pg.click('#obNext')
+    await pg.click('#obNext'); await pg.click('[data-leader="brenda-crabtree"]'); await pg.click('#obNext')
+    for stat in ['devotion','charm','menace','occult','cash']:
+      await pg.click(f'[data-roll="{stat}"]')
+    await pg.click('#obNext')
     await pg.fill('#cName','The Order of the Ninth Bobbin'); await pg.click('#obNext'); await pg.click('#obNext'); await pg.wait_for_timeout(1500)
     await pg.goto('http://localhost:8123/index.html#admin'); await pg.wait_for_timeout(2500)
     await pg.click('#apAll'); await pg.click('#apAllGo'); await pg.wait_for_timeout(1500)

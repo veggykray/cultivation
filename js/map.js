@@ -11,6 +11,16 @@ const VELLUM = '#f0e2bc';
 const OCHRE = '#b8862e';
 const TEAL_WASH = '#2a7a72';
 
+function uvMap() {
+  try { return document.documentElement.getAttribute('data-theme') === 'uv'; } catch { return false; }
+}
+function mapInk() { return uvMap() ? '#f0ecfa' : INK; }
+function mapInkSoft() { return uvMap() ? '#d5d0e6' : INK_SOFT; }
+function mapVellum() { return uvMap() ? '#15131d' : VELLUM; }
+function mapPaper() { return uvMap() ? '#15131d' : '#f0e2bc'; }
+function mapHalo() { return uvMap() ? '#100e18' : '#f0e2bc'; }
+function mapTone(light, dark) { return uvMap() ? dark : light; }
+
 export class MapView {
   constructor(canvas, geo, hooks) {
     this.c = canvas; this.g = canvas.getContext('2d'); this.geo = geo; this.h = hooks;
@@ -19,6 +29,12 @@ export class MapView {
     this.paper = null; this.userMoved = false; this._fitBox = null; this.hover = null;
     this.fogLayer = null; this._fogKey = null;
     const ro = new ResizeObserver(() => this.resize()); ro.observe(canvas);
+    document.addEventListener('cv-theme', () => {
+      this.paper = this.makePaper();
+      this.fogLayer = null;
+      this._fogKey = null;
+      this.dirty = true;
+    });
     canvas.addEventListener('pointerdown', e => this.down(e));
     canvas.addEventListener('pointermove', e => this.move(e));
     canvas.addEventListener('pointerup', e => this.up(e));
@@ -45,25 +61,48 @@ export class MapView {
     c.width = Math.max(2, Math.round(this.w * this.dpr));
     c.height = Math.max(2, Math.round(this.h2 * this.dpr));
     const g = c.getContext('2d');
-    g.fillStyle = VELLUM; g.fillRect(0, 0, c.width, c.height);
+    const uv = uvMap();
+    g.fillStyle = mapVellum(); g.fillRect(0, 0, c.width, c.height);
     const img = g.getImageData(0, 0, c.width, c.height); const d = img.data;
     for (let y = 0, i = 0; y < c.height; y++) for (let x = 0; x < c.width; x++, i += 4) {
       const n = Math.imul(x + 19, 374761393) ^ Math.imul(y + 7, 668265263);
       const grain = ((n >>> 16) & 255) - 128;
-      d[i] = Math.max(0, Math.min(255, d[i] + grain * 0.07));
-      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + grain * 0.055 - 2));
-      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + grain * 0.04 - 8));
+      d[i] = Math.max(0, Math.min(255, d[i] + grain * (uv ? 0.045 : 0.07)));
+      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + grain * (uv ? 0.04 : 0.055) - (uv ? 1 : 2)));
+      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + grain * (uv ? 0.06 : 0.04) + (uv ? 4 : -8)));
     }
     g.putImageData(img, 0, 0);
-    g.globalAlpha = 0.07;
-    for (let i = 0; i < 14; i++) {
-      const x = ((i * 97) % 100) / 100 * c.width, y = ((i * 53) % 100) / 100 * c.height;
-      const rad = (50 + (i * 17) % 110) * this.dpr;
-      const grd = g.createRadialGradient(x, y, 4, x, y, rad);
-      grd.addColorStop(0, i % 2 ? '#c4a46a33' : '#a7844a2e'); grd.addColorStop(1, '#0000');
-      g.fillStyle = grd; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+    if (uv) {
+      g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 18; i++) {
+        const x = ((i * 97) % 100) / 100 * c.width, y = ((i * 53) % 100) / 100 * c.height;
+        const rad = (28 + (i * 19) % 90) * this.dpr;
+        const grd = g.createRadialGradient(x, y, 2, x, y, rad);
+        grd.addColorStop(0, i % 3 ? 'rgba(210,226,255,.16)' : 'rgba(168,186,230,.12)');
+        grd.addColorStop(0.55, 'rgba(120,140,210,.07)');
+        grd.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = grd; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+      }
+      for (let i = 0; i < 90; i++) {
+        const n = Math.imul(i + 11, 374761393) ^ Math.imul(i * 7 + 3, 668265263);
+        const x = ((n >>> 8) % 1000) / 1000 * c.width;
+        const y = ((n >>> 16) % 1000) / 1000 * c.height;
+        const rad = (0.6 + ((n >>> 4) % 18) / 10) * this.dpr;
+        g.fillStyle = i % 4 ? 'rgba(226,236,255,.28)' : 'rgba(176,196,240,.18)';
+        g.beginPath(); g.ellipse(x, y, rad * (1.1 + (i % 3) * 0.2), rad, (i % 7) * 0.4, 0, 7); g.fill();
+      }
+      g.globalCompositeOperation = 'source-over';
+    } else {
+      g.globalAlpha = 0.07;
+      for (let i = 0; i < 14; i++) {
+        const x = ((i * 97) % 100) / 100 * c.width, y = ((i * 53) % 100) / 100 * c.height;
+        const rad = (50 + (i * 17) % 110) * this.dpr;
+        const grd = g.createRadialGradient(x, y, 4, x, y, rad);
+        grd.addColorStop(0, i % 2 ? '#c4a46a33' : '#a7844a2e'); grd.addColorStop(1, '#0000');
+        g.fillStyle = grd; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+      }
+      g.globalAlpha = 1;
     }
-    g.globalAlpha = 1;
     return c;
   }
   fit() {
@@ -77,11 +116,27 @@ export class MapView {
     this._fitBox = { w: this.w, h: this.h2 }; this.userMoved = false;
     this.dirty = true;
   }
-  centerOn(E, N, s) { this.view.E = E; this.view.N = N; if (s) this.view.s = s; this.userMoved = true; this.dirty = true; }
+  centerOn(E, N, s) { this.view.E = E; this.view.N = N; if (s) this.view.s = s; this.clampView(); this.userMoved = true; this.dirty = true; }
   toScreen(E, N) { const v = this.view; return [(E - v.E) * v.s + this.w / 2, -(N - v.N) * v.s + this.h2 / 2]; }
   toWorld(x, y) { const v = this.view; return { E: (x - this.w / 2) / v.s + v.E, N: -(y - this.h2 / 2) / v.s + v.N }; }
-  pan(dx, dy) { this.view.E -= dx / this.view.s; this.view.N += dy / this.view.s; this.userMoved = true; this.dirty = true; }
-  zoomAt(x, y, f) { const before = this.toWorld(x, y); this.view.s = Math.max(0.004, Math.min(1.2, this.view.s * f)); const after = this.toWorld(x, y); this.view.E += before.E - after.E; this.view.N += before.N - after.N; this.userMoved = true; this.dirty = true; }
+  playableBox() {
+    const rings = [...(this.geo.regions.calderdale || []), ...(this.geo.regions.hudFootprint || [])];
+    const pts = rings.flat();
+    if (!pts.length) return { minE: 388000, maxE: 429000, minN: 404000, maxN: 437000 };
+    return {
+      minE: Math.min(...pts.map(p => p[0])), maxE: Math.max(...pts.map(p => p[0])),
+      minN: Math.min(...pts.map(p => p[1])), maxN: Math.max(...pts.map(p => p[1])),
+    };
+  }
+  clampView() {
+    if (!this.view) return;
+    const b = this.playableBox();
+    const pad = 2200;
+    this.view.E = Math.min(b.maxE + pad, Math.max(b.minE - pad, this.view.E));
+    this.view.N = Math.min(b.maxN + pad, Math.max(b.minN - pad, this.view.N));
+  }
+  pan(dx, dy) { this.view.E -= dx / this.view.s; this.view.N += dy / this.view.s; this.clampView(); this.userMoved = true; this.dirty = true; }
+  zoomAt(x, y, f) { const before = this.toWorld(x, y); this.view.s = Math.max(0.004, Math.min(1.2, this.view.s * f)); const after = this.toWorld(x, y); this.view.E += before.E - after.E; this.view.N += before.N - after.N; this.clampView(); this.userMoved = true; this.dirty = true; }
   zoomBy(f) { this.zoomAt(this.w / 2, this.h2 / 2, f); }
   down(e) { this.c.setPointerCapture(e.pointerId); this.pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY, x0: e.offsetX, y0: e.offsetY }); this.moved = false; }
   move(e) {
@@ -137,12 +192,28 @@ export class MapView {
     }
     g.restore();
   }
+  drawRails() {
+    const rails = this.geo.railways; if (!rails?.length) return;
+    const g = this.g, s = this.view.s;
+    g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
+    g.strokeStyle = mapTone('#3a2a18','#c9d4ee'); g.globalAlpha = s > 0.04 ? 0.38 : 0.22;
+    g.lineWidth = Math.max(0.7, Math.min(1.5, s * 7));
+    g.setLineDash(s > 0.05 ? [5, 3] : [3, 2]);
+    for (const r of rails) {
+      if (!r.pts?.length) continue;
+      g.beginPath();
+      r.pts.forEach(([E, N], i) => { const [x, y] = this.toScreen(E, N); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+      g.stroke();
+    }
+    g.setLineDash([]);
+    g.restore();
+  }
   drawRoads() {
     const roads = this.geo.roads; if (!roads?.length) return;
     const g = this.g, s = this.view.s;
     g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
     for (const pass of ['minor', 'main']) {
-      g.strokeStyle = pass === 'main' ? '#8a6840' : '#a08058';
+      g.strokeStyle = pass === 'main' ? mapTone('#8a6840','#b7c4e0') : mapTone('#a08058','#8f9fbe');
       g.globalAlpha = pass === 'main' ? (s > 0.05 ? 0.34 : 0.24) : (s > 0.05 ? 0.2 : 0.13);
       g.lineWidth = pass === 'main' ? Math.max(0.8, Math.min(1.7, s * 8)) : Math.max(0.55, Math.min(1.15, s * 5.5));
       for (const r of roads) {
@@ -187,14 +258,14 @@ export class MapView {
     const a = this.toWorld(0, 0), b = this.toWorld(this.w, this.h2);
     const e0 = Math.floor(Math.min(a.E, b.E) / step) * step, e1 = Math.ceil(Math.max(a.E, b.E) / step) * step;
     const n0 = Math.floor(Math.min(a.N, b.N) / step) * step, n1 = Math.ceil(Math.max(a.N, b.N) / step) * step;
-    g.save(); g.strokeStyle = '#6a543844'; g.lineWidth = 0.8;
+    g.save(); g.strokeStyle = mapTone('#6a543844','#8aa4d844'); g.lineWidth = 0.8;
     for (let E = e0; E <= e1; E += step) { const [x] = this.toScreen(E, 0); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, this.h2); g.stroke(); }
     for (let N = n0; N <= n1; N += step) { const [, y] = this.toScreen(0, N); g.beginPath(); g.moveTo(0, y); g.lineTo(this.w, y); g.stroke(); }
     g.restore();
   }
   drawCreases() {
     const g = this.g;
-    g.save(); g.strokeStyle = '#6a4e2c33'; g.lineWidth = 1.2;
+    g.save(); g.strokeStyle = mapTone('#6a4e2c33','#8aa4d833'); g.lineWidth = 1.2;
     g.beginPath(); g.moveTo(this.w * 0.33, 0); g.lineTo(this.w * 0.34, this.h2); g.stroke();
     g.beginPath(); g.moveTo(this.w * 0.67, 0); g.lineTo(this.w * 0.66, this.h2); g.stroke();
     g.beginPath(); g.moveTo(0, this.h2 * 0.5); g.lineTo(this.w, this.h2 * 0.505); g.stroke();
@@ -203,17 +274,17 @@ export class MapView {
   drawVignette() {
     const g = this.g;
     const grd = g.createRadialGradient(this.w / 2, this.h2 / 2, Math.min(this.w, this.h2) * 0.34, this.w / 2, this.h2 / 2, Math.max(this.w, this.h2) * 0.78);
-    grd.addColorStop(0, '#0000'); grd.addColorStop(1, '#5a3a1c66');
+    grd.addColorStop(0, '#0000'); grd.addColorStop(1, mapTone('#5a3a1c66','#080614aa'));
     g.fillStyle = grd; g.fillRect(0, 0, this.w, this.h2);
-    g.strokeStyle = '#3a2a18'; g.lineWidth = 8; g.strokeRect(4, 4, this.w - 8, this.h2 - 8);
+    g.strokeStyle = mapTone('#3a2a18','#c9d4ee'); g.lineWidth = 8; g.strokeRect(4, 4, this.w - 8, this.h2 - 8);
     g.strokeStyle = '#8a6a3a'; g.lineWidth = 1.4; g.strokeRect(11, 11, this.w - 22, this.h2 - 22);
   }
-  glyph(kind, x, y, size, ink = INK) {
+  glyph(kind, x, y, size, ink = mapInk()) {
     const g = this.g; g.save(); g.translate(x, y); g.strokeStyle = ink; g.fillStyle = ink;
     g.lineWidth = Math.max(1.1, size * 0.09); g.lineJoin = 'round'; g.lineCap = 'round';
     const s = size;
     if (kind === 'church') {
-      g.fillStyle = '#f0e2bc'; g.fillRect(-s * 0.4, -s * 0.02, s * 0.8, s * 0.52); g.strokeRect(-s * 0.4, -s * 0.02, s * 0.8, s * 0.52);
+      g.fillStyle = mapPaper(); g.fillRect(-s * 0.4, -s * 0.02, s * 0.8, s * 0.52); g.strokeRect(-s * 0.4, -s * 0.02, s * 0.8, s * 0.52);
       g.fillRect(-s * 0.16, -s * 0.38, s * 0.32, s * 0.38); g.strokeRect(-s * 0.16, -s * 0.38, s * 0.32, s * 0.38);
       g.beginPath(); g.moveTo(0, -s * 0.78); g.lineTo(0, -s * 0.38); g.moveTo(-s * 0.18, -s * 0.6); g.lineTo(s * 0.18, -s * 0.6); g.stroke();
     } else if (kind === 'masonic') {
@@ -233,7 +304,7 @@ export class MapView {
       for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4; g.beginPath(); g.moveTo(Math.cos(a) * s * 0.16, Math.sin(a) * s * 0.16); g.lineTo(Math.cos(a) * s * 0.52, Math.sin(a) * s * 0.52); g.stroke(); }
       g.strokeRect(-s * 0.28, s * 0.18, s * 0.56, s * 0.34);
     } else if (kind === 'town_hall' || kind === 'parish') {
-      g.fillStyle = '#f0e2bc'; g.fillRect(-s * 0.42, -s * 0.08, s * 0.84, s * 0.5); g.strokeRect(-s * 0.42, -s * 0.08, s * 0.84, s * 0.5);
+      g.fillStyle = mapPaper(); g.fillRect(-s * 0.42, -s * 0.08, s * 0.84, s * 0.5); g.strokeRect(-s * 0.42, -s * 0.08, s * 0.84, s * 0.5);
       g.beginPath(); g.moveTo(-s * 0.5, -s * 0.08); g.lineTo(0, -s * 0.48); g.lineTo(s * 0.5, -s * 0.08); g.closePath(); g.stroke();
       g.strokeRect(-s * 0.08, s * 0.12, s * 0.16, s * 0.3);
       g.beginPath(); g.moveTo(-s * 0.28, s * 0.08); g.lineTo(-s * 0.28, s * 0.42); g.moveTo(s * 0.28, s * 0.08); g.lineTo(s * 0.28, s * 0.42); g.stroke();
@@ -248,7 +319,7 @@ export class MapView {
       g.beginPath(); g.moveTo(s * 0.28, -s * 0.16); g.lineTo(s * 0.5, s * 0.2); g.lineTo(s * 0.06, s * 0.2); g.closePath(); g.stroke();
       g.beginPath(); g.moveTo(s * 0.28, s * 0.2); g.lineTo(s * 0.28, s * 0.38); g.stroke();
     } else if (kind === 'castle') {
-      g.fillStyle = '#f0e2bc';
+      g.fillStyle = mapPaper();
       g.fillRect(-s * 0.3, -s * 0.18, s * 0.6, s * 0.58); g.strokeRect(-s * 0.3, -s * 0.18, s * 0.6, s * 0.58);
       for (const dx of [-s * 0.3, -s * 0.08, s * 0.14]) {
         g.fillRect(dx, -s * 0.4, s * 0.16, s * 0.24); g.strokeRect(dx, -s * 0.4, s * 0.16, s * 0.24);
@@ -256,7 +327,7 @@ export class MapView {
       g.strokeRect(-s * 0.08, s * 0.12, s * 0.16, s * 0.28);
       g.beginPath(); g.moveTo(-s * 0.18, s * 0.02); g.lineTo(-s * 0.18, s * 0.12); g.moveTo(s * 0.18, s * 0.02); g.lineTo(s * 0.18, s * 0.12); g.stroke();
     } else if (kind === 'manor') {
-      g.fillStyle = '#f0e2bc';
+      g.fillStyle = mapPaper();
       g.fillRect(-s * 0.42, -s * 0.02, s * 0.84, s * 0.46); g.strokeRect(-s * 0.42, -s * 0.02, s * 0.84, s * 0.46);
       g.beginPath(); g.moveTo(-s * 0.48, -s * 0.02); g.lineTo(0, -s * 0.5); g.lineTo(s * 0.48, -s * 0.02); g.closePath(); g.stroke();
       g.strokeRect(s * 0.16, -s * 0.42, s * 0.1, s * 0.22);
@@ -278,7 +349,7 @@ export class MapView {
     for (const lm of AMBIENT_LANDMARKS) {
       const [x, y] = this.toScreen(lm.E, lm.N);
       if (x < 10 || y < 64 || x > this.w - 10 || y > this.h2 - 48) continue;
-      g.beginPath(); g.arc(x, y, s > 0.16 ? 11 : 9, 0, 7); g.fillStyle = '#f0e2bcc8'; g.fill();
+      g.beginPath(); g.arc(x, y, s > 0.16 ? 11 : 9, 0, 7); g.fillStyle = mapTone('#f0e2bcc8','#1a1826c8'); g.fill();
       this.glyph(lm.kind, x, y, s > 0.16 ? 16 : 13);
       const nearTown = occupied.some(b => x > b[0] - 18 && x < b[2] + 18 && y > b[1] - 18 && y < b[3] + 22);
       if (s > 0.13 && !nearTown) {
@@ -289,9 +360,9 @@ export class MapView {
         const above = [x - wd / 2 - 4, y - 28, x + wd / 2 + 4, y - 12];
         const box = !hits(below) ? below : !hits(above) ? above : null;
         if (box) {
-          placed.push(box); g.lineWidth = 3; g.strokeStyle = '#f0e2bc';
+          placed.push(box); g.lineWidth = 3; g.strokeStyle = mapPaper();
           const ty = box === below ? y + 15 : y - 27;
-          g.strokeText(label, x, ty); g.fillStyle = INK; g.fillText(label, x, ty);
+          g.strokeText(label, x, ty); g.fillStyle = mapInk(); g.fillText(label, x, ty);
         }
       }
     }
@@ -303,17 +374,18 @@ export class MapView {
     const closeA = closeZoomAlpha(s);
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     if (this.paper) g.drawImage(this.paper, 0, 0, this.w, this.h2);
-    else { g.fillStyle = VELLUM; g.fillRect(0, 0, this.w, this.h2); }
+    else { g.fillStyle = mapVellum(); g.fillRect(0, 0, this.w, this.h2); }
     g.lineWidth = 1.2;
-    this.ring(this.geo.regions.kirklees, '#cbb89233', '#6a5438', [3, 4]);
-    this.ring(this.geo.regions.calderdale, '#dcc89a55', '#3a2a18');
-    this.ring(this.geo.regions.hudFootprint, '#d4c09444', '#3a2a18', [6, 3]);
+    this.ring(this.geo.regions.kirklees, mapTone('#cbb89233','#2a283844'), mapTone('#6a5438','#9aadd4'), [3, 4]);
+    this.ring(this.geo.regions.calderdale, mapTone('#dcc89a55','#2e2a3c55'), mapTone('#3a2a18','#c9d4ee'));
+    this.ring(this.geo.regions.hudFootprint, mapTone('#d4c09444','#2a283844'), mapTone('#3a2a18','#c9d4ee'), [6, 3]);
     this.drawWashes();
     this.drawRoads();
+    this.drawRails();
     this.drawWater();
     this.drawGrid();
     g.textAlign = 'center'; g.textBaseline = 'middle'; const placed = [];
-    this.markers = []; this.anim = false;
+    this.markers = []; this.anim = !!st.travel;
     const list = st.anchors; const cell = 54;
     const labelled = [];
     if (s < 0.022) {
@@ -327,10 +399,10 @@ export class MapView {
         const x = b.x / b.n, y = b.y / b.n; const t = b.best?.st.tier;
         if (b.n === 1) { this.marker(b.a, x, y, closeA); labelled.push({ a: b.a, x, y }); continue; }
         g.beginPath(); g.arc(x, y, 11 + Math.min(8, Math.sqrt(b.n) * 1.4), 0, 7);
-        g.fillStyle = '#e8d7b0dd'; g.fill(); g.lineWidth = b.hold ? 2.6 : 1.8;
-        g.strokeStyle = b.hold ? b.hold.color : (b.odd ? '#8a2a22' : (t ? t.color : INK)); g.stroke();
+        g.fillStyle = mapTone('#e8d7b0dd','#221f30dd'); g.fill(); g.lineWidth = b.hold ? 2.6 : 1.8;
+        g.strokeStyle = b.hold ? b.hold.color : (b.odd ? '#8a2a22' : (t ? t.color : mapInk())); g.stroke();
         if (b.odd) { this.anim = true; g.fillStyle = '#8a2a22'; g.font = '700 10px "IM Fell English",serif'; g.fillText('!', x + 12, y + 12); }
-        g.fillStyle = INK; g.font = '600 12px "IM Fell English",serif'; g.fillText(String(b.n), x, y + 1);
+        g.fillStyle = mapInk(); g.font = '600 12px "IM Fell English",serif'; g.fillText(String(b.n), x, y + 1);
         if (t) { g.fillStyle = t.color; g.fill(tierPath(t.shape, x + 12, y - 12, 5)); }
         this.markers.push({ x, y, cluster: true });
       }
@@ -344,17 +416,29 @@ export class MapView {
     for (const hq of st.hqs) {
       const [x, y] = this.toScreen(hq.E, hq.N); if (y < 64 || y > this.h2 - 48) continue; g.save(); g.translate(x, y - 22);
       g.beginPath(); g.moveTo(0, 12); g.lineTo(-9, -2); g.lineTo(-9, -12); g.lineTo(9, -12); g.lineTo(9, -2); g.closePath();
-      g.fillStyle = hq.mine ? '#c4963a' : (hq.color || '#7a3040'); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke();
-      g.fillStyle = '#f4ead2'; g.font = '600 11px "IM Fell English",serif'; g.fillText(String(hq.n), 0, -5); g.restore();
+      g.fillStyle = hq.mine ? '#c4963a' : (hq.color || '#7a3040'); g.fill(); g.strokeStyle = mapInk(); g.lineWidth = 1.5; g.stroke();
+      g.fillStyle = mapTone('#f4ead2','#ddd8ee'); g.font = '600 11px "IM Fell English",serif'; g.fillText(String(hq.n), 0, -5); g.restore();
       this.markers.push({ x, y: y - 26, hq });
+    }
+    if (st.travel?.from && st.travel?.to) {
+      const [x0, y0] = this.toScreen(st.pos?.E ?? st.travel.from.E, st.pos?.N ?? st.travel.from.N);
+      const [x1, y1] = this.toScreen(st.travel.to.E, st.travel.to.N);
+      g.save();
+      g.setLineDash([7, 6]);
+      g.strokeStyle = mapTone('#3a2a18','#c9d4ee');
+      g.lineWidth = 2.2;
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      g.setLineDash([]);
+      g.restore();
+      this.anim = true;
     }
     if (st.pos) {
       const [x, y] = this.toScreen(st.pos.E, st.pos.N);
-      g.beginPath(); g.arc(x, y, Math.max(6, st.pos.accuracy * s), 0, 7); g.fillStyle = '#b8862e22'; g.fill();
+      g.beginPath(); g.arc(x, y, 11, 0, 7); g.fillStyle = '#b8862e33'; g.fill();
       g.save(); g.translate(x, y);
-      g.beginPath(); g.moveTo(0, -11); g.lineTo(3.2, -2); g.lineTo(11, 0); g.lineTo(3.2, 2); g.lineTo(0, 11); g.lineTo(-3.2, 2); g.lineTo(-11, 0); g.lineTo(-3.2, -2); g.closePath();
-      g.fillStyle = st.pos.dev ? '#a34a28' : '#c4963a'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = INK; g.stroke();
-      g.beginPath(); g.arc(0, 0, 2.2, 0, 7); g.fillStyle = INK; g.fill();
+      g.beginPath(); g.moveTo(0, -13); g.lineTo(3.6, -2.4); g.lineTo(12.5, 0); g.lineTo(3.6, 2.4); g.lineTo(0, 13); g.lineTo(-3.6, 2.4); g.lineTo(-12.5, 0); g.lineTo(-3.6, -2.4); g.closePath();
+      g.fillStyle = '#c4963a'; g.fill(); g.lineWidth = 1.8; g.strokeStyle = mapInk(); g.stroke();
+      g.beginPath(); g.arc(0, 0, 2.4, 0, 7); g.fillStyle = mapInk(); g.fill();
       g.restore();
       if (s > 0.05) { g.beginPath(); g.arc(x, y, 100 * s, 0, 7); g.setLineDash([4, 4]); g.strokeStyle = '#8a623088'; g.lineWidth = 1.2; g.stroke(); g.setLineDash([]); }
     }
@@ -382,8 +466,8 @@ export class MapView {
       g.font = `${t.streets > 200 ? '' : 'italic '}${fs}px "IM Fell English", Georgia, serif`;
       const wd = g.measureText(t.name).width; const box = [x - wd / 2 - 4, y - fs, x + wd / 2 + 4, y + fs];
       if (placed.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) continue;
-      placed.push([box[0] - 8, box[1] - 8, box[2] + 8, box[3] + 10]); g.lineWidth = 3; g.strokeStyle = '#f0e2bc'; g.strokeText(t.name, x, y);
-      g.fillStyle = t.confidence === 'low' ? '#4a3b2acc' : INK; g.fillText(t.name, x, y);
+      placed.push([box[0] - 8, box[1] - 8, box[2] + 8, box[3] + 10]); g.lineWidth = 3; g.strokeStyle = mapPaper(); g.strokeText(t.name, x, y);
+      g.fillStyle = t.confidence === 'low' ? mapTone('#4a3b2acc','#c4bfd6cc') : mapInk(); g.fillText(t.name, x, y);
     }
     g.restore();
   }
@@ -411,8 +495,8 @@ export class MapView {
       ];
       const pick = candidates.find(c => !hits(c.slice(0, 4))) || (selected ? candidates[0] : null);
       if (!pick) continue;
-      placed.push(pick.slice(0, 4)); g.lineWidth = 3; g.strokeStyle = '#f0e2bc';
-      g.strokeText(label, pick[4], pick[5]); g.fillStyle = selected ? INK : INK_SOFT; g.fillText(label, pick[4], pick[5]);
+      placed.push(pick.slice(0, 4)); g.lineWidth = 3; g.strokeStyle = mapPaper();
+      g.strokeText(label, pick[4], pick[5]); g.fillStyle = selected ? mapInk() : mapInkSoft(); g.fillText(label, pick[4], pick[5]);
     }
     g.restore();
   }
@@ -527,9 +611,9 @@ export class MapView {
     const fog = document.createElement('canvas');
     fog.width = w; fog.height = h;
     const f = fog.getContext('2d');
-    f.fillStyle = '#efe7d5';
+    f.fillStyle = mapTone('#efe7d5','#1c1a28');
     f.fillRect(0, 0, w, h);
-    f.fillStyle = '#e8dec9';
+    f.fillStyle = mapTone('#e8dec9','#221f2e');
     f.globalAlpha = 0.42;
     f.fillRect(0, 0, w, h);
     f.globalAlpha = 1;
@@ -540,9 +624,9 @@ export class MapView {
       const [x1, y1] = this.toScreen(z.bounds.maxE, z.bounds.minN);
       const rad = Math.max(28, Math.hypot(x1 - x0, y1 - y0) * 0.42);
       const grd = f.createRadialGradient(cx, cy, rad * 0.12, cx, cy, rad);
-      grd.addColorStop(0, '#e8dec9cc');
-      grd.addColorStop(0.55, '#efe7d566');
-      grd.addColorStop(1, '#efe7d500');
+      grd.addColorStop(0, mapTone('#e8dec9cc','#221f2ecc'));
+      grd.addColorStop(0.55, mapTone('#efe7d566','#1c1a2866'));
+      grd.addColorStop(1, mapTone('#efe7d500','#1c1a2800'));
       f.fillStyle = grd;
       f.beginPath(); f.arc(cx, cy, rad, 0, 7); f.fill();
     }
@@ -572,8 +656,8 @@ export class MapView {
         const y = cy + (rnd() - 0.5) * ry * 1.3;
         const rad = Math.max(16, (0.22 + rnd() * 0.28) * Math.max(rx, ry));
         const grd = f.createRadialGradient(x, y, rad * 0.1, x, y, rad);
-        grd.addColorStop(0, i % 2 ? '#efe7d5aa' : '#e8dec9aa');
-        grd.addColorStop(1, '#efe7d500');
+        grd.addColorStop(0, i % 2 ? mapTone('#efe7d5aa','#1c1a28aa') : mapTone('#e8dec9aa','#221f2eaa'));
+        grd.addColorStop(1, mapTone('#efe7d500','#1c1a2800'));
         f.fillStyle = grd;
         f.beginPath(); f.arc(x, y, rad, 0, 7); f.fill();
       }
@@ -584,7 +668,8 @@ export class MapView {
   }
   paintOpenClearing(g, open) {
     const openIds = new Set(open.map(z => z.id));
-    const spots = (this.geo.anchors || []).filter(a => openIds.has(zoneIdForAnchor(a)));
+    const extra = this.h.state()?.hiddenAnchors || [];
+    const spots = [...(this.geo.anchors || []), ...extra].filter(a => openIds.has(zoneIdForAnchor(a)));
     const r = Math.max(20, 820 * this.view.s);
     for (const a of spots) {
       const [x, y] = this.toScreen(a.E, a.N);
@@ -627,11 +712,26 @@ export class MapView {
       const [x, y] = this.toScreen(z.bounds.E, z.bounds.N);
       if (x < 12 || y < 48 || x > this.w - 12 || y > this.h2 - 36) continue;
       const label = z.name + ' · sealed';
-      g.lineWidth = 3.2; g.strokeStyle = '#efe7d5cc';
+      g.lineWidth = 3.2; g.strokeStyle = mapTone('#efe7d5cc','#1c1a28cc');
       g.strokeText(label, x, y);
-      g.fillStyle = '#4a3b2ab8';
+      g.fillStyle = mapTone('#4a3b2ab8','#c4bfd6b8');
       g.fillText(label, x, y);
     }
+    g.restore();
+  }
+  drawVehicleLock(x, y) {
+    const g = this.g;
+    g.save();
+    g.translate(x, y);
+    g.beginPath(); g.arc(0, 0, 6.2, 0, 7);
+    g.fillStyle = mapTone('#efe8d6','#1a1826'); g.fill();
+    g.lineWidth = 1.2; g.strokeStyle = mapTone('#17140f','#ddd8ee'); g.stroke();
+    g.beginPath(); g.arc(0, 0.4, 2.5, 0, 7); g.stroke();
+    g.beginPath();
+    g.moveTo(0, 0.4); g.lineTo(0, -1.6);
+    g.moveTo(-2.2, 0.4); g.lineTo(2.2, 0.4);
+    g.moveTo(-1.5, 2.2); g.lineTo(1.5, -1.4);
+    g.stroke();
     g.restore();
   }
   marker(a, x, y, closeA = 0) {
@@ -648,18 +748,18 @@ export class MapView {
     }
     const size = a.st.ready ? 9 + a.st.tierIndex * 1.1 : 8;
     g.beginPath(); g.arc(x, y, size + 6, 0, 7);
-    g.fillStyle = '#f0e2bcc8'; g.fill();
+    g.fillStyle = mapTone('#f0e2bcc8','#1a1826c8'); g.fill();
     if (a.st.ready) {
       const pulse = a.st.tierIndex >= 4 && !this.reduced ? (Math.sin((this.t || 0) / 400) + 1) / 2 : 0; if (a.st.tierIndex >= 4) this.anim = true;
       g.beginPath(); g.arc(x, y, size + 6 + pulse * 3, 0, 7);
-      g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke();
+      g.strokeStyle = mapInk(); g.lineWidth = 1.5; g.stroke();
       g.beginPath(); g.arc(x, y, size + 4, 0, 7);
       g.strokeStyle = OCHRE; g.globalAlpha = 0.4 + pulse * 0.35; g.lineWidth = 1.3; g.stroke(); g.globalAlpha = 1;
     } else {
-      g.strokeStyle = INK_SOFT; g.lineWidth = 1.2; g.stroke();
+      g.strokeStyle = mapInkSoft(); g.lineWidth = 1.2; g.stroke();
     }
     g.save(); g.globalAlpha = a.st.ready ? 1 : 0.72;
-    this.glyph(kind || 'church', x, y, size + 5, INK);
+    this.glyph(kind || 'church', x, y, size + 5, mapInk());
     g.restore();
     if (a.st.ready) {
       g.fillStyle = t.color; g.beginPath(); g.arc(x + size + 6, y - size - 5, 2.7, 0, 7); g.fill();
@@ -677,12 +777,13 @@ export class MapView {
       g.beginPath(); g.arc(x, y, size + 11, 0, 7); g.strokeStyle = '#8a6230'; g.lineWidth = 2.2; g.stroke();
       g.beginPath(); g.arc(x, y, size + 15, 0, 7); g.strokeStyle = '#c4963a'; g.lineWidth = 1.4; g.stroke();
       g.beginPath(); g.moveTo(x, y - size - 20); g.lineTo(x - 5, y - size - 13); g.lineTo(x + 5, y - size - 13); g.closePath();
-      g.fillStyle = '#c4963a'; g.fill(); g.strokeStyle = INK; g.lineWidth = 1; g.stroke();
+      g.fillStyle = '#c4963a'; g.fill(); g.strokeStyle = mapInk(); g.lineWidth = 1; g.stroke();
     } else if (a.landmarkTier === 'stronghold') {
-      g.beginPath(); g.arc(x, y, size + 10, 0, 7); g.strokeStyle = '#6a5438'; g.lineWidth = 1.6; g.stroke();
+      g.beginPath(); g.arc(x, y, size + 10, 0, 7); g.strokeStyle = mapTone('#6a5438','#9aadd4'); g.lineWidth = 1.6; g.stroke();
     }
     if (a.unreviewed) { g.beginPath(); g.arc(x + 8, y - 8, 3, 0, 7); g.fillStyle = '#a34a28'; g.fill(); }
     g.globalAlpha = 1;
+    if (a.vehicleLocked) this.drawVehicleLock(x + size + 7, y + size - 1);
     this.markers.push({ x, y, a });
   }
 }

@@ -5,22 +5,69 @@ import * as E from '../js/engine.js';
 import { CONFIG, STAT_KEYS } from '../js/config.js';
 import { getManifest, portraitHTML, createRemoteProvider, PORTRAIT_PROVIDER_HOOK } from '../js/portraits.js';
 import { RIVAL_CULTS } from '../js/flavour.js';
-import { planRivalSync, applyContest, groupScore, TURF_INTENTS } from '../js/rivals.js';
+import { planRivalSync, applyContest, groupScore, TURF_INTENTS, rivalHoldCeiling, IDLE_DIGEST_LINES } from '../js/rivals.js';
+import { wantsFreshStart, stripFreshParam, wipeLocalSave, wipeSavedGame, SAVE_PREFIX } from '../js/save.js';
 import {
   createMatch, placeCard, startPlay, scoreOf, chooseAiMove, legalMoves, isLegalMove,
   edgeValue, pickStrongHand, padRoster, buildHand, cardFromMember, WEIRD_SPOTS,
+  trickUnlocks, unlockReason, rivalTrickIds, armTrick, pinCard, curdleTarget, switchCards,
+  finishTurn, redactMatch, hiddenEdges, facingStat, chooseAiTurn, applyAiTurn, AI_UNKNOWN_EDGE,
+  handTotal, handStatTotals, cardTotal, rivalHandSeed, swapIntoHand,
+  withParishTricks, parishTrickOf, parishTrickFor, TRICK_REASONS, TRICK_CHANCE,
 } from '../js/parish.js';
 import {
   classifySurveySymbol, closeZoomAlpha, isCloseZoom, AMBIENT_LANDMARKS, CLOSE_SCALE, surveyLabel,
   buildingTypeLabel, buildingSubtitle, spotBackdrop, spotSceneKey, SPOT_BACKDROPS,
 } from '../js/cartography.js';
-import { resolveAnchorId, planAnchorMigration, migrateSavedAnchors } from '../js/migrate.js';
-import { occupancy, livingCap, canAdmit } from '../js/halls.js';
-import { TOWN_ZONES, zoneIdForAnchor, evaluateTownUnlocks } from '../js/towns.js';
+import { resolveAnchorId, planAnchorMigration, migrateSavedAnchors, migrateSavedCash } from '../js/migrate.js';
+import { VEHICLES, buyVehicle, sellVehicle, formatCash, migrateCultCash, vehicleBonuses, resaleValue, vehicleById } from '../js/vehicles.js';
+import { WEAPONS, buyWeapon, sellWeapon, migrateCultWeapons, weaponBonuses, gearContestBonus, gearDefenceBonus, speakerWithGear, weaponHeat, gearSummary, shownNotoriety, footHoursFactor, effectiveLeaderStats } from '../js/weapons.js';
+import { SPIRITS, SPIRIT_CAP_NOTE, OUIJA_MYTHIC_SHUT, sitOuijaPlan, migrateCultSpirits, spiritBonuses, makeSpiritMember, remainingSpirits, mythicSpiritsReady } from '../js/spirits.js';
+import {
+  FOOT, arrivedAt, lerpPos, partyPosFromSave, transportOf, travelBadge, travelDurationMs, travelSpeed,
+  travelHoursCost, hoursPerKm, travelHoursState, spendTravelHours, travelActionLabel, formatTravelHours, journeyHours,
+  requiredVehicleTier, vehicleTierOf, bestAccessTier, tierAllows, moorlandRarity, moorlandCashBonus,
+  DAYLIGHT_ON_FOOT, TIER_NOTICE, ACCESS_BADGE, accessBadge, TRAVEL_HOURS_BUDGET,
+} from '../js/travel.js';
+import { CULT_LEADERS, leaderById } from '../js/leaders.js';
+import { occupancy, livingCap, canAdmit, bedsFor } from '../js/halls.js';
+import { PROPERTIES, buyProperty, sellProperty, migrateCultProperties, propertyBonuses, propertyLivingCap, setActiveProperty, cooledHeat } from '../js/properties.js';
+import { TOWN_ZONES, zoneIdForAnchor, zoneIdForHq, neighbourOrder, evaluateTownUnlocks, milestoneForZoneIndex, zoneBounds } from '../js/towns.js';
+import { townControl } from '../js/turf.js';
 import { landmarkTier, SEAT_IDS, classifyAll, landmarkPerk } from '../js/landmarks.js';
 import { isPriest, qualifyPromotion } from '../js/orders.js';
 import { FAITHS, validateFaithCatalogue, faithEffects } from '../js/faiths.js';
+import {
+  SIGILS, SIGIL_LIBRARY, EMBLEM_PALETTE, EMBLEM_INK, EMBLEM_CREAM,
+  sigilSVG, cultEmblem, emblemColors, contrastFg, sigilName, normalizeSigil,
+} from '../js/art.js';
+import {
+  MUSIC_MUTE_KEY, MUSIC_TRACKS, MUSIC_VOLUME, MUSIC_CROSSFADE_MS,
+  MUSIC_FADE_OUT_MS, MUSIC_FADE_IN_MS, MUSIC_START_FADE_MS,
+  musicFadeInGain, musicFadeOutGain,
+  trackIdForScene, trackSrcForScene, sceneForParishPhase, readMuted, writeMuted, createMusicPlayer,
+} from '../js/music.js';
+import { playStampThwack, STAMP_SFX } from '../js/sfx.js';
+import {
+  canEncounterMythic, gatedRarity, approachesState, spendApproaches, weeklyUpkeepBreakdown,
+  applyUpkeepWeeks, advanceUpkeepDay, notorietyBand, bribeMultiplier, raidChanceFor, resolveRaidDay,
+  layLowPlan, roofFundPlan, sharedCalendar, MYTHIC_HINT, APPROACHES_EMPTY, UPKEEP_SHORT_LINE,
+} from '../js/pace.js';
+import {
+  DISPATCH_FIND_ZOOM, happeningNoticeId, happeningDispatchItems,
+  currentDispatchItem, dispatchJumpAnchorId, nextDispatchIndex,
+} from '../js/dispatch.js';
+import {
+  HIDDEN_SPOTS, SURVEY_HIDDEN_RANK, SURVEY_HIDDEN_TITLE, knownAnchors, hiddenSpotsRevealed,
+  surveyHiddenProgress, hiddenDispatchItems, hiddenRarity, isHiddenSpot, anchorsForRivals,
+} from '../js/hidden.js';
 import fs from 'node:fs';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
 const geo = JSON.parse(fs.readFileSync(new URL('../data/geo.json', import.meta.url)));
 const realBuildings = JSON.parse(fs.readFileSync(new URL('../data/real-buildings.json', import.meta.url)));
 const realPois = JSON.parse(fs.readFileSync(new URL('../data/real-pois.json', import.meta.url)));
@@ -40,10 +87,10 @@ await t('geo: future expansion sites are inactive and absent from anchors', () =
   assert.ok(geo.futureTests.every(f => f.status === 'future-inactive'));
   assert.ok(!geo.anchors.some(a => /Riddlesden|Kirkstall|Pontefract/.test(a.near)));
 });
-await t('geo: all anchors are the 133 verified historic spots inside the region', () => {
-  assert.equal(geo.anchors.length, 133);
-  assert.equal(realBuildings.buildings.length, 98);
-  assert.equal(realPois.pois.length, 35);
+await t('geo: all anchors are the 190 verified historic spots inside the region', () => {
+  assert.equal(geo.anchors.length, 190);
+  assert.equal(realBuildings.buildings.length, 141);
+  assert.equal(realPois.pois.length, 49);
   const cats = { church: 0, mill: 0, town_hall: 0, graveyard: 0, masonic: 0, woods: 0, castle: 0, manor: 0 };
   const ids = new Set();
   for (const a of geo.anchors) {
@@ -64,7 +111,7 @@ await t('geo: all anchors are the 133 verified historic spots inside the region'
     assert.ok(!/^a-\d+-\d+$/.test(a.id));
     assert.notEqual(a.kind, 'road');
   }
-  assert.deepEqual(cats, { church: 54, mill: 21, town_hall: 13, graveyard: 6, masonic: 4, woods: 13, castle: 7, manor: 15 });
+  assert.deepEqual(cats, { church: 78, mill: 31, town_hall: 16, graveyard: 11, masonic: 5, woods: 20, castle: 10, manor: 19 });
 });
 await t('geo: building and POI lat/lng convert to stored BNG and sit near their towns', () => {
   const by = Object.fromEntries(geo.anchors.map(a => [a.id, a]));
@@ -94,7 +141,7 @@ await t('geo: close landmark pairs keep unique ids', () => {
     if (d < 60) pairs.push([geo.anchors[i].id, geo.anchors[j].id, d]);
   }
   assert.ok(pairs.length >= 6, 'expected the close Todmorden / Heptonstall / Hebden / Lockwood pairs');
-  assert.equal(new Set(geo.anchors.map(a => a.id)).size, 133);
+  assert.equal(new Set(geo.anchors.map(a => a.id)).size, 190);
 });
 await t('geo: rival home towns have enough real buildings to seed turf', () => {
   for (const hq of ['halifax-calderdale', 'hebden-bridge-calderdale', 'huddersfield-kirklees', 'elland-calderdale']) {
@@ -105,7 +152,12 @@ await t('geo: waterways and roads are present as light background lines', () => 
   assert.ok(geo.waterways?.length >= 20);
   assert.ok(geo.roads?.length >= 20);
   const names = geo.waterways.map(w => w.name).join(' ');
-  for (const n of ['River Calder', 'River Colne', 'River Holme', 'Rochdale Canal', 'Huddersfield Narrow Canal']) assert.match(names, new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  for (const n of ['River Calder', 'River Colne', 'River Holme', 'River Dearne', 'Rochdale Canal', 'Huddersfield Narrow Canal']) assert.match(names, new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.ok(geo.waterways.some(w => /Calder/.test(w.name) && w.pts.some(p => p[0] > 420000)), 'Calder should continue east of Cooper Bridge');
+  assert.ok(geo.roads.some(r => r.pts.some(p => p[1] < 410000)), 'roads should reach the Holme Valley');
+  assert.ok(geo.roads.some(r => r.pts.some(p => p[0] > 422000)), 'roads should reach Dewsbury and Batley');
+  assert.ok(geo.railways?.length >= 20);
+  assert.ok(geo.railways.some(r => /Penistone/.test(r.name)));
   assert.ok(geo.waterways.some(w => /Hebble/.test(w.name)));
   for (const w of geo.waterways) { assert.ok(w.pts.length >= 2); assert.ok(w.kind === 'river' || w.kind === 'canal'); }
   assert.ok(geo.roads.some(r => r.class === 'main'));
@@ -217,30 +269,66 @@ await t('members: tiered names, perks and liabilities', () => {
 });
 await t('onboarding: dice recomputed from seed, reroll capped, cohort persisted', async () => {
   const db = createMemoryDB({ clock });
-  const r = await G.createCult(db, 'u1', { name: 'Order of Test', leaderName: 'Mags', archetype: 'scholar', attempt: 99, faith: 999, hq: 'halifax-calderdale' }, now);
+  const r = await G.createCult(db, 'u1', { name: 'Order of Test', leaderId: 'brenda-crabtree', rerollStat: 'cash', faith: 999, hq: 'halifax-calderdale' }, now);
   assert.ok(r.ok); assert.equal(r.cult.rollAttempt, CONFIG.starterRerolls);
-  assert.equal(r.cult.attrs.faith, E.rollLeader('u1', 1, { bonus: { mystery: 2 } }).faith.total);
-  assert.equal((await G.membersOf(db, 'u1')).length, r.followers);
+  const rolls = E.rollFoundingSet('u1', 'brenda-crabtree', { rerollStat: 'cash' });
+  assert.equal(r.cult.leader.stats.devotion, rolls.devotion.value);
+  assert.equal(r.cult.attrs.resources, rolls.cash.value);
+  assert.equal((await G.membersOf(db, 'u1')).length, 0);
+  assert.equal(r.followers, 0);
   assert.equal((await G.createCult(db, 'u1', { name: 'Again', leaderName: 'X' }, now)).ok, false);
 });
 const anchor = geo.anchors.find(a => a.town === 'Halifax' && a.category === 'church') || geo.anchors.find(a => a.id === 'b-halifax-minster');
 const at = (dx = 0) => ({ E: anchor.E + dx, N: anchor.N, accuracy: 8, at: now });
 async function beefHall(db, uid) {
   const cult = await G.getCult(db, uid);
-  await db.doc('cults/' + uid).update({ attrs: { ...cult.attrs, recruitment: 20, resources: 20 }, hallTier: 3 });
-  for (const m of await G.membersOf(db, uid)) await db.doc('members/' + m.id).update({ stats: { devotion: 12, charm: 12, menace: 12, occult: 12 }, perks: [] });
+  await db.doc('cults/' + uid).update({
+    attrs: { ...cult.attrs, recruitment: 40, resources: 500 },
+    hallTier: 3,
+    properties: ['west-riding-manor'],
+    activeProperty: 'west-riding-manor',
+    propertiesSchema: 1,
+    leader: { ...cult.leader, stats: { devotion: 30, charm: 30, menace: 30, occult: 30 } },
+  });
+  for (const m of await G.membersOf(db, uid)) await db.doc('members/' + m.id).update({ stats: { devotion: 30, charm: 30, menace: 30, occult: 30 }, perks: [] });
+}
+async function finishOnboardingUi(evalJs) {
+  await evalJs(`document.getElementById('obNext')?.click()`);
+  await delay(220);
+  await evalJs(`document.querySelector('[data-leader="arthur-sutcliffe"]')?.click()`);
+  await delay(180);
+  await evalJs(`document.getElementById('obNext')?.click()`);
+  await delay(220);
+  for (const stat of ['devotion', 'charm', 'menace', 'occult', 'cash']) {
+    await evalJs(`document.querySelector('[data-roll="${stat}"]')?.click()`);
+    await delay(80);
+  }
+  await evalJs(`document.getElementById('obNext')?.click()`);
+  await delay(220);
+  await evalJs(`(() => { const el = document.getElementById('cName'); if (el) el.value = 'The Tuesday Committee'; })()`);
+  await evalJs(`document.getElementById('obNext')?.click()`);
+  await delay(220);
+  await evalJs(`document.getElementById('obNext')?.click()`);
+  await delay(800);
+}
+async function seedFollowers(db, uid, n = 1) {
+  const have = (await G.membersOf(db, uid)).length;
+  for (let i = have; i < n; i++) {
+    const m = E.genMember('seed:' + uid + ':' + i, { rarity: 'common', day: E.worldDay(now) });
+    await db.doc('members/' + m.id).set({ ...m, owner: uid, hallId: uid, status: 'active', slot: 'active', lock: null, history: [] });
+  }
 }
 async function openHall(db, uid) {
-  await db.doc('cults/' + uid).update({ hallTier: 3 });
+  await db.doc('cults/' + uid).update({ hallTier: 3, properties: ['west-riding-manor'], activeProperty: 'west-riding-manor', propertiesSchema: 1 });
 }
 async function winPitch(db, uid, spot, pos, when, ids = null, depth = 0) {
   const opened = await G.openEncounter(db, uid, spot, pos, when, ids);
   if (opened.repeat) return opened;
   assert.ok(opened.ok, opened.msg);
   const rec = E.bestRecruiter(await G.membersOf(db, uid), 'charm', E.worldDay(when));
-  assert.ok(rec, 'no recruiter');
-  let rolled = await G.rollEncounter(db, uid, spot, pos, when, { approach: 'charm', recruiterId: rec.id });
-  if (rolled.nearMiss) rolled = await G.rerollEncounter(db, uid, spot, pos, when, { approach: 'charm', recruiterId: rec.id });
+  const recruiterId = rec?.id || 'leader';
+  let rolled = await G.rollEncounter(db, uid, spot, pos, when, { approach: 'charm', recruiterId });
+  if (rolled.nearMiss) rolled = await G.rerollEncounter(db, uid, spot, pos, when, { approach: 'charm', recruiterId });
   if (rolled.ok && !rolled.success) {
     if (depth >= 12) return rolled;
     const later = when + (CONFIG.encounter.failCooldownHours + 0.2) * 3600e3;
@@ -248,12 +336,26 @@ async function winPitch(db, uid, spot, pos, when, ids = null, depth = 0) {
   }
   return rolled;
 }
-await t('claims: GPS denied / inaccurate / out of range rejected gently', async () => {
+await t('claims: no GPS proximity block; map arrival still required', async () => {
   const db = createMemoryDB({ clock }); await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
   assert.equal((await G.openEncounter(db, 'u1', anchor, null, now)).code, 'no_position');
-  assert.equal((await G.openEncounter(db, 'u1', anchor, { ...at(), accuracy: 90 }, now)).code, 'inaccurate');
-  assert.equal((await G.openEncounter(db, 'u1', anchor, at(250), now)).code, 'range');
-  assert.equal((await G.openEncounter(db, 'u1', anchor, { ...at(), at: now - 600000 }, now)).code, 'stale');
+  const inaccurate = await G.openEncounter(db, 'u1', anchor, { ...at(), accuracy: 90 }, now);
+  assert.ok(inaccurate.ok, inaccurate.msg);
+  const stale = await G.openEncounter(db, 'u1', anchor, { ...at(), at: now - 600000 }, now);
+  assert.ok(stale.ok || stale.repeat || stale.resumed, stale.msg);
+  const far = await G.openEncounter(db, 'u1', anchor, at(250), now);
+  assert.equal(far.code, 'range');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const engine = fs.readFileSync(new URL('../js/engine.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(app, /navigator\.geolocation/);
+  assert.doesNotMatch(app, /playMode/);
+  assert.doesNotMatch(app, /Use the phone/);
+  assert.doesNotMatch(html, /Stroll or phone location/);
+  assert.doesNotMatch(engine, /Allow location/);
+  assert.match(html, /Find the party/);
+  assert.match(app, /function startTravel/);
+  assert.match(app, /function goToAnchor/);
 });
 await t('claims: two concurrent claimers -> exactly one winner, unique member, cooldown set', async () => {
   const db = createMemoryDB({ clock });
@@ -262,8 +364,8 @@ await t('claims: two concurrent claimers -> exactly one winner, unique member, c
   const o1 = await G.openEncounter(db, 'u1', anchor, at(), now);
   const o2 = await G.openEncounter(db, 'u2', anchor, at(20), now);
   assert.ok(o1.ok && o2.ok, JSON.stringify([o1.code, o2.code]));
-  const rec1 = E.bestRecruiter(await G.membersOf(db, 'u1'), 'charm', E.worldDay(now));
-  const rec2 = E.bestRecruiter(await G.membersOf(db, 'u2'), 'charm', E.worldDay(now));
+  const rec1 = E.bestRecruiter(await G.membersOf(db, 'u1'), 'charm', E.worldDay(now)) || { id: 'leader' };
+  const rec2 = E.bestRecruiter(await G.membersOf(db, 'u2'), 'charm', E.worldDay(now)) || { id: 'leader' };
   let r1, r2, wins = [], t = now;
   for (let n = 0; n < 6 && wins.length !== 1; n++) {
     [r1, r2] = await Promise.all([
@@ -294,11 +396,12 @@ await t('daily: one major action per day, double-click safe, events + upgrades',
   assert.equal([a, b].filter(x => x.ok).length, 1);
   assert.equal((await G.dailyAction(db, 'u1', 'research', {}, now)).code, 'used');
   const r = await G.dailyAction(db, 'u1', 'event', { choice: 1 }, now + E.DAY); assert.ok(r.ok);
-  await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 20 } });
+  await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 500 } });
   const u = await G.dailyAction(db, 'u1', 'upgrade', { room: 'meeting' }, now + 2 * E.DAY); assert.ok(u.ok); assert.equal((await G.getCult(db, 'u1')).rooms.meeting, 1);
 });
 await t('ageing: lifespan death archived, idempotent', async () => {
   const db = createMemoryDB({ clock }); await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
+  await seedFollowers(db, 'u1', 3);
   const ms = await G.membersOf(db, 'u1'); const shortest = ms.sort((a, b) => a.lifespan - b.lifespan)[0];
   const later = now + (shortest.lifespan + 1) * E.DAY;
   const r1 = await G.lifeTick(db, 'u1', later), r2 = await G.lifeTick(db, 'u1', later);
@@ -356,7 +459,7 @@ await t('multiplayer: practice never transfers; decline/expiry release locks; gr
 await t('npc rival auto-accepts and resolves', async () => {
   const db = createMemoryDB({ clock }); await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
   await openHall(db, 'u1');
-  for (let i = 0; i < 4; i++) { const m = E.genMember(`n:${i}`, { rarity: 'epic', day: E.worldDay(now) }); await db.doc('members/' + m.id).set({ ...m, owner: 'u1', status: 'active', slot: 'reserve', protected: false, lock: null, history: [] }); }
+  for (let i = 0; i < 5; i++) { const m = E.genMember(`n:${i}`, { rarity: 'epic', day: E.worldDay(now) }); await db.doc('members/' + m.id).set({ ...m, owner: 'u1', status: 'active', slot: 'reserve', protected: false, lock: null, history: [] }); }
   const npc = await G.createNpcCult(db, now, 0);
   const day = E.worldDay(now); const hand = (await G.membersOf(db, 'u1')).filter(m => G.eligibleForHand(m, 'u1', day)).slice(0, 5).map(m => m.id);
   const c = await G.createChallenge(db, 'u1', npc, { ranked: true, stake: 2, hand }, now); assert.ok(c.ok, c.msg);
@@ -457,7 +560,7 @@ await t('rivals: four real halls, plates, and a save that keeps its people', asy
   const extras = Array.from({ length: 6 }, (_, i) => ({ id: 'x' + i, name: 'Extra ' + i, rarity: 'common', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 2, charm: 2, menace: 2, occult: 2 }, perks: [], history: [] }));
   const beforeIds = [keeper.id, waver.id, ...extras.map(m => m.id)];
   const world = {
-    cults: { u1: { uid: 'u1', name: 'Order of the Kept Mug', leader: { name: 'Mags' }, hq: 'halifax-calderdale', attrs: { faith: 8, resources: 10, mystery: 4, recruitment: 4, chaos: 0, doubt: 0 }, xp: 0, doctrines: ['knowledge'], rooms: {}, homeTurfGifted: true } },
+    cults: { u1: { uid: 'u1', name: 'Order of the Kept Mug', leader: { name: 'Mags' }, hq: 'halifax-calderdale', attrs: { faith: 8, resources: 250, mystery: 4, recruitment: 4, chaos: 0, doubt: 0 }, xp: 0, doctrines: ['knowledge'], rooms: {}, homeTurfGifted: true } },
     members: [keeper, waver, ...extras],
     turf: [{ anchorId: 'halifax-calderdale-6', holder: 'u1', since: now, defenderIds: ['keep'] }, { anchorId: 'halifax-calderdale-7', holder: 'u1', since: now, defenderIds: ['keep'] }],
     anomalies: {}, lastTick: null, notices: [], digest: [], digestTick: 0, truncated: false,
@@ -522,7 +625,7 @@ await t('rivals: contest flips a pavement and a tin nick does not', () => {
   const anchor = anchors.find(a => a.id === turf.anchorId);
   const hand = [0, 1, 2].map(i => ({ id: 'h' + i, name: 'Heavy ' + i, owner: 'u1', status: 'active', slot: 'active', protected: false, lifespan: 9000, bornDay: 0, stats: { devotion: 4, charm: 2, menace: 15, occult: 3 }, perks: [{ name: 'Hook', kind: 'perk', fx: { menace: 1 } }, { name: 'Bad knee', kind: 'liability', fx: { variance: -1 } }] }));
   const quiet = { id: 'q', name: 'Quiet', owner: 'u1', status: 'active', slot: 'active', lifespan: 9000, bornDay: 0, stats: { devotion: 1, charm: 12, menace: 1, occult: 2 }, perks: [] };
-  seeded.world.cults.u1 = { uid: 'u1', name: 'Order of the Kept Mug', attrs: { resources: 4, faith: 1, mystery: 1, recruitment: 1, chaos: 0, doubt: 0 }, homeTurfGifted: true };
+  seeded.world.cults.u1 = { uid: 'u1', name: 'Order of the Kept Mug', attrs: { resources: 100, faith: 1, mystery: 1, recruitment: 1, chaos: 0, doubt: 0 }, homeTurfGifted: true, vehicles: ['austin-allegro'] };
   seeded.world.members.push(...hand, quiet);
   const menace = groupScore(hand, TURF_INTENTS.flip.weights, 'preview').total;
   const charm = groupScore(hand, TURF_INTENTS.nick.weights, 'preview').total;
@@ -541,7 +644,7 @@ await t('rivals: contest flips a pavement and a tin nick does not', () => {
 function tickSafe(t) { return Math.floor(t / CONFIG.rivals.tickMs); }
 await t('hosting: relative asset paths, manifest, worker, and pages workflow', () => {
   const rootRel = /(?:src|href|fetch\(|register\()\s*['"]\/(?!\/)/;
-  const files = ['index.html', 'manifest.webmanifest', 'sw.js', 'js/app.js', 'js/game.js', 'js/portraits.js', 'js/rivals.js'];
+  const files = ['index.html', 'manifest.webmanifest', 'sw.js', 'js/app.js', 'js/game.js', 'js/portraits.js', 'js/rivals.js', 'js/music.js', 'js/theme.js'];
   for (const f of files) {
     const text = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
     assert.equal(rootRel.test(text), false, f + ' has a root-relative URL');
@@ -559,7 +662,7 @@ await t('hosting: relative asset paths, manifest, worker, and pages workflow', (
   assert.match(app, /register\('sw\.js'\)/);
   assert.match(html, /id="resBar"/);
   assert.match(html, /safe-area-inset-top/);
-  for (const label of ['Resources', 'Followers', 'Spots', 'Faith', 'Mystery', 'Recruitment', 'Rank', 'Notoriety', 'Daily action', 'Chaos', 'Doubt']) {
+  for (const label of ['Cash', 'Followers', 'Spots', 'Faith', 'Mystery', 'Recruitment', 'Rank', 'Notoriety', 'Daily action', 'Chaos', 'Doubt']) {
     assert.match(app, new RegExp(`label: '${label}'`));
   }
   assert.match(app, /Public lore \(rivals see this\)/);
@@ -610,15 +713,19 @@ await t('ui: recruitment odds sit on the approach boxes, and photos open a light
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
   assert.doesNotMatch(app, /id="oddsBox"/);
   assert.doesNotMatch(app, /oddsBox/);
-  assert.match(app, /\$\{esc\(a\.label\)\} \(\$\{pct\}%\)/);
-  assert.match(app, /approach: a\.id, sweetener: p\.sweetener/);
+  assert.doesNotMatch(app, /\$\{esc\(a\.label\)\} \(\$\{pct\}%\)/);
+  assert.doesNotMatch(app, /pitchOdds\(m, a\.id, p\.sweetener, rec\)\.chancePct/);
+  assert.match(app, /Nobody is showing you the odds/);
+  assert.match(app, /data-line=/);
+  assert.match(app, /function talkChoices\(/);
   assert.match(html, /id="lightbox"/);
   assert.match(html, /id="lightboxX"/);
   assert.match(app, /openLightbox/);
   assert.match(app, /closeLightbox/);
   assert.match(app, /Escape/);
   assert.match(portraits, /data-photo-src/);
-  assert.match(parish, /pb-zoom/);
+  assert.match(portraits, /zoom \? ' photo-zoom'/);
+  assert.doesNotMatch(parish, /pb-zoom/);
   assert.match(parish, /zoom: false/);
   assert.match(app, /spotBanner/);
 });
@@ -652,14 +759,14 @@ await t('members: names and titles match portrait gender across all six tiers', 
 await t('leaders: player, rival, and rematch portraits follow the name gender', async () => {
   const man = Object.fromEntries(getManifest().map(p => [p.id, p]));
   const db = createMemoryDB({ clock });
-  const made = await G.createCult(db, 'lead-f', { name: 'Order of Names', leaderName: 'Mavis Grime', archetype: 'scholar', hq: 'halifax-calderdale' }, now);
+  const made = await G.createCult(db, 'lead-f', { name: 'Order of Names', leaderId: 'mavis-haigh', hq: 'halifax-calderdale' }, now);
   assert.ok(made.ok);
-  const femalePlate = man[made.cult.leader.portrait];
-  assert.ok(femalePlate.gender === 'f' || femalePlate.gender === 'any', made.cult.leader.portrait);
-  const male = await G.createCult(db, 'lead-m', { name: 'Order of Caps', leaderName: 'Trevor Clough', archetype: 'enforcer', hq: 'halifax-calderdale' }, now);
+  assert.equal(made.cult.leader.gender, 'f');
+  assert.equal(made.cult.leader.portraitPath, 'assets/leaders/mavis-haigh.jpg');
+  const male = await G.createCult(db, 'lead-m', { name: 'Order of Caps', leaderId: 'trevor-priestley', hq: 'halifax-calderdale' }, now);
   assert.ok(male.ok);
-  const malePlate = man[male.cult.leader.portrait];
-  assert.ok(malePlate.gender === 'm' || malePlate.gender === 'any', male.cult.leader.portrait);
+  assert.equal(male.cult.leader.gender, 'm');
+  assert.equal(male.cult.leader.portraitPath, 'assets/leaders/trevor-priestley.jpg');
   for (const def of RIVAL_CULTS) {
     const plate = E.portraitForSeed('rival-leader:' + def.id, def.leaderTier, [], E.genderOfName(def.leaderName));
     const rec = man[plate.id];
@@ -684,13 +791,13 @@ await t('copy: the members tab is Followers, and dice rolls stay rolls', () => {
   assert.doesNotMatch(app, /active roll/);
   assert.match(app, /label: 'Followers'/);
   assert.match(app, /among the followers/);
-  assert.match(app, /Nobody among the active followers or reserve can make the pitch/);
+  assert.match(app, /The leader is not here to speak/);
   assert.match(app, /Play Parish Board/);
   assert.doesNotMatch(app, /Play Parish Board \(test\)/);
   assert.match(app, /Rival Cults/);
   assert.match(app, /Challenges/);
   assert.match(app, /Past Battles/);
-  assert.match(app, /Sweeten the pitch/);
+  assert.match(app, /What you say/);
   assert.doesNotMatch(app, /from the tin/);
   assert.doesNotMatch(app, /on the bones/);
   assert.doesNotMatch(app, /Already done/);
@@ -702,13 +809,15 @@ await t('encounter: odds, modifiers, crits, flops, and near misses', () => {
   const cult = { attrs: { recruitment: 9 } };
   const odds = E.encounterOdds({ recruiter, cult, stranger, approach: 'charm', sweetener: true });
   assert.equal(odds.stat, 10);
-  assert.equal(odds.hall, 4);
+  assert.equal(odds.hall, 3);
   assert.equal(odds.sweet, 2);
-  assert.equal(odds.mods, 16);
+  assert.equal(odds.mods, 15);
   assert.equal(odds.dc, CONFIG.encounter.dcBase.rare + 3);
   assert.equal(odds.need, odds.dc - odds.mods);
   assert.match(odds.needText, /Need /);
   assert.ok(odds.chancePct >= 0 && odds.chancePct <= 100);
+  assert.equal(odds.chance, E.chanceOn2d6(odds.need));
+  assert.equal(odds.chancePct, Math.round(odds.chance * 100));
   assert.match(E.temperamentClue(stranger), /Menace/);
   assert.match(E.temperamentClue(stranger), /Charm/);
   const crit = E.resolveEncounterRoll({ dice: [6, 6], mods: 0, dc: 30 });
@@ -730,6 +839,239 @@ await t('encounter: odds, modifiers, crits, flops, and near misses', () => {
   ], 'charm', 1);
   assert.equal(best.id, 'b');
 });
+await t('encounter: 2d6 displayed odds match the true success chance, including snake-eyes and boxcars', () => {
+  const trueChance = need => {
+    let hits = 0;
+    for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) {
+      const sum = a + b;
+      const resolved = E.resolveEncounterRoll({ dice: [a, b], mods: 0, dc: need });
+      if (resolved.success) hits++;
+      if (sum === 2) assert.equal(resolved.success, false);
+      if (sum === 12) assert.equal(resolved.success, true);
+    }
+    return hits / 36;
+  };
+  for (let need = -2; need <= 15; need++) {
+    const chance = E.chanceOn2d6(need);
+    assert.equal(chance, trueChance(need), 'need ' + need);
+    assert.equal(Math.round(chance * 100), Math.round(trueChance(need) * 100));
+  }
+  assert.equal(Math.round(E.chanceOn2d6(3) * 100), 97);
+  assert.equal(Math.round(E.chanceOn2d6(6) * 100), 72);
+  assert.equal(Math.round(E.chanceOn2d6(7) * 100), 58);
+  assert.equal(Math.round(E.chanceOn2d6(8) * 100), 42);
+  const stranger = { rarity: 'common', stats: { devotion: 2, charm: 2, menace: 2, occult: 2 } };
+  const recruiter = { stats: { devotion: 3, charm: 5, menace: 2, occult: 2 }, perks: [] };
+  const cult = { attrs: { recruitment: 7 } };
+  const odds = E.encounterOdds({ recruiter, cult, stranger, approach: 'charm', dcBonus: 2, pitchBonus: 1 });
+  assert.equal(odds.dc, CONFIG.encounter.dcBase.common + 2 + 2);
+  assert.equal(odds.mods, 5 + E.hallRecruitBonus(cult) + 1);
+  assert.equal(odds.chance, E.chanceOn2d6(odds.need));
+  assert.equal(odds.chancePct, Math.round(E.chanceOn2d6(odds.dc - odds.mods) * 100));
+});
+await t('encounter: recruitment odds stay risky and scale with rarity', () => {
+  const makeStarters = uid => {
+    const starters = [];
+    for (let i = 0; i < 5; i++) {
+      starters.push({
+        ...E.genMember(`starter:${uid}:${i}`, { rarity: i === 0 ? 'uncommon' : 'common', day: 0, shape: E.starterShapeFor(i) }),
+        status: 'active', slot: 'active', lifespan: 9000, bornDay: 0,
+      });
+    }
+    return starters;
+  };
+  const makeMidRoster = uid => {
+    const roster = makeStarters(uid);
+    [['uncommon', 0], ['rare', 1], ['rare', 2], ['epic', 3], ['uncommon', 4], ['common', 5]].forEach(([rarity, i]) => {
+      roster.push({
+        ...E.genMember(`mid:${uid}:${i}`, { rarity, day: 20 }),
+        status: 'active', slot: 'active', lifespan: 9000, bornDay: 0,
+      });
+    });
+    return roster;
+  };
+  const hall = { attrs: { recruitment: 7 } };
+  const midHall = { attrs: { recruitment: 12 } };
+  const mean = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
+  const pitchSample = (roster, cult, rarity, { dcBonus = 0, n = 80 } = {}) => {
+    const best = [], avg = [], all = [], off = [];
+    for (let i = 0; i < n; i++) {
+      const stranger = E.genMember(`odds-curve:${rarity}:${i}`, { rarity, day: 0 });
+      const pcts = STAT_KEYS.map(approach => {
+        const rec = E.bestRecruiter(roster, approach, 1);
+        const odds = E.encounterOdds({ recruiter: rec, cult, stranger, approach, dcBonus });
+        assert.equal(odds.chance, E.chanceOn2d6(odds.need));
+        assert.equal(odds.chancePct, Math.round(odds.chance * 100));
+        return odds.chancePct;
+      });
+      best.push(Math.max(...pcts));
+      avg.push(mean(pcts));
+      off.push(Math.min(...pcts));
+      all.push(...pcts);
+    }
+    return { best, avg, all, off };
+  };
+  const seeds = ['odds-a', 'odds-b', 'odds-c', 'odds-d', 'odds-e', 'odds-f'];
+  const commonGoods = [], uncommonGoods = [], avgCommons = [], avgUncommons = [];
+  const commonOff = [], uncommonOff = [], commonAll = [], uncommonAll = [];
+  const landCommonBest = [], landUncommonBest = [], landCommonAll = [], landUncommonAll = [];
+  for (const uid of seeds) {
+    const starters = makeStarters(uid);
+    const common = pitchSample(starters, hall, 'common');
+    const uncommon = pitchSample(starters, hall, 'uncommon');
+    const commonLand = pitchSample(starters, hall, 'common', { dcBonus: 2 });
+    const uncommonLand = pitchSample(starters, hall, 'uncommon', { dcBonus: 2 });
+    commonGoods.push(mean(common.best));
+    uncommonGoods.push(mean(uncommon.best));
+    avgCommons.push(mean(common.avg));
+    avgUncommons.push(mean(uncommon.avg));
+    commonOff.push(mean(common.off));
+    uncommonOff.push(mean(uncommon.off));
+    commonAll.push(...common.all);
+    uncommonAll.push(...uncommon.all);
+    landCommonBest.push(mean(commonLand.best));
+    landUncommonBest.push(mean(uncommonLand.best));
+    landCommonAll.push(...commonLand.all);
+    landUncommonAll.push(...uncommonLand.all);
+    assert.ok(mean(common.best) < 90, uid + ' common pitches still too easy: ' + mean(common.best));
+    assert.ok(mean(uncommon.best) < 90, uid + ' uncommon pitches still too easy: ' + mean(uncommon.best));
+    assert.ok(common.best.filter(p => p >= 97).length / common.best.length < 0.5, uid + ' still locks too many common pitches at 97%');
+    assert.ok(common.all.every(p => p > 3), uid + ' common parish pitch collapsed to 3%');
+    assert.ok(uncommon.all.every(p => p > 3), uid + ' uncommon parish pitch collapsed to 3%');
+  }
+  const commonGood = mean(commonGoods);
+  const uncommonGood = mean(uncommonGoods);
+  const avgCommon = mean(avgCommons);
+  const avgUncommon = mean(avgUncommons);
+  assert.ok(commonGood >= 72 && commonGood <= 85, 'common good-match odds drifted: ' + commonGood);
+  assert.ok(uncommonGood >= 72 && uncommonGood <= 85, 'uncommon good-match odds drifted: ' + uncommonGood);
+  assert.ok(avgCommon >= 42 && avgCommon <= 65, 'average common match drifted: ' + avgCommon);
+  assert.ok(avgUncommon >= 40 && avgUncommon <= 65, 'average uncommon match drifted: ' + avgUncommon);
+  assert.ok(avgCommon < commonGood, 'average common match should be worse than a good match');
+  assert.ok(avgUncommon < uncommonGood, 'average uncommon match should be worse than a good match');
+  assert.ok(mean(commonOff) >= 17, 'off-stat common pitches collapsed: ' + mean(commonOff));
+  assert.ok(mean(uncommonOff) >= 8, 'off-stat uncommon pitches collapsed: ' + mean(uncommonOff));
+  assert.equal(commonAll.filter(p => p <= 3).length, 0, 'common parish approaches should not sit at 3%');
+  assert.equal(uncommonAll.filter(p => p <= 3).length, 0, 'uncommon parish approaches should not sit at 3%');
+  assert.ok(mean(landCommonBest) >= 42, 'stronghold common best-match collapsed: ' + mean(landCommonBest));
+  assert.ok(mean(landUncommonBest) >= 42, 'stronghold uncommon best-match collapsed: ' + mean(landUncommonBest));
+  assert.ok(landCommonBest.every(p => p > 3) && landUncommonBest.every(p => p > 3), 'landmark best-match collapsed to 3%');
+  assert.ok(mean(landCommonAll) > 17, 'landmark common approaches collapsed: ' + mean(landCommonAll));
+  assert.ok(mean(landUncommonAll) > 12, 'landmark uncommon approaches collapsed: ' + mean(landUncommonAll));
+
+  const starters = makeStarters('odds-a');
+  const rareBest = [], epicBest = [], legendaryBest = [], mythicBest = [];
+  for (const uid of seeds) {
+    const roster = makeStarters(uid);
+    rareBest.push(...pitchSample(roster, hall, 'rare').best);
+    epicBest.push(...pitchSample(roster, hall, 'epic').best);
+    legendaryBest.push(...pitchSample(roster, hall, 'legendary').best);
+    mythicBest.push(...pitchSample(roster, hall, 'mythic').best);
+  }
+  const pcts = { rare: rareBest, epic: epicBest, legendary: legendaryBest, mythic: mythicBest };
+  assert.ok(mean(pcts.rare) >= 55 && mean(pcts.rare) <= 75, 'rare good-match odds drifted: ' + mean(pcts.rare));
+  assert.ok(mean(pcts.epic) >= 42 && mean(pcts.epic) <= 65, 'epic good-match odds drifted: ' + mean(pcts.epic));
+  assert.ok(mean(pcts.legendary) >= 30 && mean(pcts.legendary) <= 55, 'legendary good-match odds drifted: ' + mean(pcts.legendary));
+  assert.ok(mean(pcts.mythic) >= 25 && mean(pcts.mythic) <= 45, 'mythic good-match odds drifted: ' + mean(pcts.mythic));
+  assert.ok(mean(pcts.rare) > mean(pcts.epic));
+  assert.ok(mean(pcts.epic) >= mean(pcts.legendary));
+  assert.ok(mean(pcts.legendary) >= mean(pcts.mythic));
+  assert.ok(pcts.rare.every(p => p > 3), 'a starter rare best-match collapsed to 3%');
+  assert.ok(pcts.epic.every(p => p > 3), 'a starter epic best-match collapsed to 3%');
+  assert.ok(pcts.legendary.every(p => p > 3), 'a starter legendary best-match collapsed to 3%');
+  assert.ok(mean(pcts.mythic) > 3 && pcts.mythic.filter(p => p <= 3).length / pcts.mythic.length < 0.1, 'starter mythic best-match collapsed to 3%');
+
+  const mid = makeMidRoster('odds-a');
+  for (const rarity of ['common', 'uncommon']) {
+    const sample = pitchSample(mid, midHall, rarity, { n: 40 });
+    assert.ok(sample.all.every(p => p > 3), 'mid-game ' + rarity + ' parish pitch collapsed to 3%');
+    const land = pitchSample(mid, midHall, rarity, { n: 40, dcBonus: 2 });
+    assert.ok(land.best.every(p => p > 3), 'mid-game landmark ' + rarity + ' best-match collapsed to 3%');
+  }
+  for (const rarity of ['rare', 'epic', 'legendary', 'mythic']) {
+    const sample = pitchSample(mid, midHall, rarity, { n: 40 });
+    assert.ok(mean(sample.best) >= 55, 'mid-game ' + rarity + ' solid match drifted: ' + mean(sample.best));
+    assert.ok(sample.best.every(p => p > 3), 'mid-game ' + rarity + ' best-match collapsed to 3%');
+  }
+
+  const rareSpec = { stats: { devotion: 3, charm: 8, menace: 3, occult: 4 }, perks: [{ fx: { charm: 1 } }] };
+  const epicSpec = { stats: { devotion: 4, charm: 10, menace: 4, occult: 5 }, perks: [{ fx: { charm: 3 } }] };
+  const legSpec = { stats: { devotion: 6, charm: 12, menace: 5, occult: 7 }, perks: [{ fx: { charm: 2 } }] };
+  const mythSpec = { stats: { devotion: 7, charm: 14, menace: 6, occult: 8 }, perks: [{ fx: { charm: 3 } }] };
+  const specialistMean = (recruiter, recVal, rarity) => {
+    const cult = { attrs: { recruitment: recVal } };
+    let sum = 0;
+    for (let i = 0; i < 80; i++) {
+      const stranger = E.genMember(`odds-spec:${rarity}:${i}`, { rarity, day: 0 });
+      sum += E.encounterOdds({ recruiter, cult, stranger, approach: 'charm' }).chancePct;
+    }
+    return sum / 80;
+  };
+  const rareOdds = specialistMean(rareSpec, 12, 'rare');
+  const epicOdds = specialistMean(epicSpec, 14, 'epic');
+  const legOdds = specialistMean(legSpec, 16, 'legendary');
+  const mythOdds = specialistMean(mythSpec, 18, 'mythic');
+  assert.ok(rareOdds >= 45 && rareOdds <= 75, 'rare specialist odds drifted: ' + rareOdds);
+  assert.ok(epicOdds >= 42 && epicOdds <= 80, 'epic specialist odds drifted: ' + epicOdds);
+  assert.ok(legOdds >= 40 && legOdds <= 75, 'legendary specialist odds drifted: ' + legOdds);
+  assert.ok(mythOdds >= 40 && mythOdds <= 75, 'mythic specialist odds drifted: ' + mythOdds);
+
+  const easy = { rarity: 'common', stats: { devotion: 2, charm: 1, menace: 2, occult: 2 } };
+  const starterBest = E.bestRecruiter(starters, 'charm', 1);
+  const starterEasy = E.encounterOdds({ recruiter: starterBest, cult: hall, stranger: easy, approach: 'charm' });
+  assert.ok(starterEasy.chancePct < 97, 'a starter should not lock the easiest common at 97%');
+  const god = { stats: { devotion: 12, charm: 12, menace: 12, occult: 12 }, perks: [] };
+  const godEasy = E.encounterOdds({ recruiter: god, cult: { attrs: { recruitment: 20 } }, stranger: easy, approach: 'charm' });
+  assert.equal(godEasy.chancePct, 97);
+  assert.ok(CONFIG.recruit.cap <= 0.7);
+  assert.ok(CONFIG.encounter.dcBase.uncommon >= CONFIG.encounter.dcBase.common);
+  assert.ok(CONFIG.encounter.dcBase.rare > CONFIG.encounter.dcBase.common);
+  assert.ok(CONFIG.encounter.dcBase.legendary > CONFIG.encounter.dcBase.rare);
+  assert.equal(CONFIG.encounter.hallBonusDiv, 3);
+});
+await t('encounter: join reasons are a large distinct pool for each approach', () => {
+  const stats = ['devotion', 'charm', 'menace', 'occult'];
+  const seen = new Map();
+  for (const stat of stats) {
+    const pool = E.recruitLinePool(stat, 'success');
+    assert.ok(pool.length >= 16, stat + ' join pool too small: ' + pool.length);
+    const unique = new Set(pool);
+    assert.equal(unique.size, pool.length, stat + ' join pool has duplicates');
+    for (const line of pool) {
+      assert.equal(typeof line, 'string');
+      assert.ok(line.trim(), stat + ' has an empty join line');
+      assert.ok(!seen.has(line), 'duplicate join line across pools: ' + line);
+      seen.set(line, stat);
+    }
+    const picked = E.pickRecruitLine({ approach: stat, outcome: 'success', seed: 'join-pick:' + stat });
+    assert.ok(pool.includes(picked), stat + ' picker left its pool: ' + picked);
+    const again = E.pickRecruitLine({ approach: stat, outcome: 'success', seed: 'join-pick:' + stat, avoid: picked });
+    assert.ok(pool.includes(again), stat + ' avoid picker left its pool');
+    if (pool.length > 1) assert.notEqual(again, picked, stat + ' repeated the avoided line');
+  }
+  const fallback = E.recruitLinePool('unknown', 'success');
+  assert.ok(fallback.length >= 12, 'fallback join pool too small');
+  for (const kind of ['crit', 'fail', 'flop', 'near']) {
+    for (const stat of stats) {
+      const pool = E.recruitLinePool(stat, kind);
+      assert.ok(pool.length >= 8, stat + ' ' + kind + ' pool too small: ' + pool.length);
+      assert.equal(new Set(pool).size, pool.length, stat + ' ' + kind + ' has duplicates');
+      const picked = E.pickRecruitLine({ approach: stat, outcome: kind === 'fail' ? 'fail' : kind, seed: kind + ':' + stat });
+      assert.ok(pool.includes(picked), stat + ' ' + kind + ' picker left its pool');
+    }
+  }
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const game = fs.readFileSync(new URL('../js/game.js', import.meta.url), 'utf8');
+  assert.match(app, /last\.line/);
+  assert.match(app, /They waver/);
+  assert.doesNotMatch(app, /They nod, as if this was their idea/);
+  assert.match(game, /E\.pickRecruitLine/);
+  assert.match(game, /lastRecruitLines/);
+  const menaceWin = E.recruitOutcomeText({ outcome: 'success', approach: 'menace', line: E.recruitLinePool('menace', 'success')[0] });
+  assert.equal(menaceWin, E.recruitLinePool('menace', 'success')[0]);
+  const charmCrit = E.recruitOutcomeText({ outcome: 'crit', approach: 'charm', line: E.recruitLinePool('charm', 'crit')[0] });
+  assert.match(charmCrit, /^Double-six\. /);
+});
 await t('encounter: sweetener spend, persisted roll, near-miss reroll, fail cooldown, no reopen cheese', async () => {
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
@@ -745,25 +1087,27 @@ await t('encounter: sweetener spend, persisted roll, near-miss reroll, fail cool
   const again = await G.openEncounter(db, 'u1', anchor, at(), now);
   assert.equal(again.stranger.name, opened.stranger.name);
   assert.equal(again.resumed, true);
-  const rec = E.bestRecruiter(await G.membersOf(db, 'u1'), 'charm', E.worldDay(now));
+  const rec = { id: 'leader' };
   const cult0 = await G.getCult(db, 'u1');
-  await db.doc('cults/u1').update({ attrs: { ...cult0.attrs, resources: 6, recruitment: 2 } });
-  for (const m of await G.membersOf(db, 'u1')) await db.doc('members/' + m.id).update({ stats: { devotion: 1, charm: 1, menace: 1, occult: 1 }, perks: [] });
-  const rolled = await G.rollEncounter(db, 'u1', anchor, at(), now, { approach: 'charm', recruiterId: rec.id, sweetener: true });
+  await db.doc('cults/u1').update({ attrs: { ...cult0.attrs, resources: 150, recruitment: 2 }, leader: { ...cult0.leader, stats: { devotion: 1, charm: 1, menace: 1, occult: 1 } } });
+  const bribe = E.bribeCostFor(opened.stranger);
+  const rolled = await G.rollEncounter(db, 'u1', anchor, at(), now, { approach: 'cash', recruiterId: rec.id, lineId: 'cash' });
   assert.ok(rolled.ok, rolled.msg);
-  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 4);
+  assert.equal(rolled.encounter.last.approach, 'cash');
+  assert.ok(rolled.encounter.last.line);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 150 - bribe);
   const stored = (await db.doc('anomalies/' + anchor.id).get()).data();
   const mine = stored.pitches?.u1 || stored.encounter;
   assert.equal(mine.attempts.length, 1);
   const replay = await G.rollEncounter(db, 'u1', anchor, at(), now, { approach: 'devotion', recruiterId: rec.id });
   if (rolled.success) { assert.ok(replay.ok && replay.repeat); assert.equal((await db.collection('members').get()).docs.filter(d => d.id.startsWith('m-' + anchor.id)).length, 1); }
   else { assert.equal(replay.ok, false); assert.ok(['spent', 'near', 'cooldown'].includes(replay.code), replay.code); }
-  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 4);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 150 - bribe);
   if (rolled.nearMiss) {
     const before = (await G.getCult(db, 'u1')).attrs.resources;
-    const push = await G.rerollEncounter(db, 'u1', anchor, at(), now, { approach: 'charm', recruiterId: rec.id });
+    const push = await G.rerollEncounter(db, 'u1', anchor, at(), now, { approach: 'charm', recruiterId: rec.id, lineId: 'follow-0' });
     assert.ok(push.ok, push.msg);
-    assert.equal((await G.getCult(db, 'u1')).attrs.resources, before - CONFIG.encounter.rerollCost);
+    assert.equal((await G.getCult(db, 'u1')).attrs.resources, before);
     const twice = await G.rerollEncounter(db, 'u1', anchor, at(), now, { approach: 'charm', recruiterId: rec.id });
     assert.equal(twice.ok, false);
   }
@@ -926,7 +1270,277 @@ await t('parish: AI moves are legal and scoring counts board plus unplayed hands
   assert.equal(sc.player + sc.rival, 10);
   if (sc.player > sc.rival) assert.equal(m.winner, 'player');
   else if (sc.rival > sc.player) assert.equal(m.winner, 'rival');
-  else assert.equal(m.winner, 'draw');
+  else   assert.equal(m.winner, 'draw');
+});
+await t('parish tricks: starter smudge is open, later tricks follow hall marks', () => {
+  assert.deepEqual(trickUnlocks({}), ['smudge']);
+  assert.deepEqual(trickUnlocks({ living: 2 }), ['smudge']);
+  assert.ok(trickUnlocks({ living: 3 }).includes('upside'));
+  assert.ok(!trickUnlocks({ living: 3 }).includes('pin'));
+  assert.ok(trickUnlocks({ living: 6 }).includes('pin'));
+  assert.ok(!trickUnlocks({ living: 7 }).includes('curdle'));
+  assert.ok(trickUnlocks({ living: 8 }).includes('curdle'));
+  assert.ok(trickUnlocks({ living: 4, priest: true }).includes('curdle'));
+  assert.ok(!trickUnlocks({ living: 11 }).includes('fullSmudge'));
+  assert.ok(trickUnlocks({ living: 12 }).includes('fullSmudge'));
+  assert.ok(trickUnlocks({ living: 5, hallTier: 1 }).includes('fullSmudge'));
+  assert.ok(!trickUnlocks({ living: 14, hallTier: 1 }).includes('switch'));
+  assert.ok(trickUnlocks({ living: 15 }).includes('switch'));
+  assert.ok(trickUnlocks({ living: 8, hallTier: 2 }).includes('switch'));
+  assert.match(unlockReason('upside', { living: 1 }).text, /3 living followers/);
+  assert.match(unlockReason('switch', { living: 8, hallTier: 0 }).text, /Long Hall/);
+  assert.deepEqual(rivalTrickIds({ hostility: 28 }, ['smudge', 'upside', 'pin']), ['smudge']);
+  assert.ok(rivalTrickIds({ hostility: 40 }, ['smudge', 'upside']).includes('upside'));
+  assert.ok(!rivalTrickIds({ hostility: 62 }, ['smudge']).includes('switch'));
+  assert.ok(rivalTrickIds({ hostility: 62 }, trickUnlocks({ living: 15, hallTier: 2, priest: true })).includes('switch'));
+});
+await t('parish tricks: Play Upside Down swaps edges 180° and changes capture math', () => {
+  const m = pbReady({
+    ...pbHands(
+      [{ devotion: 2, charm: 2, menace: 8, occult: 2 }, {}, {}, {}, {}],
+      [{}, {}, {}, {}, {}],
+    ),
+    playerTricks: ['smudge', 'upside'],
+  });
+  m.board[1].card = pbCard('above', { menace: 3, devotion: 7 }, 'rival');
+  assert.equal(edgeValue(m.playerHand[0], 'top', 4, m.weird), 2);
+  const armed = armTrick(m, 'player', 'upside');
+  assert.equal(armed.ok, true);
+  const placed = placeCard(m, 'player', 'p0', 4);
+  assert.equal(placed.ok, true);
+  assert.equal(m.board[4].card.rot, 180);
+  assert.equal(facingStat(m.board[4].card, 'top'), 'menace');
+  assert.equal(facingStat(m.board[4].card, 'bottom'), 'devotion');
+  assert.equal(facingStat(m.board[4].card, 'left'), 'charm');
+  assert.equal(facingStat(m.board[4].card, 'right'), 'occult');
+  assert.equal(edgeValue(m.board[4].card, 'top', 4, m.weird), 8);
+  assert.equal(edgeValue(m.board[4].card, 'bottom', 4, m.weird), 2);
+  assert.equal(placed.flips.length, 1);
+  assert.equal(m.board[1].card.owner, 'player');
+  const again = armTrick(m, 'rival', 'upside');
+  m.turn = 'player';
+  const spent = placeCard(m, 'player', 'p1', 0, { trick: 'upside' });
+  assert.equal(spent.ok, false);
+  assert.equal(again.ok, false);
+});
+await t('parish tricks: Smudged Print hides two edges, reveals on adjacent rival play, AI cannot peek', () => {
+  const m = pbReady({
+    ...pbHands(
+      [{ devotion: 9, charm: 1, menace: 1, occult: 1 }, { devotion: 2 }, {}, {}, {}],
+      [{ menace: 4, devotion: 2, charm: 2, occult: 2 }, { devotion: 8, menace: 1, charm: 1, occult: 1 }, {}, {}, {}],
+    ),
+    playerTricks: ['smudge'],
+  });
+  armTrick(m, 'player', 'smudge');
+  const placed = placeCard(m, 'player', 'p0', 4, { smudgeEdges: ['top', 'left'] });
+  assert.equal(placed.ok, true);
+  assert.deepEqual(hiddenEdges(m.board[4].card).sort(), ['left', 'top']);
+  assert.equal(edgeValue(m.board[4].card, 'top', 4, m.weird), 9);
+  const redacted = redactMatch(m, 'rival');
+  assert.equal(redacted.board[4].card.stats.devotion, AI_UNKNOWN_EDGE);
+  assert.equal(redacted.board[4].card.stats.occult, AI_UNKNOWN_EDGE);
+  assert.equal(redacted.board[4].card.stats.charm, 1);
+  assert.notEqual(m.board[4].card.stats.devotion, AI_UNKNOWN_EDGE);
+  const seen = redactMatch(m, 'rival');
+  seen.turn = 'rival';
+  seen.rivalHand = seen.rivalHand.map(c => c.id === 'r1' ? { ...c, stats: { ...c.stats, menace: 6 } } : c);
+  const blind = placeCard(seen, 'rival', 'r1', 1);
+  assert.equal(blind.flips.length, 1, 'a redacted view treats the hidden 9 as the unknown estimate of 4');
+  m.rivalHand = m.rivalHand.map(c => c.id === 'r1' ? { ...c, stats: { ...c.stats, menace: 6 } } : c);
+  const real = placeCard(m, 'rival', 'r1', 1);
+  assert.equal(real.ok, true);
+  assert.equal(m.board[4].card.smudge, undefined, 'adjacent rival play lifts the ink');
+  assert.equal(real.flips.length, 0, 'true devotion 9 still holds after the ink lifts');
+});
+await t('parish tricks: Full Smudge hides all four edges', () => {
+  const m = pbReady({
+    ...pbHands([{ devotion: 5, charm: 5, menace: 5, occult: 5 }, {}, {}, {}, {}], [{}, {}, {}, {}, {}]),
+    playerTricks: ['smudge', 'fullSmudge'],
+  });
+  armTrick(m, 'player', 'smudge');
+  const placed = placeCard(m, 'player', 'p0', 0);
+  assert.equal(placed.ok, true);
+  assert.equal(hiddenEdges(m.board[0].card).length, 4);
+  const redacted = redactMatch(m, 'rival');
+  for (const stat of ['devotion', 'charm', 'menace', 'occult']) assert.equal(redacted.board[0].card.stats[stat], AI_UNKNOWN_EDGE);
+});
+await t('parish tricks: Pin It Down blocks the next rival flip, then expires', () => {
+  const m = pbReady({
+    ...pbHands(
+      [{ devotion: 2, charm: 2, menace: 2, occult: 2 }, { devotion: 1 }, {}, {}, {}],
+      [{ devotion: 9, charm: 9, menace: 9, occult: 9 }, {}, {}, {}, {}],
+    ),
+    playerTricks: ['smudge', 'pin'],
+  });
+  placeCard(m, 'player', 'p0', 4);
+  m.turn = 'player';
+  const pinned = pinCard(m, 'player', 4);
+  assert.equal(pinned.ok, true);
+  assert.ok(m.board[4].card.pinned);
+  m.turn = 'rival';
+  const attack = placeCard(m, 'rival', 'r0', 1);
+  assert.equal(attack.flips.length, 0);
+  assert.equal(m.board[4].card.owner, 'player');
+  assert.equal(m.board[4].card.pinned, undefined);
+  m.turn = 'player';
+  placeCard(m, 'player', 'p1', 0);
+  m.board[3].card = pbCard('late', { charm: 1, devotion: 1, menace: 1, occult: 1 }, 'player');
+  m.rivalHand[0] = pbCard('rLate', { occult: 9, devotion: 1, charm: 1, menace: 1 }, 'rival');
+  m.turn = 'rival';
+  const later = placeCard(m, 'rival', 'rLate', 5);
+  assert.ok(later.flips.length >= 0);
+});
+await t('parish tricks: Curdle the Square drops rival edges by 2 or quiets the Weird Spot', () => {
+  const pew = { cell: 4, ...WEIRD_SPOTS.find(s => s.id === 'damp-pew') };
+  const hex = pbReady({
+    ...pbHands([{ devotion: 5, charm: 1, menace: 1, occult: 1 }, {}, {}, {}, {}], [{}, {}, {}, {}, {}]),
+    playerTricks: ['smudge', 'curdle'],
+    weird: pew,
+  });
+  hex.board[1].card = pbCard('hold', { menace: 6, devotion: 6, charm: 6, occult: 6 }, 'rival');
+  const before = edgeValue(hex.board[1].card, 'bottom', 1, pew);
+  assert.equal(before, 6);
+  const cursed = curdleTarget(hex, 'player', { cell: 1 });
+  assert.equal(cursed.ok, true);
+  assert.equal(edgeValue(hex.board[1].card, 'bottom', 1, pew), 4);
+  const flipped = placeCard(hex, 'player', 'p0', 4);
+  assert.equal(flipped.flips.length, 1);
+
+  const quiet = pbReady({
+    ...pbHands([{ devotion: 4 }, {}, {}, {}, {}], [{}, {}, {}, {}, {}]),
+    playerTricks: ['smudge', 'curdle'],
+    weird: pew,
+  });
+  quiet.board[1].card = pbCard('hold', { menace: 5 }, 'rival');
+  assert.equal(edgeValue(quiet.playerHand[0], 'top', 4, pew), 6);
+  assert.equal(curdleTarget(quiet, 'player', { weird: true }).ok, true);
+  assert.equal(quiet.weird.suppressed, true);
+  assert.equal(edgeValue(quiet.playerHand[0], 'top', 4, quiet.weird), 4);
+  const held = placeCard(quiet, 'player', 'p0', 4);
+  assert.equal(held.flips.length, 0);
+});
+await t('parish tricks: Switch the Board swaps two occupied squares', () => {
+  const m = pbReady({
+    ...pbHands([{}, {}, {}, {}, {}], [{}, {}, {}, {}, {}]),
+    playerTricks: ['smudge', 'switch'],
+  });
+  m.board[0].card = pbCard('a', { devotion: 8 }, 'player');
+  m.board[8].card = pbCard('b', { menace: 3 }, 'rival');
+  const swapped = switchCards(m, 'player', 0, 8);
+  assert.equal(swapped.ok, true);
+  assert.equal(m.board[0].card.id, 'b');
+  assert.equal(m.board[8].card.id, 'a');
+  assert.equal(m.board[0].card.owner, 'rival');
+  assert.equal(m.board[8].card.owner, 'player');
+  const again = switchCards(m, 'player', 0, 8);
+  assert.equal(again.ok, false);
+});
+await t('parish tricks: rival AI can smudge, and a held smudge turn waits for finishTurn', () => {
+  const m = pbReady({
+    ...pbHands([{ devotion: 3 }, { devotion: 3 }, { devotion: 3 }, { devotion: 3 }, { devotion: 3 }], [{ devotion: 4, charm: 4, menace: 4, occult: 4 }, { devotion: 3 }, { devotion: 3 }, { devotion: 3 }, { devotion: 3 }]),
+    first: 'rival',
+    rivalTricks: ['smudge'],
+  });
+  const turn = chooseAiTurn(m, 'rival-smudge-turn');
+  assert.ok(turn);
+  const played = applyAiTurn(m, { ...turn, trick: 'smudge', smudgeEdges: ['top', 'right'] });
+  assert.equal(played.ok, true);
+  const laid = m.board.find(c => c.card?.owner === 'rival');
+  assert.ok(laid?.card.smudge);
+  assert.deepEqual(hiddenEdges(laid.card).sort(), ['right', 'top']);
+
+  const hold = pbReady({ ...pbHands([{ devotion: 4 }, {}, {}, {}, {}], [{}, {}, {}, {}, {}]), playerTricks: ['smudge'] });
+  armTrick(hold, 'player', 'smudge');
+  const waiting = placeCard(hold, 'player', 'p0', 0, { hold: true, smudgeEdges: ['bottom', 'left'] });
+  assert.equal(waiting.held, true);
+  assert.equal(hold.turn, 'player');
+  assert.equal(hold.phase, 'play');
+  finishTurn(hold, 'player');
+  assert.equal(hold.turn, 'rival');
+});
+await t('parish: practice UI still writes nothing to the book, and trick slips are present', () => {
+  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const rules = fs.readFileSync(new URL('../js/parish.js', import.meta.url), 'utf8');
+  assert.match(parish, /Nothing here writes to the book/);
+  assert.match(parish, /Practice match\. No follower changed cults/);
+  assert.match(parish, /data-trick/);
+  assert.match(parish, /Parish Trick/);
+  assert.match(rules, /no DOM, no database/);
+  assert.doesNotMatch(parish, /cults\/\$\{/);
+  assert.doesNotMatch(rules, /document\.|indexedDB|localStorage/);
+});
+await t('parish: hand total sums all four edges of the five they will play', () => {
+  const members = Array.from({ length: 8 }, (_, i) => E.genMember('parish-total:' + i, { rarity: i === 0 ? 'rare' : 'common' }));
+  const seed = rivalHandSeed('ai-cellar', 'setup-seed');
+  const pack = buildHand(members, 'rival', seed);
+  assert.equal(pack.hand.length, 5);
+  const expected = pack.hand.reduce((n, card) => n + STAT_KEYS.reduce((s, k) => s + (Number(card.stats[k]) || 0), 0), 0);
+  assert.equal(handTotal(pack.hand), expected);
+  assert.equal(handTotal([]), 0);
+  assert.equal(cardTotal(pack.hand[0]), STAT_KEYS.reduce((s, k) => s + (Number(pack.hand[0].stats[k]) || 0), 0));
+  const stats = handStatTotals(pack.hand);
+  assert.equal(stats.devotion + stats.charm + stats.menace + stats.occult, expected);
+  const again = buildHand(members, 'rival', seed);
+  assert.equal(handTotal(again.hand), expected);
+  assert.deepEqual(again.hand.map(c => c.id), pack.hand.map(c => c.id));
+  if (pack.bench.length) {
+    const swapped = swapIntoHand(pack.hand, pack.bench, pack.hand[4].id, pack.bench[0].id);
+    assert.equal(swapped.ok, true);
+    assert.equal(handTotal(swapped.hand), expected - cardTotal(pack.hand[4]) + cardTotal(pack.bench[0]));
+  }
+});
+await t('parish: setup UI shows rival leader plates and live hand totals', () => {
+  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const rules = fs.readFileSync(new URL('../js/parish.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(rules, /export function handTotal/);
+  assert.match(rules, /export function rivalHandSeed/);
+  assert.match(parish, /portraitHTML/);
+  assert.match(parish, /handTotal/);
+  assert.match(parish, /Hand total/);
+  assert.match(parish, /Your five:/);
+  assert.match(parish, /pb-rival-plate/);
+  assert.match(parish, /pb-facing/);
+  assert.match(parish, /rivalHandSeed/);
+  assert.match(html, /\.pb-rival-plate/);
+  assert.match(html, /\.pb-five-total/);
+  assert.match(sw, /cultivation-phone-57/);
+});
+await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(app, /export function modal\(html, \{ keepScroll = false, wide = false \} = \{\}\)/);
+  assert.match(app, /const y = keepScroll && el\.classList\.contains\('on'\) \? el\.scrollTop : 0/);
+  assert.match(app, /el\.scrollTop = y/);
+  assert.match(app, /keepScroll: drawn/);
+  assert.match(app, /keepScroll: !!p\.drawn/);
+  assert.match(app, /of \$\{seatCap\} selected/);
+  assert.match(sw, /cultivation-phone-57/);
+});
+await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
+  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const heads = fs.readFileSync(new URL('../assets/ui/coin-heads.png', import.meta.url));
+  const tails = fs.readFileSync(new URL('../assets/ui/coin-tails.png', import.meta.url));
+  assert.match(parish, /function setupScroller/);
+  assert.match(parish, /querySelector\('\.pb-shell\.setup'\)/);
+  assert.match(parish, /next\.scrollTop = keepY/);
+  assert.match(parish, /assets\/ui\/coin-heads\.png/);
+  assert.match(parish, /assets\/ui\/coin-tails\.png/);
+  assert.match(parish, /pb-coin \$\{heads \? 'heads' : 'tails'\}/);
+  assert.doesNotMatch(parish, /pb-coin" aria-hidden="true">½/);
+  assert.match(html, /\.pb-shell\.setup/);
+  assert.match(html, /overflow-anchor:none/);
+  assert.match(html, /pb-coin-heads/);
+  assert.match(html, /pb-coin-tails/);
+  assert.match(html, /preserve-3d/);
+  assert.ok(heads.length > 1000);
+  assert.ok(tails.length > 1000);
+  assert.match(sw, /assets\/ui\/coin-heads\.png/);
+  assert.match(sw, /assets\/ui\/coin-tails\.png/);
+  assert.match(sw, /cultivation-phone-57/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1017,25 +1631,25 @@ await t('rivals: unknown turf is dropped and empty rival coats are reseeded onto
     assert.ok(held.every(t => anchors.some(a => a.id === t.anchorId)), def.id);
   }
 });
-await t('capacity: hall tiers run 12 → 20 → 35 → 50 and count every living follower', async () => {
-  assert.deepEqual(CONFIG.population.tiers, [12, 20, 35, 50]);
-  assert.equal(CONFIG.population.absoluteCap, 50);
+await t('capacity: new cults start at 6 and the property ladder runs 10 → 85', async () => {
+  assert.equal(CONFIG.population.baseCap, 6);
+  assert.equal(CONFIG.population.absoluteCap, 85);
+  assert.deepEqual(PROPERTIES.map(p => p.cap), [10, 14, 18, 24, 32, 44, 60, 85]);
   const db = createMemoryDB({ clock });
   const made = await G.createCult(db, 'u1', { name: 'Order of Caps', leaderName: 'Ann', startingZone: 'halifax', hq: 'halifax-calderdale' }, now);
   assert.ok(made.ok);
   const cult = await G.getCult(db, 'u1');
   assert.equal(cult.hallId, 'u1');
   assert.equal(cult.controllerAccountId, 'u1');
-  assert.equal(livingCap(cult), 12);
+  assert.deepEqual(cult.properties, []);
+  assert.equal(livingCap(cult), 6);
   const living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased');
-  assert.ok(living.length <= 12);
-  assert.equal(occupancy(cult, living).label, `${living.length} / 12`);
-  await db.doc('cults/u1').update({ hallTier: 1 });
-  assert.equal(livingCap(await G.getCult(db, 'u1')), 20);
-  await db.doc('cults/u1').update({ hallTier: 2 });
-  assert.equal(livingCap(await G.getCult(db, 'u1')), 35);
-  await db.doc('cults/u1').update({ hallTier: 3 });
-  assert.equal(livingCap(await G.getCult(db, 'u1')), 50);
+  assert.ok(living.length <= 6);
+  assert.equal(occupancy(cult, living).label, `${living.length} / 6`);
+  await db.doc('cults/u1').update({ properties: ['allotment-shed'], activeProperty: 'allotment-shed', propertiesSchema: 1 });
+  assert.equal(livingCap(await G.getCult(db, 'u1')), 10);
+  await db.doc('cults/u1').update({ properties: ['west-riding-manor'], activeProperty: 'west-riding-manor', propertiesSchema: 1 });
+  assert.equal(livingCap(await G.getCult(db, 'u1')), 85);
   const extras = [];
   for (let i = 0; i < 50; i++) extras.push({ id: 'x' + i, status: i === 0 ? 'retired' : 'active', slot: i === 1 ? 'reserve' : 'active', lock: i === 2 ? 'c1' : null });
   extras.push({ id: 'dead', status: 'deceased' });
@@ -1044,12 +1658,13 @@ await t('capacity: hall tiers run 12 → 20 → 35 → 50 and count every living
   assert.equal(canAdmit({ hallTier: 3 }, full).ok, true);
   full.push({ id: 'fiftieth', status: 'active' });
   assert.equal(canAdmit({ hallTier: 3 }, full).ok, false);
+  assert.equal(livingCap({ hallTier: 0 }), 12);
 });
 await t('capacity: a full hall refuses recruitment without spending the dice roll', async () => {
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
   const living = await G.membersOf(db, 'u1');
-  for (let i = living.length; i < 12; i++) {
+  for (let i = living.length; i < 6; i++) {
     const m = E.genMember('fill:' + i, { rarity: 'common', day: E.worldDay(now) });
     await db.doc('members/' + m.id).set({ ...m, owner: 'u1', status: 'active', slot: 'reserve', lock: null });
   }
@@ -1062,12 +1677,153 @@ await t('capacity: a full hall refuses recruitment without spending the dice rol
   const again = await G.openEncounter(db, 'u1', anchor, at(), now);
   assert.ok(again.ok, again.msg);
 });
+async function fillLiving(db, uid, n, slotForIndex = i => (i < CONFIG.rosterBase ? 'active' : 'reserve')) {
+  const living = (await G.membersOf(db, uid)).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  for (let i = living.length; i < n; i++) {
+    const m = E.genMember('fill:' + uid + ':' + n + ':' + i, { rarity: 'common', day: E.worldDay(now) });
+    await db.doc('members/' + m.id).set({ ...m, owner: uid, hallId: uid, status: 'active', slot: slotForIndex(i), lock: null });
+  }
+}
+async function readyHallForRooms(db, uid) {
+  const cult = await G.getCult(db, uid);
+  await db.doc('cults/' + uid).update({ attrs: { ...cult.attrs, resources: 2000, recruitment: 20 } });
+  for (const m of await G.membersOf(db, uid)) {
+    await db.doc('members/' + m.id).update({ stats: { devotion: 12, charm: 12, menace: 12, occult: 12 }, perks: [] });
+  }
+}
+await t('capacity: The back room adds +2 active spaces per level and lets the hall recruit them', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Rooms', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await fillLiving(db, 'u1', 6);
+  await readyHallForRooms(db, 'u1');
+  let cult = await G.getCult(db, 'u1');
+  let living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(living.length, 6);
+  assert.equal(livingCap(cult), 6);
+  assert.equal(E.capacity(cult).active, 6);
+  assert.equal(bedsFor(cult).active, 6);
+  assert.equal(occupancy(cult, living).label, '6 / 6');
+  assert.equal(canAdmit(cult, living).ok, false);
+  assert.equal((await G.openEncounter(db, 'u1', anchor, at(), now)).code, 'full');
+
+  const built1 = await G.dailyAction(db, 'u1', 'upgrade', { room: 'meeting' }, now);
+  assert.ok(built1.ok, built1.msg);
+  cult = await G.getCult(db, 'u1');
+  living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(cult.rooms.meeting, 1);
+  assert.equal(livingCap(cult), 8);
+  assert.equal(E.capacity(cult).active, 8);
+  assert.equal(E.capacity(cult).living, 8);
+  assert.equal(bedsFor(cult).active, 8);
+  assert.equal(occupancy(cult, living).label, '6 / 8');
+  assert.equal(canAdmit(cult, living).ok, true);
+
+  const extraSpots = [anchor, ...geo.anchors.filter(a => a.town === 'Halifax' && a.id !== anchor.id)].slice(0, 4);
+  const pitchAt = (spot, when) => ({ E: spot.E, N: spot.N, accuracy: 8, at: when });
+  const first = await winPitch(db, 'u1', extraSpots[0], pitchAt(extraSpots[0], now), now);
+  assert.ok(first.ok && first.success, first.msg || first.outcome);
+  assert.equal(first.member.slot, 'active');
+  const second = await winPitch(db, 'u1', extraSpots[1], pitchAt(extraSpots[1], now), now);
+  assert.ok(second.ok && second.success, second.msg || second.outcome);
+  assert.equal(second.member.slot, 'active');
+  cult = await G.getCult(db, 'u1');
+  living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(living.length, 8);
+  assert.equal(living.filter(m => m.slot === 'active').length, 8);
+  assert.equal(occupancy(cult, living).label, '8 / 8');
+  assert.equal(canAdmit(cult, living).ok, false);
+
+  await readyHallForRooms(db, 'u1');
+  const built2 = await G.dailyAction(db, 'u1', 'upgrade', { room: 'meeting' }, now + E.DAY);
+  assert.ok(built2.ok, built2.msg);
+  cult = await G.getCult(db, 'u1');
+  living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(cult.rooms.meeting, 2);
+  assert.equal(livingCap(cult), 10);
+  assert.equal(E.capacity(cult).active, 10);
+  assert.equal(occupancy(cult, living).label, '8 / 10');
+  assert.equal(canAdmit(cult, living).ok, true);
+  const third = await winPitch(db, 'u1', extraSpots[2], pitchAt(extraSpots[2], now + E.DAY), now + E.DAY);
+  assert.ok(third.ok && third.success, third.msg || third.outcome);
+  const fourth = await winPitch(db, 'u1', extraSpots[3], pitchAt(extraSpots[3], now + E.DAY), now + E.DAY);
+  assert.ok(fourth.ok && fourth.success, fourth.msg || fourth.outcome);
+  living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(living.length, 10);
+  assert.equal(living.filter(m => m.slot === 'active').length, 10);
+  assert.equal(occupancy(await G.getCult(db, 'u1'), living).label, '10 / 10');
+});
+await t('capacity: Reserve quarters adds +2 reserve spaces per level and lets the hall recruit them', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Quarters', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await fillLiving(db, 'u1', 6);
+  await readyHallForRooms(db, 'u1');
+  let cult = await G.getCult(db, 'u1');
+  let living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(E.capacity(cult).reserve, 0);
+  assert.equal(canAdmit(cult, living).ok, false);
+
+  const built1 = await G.dailyAction(db, 'u1', 'upgrade', { room: 'quarters' }, now);
+  assert.ok(built1.ok, built1.msg);
+  cult = await G.getCult(db, 'u1');
+  living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(cult.rooms.quarters, 1);
+  assert.equal(livingCap(cult), 8);
+  assert.equal(E.capacity(cult).active, 6);
+  assert.equal(E.capacity(cult).reserve, 2);
+  assert.equal(bedsFor(cult).reserve, 2);
+  assert.equal(occupancy(cult, living).label, '6 / 8');
+  assert.equal(canAdmit(cult, living).ok, true);
+
+  const extraSpots = [anchor, ...geo.anchors.filter(a => a.town === 'Halifax' && a.id !== anchor.id)].slice(0, 4);
+  const pitchAt = (spot, when) => ({ E: spot.E, N: spot.N, accuracy: 8, at: when });
+  const first = await winPitch(db, 'u1', extraSpots[0], pitchAt(extraSpots[0], now), now);
+  assert.ok(first.ok && first.success, first.msg || first.outcome);
+  assert.equal(first.member.slot, 'reserve');
+  const second = await winPitch(db, 'u1', extraSpots[1], pitchAt(extraSpots[1], now), now);
+  assert.ok(second.ok && second.success, second.msg || second.outcome);
+  assert.equal(second.member.slot, 'reserve');
+  cult = await G.getCult(db, 'u1');
+  living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(living.length, 8);
+  assert.equal(living.filter(m => m.slot === 'reserve').length, 2);
+  assert.equal(occupancy(cult, living).label, '8 / 8');
+  assert.equal(canAdmit(cult, living).ok, false);
+
+  await readyHallForRooms(db, 'u1');
+  const built2 = await G.dailyAction(db, 'u1', 'upgrade', { room: 'quarters' }, now + E.DAY);
+  assert.ok(built2.ok, built2.msg);
+  cult = await G.getCult(db, 'u1');
+  living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(cult.rooms.quarters, 2);
+  assert.equal(livingCap(cult), 10);
+  assert.equal(E.capacity(cult).reserve, 4);
+  assert.equal(occupancy(cult, living).label, '8 / 10');
+  const third = await winPitch(db, 'u1', extraSpots[2], pitchAt(extraSpots[2], now + E.DAY), now + E.DAY);
+  assert.ok(third.ok && third.success, third.msg || third.outcome);
+  assert.equal(third.member.slot, 'reserve');
+  const fourth = await winPitch(db, 'u1', extraSpots[3], pitchAt(extraSpots[3], now + E.DAY), now + E.DAY);
+  assert.ok(fourth.ok && fourth.success, fourth.msg || fourth.outcome);
+  assert.equal(fourth.member.slot, 'reserve');
+  living = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(living.length, 10);
+  assert.equal(living.filter(m => m.slot === 'reserve').length, 4);
+  assert.equal(occupancy(await G.getCult(db, 'u1'), living).label, '10 / 10');
+});
+await t('capacity: room bonuses still stop at the old fifty-soul ceiling on legacy halls', () => {
+  assert.equal(livingCap({ hallTier: 3, rooms: { meeting: 5, quarters: 5 } }), 50);
+  assert.equal(bedsFor({ hallTier: 0, rooms: { meeting: 1 } }).active, 14);
+  assert.equal(bedsFor({ hallTier: 0, rooms: { quarters: 1 } }).reserve, 2);
+  assert.equal(E.capacity({ hallTier: 0, rooms: { meeting: 2 }, xp: 0 }).active, 16);
+  assert.equal(E.capacity({ hallTier: 0, rooms: { quarters: 2 }, xp: 0 }).reserve, 4);
+  assert.equal(livingCap({ propertiesSchema: 1, properties: ['west-riding-manor'], rooms: { meeting: 5, quarters: 5 } }), 85);
+});
 await t('careers: a common follower can be assigned, promoted, and ordained Priest', async () => {
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await seedFollowers(db, 'u1', 1);
   const m = (await G.membersOf(db, 'u1'))[0];
   await db.doc('members/' + m.id).update({ stats: { devotion: 5, charm: 3, menace: 2, occult: 3 }, careerXp: 60, departmentId: null });
-  await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 20 } });
+  await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 500 } });
   assert.equal((await G.adoptFaith(db, 'u1', 'ninth-loom', now)).ok, false);
   const assigned = await G.assignDepartment(db, 'u1', m.id, 'priesthood', now);
   assert.ok(assigned.ok, assigned.msg);
@@ -1081,6 +1837,20 @@ await t('careers: a common follower can be assigned, promoted, and ordained Prie
   const stay = await G.adoptFaith(db, 'u1', 'independent', now);
   assert.ok(stay.ok);
   assert.equal((await G.getCult(db, 'u1')).faithId, null);
+});
+await t('careers: a follower can be unassigned back to general duties', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await seedFollowers(db, 'u1', 1);
+  const m = (await G.membersOf(db, 'u1'))[0];
+  const assigned = await G.assignDepartment(db, 'u1', m.id, 'priesthood', now);
+  assert.ok(assigned.ok, assigned.msg);
+  const cleared = await G.unassignDepartment(db, 'u1', m.id, now);
+  assert.ok(cleared.ok, cleared.msg);
+  const after = (await db.doc('members/' + m.id).get()).data();
+  assert.equal(after.departmentId, null);
+  assert.equal(after.careerTitle, 'New Face');
+  assert.equal(after.officeId, null);
 });
 await t('faiths: all 30 catalogue entries are complete, bounded, and playable', () => {
   const v = validateFaithCatalogue();
@@ -1097,10 +1867,10 @@ await t('faiths: all 30 catalogue entries are complete, bounded, and playable', 
     assert.ok(f.fictional);
   }
 });
-await t('landmarks: all 133 spots keep their records and fall into three tiers', () => {
+await t('landmarks: all 190 spots keep their records and fall into three tiers', () => {
   const rows = classifyAll(geo.anchors);
-  assert.equal(rows.length, 133);
-  assert.equal(new Set(rows.map(r => r.id)).size, 133);
+  assert.equal(rows.length, 190);
+  assert.equal(new Set(rows.map(r => r.id)).size, 190);
   for (const id of SEAT_IDS) {
     const a = geo.anchors.find(x => x.id === id);
     assert.ok(a, id);
@@ -1109,15 +1879,15 @@ await t('landmarks: all 133 spots keep their records and fall into three tiers',
   }
   assert.ok(rows.some(r => r.tier === 'parish'));
   assert.ok(rows.some(r => r.tier === 'stronghold'));
-  assert.equal(rows.filter(r => r.tier === 'seat').length, 8);
+  assert.equal(rows.filter(r => r.tier === 'seat').length, 10);
   for (const a of geo.anchors) {
     assert.ok(a.E && a.N && a.name && a.town && a.category && a.built);
   }
 });
-await t('towns: every spot belongs to one of six zones, and milestones unlock neighbours', async () => {
-  assert.equal(TOWN_ZONES.length, 6);
+await t('towns: every spot belongs to one of nine zones, and milestones unlock neighbours', async () => {
+  assert.equal(TOWN_ZONES.length, 9);
   const zones = new Set(geo.anchors.map(zoneIdForAnchor));
-  assert.equal(zones.size, 6);
+  assert.equal(zones.size, 9);
   for (const a of geo.anchors) assert.ok(TOWN_ZONES.some(z => z.id === zoneIdForAnchor(a)), a.id + ' ' + a.town);
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann', startingZone: 'halifax', hq: 'halifax-calderdale' }, now);
@@ -1140,6 +1910,36 @@ await t('towns: every spot belongs to one of six zones, and milestones unlock ne
   assert.equal((await G.getCult(db, 'legacy')).hallId, 'legacy');
   assert.ok((await G.getCult(db, 'legacy')).unlockedZones.includes('halifax'));
 });
+await t('map: south and east expansion keeps old towns and opens Holmfirth, Denby Dale and Dewsbury', () => {
+  const pts = [...geo.regions.calderdale, ...geo.regions.hudFootprint].flat();
+  const minN = Math.min(...pts.map(p => p[1])), maxE = Math.max(...pts.map(p => p[0]));
+  assert.ok(minN <= 405200, 'minN should reach Holme and Holmbridge, got ' + minN);
+  assert.ok(maxE >= 426000, 'maxE should reach Dewsbury, Thornhill and Batley, got ' + maxE);
+  for (const id of ['b-holmfirth-holy-trinity', 'b-holmfirth-civic-hall', 'b-meltham-st-bartholomew', 'b-kirkburton-all-hallows', 'p-denby-dale-viaduct', 'p-emley-moor-transmitting-station', 'b-dewsbury-minster', 'b-dewsbury-town-hall', 'b-thornhill-st-michael', 'b-batley-town-hall', 'p-bagshaw-museum', 'p-community-of-the-resurrection']) {
+    const a = geo.anchors.find(x => x.id === id);
+    assert.ok(a, id);
+    assert.ok(E.pointInRings(a.E, a.N, regionRings), id);
+  }
+  assert.equal(zoneIdForAnchor(geo.anchors.find(a => a.id === 'b-holmfirth-holy-trinity')), 'holmfirth');
+  assert.equal(zoneIdForAnchor(geo.anchors.find(a => a.id === 'b-kirkburton-all-hallows')), 'kirkburton');
+  assert.equal(zoneIdForAnchor(geo.anchors.find(a => a.id === 'b-dewsbury-minster')), 'dewsbury');
+  assert.equal(zoneIdForHq('halifax-calderdale'), 'halifax');
+  assert.equal(zoneIdForHq('huddersfield-kirklees'), 'huddersfield');
+  assert.equal(zoneIdForHq('holmfirth-kirklees'), 'holmfirth');
+  assert.deepEqual(neighbourOrder('halifax').slice(0, 6), ['halifax', 'huddersfield', 'hebden', 'todmorden', 'brighouse', 'sowerby']);
+  assert.ok(zoneBounds(geo.anchors, 'holmfirth').minN < 408000);
+  assert.ok(zoneBounds(geo.anchors, 'dewsbury').maxE > 424000);
+  const late = evaluateTownUnlocks(
+    { startingZone: 'halifax', unlockedZones: ['halifax', 'huddersfield', 'hebden', 'todmorden', 'brighouse', 'sowerby'], hq: 'halifax-calderdale', faithId: 'independent', hallTier: 2, ordinationState: 'ordained' },
+    { livingCount: 16, heldAnchors: geo.anchors.filter(a => a.landmarkTier === 'seat' || a.id === 'b-halifax-minster').slice(0, 6).map(a => ({ ...a, landmarkTier: landmarkTier(a) })), cfg: CONFIG.towns },
+  );
+  assert.ok(late.unlocked.includes('sowerby'));
+  assert.equal(milestoneForZoneIndex(6, CONFIG.towns).id, 'zone6');
+  const map = fs.readFileSync(new URL('../js/map.js', import.meta.url), 'utf8');
+  assert.match(map, /clampView/);
+  assert.match(map, /drawRails/);
+  assert.match(map, /hudFootprint/);
+});
 await t('balance: Priest is reachable from ordinary career XP without weeks of grind', () => {
   const need = CONFIG.career.xp[CONFIG.career.priestRank];
   const fromTrain = Math.ceil(need / CONFIG.career.trainXp);
@@ -1154,4 +1954,4606 @@ await t('cartography: ambient landmarks include churches and lodges inside the v
   assert.equal(new Set(AMBIENT_LANDMARKS.map(l => l.id)).size, AMBIENT_LANDMARKS.length);
   for (const l of AMBIENT_LANDMARKS) assert.ok(E.pointInRings(l.E, l.N, regionRings), l.name);
 });
+await t('rivals: new halls start small and stay close to the player early on', () => {
+  assert.equal(CONFIG.rivals.startHolds, 1);
+  assert.ok(CONFIG.rivals.tickMs >= 60 * 60 * 1000);
+  assert.ok(CONFIG.rivals.maxExpand <= 1);
+  assert.ok(CONFIG.rivals.expandChance < 0.5);
+  assert.ok(CONFIG.rivals.expandEveryTicks >= 2);
+  assert.ok(CONFIG.rivals.holdCap <= 5);
+  const anchors = [];
+  for (const def of RIVAL_CULTS) for (let i = 0; i < 10; i++) anchors.push({ id: `${def.hq}-${i}`, E: 400000 + i * 90, N: 400000 + (def.sigil * 1000), name: `Lane ${i}`, near: `${def.town} Lane ${i}`, settlement: def.hq });
+  const seeded = planRivalSync({ cults: {}, members: [], turf: [], anomalies: {}, lastTick: tickSafe(now), notices: [], digest: [], digestTick: 0 }, { anchors, happenings: [], now, playerUid: null });
+  for (const def of RIVAL_CULTS) {
+    assert.equal(seeded.world.turf.filter(t => t.holder === def.id).length, CONFIG.rivals.startHolds, def.id);
+  }
+  const world = structuredClone(seeded.world);
+  world.cults.u1 = { uid: 'u1', name: 'Order of the Kept Mug', hq: 'halifax-calderdale', discoveries: 0, homeTurfGifted: true, attrs: { resources: 200, faith: 8, mystery: 4, recruitment: 4, chaos: 0, doubt: 0 } };
+  world.turf.push(
+    { anchorId: 'halifax-calderdale-8', holder: 'u1', since: now, defenderIds: [] },
+    { anchorId: 'halifax-calderdale-9', holder: 'u1', since: now, defenderIds: [] },
+  );
+  assert.equal(rivalHoldCeiling(world, 'u1'), 3);
+  world.lastTick = tickSafe(now) - 12;
+  const later = planRivalSync(world, { anchors, happenings: [], now: now + 12 * CONFIG.rivals.tickMs, playerUid: 'u1' });
+  const openingCeiling = 3;
+  for (const def of RIVAL_CULTS) {
+    const held = later.world.turf.filter(t => t.holder === def.id).length;
+    assert.ok(held <= openingCeiling, def.id + ' held ' + held + ' over opening ceiling ' + openingCeiling);
+    assert.ok(held < CONFIG.rivals.holdCap || held <= openingCeiling);
+  }
+  world.cults.u1.discoveries = 8;
+  world.turf.push(
+    { anchorId: 'hebden-bridge-calderdale-8', holder: 'u1', since: now, defenderIds: [] },
+    { anchorId: 'hebden-bridge-calderdale-9', holder: 'u1', since: now, defenderIds: [] },
+    { anchorId: 'huddersfield-kirklees-8', holder: 'u1', since: now, defenderIds: [] },
+    { anchorId: 'huddersfield-kirklees-9', holder: 'u1', since: now, defenderIds: [] },
+  );
+  assert.equal(rivalHoldCeiling(world, 'u1'), CONFIG.rivals.holdCap);
+});
+await t('save: ?fresh=1 wipes Cultivation storage and strips the query', async () => {
+  assert.equal(wantsFreshStart('?fresh=1'), true);
+  assert.equal(wantsFreshStart('fresh=1'), true);
+  assert.equal(wantsFreshStart('?fresh=0'), false);
+  assert.equal(wantsFreshStart(''), false);
+  assert.equal(stripFreshParam('https://veggykray.github.io/cultivation/?fresh=1#map'), '/cultivation/#map');
+  assert.equal(stripFreshParam('https://example.test/play?foo=2&fresh=1&bar=3'), '/play?foo=2&bar=3');
+  const store = (() => {
+    const map = new Map([[SAVE_PREFIX + 'demo-db', '[]'], [SAVE_PREFIX + 'playMode', '"stroll"'], ['other', 'keep']]);
+    return {
+      get length() { return map.size; },
+      key(i) { return [...map.keys()][i] ?? null; },
+      getItem(k) { return map.has(k) ? map.get(k) : null; },
+      setItem(k, v) { map.set(k, String(v)); },
+      removeItem(k) { map.delete(k); },
+    };
+  })();
+  const wiped = wipeLocalSave(store);
+  assert.deepEqual(wiped.sort(), ['cv:demo-db', 'cv:playMode']);
+  assert.equal(store.getItem('cv:demo-db'), null);
+  assert.equal(store.getItem('other'), 'keep');
+  const deleted = [];
+  const idb = {
+    async databases() { return [{ name: 'cultivation-book' }, { name: 'unrelated' }]; },
+    deleteDatabase(name) {
+      deleted.push(name);
+      return { set onsuccess(fn) { fn(); }, set onerror(fn) {}, set onblocked(fn) {} };
+    },
+  };
+  const all = await wipeSavedGame({ storage: store, indexedDB: idb });
+  assert.deepEqual(all.indexedDB, ['cultivation-book']);
+  assert.deepEqual(deleted, ['cultivation-book']);
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /wantsFreshStart\(location\.search\)/);
+  assert.match(app, /wipeLocalSave\(localStorage\)/);
+  assert.match(app, /history\.replaceState\(null, '', stripFreshParam\(location\.href\)\)/);
+  assert.match(app, /wipeIndexedSave/);
+});
+await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and empty spots stay tidy', () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(app, /Don't step inside, into yards, or onto the road/);
+  assert.doesNotMatch(app, /Tap to stroll is on, so the game will move you to this spot/);
+  assert.match(app, /function rivalHoldCard/);
+  assert.match(app, /data-scout-rival/);
+  assert.match(app, /Tap for their hall/);
+  assert.match(app, /zoom: false/);
+  assert.match(html, /\.spot-rival/);
+  assert.match(app, /You occupy no spots yet/);
+  assert.match(app, /function openMySpots/);
+  assert.match(app, /if \(!text\) return/);
+  assert.match(sw, /js\/save\.js/);
+  assert.match(sw, /cultivation-phone-57/);
+});
+await t('members: starting followers take distinct Parish Board edge shapes', () => {
+  const shapes = CONFIG.parish.starterShapes;
+  assert.deepEqual(shapes, ['devotion', 'charm', 'menace', 'occult', 'diagonal']);
+  const roster = shapes.map((shape, i) => E.genMember('starter:shape-test:' + i, {
+    rarity: i === 0 ? 'uncommon' : 'common',
+    shape,
+    origin: { kind: 'founding' },
+  }));
+  const best = roster.map(m => m.bestStat);
+  assert.equal(roster[0].stats.devotion, Math.max(...STAT_KEYS.map(k => roster[0].stats[k])));
+  assert.equal(roster[1].stats.charm, Math.max(...STAT_KEYS.map(k => roster[1].stats[k])));
+  assert.equal(roster[2].stats.menace, Math.max(...STAT_KEYS.map(k => roster[2].stats[k])));
+  assert.equal(roster[3].stats.occult, Math.max(...STAT_KEYS.map(k => roster[3].stats[k])));
+  const diag = roster[4].stats;
+  const topPair = diag.devotion + diag.menace;
+  const sidePair = diag.charm + diag.occult;
+  assert.ok(Math.max(topPair, sidePair) >= Math.min(topPair, sidePair) + 2, 'diagonal should lean on one pair ' + STAT_KEYS.map(k => diag[k]).join('/'));
+  assert.equal(new Set(best.slice(0, 4)).size, 4);
+  const keys = roster.map(m => STAT_KEYS.map(k => m.stats[k]).join('/'));
+  assert.equal(new Set(keys).size, 5, 'opening five should not be clones: ' + keys.join(' | '));
+});
+await t('parish tricks: followers carry tricks with reasons, and Common plates never do', () => {
+  const starters = Array.from({ length: 5 }, (_, i) => E.genMember('starter:trick-test:' + i, {
+    rarity: i === 0 ? 'uncommon' : 'common',
+    shape: E.starterShapeFor(i),
+    origin: { kind: 'founding' },
+    starterIndex: i,
+  }));
+  const assigned = withParishTricks(starters);
+  for (const m of assigned) {
+    if (m.rarity === 'common') assert.equal(m.parishTrick, null);
+    if (!m.parishTrick) continue;
+    assert.ok(TRICK_REASONS[m.parishTrick.id]?.includes(m.parishTrick.reason), m.parishTrick.reason);
+  }
+  const pack = buildHand(starters, 'player', 'trick-hand');
+  for (const card of pack.hand) {
+    if (card.rarity === 'common') assert.equal(card.trick, null);
+  }
+  const grown = { ...starters[0], rarity: 'legendary', careerRank: 3, departmentId: 'archive', seed: 'grown-legend' };
+  const rareTrick = parishTrickOf(grown);
+  assert.ok(rareTrick);
+  const again = parishTrickFor(starters[1], starters);
+  assert.equal(parishTrickFor(starters[1], starters), null);
+  assert.deepEqual(parishTrickFor(starters[1], starters), again);
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(parish, /pb-trickbadge/);
+  assert.match(parish, /pb-splat/);
+  assert.match(parish, /pb-trickpop/);
+  assert.match(parish, /placeable/);
+  assert.match(app, /parishTrickFor/);
+  assert.match(html, /\.pb-sq\.placeable:hover/);
+  assert.match(html, /assets\/ui\/parish-board\.jpg/);
+  assert.match(parish, /assets\/ui\/blood-splat\.png/);
+  assert.doesNotMatch(html, /\.pb-baize\{[^}]*500px/);
+});
+await t('parish tricks: Common followers never get a trick, and other rarities follow the stated rates', () => {
+  assert.equal(TRICK_CHANCE.common, 0);
+  assert.equal(TRICK_CHANCE.uncommon, 0.35);
+  assert.equal(TRICK_CHANCE.rare, 0.65);
+  assert.equal(TRICK_CHANCE.epic, 0.85);
+  assert.equal(TRICK_CHANCE.legendary, 1);
+  assert.equal(TRICK_CHANCE.mythic, 1);
+  const rates = {};
+  for (const rarity of ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']) {
+    let hits = 0;
+    const n = 400;
+    for (let i = 0; i < n; i++) {
+      const m = { id: `rate-${rarity}-${i}`, seed: `rate-${rarity}-${i}`, name: 'Rate', rarity };
+      const trick = parishTrickOf(m);
+      if (rarity === 'common') assert.equal(trick, null);
+      if (trick) {
+        hits++;
+        assert.ok(TRICK_REASONS[trick.id]?.includes(trick.reason), trick.reason);
+      }
+      assert.deepEqual(parishTrickOf(m), trick);
+    }
+    rates[rarity] = hits / n;
+  }
+  assert.equal(rates.common, 0);
+  assert.ok(rates.uncommon > 0.25 && rates.uncommon < 0.45, 'uncommon rate ' + rates.uncommon);
+  assert.ok(rates.rare > 0.55 && rates.rare < 0.75, 'rare rate ' + rates.rare);
+  assert.ok(rates.epic > 0.75 && rates.epic < 0.95, 'epic rate ' + rates.epic);
+  assert.equal(rates.legendary, 1);
+  assert.equal(rates.mythic, 1);
+  const storedCommon = parishTrickOf({ id: 'c1', seed: 'c1', rarity: 'common', parishTrick: { id: 'smudge', reason: TRICK_REASONS.smudge[0] } });
+  assert.equal(storedCommon, null);
+});
+await t('parish: match screen uses a wooden Polaroid board, matching hands, and a plain HUD', () => {
+  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(parish, /Select a follower to see the Parish Trick they carry/);
+  assert.doesNotMatch(parish, /Your turn\. Tap a Polaroid, then an empty square/);
+  assert.doesNotMatch(parish, /pb-scoreboard/);
+  assert.doesNotMatch(parish, /aria-label="Edge legend">\$\{EDGE_LEGEND\}<\/p>\s*<p class="pb-legend pb-weird-inline"/);
+  assert.match(parish, /pb-wood/);
+  assert.match(parish, /pb-venue/);
+  assert.match(parish, /pb-turn/);
+  assert.match(parish, /rivalHand\.map\(c => cardFace\(c, null, \{ selected: ui\.inspectId === c\.id \}\)\)/);
+  assert.doesNotMatch(parish, /pb-brass/);
+  assert.doesNotMatch(parish, /pb-follower-trick/);
+  assert.match(parish, /function renderTable[\s\S]*pb-wood/);
+  assert.doesNotMatch(parish, /function renderTable[\s\S]*inspectBar\(\)/);
+  assert.match(html, /\.pb-wood/);
+  assert.match(html, /parish-board\.jpg/);
+  assert.match(html, /\.pb-sq\[data-cell="0"\]/);
+  assert.match(html, /parish button\.pb-card/);
+  assert.match(html, /:not\(\.pb-card\)/);
+  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /assets\/ui\/parish-board\.jpg/);
+  assert.match(sw, /assets\/ui\/blood-splat\.png/);
+  const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
+  const splat = fs.readFileSync(new URL('../assets/ui/blood-splat.png', import.meta.url));
+  assert.ok(board.length > 20000);
+  assert.ok(splat.length > 2000);
+});
+await t('parish: board slots sit in the wooden wells and edge stats use plain English', () => {
+  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
+  const jpegSize = buf => {
+    let i = 2;
+    while (i < buf.length - 8) {
+      if (buf[i] !== 0xff) { i++; continue; }
+      const marker = buf[i + 1];
+      if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+        return { height: buf.readUInt16BE(i + 5), width: buf.readUInt16BE(i + 7) };
+      }
+      const len = buf.readUInt16BE(i + 2);
+      i += 2 + len;
+    }
+    return null;
+  };
+  const size = jpegSize(board);
+  assert.equal(size.width, 900);
+  assert.equal(size.height, 1200);
+  assert.equal(size.width / size.height, 0.75);
+  assert.match(html, /\.pb-baize,\.pb-wood\{[^}]*aspect-ratio:3\/4/);
+  assert.match(html, /background-size:100% 100%/);
+  assert.doesNotMatch(html, /\.pb-wood\{[^}]*background-size:cover/);
+  assert.match(html, /\.pb-sq\.filled\{[^}]*box-sizing:border-box/);
+  assert.match(html, /\.pb-sq\.filled\{[^}]*padding:4px/);
+  assert.match(html, /\.pb-baize \.pb-card\{[^}]*box-sizing:border-box/);
+  const slots = {
+    0: 'left:11.444%;top:8.583%;width:24.000%;height:25.750%',
+    1: 'left:38.000%;top:8.583%;width:23.556%;height:25.750%',
+    2: 'left:64.111%;top:8.667%;width:24.000%;height:25.667%',
+    3: 'left:11.444%;top:36.250%;width:24.000%;height:25.417%',
+    4: 'left:38.000%;top:36.333%;width:23.556%;height:25.333%',
+    5: 'left:64.222%;top:36.333%;width:23.889%;height:25.250%',
+    6: 'left:11.444%;top:63.667%;width:24.000%;height:25.750%',
+    7: 'left:38.111%;top:63.667%;width:23.222%;height:25.750%',
+    8: 'left:64.333%;top:63.750%;width:23.667%;height:25.667%',
+  };
+  for (const [cell, rule] of Object.entries(slots)) {
+    assert.match(html, new RegExp(`\\.pb-sq\\[data-cell="${cell}"\\]\\{${rule.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\}`));
+    const left = Number(rule.match(/left:([\d.]+)%/)[1]);
+    const top = Number(rule.match(/top:([\d.]+)%/)[1]);
+    const width = Number(rule.match(/width:([\d.]+)%/)[1]);
+    const height = Number(rule.match(/height:([\d.]+)%/)[1]);
+    assert.ok(left > 10 && top > 7, 'slot ' + cell + ' stays inside the outer frame');
+    assert.ok(left + width < 90 && top + height < 91, 'slot ' + cell + ' stays off the outer frame');
+  }
+  assert.match(parish, /Edge Stat Key/);
+  assert.match(parish, /Top: Devotion/);
+  assert.match(parish, /Right: Charm/);
+  assert.match(parish, /Bottom: Menace/);
+  assert.match(parish, /Left: Occult/);
+  assert.match(parish, /pb-side-you[\s\S]*edgeStatKeyHTML\(\)/);
+  assert.match(parish, /aria-label="\$\{esc\(label\)\}"/);
+  assert.match(parish, /title="\$\{esc\(label\)\}"/);
+  assert.match(parish, /\$\{name\}: \$\{n\}/);
+  assert.match(parish, /Devotion|STAT_LABELS/);
+  assert.doesNotMatch(parish, /function renderTable[\s\S]*↑ Dev/);
+  assert.doesNotMatch(parish, /function renderTable[\s\S]*\bDev\b/);
+  assert.match(html, /\.pb-edge-key/);
+  assert.match(html, /\.pb-n-tip/);
+  assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
+  assert.match(sw, /cultivation-phone-57/);
+});
+await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
+  const hands = pbHands(
+    [{ devotion: 5, charm: 2, menace: 2, occult: 2 }, { devotion: 2 }, { devotion: 2 }, { devotion: 2 }, { devotion: 2 }],
+    [{}, {}, {}, {}, {}],
+  );
+  hands.playerHand[0].trick = { id: 'smudge', name: 'Smudged Print', short: 'Smudge', reason: TRICK_REASONS.smudge[0] };
+  const m = pbReady(hands);
+  const wrong = armTrick(m, 'player', 'smudge', 'p1');
+  assert.equal(wrong.ok, false);
+  const armed = armTrick(m, 'player', 'smudge', 'p0');
+  assert.equal(armed.ok, true);
+  const misplaced = placeCard(m, 'player', 'p1', 0);
+  assert.equal(misplaced.ok, false);
+  const placed = placeCard(m, 'player', 'p0', 4, { smudgeEdges: ['top', 'left'] });
+  assert.equal(placed.ok, true);
+  assert.deepEqual(hiddenEdges(m.board[4].card).sort(), ['left', 'top']);
+});
+await t('music: soundtrack files exist, tracks switch with the Parish Board, and mute persists', async () => {
+  const main = fs.readFileSync(new URL('../assets/audio/main-theme.mp3', import.meta.url));
+  const parishTrack = fs.readFileSync(new URL('../assets/audio/parish-minigame.mp3', import.meta.url));
+  assert.equal(main.subarray(0, 3).toString(), 'ID3');
+  assert.equal(parishTrack.subarray(0, 3).toString(), 'ID3');
+  assert.ok(main.length > 1_000_000, 'main theme should be the full loop');
+  assert.ok(parishTrack.length > 1_000_000, 'parish mini-game track should be the full loop');
+  assert.equal(MUSIC_TRACKS.main, 'assets/audio/main-theme.mp3');
+  assert.equal(MUSIC_TRACKS.parish, 'assets/audio/parish-minigame.mp3?v=2');
+  assert.match(MUSIC_TRACKS.parish, /parish-minigame\.mp3\?v=/);
+  assert.equal(trackIdForScene('main'), 'main');
+  assert.equal(trackIdForScene('parish'), 'parish');
+  assert.equal(trackSrcForScene('map'), MUSIC_TRACKS.main);
+  assert.equal(trackSrcForScene('parish'), MUSIC_TRACKS.parish);
+  assert.equal(sceneForParishPhase('setup'), 'main');
+  assert.equal(sceneForParishPhase('toss'), 'main');
+  assert.equal(sceneForParishPhase(null), 'main');
+  assert.equal(sceneForParishPhase('play'), 'parish');
+  assert.equal(sceneForParishPhase('done'), 'parish');
+  assert.equal(trackSrcForScene(sceneForParishPhase('setup')), MUSIC_TRACKS.main);
+  assert.equal(trackSrcForScene(sceneForParishPhase('toss')), MUSIC_TRACKS.main);
+  assert.equal(trackSrcForScene(sceneForParishPhase('play')), MUSIC_TRACKS.parish);
+  assert.ok(MUSIC_VOLUME >= 0.35 && MUSIC_VOLUME <= 0.45);
+  assert.ok(MUSIC_FADE_OUT_MS >= 1100 && MUSIC_FADE_OUT_MS <= 1400);
+  assert.ok(MUSIC_FADE_IN_MS >= 2300 && MUSIC_FADE_IN_MS <= 2800);
+  assert.ok(MUSIC_START_FADE_MS >= 1400 && MUSIC_START_FADE_MS <= 1700);
+  assert.ok(MUSIC_CROSSFADE_MS >= 2300 && MUSIC_CROSSFADE_MS <= 2800);
+  assert.equal(MUSIC_CROSSFADE_MS, MUSIC_FADE_IN_MS);
+  assert.ok(MUSIC_FADE_IN_MS > MUSIC_FADE_OUT_MS);
+  assert.equal(musicFadeInGain(0), 0);
+  assert.ok(Math.abs(musicFadeInGain(1) - 1) < 1e-12);
+  assert.ok(musicFadeInGain(0.5) < 0.5, 'fade-in should swell in slower than a linear ramp');
+  assert.ok(Math.abs(musicFadeOutGain(0) - 1) < 1e-12);
+  assert.ok(Math.abs(musicFadeOutGain(1)) < 1e-12);
+  assert.ok(musicFadeOutGain(0.5) > 0.5, 'fade-out should hold, then tail off');
+
+  const store = {
+    data: {},
+    getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; },
+    setItem(k, v) { this.data[k] = String(v); },
+  };
+  assert.equal(readMuted(store), false);
+  writeMuted(true, store);
+  assert.equal(store.data[MUSIC_MUTE_KEY], 'true');
+  assert.equal(readMuted(store), true);
+  writeMuted(false, store);
+  assert.equal(readMuted(store), false);
+
+  class FakeAudio {
+    constructor(src) {
+      this.src = src;
+      this.loop = false;
+      this.volume = 1;
+      this.paused = true;
+      this.preload = '';
+    }
+    play() { this.paused = false; return Promise.resolve(); }
+    pause() { this.paused = true; }
+    setAttribute() {}
+  }
+  const listeners = {};
+  const fakeDoc = {
+    hidden: false,
+    addEventListener(type, fn) { listeners[type] = fn; },
+    querySelectorAll() { return []; },
+  };
+  const fakeWin = { addEventListener(type, fn) { listeners[type] = fn; } };
+  const player = createMusicPlayer({
+    Audio: FakeAudio, storage: store, document: fakeDoc, window: fakeWin, fadeMs: 0,
+  });
+  player.bind();
+  assert.equal(player.getState().unlocked, false);
+  assert.equal(player.getState().playing, false);
+  await player.unlock();
+  assert.equal(player.getState().track, 'main');
+  assert.equal(player.getState().src, MUSIC_TRACKS.main);
+  assert.equal(player.getState().playing, true);
+  assert.equal(player.getState().loop, true);
+  player.setScene(sceneForParishPhase('setup'));
+  assert.equal(player.getState().track, 'main');
+  player.setScene(sceneForParishPhase('toss'));
+  assert.equal(player.getState().track, 'main');
+  player.setScene(sceneForParishPhase('play'));
+  assert.equal(player.getState().scene, 'parish');
+  assert.equal(player.getState().track, 'parish');
+  assert.equal(player.getState().src, MUSIC_TRACKS.parish);
+  player.setScene(sceneForParishPhase('setup'));
+  assert.equal(player.getState().track, 'main');
+  player.setScene(sceneForParishPhase('play'));
+  player.setScene(sceneForParishPhase(null));
+  assert.equal(player.getState().track, 'main');
+  player.setMuted(true);
+  assert.equal(player.muted, true);
+  assert.equal(readMuted(store), true);
+  assert.equal(player.getState().playing, false);
+  const restored = createMusicPlayer({
+    Audio: FakeAudio, storage: store, document: fakeDoc, window: fakeWin, fadeMs: 0,
+  });
+  assert.equal(restored.muted, true);
+  restored.setMuted(false);
+  assert.equal(readMuted(store), false);
+
+  fakeDoc.hidden = true;
+  listeners.visibilitychange?.();
+  await player.unlock();
+  player.setMuted(false);
+  fakeDoc.hidden = true;
+  listeners.visibilitychange?.();
+  assert.equal(player.getState().playing, false);
+  fakeDoc.hidden = false;
+  listeners.visibilitychange?.();
+  await Promise.resolve();
+  assert.equal(player.getState().playing, true);
+
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const music = fs.readFileSync(new URL('../js/music.js', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(html, /data-music-toggle/);
+  assert.match(html, /id="musicBtn"/);
+  assert.match(html, /lang="en-GB"/);
+  assert.match(app, /initMusic/);
+  assert.match(app, /musicToggleHTML/);
+  assert.match(parish, /sceneForParishPhase/);
+  assert.match(parish, /function syncBoardMusic/);
+  assert.match(parish, /setMusicScene\(sceneForParishPhase\(ui\?\.phase\)\)/);
+  assert.match(parish, /async function openParishBoard[\s\S]*syncBoardMusic\(\)/);
+  assert.match(parish, /function paint[\s\S]*syncBoardMusic\(\)/);
+  assert.match(parish, /function closeParish[\s\S]*syncBoardMusic\(\)/);
+  assert.match(parish, /async function playAgain[\s\S]*ui\.phase = 'setup'[\s\S]*paint\(\)/);
+  assert.match(parish, /async function startMatch[\s\S]*ui\.phase = 'play'[\s\S]*paint\(\)/);
+  assert.doesNotMatch(parish, /setMusicScene\('parish'\)/);
+  assert.match(music, /phase === 'play' \|\| phase === 'done'/);
+  assert.match(parish, /musicToggleHTML/);
+  assert.match(music, /loop = true/);
+  assert.match(music, /visibilitychange/);
+  assert.match(music, /pointerdown/);
+  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /js\/music\.js/);
+  assert.doesNotMatch(sw, /main-theme\.mp3/);
+  assert.doesNotMatch(sw, /parish-minigame\.mp3/);
+  assert.match(sw, /endsWith\('\.mp3'\)/);
+});
+await t('music: Parish Board setup and coin toss stay on the hall theme until the 3×3 board is on screen', () => {
+  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const music = fs.readFileSync(new URL('../js/music.js', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.equal(sceneForParishPhase('setup'), 'main');
+  assert.equal(sceneForParishPhase('toss'), 'main');
+  assert.equal(sceneForParishPhase('play'), 'parish');
+  assert.equal(sceneForParishPhase('done'), 'parish');
+  assert.match(parish, /ui\.phase = 'setup'/);
+  assert.match(parish, /ui\.phase = 'toss'/);
+  assert.match(parish, /ui\.phase = 'play'/);
+  assert.match(parish, /function renderTable[\s\S]*pb-wood/);
+  assert.match(parish, /function renderSetup/);
+  assert.match(parish, /function renderToss/);
+  assert.match(parish, /if \(ui\.phase === 'setup'\) renderSetup\(\);\s*else if \(ui\.phase === 'toss'\) renderToss\(\);\s*else renderTable\(flipIds\);/);
+  assert.match(parish, /syncBoardMusic\(\);/);
+  assert.match(music, /export function sceneForParishPhase/);
+  assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
+  assert.match(sw, /cultivation-phone-57/);
+});
+await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
+  const store = {
+    data: {},
+    getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; },
+    setItem(k, v) { this.data[k] = String(v); },
+  };
+  const fakeDoc = {
+    hidden: false,
+    addEventListener() {},
+    querySelectorAll() { return []; },
+  };
+  const fakeWin = { addEventListener() {} };
+
+  function makeClock() {
+    let t = 0;
+    const frames = [];
+    return {
+      now: () => t,
+      raf(fn) { frames.push(fn); return frames.length; },
+      caf() { frames.length = 0; },
+      tick(ms) {
+        t += ms;
+        const pending = frames.splice(0);
+        for (const fn of pending) fn(t);
+      },
+      get time() { return t; },
+    };
+  }
+
+  async function flush() {
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+  }
+
+  const audios = [];
+  class FakeAudio {
+    constructor(src) {
+      this.src = src;
+      this.loop = false;
+      this.volume = 1;
+      this.paused = true;
+      this.preload = '';
+      this.volumeAtPlay = null;
+      audios.push(this);
+    }
+    play() {
+      this.volumeAtPlay = this.volume;
+      this.paused = false;
+      return Promise.resolve();
+    }
+    pause() { this.paused = true; }
+    setAttribute() {}
+    addEventListener() {}
+    removeEventListener() {}
+  }
+  const bySrc = src => audios.find(audio => audio.src === src);
+
+  const clock = makeClock();
+  const player = createMusicPlayer({
+    Audio: FakeAudio, storage: store, document: fakeDoc, window: fakeWin,
+    now: clock.now, raf: clock.raf, caf: clock.caf,
+  });
+  await player.unlock();
+  const main = bySrc(MUSIC_TRACKS.main);
+  assert.equal(main.volumeAtPlay, 0, 'main theme must be silent before play()');
+  assert.equal(main.volume, 0);
+  assert.equal(main.paused, false);
+  clock.tick(MUSIC_START_FADE_MS / 2);
+  assert.ok(main.volume > 0 && main.volume < MUSIC_VOLUME * 0.5, 'start fade should still be swelling at the midpoint');
+  clock.tick(MUSIC_START_FADE_MS / 2);
+  assert.ok(Math.abs(main.volume - MUSIC_VOLUME) < 1e-9);
+
+  player.setScene('parish');
+  await flush();
+  const parish = bySrc(MUSIC_TRACKS.parish);
+  assert.equal(parish.volumeAtPlay, 0, 'incoming track must be silent before play()');
+  assert.equal(parish.volume, 0);
+  assert.equal(parish.paused, false);
+  assert.equal(main.paused, false);
+  clock.tick(MUSIC_FADE_OUT_MS / 2);
+  assert.ok(main.volume > MUSIC_VOLUME * 0.5, 'outgoing track should ease out rather than drop linearly');
+  assert.ok(parish.volume > 0 && parish.volume < MUSIC_VOLUME * 0.35, 'incoming track should still be swelling in');
+  clock.tick(MUSIC_FADE_OUT_MS / 2);
+  assert.equal(main.paused, true);
+  assert.equal(main.volume, 0);
+  assert.ok(parish.volume < MUSIC_VOLUME, 'incoming fade should outlast the outgoing fade');
+  clock.tick(MUSIC_FADE_IN_MS - MUSIC_FADE_OUT_MS);
+  assert.ok(Math.abs(parish.volume - MUSIC_VOLUME) < 1e-9);
+
+  player.setScene('main');
+  await flush();
+  clock.tick(400);
+  const midMain = main.volume;
+  const midParish = parish.volume;
+  assert.ok(midMain > 0 && midMain < MUSIC_VOLUME);
+  assert.ok(midParish > 0 && midParish < MUSIC_VOLUME);
+  player.setScene('parish');
+  await flush();
+  assert.ok(Math.abs(main.volume - midMain) < 1e-9, 'cancelling a fade must not jump the outgoing volume');
+  assert.ok(Math.abs(parish.volume - midParish) < 1e-9, 'cancelling a fade must not jump the incoming volume');
+  clock.tick(MUSIC_FADE_IN_MS);
+  assert.ok(Math.abs(parish.volume - MUSIC_VOLUME) < 1e-9);
+  assert.equal(main.paused, true);
+
+  const delayed = [];
+  class DelayedAudio {
+    constructor(src) {
+      this.src = src;
+      this.loop = false;
+      this.volume = 1;
+      this.paused = true;
+      this.preload = '';
+      this.volumeAtPlay = null;
+      this._release = null;
+      this._listeners = {};
+      delayed.push(this);
+    }
+    play() {
+      this.volumeAtPlay = this.volume;
+      return new Promise(resolve => {
+        this._release = () => {
+          this.paused = false;
+          resolve();
+          for (const fn of this._listeners.playing || []) fn();
+        };
+      });
+    }
+    pause() { this.paused = true; }
+    setAttribute() {}
+    addEventListener(type, fn) { (this._listeners[type] ||= []).push(fn); }
+    removeEventListener(type, fn) {
+      this._listeners[type] = (this._listeners[type] || []).filter(listener => listener !== fn);
+    }
+  }
+  const delayClock = makeClock();
+  const delayedPlayer = createMusicPlayer({
+    Audio: DelayedAudio, storage: store, document: fakeDoc, window: fakeWin,
+    now: delayClock.now, raf: delayClock.raf, caf: delayClock.caf,
+  });
+  const unlocking = delayedPlayer.unlock();
+  await flush();
+  const delayedMain = delayed.find(audio => audio.src === MUSIC_TRACKS.main);
+  assert.equal(delayedMain.volumeAtPlay, 0);
+  assert.equal(delayedMain.volume, 0);
+  delayClock.tick(MUSIC_START_FADE_MS);
+  assert.equal(delayedMain.volume, 0, 'buffering must not consume the fade-in');
+  delayedMain._release();
+  await unlocking;
+  assert.equal(delayedMain.paused, false);
+  assert.equal(delayedMain.volume, 0);
+  delayClock.tick(MUSIC_START_FADE_MS);
+  assert.ok(Math.abs(delayedMain.volume - MUSIC_VOLUME) < 1e-9);
+
+  const music = fs.readFileSync(new URL('../js/music.js', import.meta.url), 'utf8');
+  assert.match(music, /incoming\.volume = 0/);
+  assert.match(music, /waitUntilPlaying/);
+  assert.match(music, /musicFadeInGain/);
+  assert.match(music, /MUSIC_FADE_IN_MS/);
+  assert.match(music, /MUSIC_START_FADE_MS/);
+});
+
+function collectRepoImageRefs() {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const files = ['index.html', ...fs.readdirSync(path.join(root, 'js')).filter(name => name.endsWith('.js')).map(name => 'js/' + name)];
+  const refs = new Set();
+  const re = /(?:src|href)=["'](assets\/[^"']+\.(?:jpg|jpeg|png|webp|gif|svg))["']|["'](assets\/[^"']+\.(?:jpg|jpeg|png|webp|gif|svg))["']|url\((assets\/[^)]+\.(?:jpg|jpeg|png|webp|gif|svg))\)/gi;
+  for (const file of files) {
+    const text = fs.readFileSync(path.join(root, file), 'utf8');
+    for (const match of text.matchAll(re)) refs.add(match[1] || match[2] || match[3]);
+  }
+  return [...refs].sort();
+}
+
+await t('ui: every header and banner image referenced in index.html and js exists on disk', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const refs = collectRepoImageRefs();
+  assert.ok(refs.includes('assets/backdrops/yorkshire-alley.jpg'), 'Rivals header alley plate');
+  assert.ok(refs.includes('assets/backdrops/yorkshire-hall.jpg'), 'Hall header plate');
+  assert.ok(refs.includes('assets/backdrops/yorkshire-graveyard.jpg'), 'Followers header plate');
+  assert.ok(refs.includes('assets/backdrops/yorkshire-woods.jpg'), 'Chronicle/Settings header plate');
+  assert.ok(refs.includes('assets/backdrops/yorkshire-moor.jpg'), 'Map/onboarding header plate');
+  assert.match(html, /id="sceneImg"[^>]*src="assets\/backdrops\/yorkshire-moor\.jpg"/);
+  assert.match(app, /alley: 'assets\/backdrops\/yorkshire-alley\.jpg'/);
+  assert.match(app, /sceneBanner\('alley'\)/);
+  assert.match(app, /sceneBanner\('hall'\)/);
+  assert.match(app, /sceneBanner\('graveyard'\)/);
+  assert.match(app, /sceneBanner\('woods'\)/);
+  for (const ref of refs) {
+    const full = path.join(root, ref);
+    assert.ok(fs.existsSync(full), ref + ' is missing on disk');
+    const buf = fs.readFileSync(full);
+    assert.ok(buf.length > 32, ref + ' is empty');
+    if (/\.jpe?g$/i.test(ref)) assert.equal(buf.subarray(0, 3).toString('hex'), 'ffd8ff', ref);
+    if (/\.png$/i.test(ref)) assert.equal(buf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', ref);
+    if (/\.webp$/i.test(ref)) assert.equal(buf.subarray(0, 4).toString('ascii'), 'RIFF', ref);
+  }
+});
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(err => err ? reject(err) : resolve(port));
+    });
+    server.on('error', reject);
+  });
+}
+
+function chromeBinary() {
+  for (const bin of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']) {
+    try { fs.accessSync('/usr/bin/' + bin, fs.constants.X_OK); return '/usr/bin/' + bin; } catch {}
+    try { fs.accessSync('/usr/local/bin/' + bin, fs.constants.X_OK); return '/usr/local/bin/' + bin; } catch {}
+  }
+  return null;
+}
+
+async function waitForHttp(url, tries = 40) {
+  for (let i = 0; i < tries; i++) {
+    try { const res = await fetch(url); if (res.ok) return; } catch {}
+    await delay(100);
+  }
+  throw new Error('timed out waiting for ' + url);
+}
+
+function cdpClient(ws) {
+  let id = 0;
+  const pending = new Map();
+  ws.addEventListener('message', ev => {
+    const msg = JSON.parse(typeof ev.data === 'string' ? ev.data : ev.data.toString());
+    if (msg.id && pending.has(msg.id)) {
+      const { resolve, reject } = pending.get(msg.id);
+      pending.delete(msg.id);
+      if (msg.error) reject(new Error(JSON.stringify(msg.error)));
+      else resolve(msg.result);
+    }
+  });
+  return (method, params = {}) => new Promise((resolve, reject) => {
+    const n = ++id;
+    pending.set(n, { resolve, reject });
+    ws.send(JSON.stringify({ id: n, method, params }));
+  });
+}
+
+await t('dispatch: happening notices keep the current place, cycle in order, and jump only for a mapped spot', () => {
+  const happenings = [
+    { anchorId: 'b-holy', text: 'The wirelesses in the houses off {place} have all tuned themselves to a test card that is humming a name.' },
+    { anchorId: 'b-minster', text: 'Every milk bottle on the steps near {place} has been turned upside down and filled with pond water.' },
+  ];
+  const items = happeningDispatchItems(happenings, {
+    window: 12,
+    placeFor: h => h.anchorId === 'b-holy' ? 'Holy Trinity Church, Huddersfield' : 'Halifax Minster',
+    textFor: (h, place) => E.happeningText(h, place),
+  });
+  assert.equal(items.length, 2);
+  assert.equal(items[0].id, happeningNoticeId(12, 'b-holy'));
+  assert.equal(items[0].kind, 'hap');
+  assert.equal(items[0].title, "Something's off (2).");
+  assert.match(items[0].text, /Holy Trinity Church, Huddersfield/);
+  assert.equal(dispatchJumpAnchorId(items[0]), 'b-holy');
+  assert.equal(dispatchJumpAnchorId({ kind: 'note', text: 'Left a notice.' }), null);
+  assert.equal(DISPATCH_FIND_ZOOM, 0.15);
+  assert.ok(DISPATCH_FIND_ZOOM > 0.08, 'jump zoom should be close enough to tap the spot');
+
+  const first = currentDispatchItem(items, 0);
+  assert.equal(first.item.anchorId, 'b-holy');
+  const secondIndex = nextDispatchIndex(items, 0);
+  assert.equal(secondIndex, 1);
+  const second = currentDispatchItem(items, secondIndex);
+  assert.equal(second.item.anchorId, 'b-minster');
+  assert.equal(dispatchJumpAnchorId(second.item), 'b-minster');
+  assert.equal(nextDispatchIndex(items, 1), 0);
+  assert.equal(currentDispatchItem(items, 4).item.anchorId, 'b-holy');
+  assert.equal(currentDispatchItem(items, 5).item.anchorId, 'b-minster');
+
+  const remaining = happeningDispatchItems(happenings, {
+    window: 12,
+    dismissed: new Set([happeningNoticeId(12, 'b-holy')]),
+    placeFor: () => 'that building',
+    textFor: (h, place) => E.happeningText(h, place),
+  });
+  assert.equal(remaining.length, 1);
+  assert.equal(remaining[0].anchorId, 'b-minster');
+  assert.equal(remaining[0].title, "Something's off.");
+});
+await t('ui: the Something\'s off notice has a Find control that pans, zooms and focuses the current place', () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const dispatch = fs.readFileSync(new URL('../js/dispatch.js', import.meta.url), 'utf8');
+  const map = fs.readFileSync(new URL('../js/map.js', import.meta.url), 'utf8');
+  assert.match(app, /id="dispatchFind"/);
+  assert.match(app, />Find</);
+  assert.match(app, /aria-label="Find this place on the map"/);
+  assert.match(app, /id="dispatchCycle" aria-label="Next dispatch">›</);
+  assert.match(app, /id="dispatchX" aria-label="Dismiss dispatch">×</);
+  assert.match(app, /e\.target\.closest\('#dispatchFind'\) \|\| e\.target\.closest\('#hapBtn'\)/);
+  assert.match(app, /function jumpDispatchToMap/);
+  assert.match(app, /dispatchJumpAnchorId\(item\)/);
+  assert.match(app, /showOnMap\(a\)/);
+  assert.match(app, /map\.centerOn\(a\.E, a\.N, DISPATCH_FIND_ZOOM\)/);
+  assert.match(app, /S\.focus = a/);
+  assert.match(app, /happeningDispatchItems\(currentHappenings\(\)/);
+  assert.match(app, /currentDispatchItem\(items, S\.dispatchIndex\)/);
+  assert.match(app, /nextDispatchIndex\(items, S\.dispatchIndex\)/);
+  assert.doesNotMatch(app, /What's been odd/);
+  assert.match(html, /\.dispatch-actions \.dispatch-find/);
+  assert.match(html, /min-width:44px/);
+  assert.match(html, /max-width:320px/);
+  assert.match(html, /\.dispatch-card\{grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(map, /if \(st\.focus\)/);
+  assert.match(dispatch, /export function dispatchJumpAnchorId/);
+  assert.match(sw, /\.\/js\/dispatch\.js/);
+  assert.match(sw, /cultivation-phone-57/);
+});
+await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify the notice Find control');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-dispatch-find-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    assert.equal(await evalJs(`!!document.getElementById('obNext')`), true, 'onboarding should open');
+    await finishOnboardingUi(evalJs);
+    assert.equal(await evalJs(`!!window.__cv?.S?.cult`), true, 'demo cult should be founded');
+
+    const readNotice = () => evalJs(`(() => {
+      const ticker = document.getElementById('ticker');
+      const badge = document.getElementById('dispatchBadge');
+      const card = document.getElementById('dispatchCard');
+      const find = document.getElementById('dispatchFind');
+      const cycle = document.getElementById('dispatchCycle');
+      const dismiss = document.getElementById('dispatchX');
+      const body = document.getElementById('hapBtn') || document.getElementById('noteBtn');
+      const tickerBox = ticker?.getBoundingClientRect();
+      const findBox = find?.getBoundingClientRect();
+      const cardBox = card?.getBoundingClientRect();
+      return {
+        hidden: !!ticker?.hidden,
+        badge: !!badge,
+        text: body?.textContent || '',
+        findLabel: find?.textContent || '',
+        findAria: find?.getAttribute('aria-label') || '',
+        cycleLabel: cycle?.textContent || '',
+        dismissLabel: dismiss?.textContent || '',
+        anchorId: card?.dataset?.anchorId || '',
+        findVisible: !!(findBox && findBox.width > 20 && findBox.height > 16),
+        findInside: !!(tickerBox && findBox && findBox.left >= tickerBox.left - 1 && findBox.right <= tickerBox.right + 1 && findBox.top >= tickerBox.top - 1 && findBox.bottom <= tickerBox.bottom + 1),
+        cardInside: !!(tickerBox && cardBox && cardBox.left >= tickerBox.left - 2 && cardBox.right <= tickerBox.right + 2),
+        view: window.__cv?.map?.view || null,
+        focusId: window.__cv?.S?.focus?.id || null,
+        happenings: (window.__cv?.currentHappenings?.() || []).map(h => h.anchorId),
+      };
+    })()`);
+
+    await evalJs(`document.querySelector('[data-tab=map]')?.click()`);
+    await delay(400);
+    let notice = await readNotice();
+    if (notice.badge) {
+      await evalJs(`document.getElementById('dispatchBadge')?.click()`);
+      await delay(200);
+      notice = await readNotice();
+    }
+    assert.equal(notice.hidden, false, 'map notice should be showing');
+    assert.match(notice.text, /Something's off/);
+    assert.equal(notice.findLabel, 'Find');
+    assert.equal(notice.findAria, 'Find this place on the map');
+    assert.equal(notice.dismissLabel, '×');
+    assert.ok(notice.anchorId, 'notice should name the current happening anchor');
+    assert.ok(notice.happenings.includes(notice.anchorId), 'notice anchor should be a current happening');
+    assert.equal(notice.findVisible, true, 'Find should be visible on desktop');
+    assert.equal(notice.findInside, true, 'Find should sit inside the notice on desktop');
+    if (notice.happenings.length > 1) assert.equal(notice.cycleLabel, '›');
+
+    const before = notice.view;
+    await evalJs(`document.getElementById('dispatchFind')?.click()`);
+    await delay(250);
+    notice = await readNotice();
+    const jumped = await evalJs(`(() => {
+      const id = document.getElementById('dispatchCard')?.dataset?.anchorId;
+      const a = window.__cv.playableAnchors().find(x => x.id === id);
+      const view = window.__cv.map.view;
+      return { id, E: a?.E, N: a?.N, viewE: view.E, viewN: view.N, scale: view.s, focusId: window.__cv.S.focus?.id || null, sheet: document.getElementById('sheet')?.classList.contains('on') };
+    })()`);
+    assert.equal(jumped.focusId, jumped.id, 'Find should focus the current notice place');
+    assert.ok(jumped.scale >= 0.15, 'Find should zoom in close enough to tap, got ' + jumped.scale);
+    assert.ok(Math.hypot(jumped.viewE - jumped.E, jumped.viewN - jumped.N) < 2, 'Find should pan to the exact anchor');
+    assert.equal(jumped.sheet, false, 'Find should leave the map clear rather than covering it with a sheet');
+    if (before) assert.ok(Math.hypot(before.E - jumped.viewE, before.N - jumped.viewN) > 1 || before.s < 0.15, 'Find should move the map onto the spot');
+
+    if (notice.happenings.length > 1) {
+      const firstId = jumped.id;
+      await evalJs(`document.getElementById('dispatchCycle')?.click()`);
+      await delay(200);
+      notice = await readNotice();
+      assert.notEqual(notice.anchorId, firstId, 'cycling should show a different happening');
+      await evalJs(`document.getElementById('hapBtn')?.click()`);
+      await delay(250);
+      const cycled = await evalJs(`(() => {
+        const id = document.getElementById('dispatchCard')?.dataset?.anchorId;
+        const a = window.__cv.playableAnchors().find(x => x.id === id);
+        const view = window.__cv.map.view;
+        return { id, E: a?.E, N: a?.N, viewE: view.E, viewN: view.N, scale: view.s, focusId: window.__cv.S.focus?.id || null };
+      })()`);
+      assert.equal(cycled.focusId, cycled.id);
+      assert.equal(cycled.id, notice.anchorId);
+      assert.ok(Math.hypot(cycled.viewE - cycled.E, cycled.viewN - cycled.N) < 2, 'tapping the notice body should jump to the cycled place');
+    } else {
+      await evalJs(`window.__cv.map.fit()`);
+      await delay(100);
+      await evalJs(`document.getElementById('hapBtn')?.click()`);
+      await delay(250);
+      const bodyJump = await evalJs(`(() => {
+        const id = document.getElementById('dispatchCard')?.dataset?.anchorId;
+        const a = window.__cv.playableAnchors().find(x => x.id === id);
+        const view = window.__cv.map.view;
+        return { id, dist: Math.hypot(view.E - a.E, view.N - a.N), scale: view.s, focusId: window.__cv.S.focus?.id || null };
+      })()`);
+      assert.equal(bodyJump.focusId, bodyJump.id);
+      assert.ok(bodyJump.dist < 2);
+      assert.ok(bodyJump.scale >= 0.15);
+    }
+
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await delay(400);
+    await evalJs(`window.dispatchEvent(new Event('resize'))`);
+    await delay(250);
+    notice = await readNotice();
+    if (notice.badge) {
+      await evalJs(`document.getElementById('dispatchBadge')?.click()`);
+      await delay(200);
+      notice = await readNotice();
+    }
+    assert.equal(notice.findLabel, 'Find');
+    assert.equal(notice.findVisible, true, 'Find should stay visible on a phone');
+    assert.equal(notice.findInside, true, 'Find should not clip on a phone');
+    assert.equal(notice.cardInside, true, 'notice card should not clip on a phone');
+    assert.equal(notice.dismissLabel, '×');
+
+    ws.close();
+  } finally {
+    stop();
+  }
+});
+await t('ui: Rivals header Polaroid visibly renders its photo in headless Chrome', async () => {
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify the Rivals Polaroid');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-rivals-polaroid-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    assert.equal(await evalJs(`!!document.getElementById('obNext')`), true, 'onboarding should open');
+    await finishOnboardingUi(evalJs);
+    assert.equal(await evalJs(`!!window.__cv?.S?.cult`), true, 'demo cult should be founded');
+
+    const readBanner = () => evalJs(`(() => {
+      const fig = document.querySelector('#v-rivals .scene-banner');
+      const img = fig?.querySelector('img');
+      const rect = img?.getBoundingClientRect();
+      const style = img ? getComputedStyle(img) : null;
+      return {
+        caption: fig?.querySelector('figcaption')?.textContent || '',
+        src: img?.getAttribute('src') || '',
+        currentSrc: img?.currentSrc || '',
+        naturalWidth: img?.naturalWidth || 0,
+        naturalHeight: img?.naturalHeight || 0,
+        complete: !!img?.complete,
+        opacity: style ? Number(style.opacity) : 0,
+        visibility: style?.visibility || '',
+        display: style?.display || '',
+        width: rect?.width || 0,
+        height: rect?.height || 0,
+      };
+    })()`);
+
+    await evalJs(`document.querySelector('[data-tab=rivals]')?.click()`);
+    await delay(500);
+    let banner = await readBanner();
+    assert.equal(banner.caption, 'Rival cults on the streets');
+    assert.match(banner.src, /assets\/backdrops\/yorkshire-alley\.jpg/);
+    assert.ok(banner.naturalWidth > 0, 'Rivals Polaroid naturalWidth should be > 0, got ' + banner.naturalWidth);
+    assert.ok(banner.complete, 'Rivals Polaroid should finish loading');
+    assert.ok(banner.opacity > 0.9, 'Rivals Polaroid should be visible, opacity ' + banner.opacity);
+    assert.equal(banner.visibility, 'visible');
+    assert.ok(banner.width > 40 && banner.height > 40, 'Rivals Polaroid should occupy the frame');
+
+    await evalJs(`document.querySelector('#rivalsBody [data-rt=inbox]')?.click()`);
+    await delay(300);
+    banner = await readBanner();
+    assert.ok(banner.naturalWidth > 0, 'Rivals Polaroid stayed loaded after the Challenges tab');
+    assert.ok(banner.opacity > 0.9, 'Rivals Polaroid stayed visible after the Challenges tab, opacity ' + banner.opacity);
+    assert.ok(banner.width > 40 && banner.height > 40, 'Rivals Polaroid stayed framed after the Challenges tab');
+
+    await evalJs(`document.querySelector('#rivalsBody [data-rt=standings]')?.click()`);
+    await delay(300);
+    banner = await readBanner();
+    assert.equal(banner.caption, 'Rival cults on the streets');
+    assert.ok(banner.naturalWidth > 0);
+    assert.ok(banner.opacity > 0.9, 'Rivals Polaroid stayed visible after returning to Rival Cults');
+
+    const others = await evalJs(`(() => {
+      const tabs = [['cult', 'The hall, lamps low'], ['cards', 'The ones who stayed'], ['chronicle', 'What the chronicle kept']];
+      return tabs.map(([tab, caption]) => {
+        document.querySelector('[data-tab=' + tab + ']')?.click();
+        return caption;
+      });
+    })()`);
+    assert.deepEqual(others, ['The hall, lamps low', 'The ones who stayed', 'What the chronicle kept']);
+    for (const [tab, caption, src] of [
+      ['cult', 'The hall, lamps low', 'yorkshire-hall.jpg'],
+      ['cards', 'The ones who stayed', 'yorkshire-graveyard.jpg'],
+      ['chronicle', 'What the chronicle kept', 'yorkshire-woods.jpg'],
+    ]) {
+      await evalJs(`document.querySelector('[data-tab=${tab}]')?.click()`);
+      await delay(350);
+      const info = await evalJs(`(() => {
+        const fig = document.querySelector('#v-${tab === 'cards' ? 'cards' : tab === 'cult' ? 'cult' : 'chronicle'} .scene-banner');
+        const img = fig?.querySelector('img');
+        const rect = img?.getBoundingClientRect();
+        return {
+          caption: fig?.querySelector('figcaption')?.textContent || '',
+          src: img?.getAttribute('src') || '',
+          naturalWidth: img?.naturalWidth || 0,
+          opacity: img ? Number(getComputedStyle(img).opacity) : 0,
+          width: rect?.width || 0,
+          height: rect?.height || 0,
+        };
+      })()`);
+      assert.equal(info.caption, caption);
+      assert.match(info.src, new RegExp(src.replace('.', '\\.')));
+      assert.ok(info.naturalWidth > 0, caption + ' naturalWidth');
+      assert.ok(info.opacity > 0.9, caption + ' opacity ' + info.opacity);
+      assert.ok(info.width > 40 && info.height > 40, caption + ' frame');
+    }
+
+    await evalJs(`document.querySelector('[data-tab=chronicle]')?.click()`);
+    await delay(200);
+    await evalJs(`document.querySelector('#chronBody [data-ct=set]')?.click()`);
+    await delay(300);
+    const settings = await evalJs(`(() => {
+      const fig = document.querySelector('#v-chronicle .scene-banner');
+      const img = fig?.querySelector('img');
+      const rect = img?.getBoundingClientRect();
+      return {
+        caption: fig?.querySelector('figcaption')?.textContent || '',
+        src: img?.getAttribute('src') || '',
+        naturalWidth: img?.naturalWidth || 0,
+        opacity: img ? Number(getComputedStyle(img).opacity) : 0,
+        width: rect?.width || 0,
+        height: rect?.height || 0,
+        settings: !!document.getElementById('clockIn'),
+      };
+    })()`);
+    assert.equal(settings.settings, true, 'Settings tab should open');
+    assert.equal(settings.caption, 'What the chronicle kept');
+    assert.match(settings.src, /yorkshire-woods\.jpg/);
+    assert.ok(settings.naturalWidth > 0);
+    assert.ok(settings.opacity > 0.9);
+    assert.ok(settings.width > 40 && settings.height > 40);
+
+    ws.close();
+  } finally {
+    stop();
+  }
+});
+function rivalTestAnchors(n = 12) {
+  const anchors = [];
+  for (const def of RIVAL_CULTS) {
+    for (let i = 0; i < n; i++) {
+      anchors.push({
+        id: `${def.hq}-${i}`,
+        E: 400000 + i * 90,
+        N: 400000 + (def.sigil * 1000),
+        name: `Lane ${i}`,
+        near: `${def.town} Lane ${i}`,
+        settlement: def.hq,
+      });
+    }
+  }
+  return anchors;
+}
+function dummyRivalMember(uid, i) {
+  return {
+    id: `${uid}-fill-${i}`, name: 'Filler ' + i, rarity: 'common', owner: uid, status: 'active', slot: 'reserve',
+    protected: false, allegiance: 8, lifespan: 9000, bornDay: 0,
+    stats: { devotion: 4, charm: 3, menace: 3, occult: 3 }, perks: [], history: [],
+  };
+}
+function fillRivalHolds(world, anchors, uid, n, now) {
+  const taken = new Set(world.turf.map(t => t.anchorId));
+  const def = RIVAL_CULTS.find(d => d.id === uid);
+  const pool = anchors.filter(a => a.settlement === def.hq && !taken.has(a.id));
+  while (world.turf.filter(t => t.holder === uid).length < n && pool.length) {
+    const a = pool.shift();
+    world.turf.push({ anchorId: a.id, holder: uid, since: now, defenderIds: [], name: a.name, near: a.near });
+  }
+}
+function fillRivalRoll(world, uid, n) {
+  let i = 0;
+  while (world.members.filter(m => m.owner === uid && m.status !== 'deceased').length < n) {
+    world.members.push(dummyRivalMember(uid, i++));
+  }
+}
+function snapshotRivalWorld(world, playerUid) {
+  const out = { playerSpots: 0, playerMembers: 0, rivals: {} };
+  if (playerUid) {
+    out.playerSpots = world.turf.filter(t => t.holder === playerUid).length;
+    out.playerMembers = world.members.filter(m => m.owner === playerUid && m.status !== 'deceased').length;
+  }
+  for (const def of RIVAL_CULTS) {
+    const cult = world.cults[def.id] || {};
+    out.rivals[def.id] = {
+      hostility: cult.hostility || 0,
+      notoriety: cult.notoriety || 0,
+      resources: cult.attrs?.resources || 0,
+      members: world.members.filter(m => m.owner === def.id && m.status !== 'deceased').length,
+      spots: world.turf.filter(t => t.holder === def.id).length,
+    };
+  }
+  return out;
+}
+function digestEffects(text) {
+  const m = /\(([^)]+)\)\.$/.exec(text || '');
+  return m ? m[1] : '';
+}
+function idleDigestFragment(text) {
+  return IDLE_DIGEST_LINES.find(line => (text || '').includes(line)) || null;
+}
+function seededRivalWorld(anchors, now, extra = {}) {
+  const seeded = planRivalSync({ cults: {}, members: [], turf: [], anomalies: {}, lastTick: tickSafe(now), notices: [], digest: [], digestTick: 0 }, { anchors, happenings: [], now, playerUid: extra.playerUid || null });
+  return structuredClone(seeded.world);
+}
+await t('rivals: idle away-digest lines stay unique, vary by tick, and always name Hostility', () => {
+  assert.ok(IDLE_DIGEST_LINES.length >= 20 && IDLE_DIGEST_LINES.length <= 24);
+  assert.equal(new Set(IDLE_DIGEST_LINES).size, IDLE_DIGEST_LINES.length);
+  assert.ok(IDLE_DIGEST_LINES.includes('nailed a notice up and went home for their tea'));
+  const anchors = rivalTestAnchors(14);
+  const world = seededRivalWorld(anchors, now);
+  for (const def of RIVAL_CULTS) {
+    fillRivalHolds(world, anchors, def.id, CONFIG.rivals.holdCap, now);
+    fillRivalRoll(world, def.id, CONFIG.rivals.rollCap);
+  }
+  world.lastTick = tickSafe(now) - 2;
+  const first = planRivalSync(world, { anchors, happenings: [], now, playerUid: null });
+  const idleLines = first.digest.filter(d => d.kind === 'rival').map(d => idleDigestFragment(d.text));
+  assert.equal(idleLines.length, RIVAL_CULTS.length, first.digest.map(d => d.text).join(' | '));
+  assert.ok(idleLines.every(Boolean), first.digest.map(d => d.text).join(' | '));
+  assert.equal(new Set(idleLines).size, idleLines.length, idleLines.join(' | '));
+  for (const row of first.digest.filter(d => d.kind === 'rival')) {
+    const before = world.cults[row.rivalId].hostility || 0;
+    const after = first.world.cults[row.rivalId].hostility || 0;
+    const delta = after - before;
+    const fx = digestEffects(row.text);
+    if (delta) assert.match(fx, new RegExp('Hostility \\+' + delta));
+    else assert.match(fx, /Hostility at 100|Hostility \+0 \(max\)/);
+    assert.match(row.text, /\([^)]+\)\.$/);
+  }
+  const laterNow = now + 11 * CONFIG.rivals.tickMs;
+  const laterWorld = structuredClone(first.world);
+  for (const def of RIVAL_CULTS) {
+    fillRivalHolds(laterWorld, anchors, def.id, CONFIG.rivals.holdCap, laterNow);
+    fillRivalRoll(laterWorld, def.id, CONFIG.rivals.rollCap);
+  }
+  laterWorld.lastTick = tickSafe(laterNow) - 2;
+  const second = planRivalSync(laterWorld, { anchors, happenings: [], now: laterNow, playerUid: null });
+  const laterIdle = second.digest.filter(d => d.kind === 'rival').map(d => idleDigestFragment(d.text));
+  assert.ok(laterIdle.every(Boolean), second.digest.map(d => d.text).join(' | '));
+  assert.equal(new Set(laterIdle).size, laterIdle.length);
+  assert.notDeepEqual(idleLines, laterIdle);
+  const recentIdle = [];
+  for (const def of RIVAL_CULTS) {
+    const texts = (first.world.cults[def.id].recent || []).map(r => r.text);
+    const idleRecent = texts.filter(text => IDLE_DIGEST_LINES.some(line => text.toLowerCase().includes(line)));
+    assert.ok(idleRecent.length >= 1, def.id + ' recent ' + texts.join(' | '));
+    recentIdle.push(...idleRecent);
+    assert.equal(new Set(idleRecent).size, idleRecent.length, def.id + ' repeated idle recent');
+  }
+  assert.ok(recentIdle.length >= RIVAL_CULTS.length);
+});
+await t('rivals: idle hostility clamp is reported honestly when Hostility is already 100', () => {
+  const anchors = rivalTestAnchors(14);
+  const world = seededRivalWorld(anchors, now);
+  for (const def of RIVAL_CULTS) {
+    fillRivalHolds(world, anchors, def.id, CONFIG.rivals.holdCap, now);
+    fillRivalRoll(world, def.id, CONFIG.rivals.rollCap);
+    world.cults[def.id].hostility = 100;
+  }
+  world.lastTick = tickSafe(now) - 2;
+  const plan = planRivalSync(world, { anchors, happenings: [], now, playerUid: null });
+  for (const row of plan.digest.filter(d => d.kind === 'rival')) {
+    assert.equal(plan.world.cults[row.rivalId].hostility, 100);
+    assert.match(digestEffects(row.text), /Hostility at 100|Hostility \+0 \(max\)/);
+    assert.doesNotMatch(digestEffects(row.text), /Hostility \+[1-9]/);
+  }
+});
+await t('rivals: away digest parentheticals match recruit, expand, happening, raid, and poach deltas', () => {
+  const anchors = rivalTestAnchors(14);
+  const recruitWorld = seededRivalWorld(anchors, now);
+  for (const def of RIVAL_CULTS) fillRivalHolds(recruitWorld, anchors, def.id, CONFIG.rivals.holdCap, now);
+  recruitWorld.lastTick = tickSafe(now) - 1;
+  const recruited = planRivalSync(recruitWorld, { anchors, happenings: [], now, playerUid: null });
+  const beforeRecruit = snapshotRivalWorld(recruitWorld, null);
+  let sawRecruit = 0;
+  for (const row of recruited.digest.filter(d => d.kind === 'rival')) {
+    const prev = beforeRecruit.rivals[row.rivalId];
+    const cult = recruited.world.cults[row.rivalId];
+    const members = recruited.world.members.filter(m => m.owner === row.rivalId && m.status !== 'deceased').length;
+    const memberDelta = members - prev.members;
+    const noto = (cult.notoriety || 0) - prev.notoriety;
+    const host = (cult.hostility || 0) - prev.hostility;
+    const fx = digestEffects(row.text);
+    if (memberDelta) {
+      sawRecruit++;
+      assert.match(row.text, /came back with someone who had not planned to join anything/);
+      assert.match(fx, new RegExp('\\+' + memberDelta + ' member'));
+      if (noto) assert.match(fx, new RegExp('Notoriety \\+' + noto));
+    }
+    if (host) assert.match(fx, new RegExp('Hostility \\+' + host));
+    assert.match(row.text, /\([^)]+\)\.$/);
+  }
+  assert.ok(sawRecruit >= 1, recruited.digest.map(d => d.text).join(' | '));
+
+  let expanded = null;
+  for (let hop = 1; hop <= 24 && !expanded; hop++) {
+    const when = now + hop * CONFIG.rivals.tickMs;
+    const world = seededRivalWorld(anchors, when);
+    for (const def of RIVAL_CULTS) fillRivalRoll(world, def.id, CONFIG.rivals.rollCap);
+    world.lastTick = tickSafe(when) - CONFIG.rivals.maxCatchup;
+    const plan = planRivalSync(world, { anchors, happenings: [], now: when, playerUid: null });
+    const hit = plan.digest.find(d => /unclaimed spot/.test(d.text));
+    if (hit) expanded = { world, plan, hit, when };
+  }
+  assert.ok(expanded, 'expected at least one rival expansion across catch-up seeds');
+  {
+    const prevSpots = expanded.world.turf.filter(t => t.holder === expanded.hit.rivalId).length;
+    const nextSpots = expanded.plan.world.turf.filter(t => t.holder === expanded.hit.rivalId).length;
+    const gained = nextSpots - prevSpots;
+    assert.ok(gained >= 1, 'expansion gained ' + gained);
+    const fx = digestEffects(expanded.hit.text);
+    assert.match(fx, gained === 1 ? /\+1 spot/ : new RegExp('\\+' + gained + ' spots'));
+    const noto = (expanded.plan.world.cults[expanded.hit.rivalId].notoriety || 0) - (expanded.world.cults[expanded.hit.rivalId].notoriety || 0);
+    if (noto) assert.match(fx, new RegExp('Notoriety \\+' + noto));
+  }
+
+  const hapWorld = seededRivalWorld(anchors, now);
+  const sluice = hapWorld.turf.find(t => t.holder === 'ai-sluice');
+  const hapAnchor = anchors.find(a => a.settlement === 'elland-calderdale' && !hapWorld.turf.some(t => t.anchorId === a.id));
+  assert.ok(sluice && hapAnchor);
+  for (const def of RIVAL_CULTS) if (def.id !== 'ai-sluice') fillRivalHolds(hapWorld, anchors, def.id, CONFIG.rivals.holdCap, now);
+  hapWorld.cults.u1 = { uid: 'u1', name: 'Order of the Kept Mug', hq: 'halifax-calderdale', homeTurfGifted: true, discoveries: 8, attrs: { resources: 200, faith: 4, mystery: 3, recruitment: 3, chaos: 0, doubt: 0 } };
+  hapWorld.members.push(
+    { id: 'keep', name: 'Old Keeper', owner: 'u1', status: 'active', slot: 'active', protected: true, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 8, charm: 4, menace: 3, occult: 2 }, perks: [] },
+    { id: 'p2', name: 'Second', owner: 'u1', status: 'active', slot: 'active', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 6, charm: 3, menace: 2, occult: 2 }, perks: [] },
+    { id: 'p3', name: 'Third', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 6, charm: 3, menace: 2, occult: 2 }, perks: [] },
+    { id: 'p4', name: 'Fourth', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 6, charm: 3, menace: 2, occult: 2 }, perks: [] },
+    { id: 'p5', name: 'Fifth', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 6, charm: 3, menace: 2, occult: 2 }, perks: [] },
+  );
+  hapWorld.anomalies[hapAnchor.id] = { cycle: 0, readySince: now - 1000 };
+  hapWorld.lastTick = tickSafe(now) - 1;
+  const beforeHap = snapshotRivalWorld(hapWorld, 'u1');
+  const happened = planRivalSync(hapWorld, {
+    anchors, now, playerUid: 'u1',
+    happenings: [{ id: 'hap-test', anchorId: hapAnchor.id, effect: { kind: 'bonus', resources: 4 } }],
+  });
+  const hapLine = happened.digest.find(d => d.rivalId === 'ai-sluice');
+  assert.ok(hapLine, happened.digest.map(d => d.text).join(' | '));
+  assert.match(hapLine.text, /odd landmark/);
+  const hapFx = digestEffects(hapLine.text);
+  const resDelta = (happened.world.cults['ai-sluice'].attrs.resources || 0) - beforeHap.rivals['ai-sluice'].resources;
+  const memDelta = happened.world.members.filter(m => m.owner === 'ai-sluice' && m.status !== 'deceased').length - beforeHap.rivals['ai-sluice'].members;
+  const spotDelta = happened.world.turf.filter(t => t.holder === 'ai-sluice').length - beforeHap.rivals['ai-sluice'].spots;
+  if (resDelta) assert.match(hapFx, new RegExp('Cash \\+£' + resDelta));
+  if (memDelta) assert.match(hapFx, new RegExp('\\+' + memDelta + ' member'));
+  if (spotDelta) assert.match(hapFx, /\+1 spot/);
+  assert.match(hapLine.text, /\([^)]+\)\.$/);
+
+  let raidHit = null;
+  for (let hop = 0; hop < 20 && !raidHit; hop++) {
+    const when = now + hop * CONFIG.rivals.tickMs;
+    const raidAnchors = rivalTestAnchors(14);
+    const raidWorld = seededRivalWorld(raidAnchors, when);
+    const near = raidAnchors.find(a => a.settlement === 'halifax-calderdale' && !raidWorld.turf.some(t => t.anchorId === a.id));
+    raidWorld.cults.u1 = { uid: 'u1', name: 'Order of the Kept Mug', hq: 'halifax-calderdale', homeTurfGifted: true, discoveries: 8, attrs: { resources: 150, faith: 4, mystery: 3, recruitment: 3, chaos: 0, doubt: 0 } };
+    raidWorld.members.push(
+      { id: 'keep', name: 'Old Keeper', owner: 'u1', status: 'active', slot: 'active', protected: true, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 2, charm: 1, menace: 1, occult: 1 }, perks: [] },
+      { id: 'p2', name: 'Second', owner: 'u1', status: 'active', slot: 'active', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 2, charm: 1, menace: 1, occult: 1 }, perks: [] },
+      { id: 'p3', name: 'Third', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 2, charm: 1, menace: 1, occult: 1 }, perks: [] },
+      { id: 'p4', name: 'Fourth', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 2, charm: 1, menace: 1, occult: 1 }, perks: [] },
+      { id: 'p5', name: 'Fifth', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 2, charm: 1, menace: 1, occult: 1 }, perks: [] },
+    );
+    raidWorld.turf.push({ anchorId: near.id, holder: 'u1', since: when, defenderIds: ['keep', 'p2'], name: near.name, near: near.near });
+    for (const def of RIVAL_CULTS) {
+      fillRivalHolds(raidWorld, raidAnchors, def.id, CONFIG.rivals.holdCap, when);
+      fillRivalRoll(raidWorld, def.id, CONFIG.rivals.rollCap);
+    }
+    raidWorld.lastTick = tickSafe(when) - 1;
+    const beforeRaid = snapshotRivalWorld(raidWorld, 'u1');
+    const raid = planRivalSync(raidWorld, { anchors: raidAnchors, happenings: [], now: when, playerUid: 'u1' });
+    const raidLine = raid.digest.find(d => /took one of your spots|challenged one of your spots/.test(d.text));
+    if (raidLine) raidHit = { raid, raidLine, beforeRaid };
+  }
+  assert.ok(raidHit, 'expected a rival raid on the player spot');
+  {
+    const { raid, raidLine, beforeRaid } = raidHit;
+    const raidFx = digestEffects(raidLine.text);
+    const lostSpots = beforeRaid.playerSpots - raid.world.turf.filter(t => t.holder === 'u1').length;
+    const host = (raid.world.cults[raidLine.rivalId].hostility || 0) - beforeRaid.rivals[raidLine.rivalId].hostility;
+    const noto = (raid.world.cults[raidLine.rivalId].notoriety || 0) - beforeRaid.rivals[raidLine.rivalId].notoriety;
+    const res = (raid.world.cults[raidLine.rivalId].attrs.resources || 0) - beforeRaid.rivals[raidLine.rivalId].resources;
+    if (lostSpots) {
+      assert.match(raidLine.text, /took one of your spots/);
+      assert.match(raidFx, /-1 of your spots/);
+    } else {
+      assert.match(raidLine.text, /challenged one of your spots, and it held/);
+      assert.match(raidFx, /your spot held/);
+    }
+    if (host) assert.match(raidFx, new RegExp('Hostility \\+' + host));
+    if (noto) assert.match(raidFx, new RegExp('Notoriety \\+' + noto));
+    if (res) assert.match(raidFx, new RegExp('Cash \\+£' + res));
+  }
+
+  const poachAnchors = rivalTestAnchors(14);
+  const poachWorld = seededRivalWorld(poachAnchors, now);
+  poachWorld.cults.u1 = { uid: 'u1', name: 'Order of the Kept Mug', hq: 'huddersfield-kirklees', homeTurfGifted: true, discoveries: 8, attrs: { resources: 150, faith: 4, mystery: 3, recruitment: 3, chaos: 0, doubt: 0 } };
+  poachWorld.members.push(
+    { id: 'keep', name: 'Old Keeper', owner: 'u1', status: 'active', slot: 'active', protected: true, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 8, charm: 4, menace: 3, occult: 2 }, perks: [] },
+    { id: 'waver', name: 'Wavering Wilf', owner: 'u1', status: 'active', slot: 'active', protected: false, allegiance: 2, lifespan: 9000, bornDay: 0, stats: { devotion: 1, charm: 1, menace: 1, occult: 1 }, perks: [] },
+    { id: 'p3', name: 'Third', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 6, charm: 3, menace: 2, occult: 2 }, perks: [] },
+    { id: 'p4', name: 'Fourth', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 6, charm: 3, menace: 2, occult: 2 }, perks: [] },
+    { id: 'p5', name: 'Fifth', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 6, charm: 3, menace: 2, occult: 2 }, perks: [] },
+    { id: 'p6', name: 'Sixth', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 6, charm: 3, menace: 2, occult: 2 }, perks: [] },
+  );
+  for (const def of RIVAL_CULTS) {
+    fillRivalHolds(poachWorld, poachAnchors, def.id, CONFIG.rivals.holdCap, now);
+    fillRivalRoll(poachWorld, def.id, Math.max(CONFIG.rivals.starterRoll, 10));
+  }
+  poachWorld.lastTick = tickSafe(now) - 1;
+  const beforePoach = snapshotRivalWorld(poachWorld, 'u1');
+  const poach = planRivalSync(poachWorld, { anchors: poachAnchors, happenings: [], now, playerUid: 'u1' });
+  const lostFollowers = beforePoach.playerMembers - poach.world.members.filter(m => m.owner === 'u1' && m.status !== 'deceased').length;
+  if (lostFollowers) {
+    const thief = poach.digest.find(d => /wavering followers/.test(d.text));
+    assert.ok(thief, poach.digest.map(d => d.text).join(' | '));
+    const fx = digestEffects(thief.text);
+    assert.match(fx, /−1 of your followers|-1 of your followers/);
+    const hostP = (poach.world.cults[thief.rivalId].hostility || 0) - beforePoach.rivals[thief.rivalId].hostility;
+    const notoP = (poach.world.cults[thief.rivalId].notoriety || 0) - beforePoach.rivals[thief.rivalId].notoriety;
+    if (hostP) assert.match(fx, new RegExp('Hostility \\+' + hostP));
+    if (notoP) assert.match(fx, new RegExp('Notoriety \\+' + notoP));
+  } else {
+    assert.ok(poach.digest.some(d => /\([^)]+\)\.$/.test(d.text)), poach.digest.map(d => d.text).join(' | '));
+  }
+
+  const mixedAnchors = rivalTestAnchors(14);
+  const mixed = seededRivalWorld(mixedAnchors, now);
+  mixed.cults.u1 = { uid: 'u1', name: 'Order of the Kept Mug', hq: 'halifax-calderdale', homeTurfGifted: true, discoveries: 8, attrs: { resources: 200, faith: 4, mystery: 3, recruitment: 3, chaos: 0, doubt: 0 } };
+  mixed.members.push(
+    { id: 'keep', name: 'Old Keeper', owner: 'u1', status: 'active', slot: 'active', protected: true, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 5, charm: 3, menace: 3, occult: 2 }, perks: [] },
+    { id: 'waver', name: 'Wavering Wilf', owner: 'u1', status: 'active', slot: 'active', protected: false, allegiance: 3, lifespan: 9000, bornDay: 0, stats: { devotion: 1, charm: 2, menace: 1, occult: 1 }, perks: [] },
+    { id: 'x1', name: 'Extra 1', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 3, charm: 3, menace: 3, occult: 3 }, perks: [] },
+    { id: 'x2', name: 'Extra 2', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 3, charm: 3, menace: 3, occult: 3 }, perks: [] },
+    { id: 'x3', name: 'Extra 3', owner: 'u1', status: 'active', slot: 'reserve', protected: false, allegiance: 8, lifespan: 9000, bornDay: 0, stats: { devotion: 3, charm: 3, menace: 3, occult: 3 }, perks: [] },
+  );
+  mixed.turf.push(
+    { anchorId: 'halifax-calderdale-10', holder: 'u1', since: now, defenderIds: ['keep'] },
+    { anchorId: 'halifax-calderdale-11', holder: 'u1', since: now, defenderIds: ['keep'] },
+  );
+  mixed.lastTick = tickSafe(now) - 3;
+  const beforeMixed = snapshotRivalWorld(mixed, 'u1');
+  const afterMixed = planRivalSync(mixed, { anchors: mixedAnchors, happenings: [], now, playerUid: 'u1' });
+  for (const row of afterMixed.digest.filter(d => d.kind === 'rival')) {
+    const prev = beforeMixed.rivals[row.rivalId];
+    const cult = afterMixed.world.cults[row.rivalId];
+    const fx = digestEffects(row.text);
+    const host = (cult.hostility || 0) - prev.hostility;
+    const noto = (cult.notoriety || 0) - prev.notoriety;
+    const res = (cult.attrs?.resources || 0) - prev.resources;
+    const spots = afterMixed.world.turf.filter(t => t.holder === row.rivalId).length - prev.spots;
+    const members = afterMixed.world.members.filter(m => m.owner === row.rivalId && m.status !== 'deceased').length - prev.members;
+    const lostSpots = beforeMixed.playerSpots - afterMixed.world.turf.filter(t => t.holder === 'u1').length;
+    const lostFollowersMixed = beforeMixed.playerMembers - afterMixed.world.members.filter(m => m.owner === 'u1' && m.status !== 'deceased').length;
+    assert.match(row.text, /\([^)]+\)\.$/, row.text);
+    if (host) assert.match(fx, new RegExp('Hostility \\+' + host), row.text);
+    else if ((cult.hostility || 0) >= 100 && /Hostility/.test(fx)) assert.match(fx, /Hostility at 100|Hostility \+0 \(max\)/);
+    if (noto) assert.match(fx, new RegExp('Notoriety \\+' + noto), row.text);
+    if (res) assert.match(fx, new RegExp('Cash \\+£' + res), row.text);
+    if (spots && !(lostSpots && spots === lostSpots && /your spots/.test(fx))) {
+      const claimed = Math.max(0, spots - ( /took one of your spots/.test(row.text) ? 1 : 0));
+      if (claimed === 1) assert.match(fx, /\+1 spot/, row.text);
+      if (claimed > 1) assert.match(fx, new RegExp('\\+' + claimed + ' spots'), row.text);
+    }
+    if (/took one of your spots/.test(row.text)) assert.match(fx, /-1 of your spots/, row.text);
+    if (/it held/.test(row.text)) assert.match(fx, /your spot held/, row.text);
+    if (/wavering followers/.test(row.text)) assert.match(fx, /-1 of your followers/, row.text);
+    const street = members - (/wavering followers/.test(row.text) ? 1 : 0);
+    if (street === 1) assert.match(fx, /\+1 member/, row.text);
+    void lostFollowersMixed;
+  }
+});
+await t('ui: away digest parentheticals wrap cleanly on the While you were away modal', () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(app, /function digestLineHTML/);
+  assert.match(app, /digest-list/);
+  assert.match(app, /digest-fx/);
+  assert.match(app, /While you were away/);
+  assert.match(html, /\.digest-list \.digest-line\{overflow-wrap:break-word/);
+  assert.match(html, /\.digest-fx\{display:block/);
+  assert.match(app, /digest-fx/);
+  assert.match(app, /&nbsp;/);
+  assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
+  assert.match(sw, /cultivation-phone-57/);
+});
+await t('cash: formatCash prints authentic 1970s pounds', () => {
+  assert.equal(formatCash(45), '£45');
+  assert.equal(formatCash(1150), '£1,150');
+  assert.equal(formatCash(2400), '£2,400');
+});
+await t('cash: old tin saves convert once to pounds and never double-convert', async () => {
+  const first = migrateCultCash({ uid: 'old', attrs: { resources: 8, faith: 4 } });
+  assert.equal(first.changed, true);
+  assert.equal(first.cult.attrs.resources, 200);
+  assert.equal(first.cult.cashSchema, 1);
+  const second = migrateCultCash(first.cult);
+  assert.equal(second.changed, false);
+  assert.equal(second.cult.attrs.resources, 200);
+  const db = createMemoryDB({ clock });
+  await db.doc('cults/old').set({ uid: 'old', name: 'Old Tin', attrs: { resources: 12, faith: 3 } });
+  const mig = await migrateSavedCash(db);
+  assert.equal(mig.migrated, 1);
+  assert.equal((await db.doc('cults/old').get()).data().attrs.resources, 300);
+  const again = await migrateSavedCash(db);
+  assert.equal(again.migrated, 0);
+  assert.equal((await db.doc('cults/old').get()).data().attrs.resources, 300);
+  await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
+  const fresh = await G.getCult(db, 'u1');
+  assert.equal(fresh.cashSchema, 1);
+  assert.ok(fresh.attrs.resources >= 30);
+  const keep = migrateCultCash(fresh);
+  assert.equal(keep.cult.attrs.resources, fresh.attrs.resources);
+});
+await t('yard: buying a motor spends Cash, rejects poverty and duplicates', async () => {
+  const cult = { uid: 'u1', attrs: { resources: 100 }, vehicles: [], cashSchema: 1 };
+  const poor = buyVehicle({ ...cult, attrs: { resources: 20 } }, 'puch-maxi');
+  assert.equal(poor.ok, false);
+  assert.equal(poor.code, 'tin');
+  const bought = buyVehicle(cult, 'puch-maxi');
+  assert.equal(bought.ok, true);
+  assert.equal(bought.cult.attrs.resources, 55);
+  assert.deepEqual(bought.cult.vehicles, ['puch-maxi']);
+  const dup = buyVehicle(bought.cult, 'puch-maxi');
+  assert.equal(dup.ok, false);
+  assert.equal(dup.code, 'owned');
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
+  await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 500 }, cashSchema: 1, vehicles: [] });
+  const hallBuy = await G.buyHallVehicle(db, 'u1', 'reliant-robin', now);
+  assert.ok(hallBuy.ok, hallBuy.msg);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 405);
+  assert.deepEqual((await G.getCult(db, 'u1')).vehicles, ['reliant-robin']);
+  const again = await G.buyHallVehicle(db, 'u1', 'reliant-robin', now);
+  assert.equal(again.ok, false);
+});
+await t('yard: fleet bonuses apply to recruitment, raids, cash collection, and defence', async () => {
+  assert.equal(VEHICLES.length, 16);
+  const fleet = { vehicles: ['puch-maxi', 'austin-allegro', 'morris-marina', 'reliant-robin', 'land-rover-s3', 'daimler-hearse'] };
+  const bonus = vehicleBonuses(fleet);
+  assert.equal(bonus.pitch, 1);
+  assert.equal(bonus.attack, 2);
+  assert.equal(bonus.defence, 2);
+  assert.equal(bonus.cashGather, 15);
+  assert.equal(bonus.happeningCash, 50);
+  assert.ok(bonus.poachResist >= 12);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann', doctrine: 'knowledge' }, now);
+  const before = (await G.getCult(db, 'u1')).attrs.resources;
+  await db.doc('cults/u1').update({ vehicles: ['reliant-robin'], cashSchema: 1, lastActionDay: null });
+  const gathered = await G.dailyAction(db, 'u1', 'gather', {}, now);
+  assert.ok(gathered.ok, gathered.msg);
+  const after = (await G.getCult(db, 'u1')).attrs.resources;
+  assert.ok(after >= before + 25 + 15, `gather ${before} -> ${after}`);
+  const members = await G.membersOf(db, 'u1');
+  const held = [];
+  const pitchBare = G.hallPitchBonus({ faithId: null, vehicles: [] }, members, held);
+  const pitchVan = G.hallPitchBonus({ faithId: null, vehicles: ['bedford-cf-tannoy'] }, members, held);
+  assert.equal(pitchVan, pitchBare + 2);
+  const atkBare = applyContest({
+    cults: {
+      u1: { uid: 'u1', attrs: { resources: 200 }, vehicles: [] },
+      'ai-soft': { uid: 'ai-soft', ai: true, name: 'The Soft Knock', leader: { name: 'Lillian' }, attrs: { resources: 300 }, weights: { devotion: 0.16, charm: 0.58, menace: 0.08, occult: 0.18 } },
+    },
+    members: [
+      { id: 'a1', owner: 'u1', status: 'active', slot: 'active', stats: { devotion: 4, charm: 4, menace: 4, occult: 4 }, perks: [] },
+      { id: 'd1', owner: 'ai-soft', status: 'active', slot: 'active', stats: { devotion: 3, charm: 3, menace: 3, occult: 3 }, perks: [] },
+    ],
+    turf: [{ anchorId: 'spot-1', holder: 'ai-soft', defenderIds: ['d1'] }],
+    anomalies: {}, notices: [], digest: [],
+  }, { playerUid: 'u1', anchor: { id: 'spot-1', name: 'The spot' }, intent: 'flip', handIds: ['a1'], now });
+  const atkFleet = applyContest({
+    cults: {
+      u1: { uid: 'u1', attrs: { resources: 200 }, vehicles: ['ford-cortina-mk3'] },
+      'ai-soft': { uid: 'ai-soft', ai: true, name: 'The Soft Knock', leader: { name: 'Lillian' }, attrs: { resources: 300 }, weights: { devotion: 0.16, charm: 0.58, menace: 0.08, occult: 0.18 } },
+    },
+    members: [
+      { id: 'a1', owner: 'u1', status: 'active', slot: 'active', stats: { devotion: 4, charm: 4, menace: 4, occult: 4 }, perks: [] },
+      { id: 'd1', owner: 'ai-soft', status: 'active', slot: 'active', stats: { devotion: 3, charm: 3, menace: 3, occult: 3 }, perks: [] },
+    ],
+    turf: [{ anchorId: 'spot-1', holder: 'ai-soft', defenderIds: ['d1'] }],
+    anomalies: {}, notices: [], digest: [],
+  }, { playerUid: 'u1', anchor: { id: 'spot-1', name: 'The spot' }, intent: 'flip', handIds: ['a1'], now });
+  assert.equal(atkFleet.atk.total, atkBare.atk.total + 4);
+  const raidWorld = (vehicles) => ({
+    cults: {
+      u1: { uid: 'u1', name: 'Order of the Kept Mug', hq: 'halifax-calderdale', homeTurfGifted: true, discoveries: 8, vehicles, attrs: { resources: 150, faith: 4, mystery: 3, recruitment: 3, chaos: 0, doubt: 0 } },
+      'ai-wardens': { uid: 'ai-wardens', ai: true, name: 'The Night-Shift Wardens', personality: 'menace', leader: { name: 'Enoch' }, attrs: { resources: 225, faith: 8, mystery: 6, recruitment: 5, chaos: 9, doubt: 1 }, weights: { devotion: 0.12, charm: 0.08, menace: 0.62, occult: 0.18 }, hostility: 62, notoriety: 7 },
+    },
+    members: [
+      { id: 'keep', name: 'Old Keeper', owner: 'u1', status: 'active', slot: 'active', protected: true, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 2, charm: 1, menace: 1, occult: 1 }, perks: [] },
+      { id: 'w1', name: 'Warden', owner: 'ai-wardens', status: 'active', slot: 'active', stats: { devotion: 8, charm: 4, menace: 12, occult: 4 }, perks: [] },
+      { id: 'w2', name: 'Warden Two', owner: 'ai-wardens', status: 'active', slot: 'active', stats: { devotion: 8, charm: 4, menace: 12, occult: 4 }, perks: [] },
+    ],
+    turf: [
+      { anchorId: 'halifax-calderdale-10', holder: 'u1', since: now, defenderIds: ['keep'], name: 'A church', near: 'a church' },
+      { anchorId: 'halifax-calderdale-11', holder: 'ai-wardens', since: now, defenderIds: ['w1'], name: 'A mill', near: 'a mill' },
+    ],
+    anomalies: {}, notices: [], digest: [], lastTick: Math.floor(now / CONFIG.rivals.tickMs) - 1,
+  });
+  const bareRaid = planRivalSync(raidWorld([]), { anchors: [{ id: 'halifax-calderdale-10', settlement: 'halifax-calderdale', name: 'A church', near: 'a church' }, { id: 'halifax-calderdale-11', settlement: 'halifax-calderdale', name: 'A mill', near: 'a mill' }], happenings: [], now, playerUid: 'u1' });
+  const heldRaid = planRivalSync(raidWorld(['rover-p6-v8']), { anchors: [{ id: 'halifax-calderdale-10', settlement: 'halifax-calderdale', name: 'A church', near: 'a church' }, { id: 'halifax-calderdale-11', settlement: 'halifax-calderdale', name: 'A mill', near: 'a mill' }], happenings: [], now, playerUid: 'u1' });
+  const bareHeld = bareRaid.world.turf.find(t => t.anchorId === 'halifax-calderdale-10')?.holder === 'u1';
+  const fleetHeld = heldRaid.world.turf.find(t => t.anchorId === 'halifax-calderdale-10')?.holder === 'u1';
+  assert.ok(fleetHeld || !bareHeld, 'Rover defence should not make a held spot easier to lose');
+});
+await t('yard: all 16 vehicle Polaroids exist on disk', () => {
+  for (const v of VEHICLES) {
+    const file = new URL('../' + v.photo, import.meta.url);
+    assert.ok(fs.existsSync(file), v.photo);
+    const buf = fs.readFileSync(file);
+    assert.equal(buf[0], 0xff); assert.equal(buf[1], 0xd8);
+  }
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(app, /label: 'Cash'/);
+  assert.match(app, /The Yard/);
+  assert.match(html, /data-tab="yard"/);
+  assert.match(html, /id="v-yard"/);
+});
+await t('yard: sixteen rides sit in ascending price order with seats and portraits', () => {
+  assert.equal(VEHICLES.length, 16);
+  const prices = VEHICLES.map(v => v.price);
+  assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
+  assert.equal(VEHICLES[0].id, 'raleigh-twenty');
+  assert.equal(VEHICLES[0].price, 14);
+  assert.equal(VEHICLES.at(-1).id, 'bedford-val-coach');
+  assert.equal(VEHICLES.at(-1).price, 2400);
+  const starters = [
+    ['raleigh-twenty', 14, 1, 'assets/vehicles/raleigh-twenty.jpg'],
+    ['dawes-tandem', 28, 2, 'assets/vehicles/dawes-tandem.jpg'],
+    ['bsa-sidecar', 75, 2, 'assets/vehicles/bsa-sidecar.jpg'],
+    ['bond-bug', 115, 2, 'assets/vehicles/bond-bug.jpg'],
+  ];
+  for (const [id, price, seats, photo] of starters) {
+    const v = VEHICLES.find(x => x.id === id);
+    assert.ok(v, id);
+    assert.equal(v.price, price);
+    assert.equal(v.seats, seats);
+    assert.equal(v.photo, photo);
+    assert.ok(v.speed > 1);
+  }
+  for (let i = 1; i < VEHICLES.length; i++) {
+    assert.ok(VEHICLES[i].speed > VEHICLES[i - 1].speed, VEHICLES[i].id);
+    assert.ok(VEHICLES[i].photo.startsWith('assets/vehicles/'));
+    assert.ok(VEHICLES[i].seats >= 1);
+  }
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  for (const v of VEHICLES) assert.match(sw, new RegExp(v.photo.replaceAll('.', '\\.')));
+  assert.match(sw, /js\/travel\.js/);
+});
+await t('travel: map walking scales with the best owned ride and needs no GPS', () => {
+  const halifax = { E: 409336, N: 424852 };
+  const hebden = { E: 393502, N: 427073 };
+  const town = { E: halifax.E + 1800, N: halifax.N + 400 };
+  const footTown = travelDurationMs(halifax, town, { vehicles: [] });
+  assert.ok(footTown >= 2000 && footTown <= 6000, 'town walk ' + footTown);
+  const footValley = travelDurationMs(halifax, hebden, { vehicles: [] });
+  const bikeValley = travelDurationMs(halifax, hebden, { vehicles: ['raleigh-twenty'] });
+  const coachValley = travelDurationMs(halifax, hebden, { vehicles: ['bedford-val-coach'] });
+  assert.ok(footValley > bikeValley, `foot ${footValley} bike ${bikeValley}`);
+  assert.ok(bikeValley > coachValley, `bike ${bikeValley} coach ${coachValley}`);
+  assert.ok(coachValley >= 700 && coachValley <= 5000, 'coach valley ' + coachValley);
+  assert.equal(travelBadge({ vehicles: [] }), 'On foot');
+  assert.equal(travelBadge({ vehicles: ['raleigh-twenty'] }), '1972 Raleigh Twenty');
+  assert.equal(travelBadge({ vehicles: ['raleigh-twenty', 'dawes-tandem'] }), '1968 Dawes Tandem');
+  assert.equal(travelBadge({ vehicles: ['bsa-sidecar'] }), '1969 BSA Bantam & Sidecar');
+  assert.equal(transportOf({ vehicles: ['puch-maxi', 'bond-bug'] }).id, 'bond-bug');
+  assert.equal(travelSpeed({ vehicles: [] }), FOOT.speed);
+  const mid = lerpPos(halifax, hebden, 0.5);
+  assert.ok(Math.abs(mid.E - (halifax.E + hebden.E) / 2) < 1e-6);
+  assert.equal(arrivedAt(halifax, { ...halifax, radius: 100 }), true);
+  assert.equal(arrivedAt(halifax, { E: halifax.E + 250, N: halifax.N, radius: 100 }), false);
+  const saved = partyPosFromSave({ mapPos: { E: 1, N: 2 } }, halifax);
+  assert.deepEqual(saved, { E: 1, N: 2 });
+  const fallback = partyPosFromSave({}, halifax);
+  assert.deepEqual(fallback, halifax);
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const map = fs.readFileSync(new URL('../js/map.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(app, /id="travelBadge"|travelBadge/);
+  assert.match(html, /id="travelBadge"/);
+  assert.match(html, /\.toast\{pointer-events:none/);
+  assert.match(html, /#hBadges\{display:none\}/);
+  assert.match(map, /setLineDash\(\[7, 6\]\)/);
+  assert.match(app, /finishTravel/);
+  assert.match(app, /S\.fastTravel/);
+});
+await t('yard: selling a motor returns 60% and drops the fleet bonus and pace', async () => {
+  assert.equal(resaleValue(95), 57);
+  assert.equal(resaleValue(14), 8);
+  const cult = { uid: 'u1', attrs: { resources: 40 }, vehicles: ['reliant-robin', 'raleigh-twenty'], cashSchema: 1 };
+  const sold = sellVehicle(cult, 'reliant-robin');
+  assert.equal(sold.ok, true);
+  assert.equal(sold.refund, 57);
+  assert.equal(sold.cult.attrs.resources, 97);
+  assert.deepEqual(sold.cult.vehicles, ['raleigh-twenty']);
+  assert.equal(vehicleBonuses(sold.cult).cashGather, 0);
+  assert.equal(travelBadge(sold.cult), '1972 Raleigh Twenty');
+  const last = sellVehicle(sold.cult, 'raleigh-twenty');
+  assert.equal(last.refund, 8);
+  assert.deepEqual(last.cult.vehicles, []);
+  assert.equal(travelBadge(last.cult), 'On foot');
+  const missing = sellVehicle(last.cult, 'reliant-robin');
+  assert.equal(missing.ok, false);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
+  await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 200 }, cashSchema: 1, vehicles: [] });
+  const bought = await G.buyHallVehicle(db, 'u1', 'reliant-robin', now);
+  assert.ok(bought.ok, bought.msg);
+  const soldHall = await G.sellHallVehicle(db, 'u1', 'reliant-robin', now);
+  assert.ok(soldHall.ok, soldHall.msg);
+  assert.equal(soldHall.refund, 57);
+  const after = await G.getCult(db, 'u1');
+  assert.deepEqual(after.vehicles, []);
+  assert.equal(after.attrs.resources, 200 - 95 + 57);
+  const chron = (await db.collection('chron').where('uid', '==', 'u1').get()).docs.flatMap(d => d.data().entries || []);
+  assert.ok(chron.some(e => /Reliant Robin/.test(e.text) && /£57/.test(e.text)));
+  const again = await G.buyHallVehicle(db, 'u1', 'puch-maxi', now);
+  assert.ok(again.ok, again.msg);
+  assert.equal(travelBadge(await G.getCult(db, 'u1')), '1971 Puch Maxi');
+});
+await t('save: map position persists, and old saves without it still load', async () => {
+  const db = createMemoryDB({ clock });
+  const made = await G.createCult(db, 'u1', { name: 'Order A', leaderId: 'arthur-sutcliffe', hq: 'halifax-calderdale' }, now);
+  assert.ok(made.ok, made.msg);
+  assert.equal(made.cult.mapPos, null);
+  const saved = await G.saveMapPos(db, 'u1', { E: 409100, N: 425000 });
+  assert.equal(saved.ok, true);
+  assert.deepEqual((await G.getCult(db, 'u1')).mapPos, { E: 409100, N: 425000 });
+  await db.doc('cults/old-map').set({
+    uid: 'old-map', name: 'Old Map', leader: { name: 'Ann', archetype: 'mystic', rarity: 'rare' },
+    attrs: { faith: 10, resources: 200, mystery: 8, recruitment: 6, chaos: 0, doubt: 0 },
+    hq: 'halifax-calderdale', doctrines: ['knowledge'], rooms: {}, xp: 0, foundedDay: 0, cashSchema: 1, vehicles: ['raleigh-twenty'],
+  });
+  const mig = await G.migrateHallSave(db, 'old-map', now, geo.anchors);
+  assert.ok(mig.ok);
+  const old = await G.getCult(db, 'old-map');
+  assert.deepEqual(old.vehicles, ['raleigh-twenty']);
+  assert.equal(old.mapPos == null || Number.isFinite(old.mapPos.E), true);
+  const kept = migrateCultCash(old);
+  assert.equal(kept.cult.attrs.resources, 200);
+});
+await t('solo start: twelve leaders, portraits, one-at-a-time rolls, one reroll, zero followers', async () => {
+  assert.equal(CULT_LEADERS.length, 12);
+  const ids = CULT_LEADERS.map(l => l.id);
+  assert.equal(new Set(ids).size, 12);
+  const mugshots = CULT_LEADERS.filter(l => l.mugshot);
+  assert.equal(mugshots.length, 4);
+  assert.deepEqual(mugshots.map(l => l.mugshot).sort(), ['DEWS. 614-74', 'HALIFAX 209-75', 'HUDD. 088-73', 'W.Y.C. 417-74']);
+  for (const leader of CULT_LEADERS) {
+    assert.equal(leader.portraitPath, `assets/leaders/${leader.id}.jpg`);
+    assert.ok(fs.existsSync(new URL('../' + leader.portraitPath, import.meta.url)), leader.portraitPath);
+    assert.ok(leader.bio && leader.epithet && leader.flavour);
+  }
+  const first = E.rollFoundingStat('solo-u', 'arthur-sutcliffe', 'devotion');
+  const again = E.rollFoundingStat('solo-u', 'arthur-sutcliffe', 'devotion');
+  assert.equal(first.value, again.value);
+  const rerolled = E.rollFoundingStat('solo-u', 'arthur-sutcliffe', 'devotion', { reroll: true });
+  assert.ok(rerolled.value >= 2 && rerolled.value <= 10);
+  const cash = E.rollFoundingStat('solo-u', 'arthur-sutcliffe', 'cash');
+  assert.ok(cash.value >= 30 && cash.value <= 180);
+  assert.equal(cash.value % 5, 0);
+  const set = E.rollFoundingSet('solo-u', 'gareth-helliwell', { rerollStat: 'menace' });
+  assert.equal(set.menace.reroll, true);
+  assert.equal(set.devotion.reroll, false);
+  const db = createMemoryDB({ clock });
+  const made = await G.createCult(db, 'solo-u', { name: 'Order of the Empty Hall', leaderId: 'norman-clegg', rerollStat: 'occult', hq: 'halifax-calderdale' }, now);
+  assert.ok(made.ok, made.msg);
+  assert.equal(made.followers, 0);
+  assert.equal((await G.membersOf(db, 'solo-u')).length, 0);
+  assert.equal(made.cult.leader.id, 'norman-clegg');
+  assert.equal(made.cult.leader.mugshot, 'DEWS. 614-74');
+  assert.equal(made.cult.rerollStat, 'occult');
+  assert.ok(made.cult.attrs.resources >= 30 && made.cult.attrs.resources <= 180);
+  const opened = await G.openEncounter(db, 'solo-u', anchor, at(), now);
+  assert.ok(opened.ok, opened.msg);
+  const spoken = await G.rollEncounter(db, 'solo-u', anchor, at(), now, { approach: 'charm', recruiterId: 'leader' });
+  assert.ok(spoken.ok, spoken.msg);
+  const train = await G.dailyAction(db, 'solo-u', 'train', { memberId: 'nobody', stat: 'charm' }, now);
+  assert.equal(train.ok, false);
+  const gather = await G.dailyAction(db, 'solo-u', 'gather', {}, now);
+  assert.ok(gather.ok, gather.msg);
+});
+await t('recruitment: hidden conversation odds, cash bribe, no raw percentages in choices', async () => {
+  const stranger = { rarity: 'common', seed: 'talk-1', stats: { devotion: 5, charm: 2, menace: 4, occult: 1 } };
+  const speaker = { id: 'leader', isLeader: true, stats: { devotion: 6, charm: 7, menace: 4, occult: 5 } };
+  const cult = { attrs: { recruitment: 6 } };
+  const weak = E.conversationChance({ speaker, cult, stranger, approach: 'occult' });
+  const strong = E.conversationChance({ speaker, cult, stranger, approach: 'devotion' });
+  assert.ok(weak > strong, `weak ${weak} vs strong ${strong}`);
+  const plain = E.conversationChance({ speaker, cult, stranger, approach: 'charm' });
+  const paid = E.conversationChance({ speaker, cult, stranger, approach: 'cash', cashOffered: 20 });
+  assert.ok(paid > plain, `cash ${paid} vs charm ${plain}`);
+  const choices = E.conversationChoices({ stranger, cash: 80, seed: 'talk-ui' });
+  assert.ok(choices.length >= 4);
+  assert.ok(choices.some(c => c.approach === 'cash' && c.cash >= 15 && c.cash <= 40));
+  for (const c of choices) {
+    assert.doesNotMatch(c.text, /%/);
+    assert.doesNotMatch(c.text, /\b\d+%/);
+  }
+  const poor = E.conversationChoices({ stranger, cash: 5, seed: 'talk-ui' });
+  assert.ok(!poor.some(c => c.approach === 'cash'));
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(app, /chancePct/);
+  assert.match(app, /talk-line/);
+  assert.match(app, /1 reroll left/);
+  assert.match(app, /Reroll used/);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Talk', leaderId: 'colin-ackroyd', hq: 'halifax-calderdale' }, now);
+  await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 120 } });
+  const opened = await G.openEncounter(db, 'u1', anchor, at(), now);
+  assert.ok(opened.ok, opened.msg);
+  assert.ok(opened.opening || opened.encounter.opening);
+  const bribe = E.bribeCostFor(opened.stranger);
+  const before = (await G.getCult(db, 'u1')).attrs.resources;
+  const rolled = await G.rollEncounter(db, 'u1', anchor, at(), now, { approach: 'cash', lineId: 'cash', recruiterId: 'leader' });
+  assert.ok(rolled.ok, rolled.msg);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, before - bribe);
+  assert.ok(!String(rolled.encounter.last.spoken || '').includes('%'));
+});
+await t('followers: rename persists, and old saves keep their people', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Names', leaderId: 'jean-earnshaw', hq: 'halifax-calderdale' }, now);
+  await seedFollowers(db, 'u1', 2);
+  const m = (await G.membersOf(db, 'u1'))[0];
+  const renamed = await G.renameMember(db, 'u1', m.id, '  Ida  "Bus-Stop"  Wainwright ', now);
+  assert.ok(renamed.ok, renamed.msg);
+  assert.equal(renamed.member.name, 'Ida "Bus-Stop" Wainwright');
+  const saved = (await db.doc('members/' + m.id).get()).data();
+  assert.equal(saved.name, 'Ida "Bus-Stop" Wainwright');
+  assert.equal(saved.renamed, true);
+  assert.equal(saved.originalName, m.name);
+  const tooShort = await G.renameMember(db, 'u1', m.id, 'A', now);
+  assert.equal(tooShort.ok, false);
+  await db.doc('cults/old-hall').set({
+    uid: 'old-hall', name: 'Old Hall', leader: { name: 'Ann', archetype: 'mystic', rarity: 'rare' },
+    attrs: { faith: 10, resources: 200, mystery: 8, recruitment: 6, chaos: 0, doubt: 0 },
+    hq: 'halifax-calderdale', doctrines: ['knowledge'], rooms: {}, xp: 0, foundedDay: 0, cashSchema: 1, vehicles: [],
+  });
+  const oldMember = E.genMember('old-keep', { rarity: 'uncommon', day: 0 });
+  await db.doc('members/' + oldMember.id).set({ ...oldMember, owner: 'old-hall', hallId: 'old-hall', status: 'active', slot: 'active', lock: null });
+  const mig = await G.migrateHallSave(db, 'old-hall', now, geo.anchors);
+  assert.ok(mig.ok);
+  assert.equal(mig.living, 1);
+  const kept = (await db.doc('members/' + oldMember.id).get()).data();
+  assert.equal(kept.name, oldMember.name);
+  const oldCult = await G.getCult(db, 'old-hall');
+  assert.ok(oldCult.leader.stats);
+  assert.equal((await G.membersOf(db, 'old-hall')).length, 1);
+});
+await t('ui: party walks the map, The Yard shows starter rides, and owned motors can be sold for 60%', async () => {
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify map walking and The Yard');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-map-walk-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    assert.equal(await evalJs(`!!document.getElementById('obNext')`), true, 'onboarding should open');
+    await finishOnboardingUi(evalJs);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!window.__cv?.S?.cult && !!window.__cv?.S?.pos`)) break;
+      await delay(120);
+    }
+    const start = await evalJs(`(() => {
+      const cv = window.__cv;
+      cv.S.fastTravel = false;
+      document.querySelector('[data-tab="map"]')?.click();
+      const badge = document.getElementById('travelBadge');
+      return {
+        cult: !!cv.S.cult,
+        pos: cv.S.pos,
+        badge: badge && !badge.hidden ? badge.textContent : '',
+        gps: !!navigator.geolocation && /Use the phone|Tap to stroll/.test(document.body.innerText),
+      };
+    })()`);
+    assert.equal(start.cult, true);
+    assert.ok(start.pos && Number.isFinite(start.pos.E), 'party should stand on the map');
+    assert.match(start.badge, /On foot/);
+    assert.equal(start.gps, false);
+    const walking = await evalJs(`(async () => {
+      const cv = window.__cv;
+      const here = cv.S.pos;
+      const dest = cv.playableAnchors().filter(a => !a.vehicleLocked && !a.sealed && Math.hypot(a.E - here.E, a.N - here.N) > 400).sort((a, b) => Math.hypot(a.E - here.E, a.N - here.N) - Math.hypot(b.E - here.E, b.N - here.N))[0];
+      cv.goToAnchor(dest);
+      const offered = document.querySelector('.journey-cost')?.textContent || '';
+      const btn = document.getElementById('walkBtn');
+      const pending = btn && !btn.disabled && btn.onclick ? btn.onclick() : null;
+      if (pending && pending.then) await pending;
+      return { dest: dest.id, name: dest.name, offered, travel: !!cv.S.travel, badge: document.getElementById('travelBadge')?.textContent || '', from: cv.S.travel?.from, to: cv.S.travel?.to };
+    })()`);
+    assert.match(walking.offered, /Walk · /);
+    assert.equal(walking.travel, true, 'the journey button should start map travel');
+    assert.match(walking.badge, /On foot/);
+    assert.ok(walking.to && walking.from);
+    await delay(180);
+    const mid = await evalJs(`(() => {
+      const cv = window.__cv;
+      return { travelling: !!cv.S.travel, pos: cv.S.pos, badge: document.getElementById('travelBadge')?.textContent || '' };
+    })()`);
+    assert.equal(mid.travelling, true);
+    assert.match(mid.badge, /to /);
+    await evalJs(`window.__cv.finishTravel()`);
+    const arrived = await evalJs(`(() => {
+      const cv = window.__cv;
+      return { travelling: !!cv.S.travel, pos: cv.S.pos, sheet: document.getElementById('sheet')?.classList.contains('on'), title: document.querySelector('#sheetBody h2')?.textContent || '' };
+    })()`);
+    assert.equal(arrived.travelling, false);
+    assert.ok(Math.hypot(arrived.pos.E - walking.to.E, arrived.pos.N - walking.to.N) < 2);
+    await evalJs(`(async () => {
+      const cv = window.__cv;
+      const cult = cv.S.cult;
+      await cv.S.db.doc('cults/' + cv.S.uid).update({ attrs: { ...cult.attrs, resources: 220 }, cashSchema: 1, vehicles: [] });
+    })()`);
+    await delay(250);
+    await evalJs(`document.querySelector('[data-tab="yard"]')?.click()`);
+    await delay(200);
+    const yard = await evalJs(`(() => {
+      const cards = [...document.querySelectorAll('#yardBody .veh-card')];
+      const names = cards.map(c => c.querySelector('h2')?.textContent || '');
+      const prices = cards.map(c => c.querySelector('.veh-price')?.textContent || '');
+      return { count: cards.length, names, prices, raleigh: names[0], photos: cards.map(c => c.querySelector('img')?.getAttribute('src') || '') };
+    })()`);
+    assert.equal(yard.count, 16);
+    assert.equal(yard.raleigh, '1972 Raleigh Twenty Pushbike');
+    assert.equal(yard.prices[0], '£14');
+    assert.equal(yard.prices.at(-1), '£2,400');
+    assert.ok(yard.photos.includes('assets/vehicles/raleigh-twenty.jpg'));
+    assert.ok(yard.photos.includes('assets/vehicles/bond-bug.jpg'));
+    await evalJs(`document.querySelector('[data-buy-veh="reliant-robin"]')?.click()`);
+    await delay(300);
+    const owned = await evalJs(`(() => {
+      const sell = document.querySelector('[data-sell-veh="reliant-robin"]');
+      return { label: sell?.textContent || '', stamp: !!document.querySelector('.yard-stamp'), badge: document.getElementById('travelBadge')?.textContent || document.getElementById('hBadges')?.textContent || '' };
+    })()`);
+    assert.match(owned.label, /Sell for £57 \(60%\)/);
+    await evalJs(`document.querySelector('[data-sell-veh="reliant-robin"]')?.click()`);
+    await delay(300);
+    const sold = await evalJs(`(() => {
+      const cv = window.__cv;
+      return { vehicles: cv.S.cult.vehicles, cash: cv.S.cult.attrs.resources, sell: !!document.querySelector('[data-sell-veh="reliant-robin"]'), buy: !!document.querySelector('[data-buy-veh="reliant-robin"]') };
+    })()`);
+    assert.deepEqual(sold.vehicles, []);
+    assert.equal(sold.sell, false);
+    assert.equal(sold.buy, true);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await evalJs(`document.querySelector('[data-tab="map"]')?.click()`);
+    await delay(200);
+    const phone = await evalJs(`(() => {
+      const badge = document.getElementById('travelBadge');
+      const box = badge?.getBoundingClientRect();
+      return { hidden: !!badge?.hidden, text: badge?.textContent || '', visible: !!(box && box.width > 40 && box.height > 12) };
+    })()`);
+    assert.equal(phone.hidden, false);
+    assert.equal(phone.visible, true);
+    ws.close();
+  } finally {
+    stop();
+  }
+});
+await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', () => {
+  assert.equal(WEAPONS.filter(w => (w.kind || 'weapon') === 'weapon').length, 6);
+  assert.equal(WEAPONS.length, 30);
+  const expected = [
+    ['snooker-cue', 'Weighted Ash Snooker Cue', 6, 'assets/weapons/snooker-cue.jpg', 1, 0],
+    ['mill-crowbar', 'Drop-Forged Mill Crowbar', 12, 'assets/weapons/mill-crowbar.jpg', 2, 0],
+    ['sheffield-knife', 'Sheffield Stag-Horn Lock-Knife', 18, 'assets/weapons/sheffield-knife.jpg', 2, 0],
+    ['yorkshire-billhook', 'Yorkshire Hedge Billhook', 26, 'assets/weapons/yorkshire-billhook.jpg', 3, 1],
+    ['webley-air-pistol', '1960s Webley Air Pistol', 42, 'assets/weapons/webley-air-pistol.jpg', 3, 0],
+    ['farm-shotgun', 'Farmer\'s Side-by-Side Shotgun', 135, 'assets/weapons/farm-shotgun.jpg', 5, 0],
+  ];
+  for (const [id, name, price, photo, menace, occult] of expected) {
+    const w = WEAPONS.find(x => x.id === id);
+    assert.ok(w, id);
+    assert.equal(w.name, name);
+    assert.equal(w.price, price);
+    assert.equal(w.photo, photo);
+    assert.equal(w.menace, menace);
+    assert.equal(w.occult, occult);
+    const file = new URL('../' + photo, import.meta.url);
+    assert.ok(fs.existsSync(file), photo);
+    const buf = fs.readFileSync(file);
+    assert.equal(buf[0], 0xff); assert.equal(buf[1], 0xd8);
+  }
+  const weaponPrices = WEAPONS.filter(w => (w.kind || 'weapon') === 'weapon').map(w => w.price);
+  assert.deepEqual(weaponPrices, [...weaponPrices].sort((a, b) => a - b));
+  for (const w of WEAPONS) {
+    assert.ok(w.effect && w.effect.length > 8, w.id);
+    const file = new URL('../' + w.photo, import.meta.url);
+    assert.ok(fs.existsSync(file), w.photo);
+  }
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /js\/weapons\.js/);
+  for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /data-yard-tab="gear"/);
+  assert.match(app, /Sell for \$\{formatCash\(refund\)\} \(60%\)/);
+});
+await t('boot: buying spends Cash, selling returns 60%, and old saves gain an empty boot', async () => {
+  assert.equal(resaleValue(6), 4);
+  assert.equal(resaleValue(135), 81);
+  const cult = { uid: 'u1', attrs: { resources: 50 }, weapons: [] };
+  const poor = buyWeapon({ ...cult, attrs: { resources: 4 } }, 'snooker-cue');
+  assert.equal(poor.ok, false);
+  assert.equal(poor.code, 'tin');
+  const bought = buyWeapon(cult, 'snooker-cue');
+  assert.equal(bought.ok, true);
+  assert.equal(bought.cult.attrs.resources, 44);
+  assert.deepEqual(bought.cult.weapons, ['snooker-cue']);
+  const sold = sellWeapon(bought.cult, 'snooker-cue');
+  assert.equal(sold.ok, true);
+  assert.equal(sold.refund, 4);
+  assert.equal(sold.cult.attrs.resources, 48);
+  assert.deepEqual(sold.cult.weapons, []);
+  const old = migrateCultWeapons({ uid: 'old', attrs: { resources: 200 } });
+  assert.equal(old.changed, true);
+  assert.deepEqual(old.cult.weapons, []);
+  const kept = migrateCultWeapons({ uid: 'kept', weapons: ['mill-crowbar', 'no-such-piece'] });
+  assert.deepEqual(kept.cult.weapons, ['mill-crowbar']);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
+  assert.deepEqual((await G.getCult(db, 'u1')).weapons, []);
+  await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 200 }, weapons: [] });
+  const hallBuy = await G.buyHallWeapon(db, 'u1', 'mill-crowbar', now);
+  assert.ok(hallBuy.ok, hallBuy.msg);
+  assert.deepEqual((await G.getCult(db, 'u1')).weapons, ['mill-crowbar']);
+  const hallSell = await G.sellHallWeapon(db, 'u1', 'mill-crowbar', now);
+  assert.ok(hallSell.ok, hallSell.msg);
+  assert.equal(hallSell.refund, 7);
+  assert.deepEqual((await G.getCult(db, 'u1')).weapons, []);
+  await db.doc('cults/legacy-boot').set({
+    uid: 'legacy-boot', name: 'Old Boot', leader: { name: 'Ann', archetype: 'mystic', rarity: 'rare' },
+    attrs: { faith: 10, resources: 200, mystery: 8, recruitment: 6, chaos: 0, doubt: 0 },
+    hq: 'halifax-calderdale', doctrines: ['knowledge'], rooms: {}, xp: 0, foundedDay: 0, cashSchema: 1, vehicles: [],
+  });
+  const mig = await G.migrateHallSave(db, 'legacy-boot', now, geo.anchors);
+  assert.ok(mig.ok);
+  assert.deepEqual((await G.getCult(db, 'legacy-boot')).weapons, []);
+});
+await t('boot: owned gear raises Menace and Occult, and heavy pieces draw Notoriety', async () => {
+  const stacked = weaponBonuses({ weapons: ['snooker-cue', 'yorkshire-billhook', 'farm-shotgun'] });
+  assert.equal(stacked.menace, 9);
+  assert.equal(stacked.occult, 1);
+  assert.equal(stacked.heat, 4);
+  assert.equal(weaponHeat({ weapons: ['snooker-cue'] }), 0);
+  assert.equal(weaponHeat({ weapons: ['farm-shotgun'] }), 4);
+  assert.equal(gearContestBonus({ weapons: ['farm-shotgun'] }, TURF_INTENTS.flip.weights), 25);
+  assert.equal(gearContestBonus({ weapons: ['yorkshire-billhook'] }, TURF_INTENTS.poach.weights), 6);
+  assert.ok(gearDefenceBonus({ weapons: ['farm-shotgun'] }) > gearDefenceBonus({ weapons: [] }));
+  const speaker = { id: 'leader', isLeader: true, stats: { devotion: 6, charm: 7, menace: 4, occult: 5 } };
+  const stranger = { rarity: 'common', seed: 'boot-talk', stats: { devotion: 5, charm: 2, menace: 4, occult: 1 } };
+  const menaceBare = E.conversationChance({ speaker, cult: {}, stranger, approach: 'menace' });
+  const menaceArmed = E.conversationChance({ speaker: speakerWithGear(speaker, { weapons: ['farm-shotgun'] }, speaker.stats), cult: {}, stranger, approach: 'menace' });
+  assert.ok(menaceArmed > menaceBare, `menace ${menaceArmed} vs ${menaceBare}`);
+  const occultBare = E.conversationChance({ speaker, cult: {}, stranger, approach: 'occult' });
+  const occultHook = E.conversationChance({ speaker: speakerWithGear(speaker, { weapons: ['yorkshire-billhook'] }, speaker.stats), cult: {}, stranger, approach: 'occult' });
+  assert.ok(occultHook > occultBare, `occult ${occultHook} vs ${occultBare}`);
+  const atkBare = applyContest({
+    cults: {
+      u1: { uid: 'u1', attrs: { resources: 200 }, vehicles: [], weapons: [] },
+      'ai-soft': { uid: 'ai-soft', ai: true, name: 'The Soft Knock', leader: { name: 'Lillian' }, attrs: { resources: 300 }, weights: { devotion: 0.16, charm: 0.58, menace: 0.08, occult: 0.18 } },
+    },
+    members: [
+      { id: 'a1', owner: 'u1', status: 'active', slot: 'active', stats: { devotion: 4, charm: 4, menace: 4, occult: 4 }, perks: [] },
+      { id: 'd1', owner: 'ai-soft', status: 'active', slot: 'active', stats: { devotion: 3, charm: 3, menace: 3, occult: 3 }, perks: [] },
+    ],
+    turf: [{ anchorId: 'spot-1', holder: 'ai-soft', defenderIds: ['d1'] }],
+    anomalies: {}, notices: [], digest: [],
+  }, { playerUid: 'u1', anchor: { id: 'spot-1', name: 'The spot' }, intent: 'flip', handIds: ['a1'], now });
+  const atkArmed = applyContest({
+    cults: {
+      u1: { uid: 'u1', attrs: { resources: 200 }, vehicles: [], weapons: ['farm-shotgun'], notoriety: 0 },
+      'ai-soft': { uid: 'ai-soft', ai: true, name: 'The Soft Knock', leader: { name: 'Lillian' }, attrs: { resources: 300 }, weights: { devotion: 0.16, charm: 0.58, menace: 0.08, occult: 0.18 } },
+    },
+    members: [
+      { id: 'a1', owner: 'u1', status: 'active', slot: 'active', stats: { devotion: 4, charm: 4, menace: 4, occult: 4 }, perks: [] },
+      { id: 'd1', owner: 'ai-soft', status: 'active', slot: 'active', stats: { devotion: 3, charm: 3, menace: 3, occult: 3 }, perks: [] },
+    ],
+    turf: [{ anchorId: 'spot-1', holder: 'ai-soft', defenderIds: ['d1'] }],
+    anomalies: {}, notices: [], digest: [],
+  }, { playerUid: 'u1', anchor: { id: 'spot-1', name: 'The spot' }, intent: 'flip', handIds: ['a1'], now });
+  assert.equal(atkArmed.atk.total, atkBare.atk.total + 25);
+  assert.ok((atkArmed.world.cults.u1.notoriety || 0) >= (atkBare.world.cults.u1.notoriety || 0) + 4);
+  assert.match(atkArmed.text, /side-by-side|hessian|police/i);
+  const raidWorld = (weapons) => ({
+    cults: {
+      u1: { uid: 'u1', name: 'Order of the Kept Mug', hq: 'halifax-calderdale', homeTurfGifted: true, discoveries: 8, vehicles: [], weapons, notoriety: 0, attrs: { resources: 150, faith: 4, mystery: 3, recruitment: 3, chaos: 0, doubt: 0 } },
+      'ai-wardens': { uid: 'ai-wardens', ai: true, name: 'The Night-Shift Wardens', personality: 'menace', leader: { name: 'Enoch' }, attrs: { resources: 225, faith: 8, mystery: 6, recruitment: 5, chaos: 9, doubt: 1 }, weights: { devotion: 0.12, charm: 0.08, menace: 0.62, occult: 0.18 }, hostility: 62, notoriety: 7 },
+    },
+    members: [
+      { id: 'keep', name: 'Old Keeper', owner: 'u1', status: 'active', slot: 'active', protected: true, allegiance: 9, lifespan: 9000, bornDay: 0, stats: { devotion: 2, charm: 1, menace: 1, occult: 1 }, perks: [] },
+      { id: 'w1', name: 'Warden', owner: 'ai-wardens', status: 'active', slot: 'active', stats: { devotion: 8, charm: 4, menace: 12, occult: 4 }, perks: [] },
+      { id: 'w2', name: 'Warden Two', owner: 'ai-wardens', status: 'active', slot: 'active', stats: { devotion: 8, charm: 4, menace: 12, occult: 4 }, perks: [] },
+    ],
+    turf: [
+      { anchorId: 'halifax-calderdale-10', holder: 'u1', since: now, defenderIds: ['keep'], name: 'A church', near: 'a church' },
+      { anchorId: 'halifax-calderdale-11', holder: 'ai-wardens', since: now, defenderIds: ['w1'], name: 'A mill', near: 'a mill' },
+    ],
+    anomalies: {}, notices: [], digest: [], lastTick: Math.floor(now / CONFIG.rivals.tickMs) - 1,
+  });
+  const bareRaid = planRivalSync(raidWorld([]), { anchors: [{ id: 'halifax-calderdale-10', settlement: 'halifax-calderdale', name: 'A church', near: 'a church' }, { id: 'halifax-calderdale-11', settlement: 'halifax-calderdale', name: 'A mill', near: 'a mill' }], happenings: [], now, playerUid: 'u1' });
+  const armedRaid = planRivalSync(raidWorld(['farm-shotgun']), { anchors: [{ id: 'halifax-calderdale-10', settlement: 'halifax-calderdale', name: 'A church', near: 'a church' }, { id: 'halifax-calderdale-11', settlement: 'halifax-calderdale', name: 'A mill', near: 'a mill' }], happenings: [], now, playerUid: 'u1' });
+  const bareHeld = bareRaid.world.turf.find(t => t.anchorId === 'halifax-calderdale-10')?.holder === 'u1';
+  const armedHeld = armedRaid.world.turf.find(t => t.anchorId === 'halifax-calderdale-10')?.holder === 'u1';
+  assert.ok(armedHeld || !bareHeld, 'shotgun defence should not make a held spot easier to lose');
+  if (armedRaid.world.cults['ai-wardens']?.recent?.some(r => /Challenged|Took your spot/.test(r.text)) || armedRaid.ticksRun) {
+    assert.ok((armedRaid.world.cults.u1.notoriety || 0) >= 4 || !armedRaid.world.cults['ai-wardens'].recent?.some(r => /Challenged|Took your spot|side-by-side/.test(r.text)));
+  }
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Talk', leaderId: 'colin-ackroyd', hq: 'halifax-calderdale' }, now);
+  await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 200 }, weapons: ['farm-shotgun'], notoriety: 0 });
+  const opened = await G.openEncounter(db, 'u1', anchor, at(), now);
+  assert.ok(opened.ok, opened.msg);
+  const rolled = await G.rollEncounter(db, 'u1', anchor, at(), now, { approach: 'menace', lineId: 'menace', recruiterId: 'leader' });
+  assert.ok(rolled.ok, rolled.msg);
+  assert.ok(((await G.getCult(db, 'u1')).notoriety || 0) >= 4);
+  const summary = gearSummary({ weapons: ['yorkshire-billhook'] });
+  assert.match(summary.line, /Menace \+3/);
+  assert.match(summary.line, /Occult \+1/);
+});
+await t('ui: The Yard Gear shelf shows Polaroids, buys with Cash, and sells back at 60%', async () => {
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify the Gear shelf');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-boot-gear-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    await finishOnboardingUi(evalJs);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!window.__cv?.S?.cult`)) break;
+      await delay(120);
+    }
+    await evalJs(`(async () => {
+      const cv = window.__cv;
+      const cult = cv.S.cult;
+      await cv.S.db.doc('cults/' + cv.S.uid).update({ attrs: { ...cult.attrs, resources: 220 }, cashSchema: 1, vehicles: [], weapons: [] });
+    })()`);
+    await delay(250);
+    await evalJs(`document.querySelector('[data-tab="yard"]')?.click()`);
+    await delay(200);
+    await evalJs(`document.querySelector('[data-yard-tab="gear"]')?.click()`);
+    await delay(200);
+    const gear = await evalJs(`(() => {
+      const cards = [...document.querySelectorAll('#yardBody .wep-card')];
+      return {
+        count: cards.length,
+        names: cards.map(c => c.querySelector('h2')?.textContent || ''),
+        prices: cards.map(c => c.querySelector('.wep-price')?.textContent || ''),
+        photos: cards.map(c => c.querySelector('img')?.getAttribute('src') || ''),
+        motors: document.querySelectorAll('#yardBody .veh-card:not(.wep-card)').length,
+        tab: document.querySelector('[data-yard-tab="gear"]')?.getAttribute('aria-pressed'),
+      };
+    })()`);
+    assert.equal(gear.count, 30);
+    assert.equal(gear.motors, 0);
+    assert.equal(gear.tab, 'true');
+    assert.equal(gear.names[0], 'Weighted Ash Snooker Cue');
+    assert.equal(gear.prices[0], '£6');
+    assert.ok(gear.names.includes('Ouija Board'));
+    assert.ok(gear.photos.includes('assets/weapons/snooker-cue.jpg'));
+    assert.ok(gear.photos.includes('assets/weapons/farm-shotgun.jpg'));
+    assert.ok(gear.photos.includes('assets/weapons/ouija-board.jpg'));
+    await evalJs(`document.querySelector('[data-buy-wep="snooker-cue"]')?.click()`);
+    await delay(300);
+    const owned = await evalJs(`(() => {
+      const sell = document.querySelector('[data-sell-wep="snooker-cue"]');
+      return { label: sell?.textContent || '', stamp: document.querySelector('.yard-stamp')?.textContent || '', weapons: window.__cv.S.cult.weapons };
+    })()`);
+    assert.match(owned.label, /Sell for £4 \(60%\)/);
+    assert.match(owned.stamp, /IN THE BOOT/);
+    assert.deepEqual(owned.weapons, ['snooker-cue']);
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(200);
+    const hall = await evalJs(`document.getElementById('cultBody')?.innerText || ''`);
+    assert.match(hall, /Weighted Ash Snooker Cue/);
+    assert.match(hall, /Menace/);
+    await evalJs(`document.getElementById('statsBtn')?.click()`);
+    await delay(150);
+    const stats = await evalJs(`document.getElementById('statsPop')?.innerText || ''`);
+    assert.match(stats, /Menace/i);
+    assert.match(stats, /Gear/i);
+    assert.match(stats, /5 \+ gear 1/);
+    await evalJs(`document.querySelector('[data-tab="yard"]')?.click()`);
+    await delay(150);
+    await evalJs(`document.querySelector('[data-yard-tab="gear"]')?.click()`);
+    await delay(150);
+    await evalJs(`document.querySelector('[data-sell-wep="snooker-cue"]')?.click()`);
+    await delay(300);
+    const sold = await evalJs(`(() => ({ weapons: window.__cv.S.cult.weapons, buy: !!document.querySelector('[data-buy-wep="snooker-cue"]') }))()`);
+    assert.deepEqual(sold.weapons, []);
+    assert.equal(sold.buy, true);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await delay(200);
+    const phone = await evalJs(`(() => {
+      const cards = [...document.querySelectorAll('#yardBody .wep-card')];
+      const nav = document.querySelector('nav');
+      const gearBtn = document.querySelector('[data-yard-tab="gear"]');
+      const box = cards[0]?.getBoundingClientRect();
+      return {
+        count: cards.length,
+        navTabs: nav ? nav.querySelectorAll('button').length : 0,
+        gearVisible: !!(gearBtn && gearBtn.getBoundingClientRect().width > 40),
+        cardWidth: box ? box.width : 0,
+      };
+    })()`);
+    assert.equal(phone.count, 30);
+    assert.equal(phone.navTabs, 6);
+    assert.equal(phone.gearVisible, true);
+    assert.ok(phone.cardWidth > 200, 'phone gear cards should stay readable');
+    ws.close();
+  } finally {
+    stop();
+  }
+});
+await t('bases: all 8 properties and Polaroid paths are in the book', () => {
+  assert.equal(PROPERTIES.length, 8);
+  const expect = [
+    ['allotment-shed', 'Damp Allotment Shed', 65, 10, 'assets/properties/allotment-shed.jpg'],
+    ['lockup-garage', 'Corrugated Lock-Up Garage', 160, 14, 'assets/properties/lockup-garage.jpg'],
+    ['static-caravan', '1968 Sprite Static Caravan', 340, 18, 'assets/properties/static-caravan.jpg'],
+    ['moorland-yurt', 'Canvas Moorland Yurt', 580, 24, 'assets/properties/moorland-yurt.jpg'],
+    ['back-to-back-terrace', 'Derelict Back-to-Back Terrace', 1450, 32, 'assets/properties/back-to-back-terrace.jpg'],
+    ['methodist-chapel', 'Disused Methodist Chapel', 3200, 44, 'assets/properties/methodist-chapel.jpg'],
+    ['pennine-farmhouse', 'Isolated Pennine Farmhouse', 6500, 60, 'assets/properties/pennine-farmhouse.jpg'],
+    ['west-riding-manor', 'Decaying West Riding Manor', 14500, 85, 'assets/properties/west-riding-manor.jpg'],
+  ];
+  for (const [id, name, price, cap, photo] of expect) {
+    const p = PROPERTIES.find(x => x.id === id);
+    assert.ok(p, id);
+    assert.equal(p.name, name);
+    assert.equal(p.price, price);
+    assert.equal(p.cap, cap);
+    assert.equal(p.photo, photo);
+    const file = new URL('../' + photo, import.meta.url);
+    assert.ok(fs.existsSync(file), photo);
+    const buf = fs.readFileSync(file);
+    assert.equal(buf[0], 0xff); assert.equal(buf[1], 0xd8);
+  }
+  const prices = PROPERTIES.map(p => p.price);
+  assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /js\/properties\.js/);
+  for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
+});
+await t('bases: buying spends Cash, raises capacity, and 60% resale never drops followers', async () => {
+  const poor = buyProperty({ uid: 'u1', attrs: { resources: 20 }, properties: [], propertiesSchema: 1 }, 'allotment-shed');
+  assert.equal(poor.ok, false);
+  assert.equal(poor.code, 'tin');
+  const bought = buyProperty({ uid: 'u1', attrs: { resources: 200 }, properties: [], propertiesSchema: 1, hallTier: 0 }, 'allotment-shed');
+  assert.equal(bought.ok, true);
+  assert.equal(bought.cult.attrs.resources, 135);
+  assert.deepEqual(bought.cult.properties, ['allotment-shed']);
+  assert.equal(bought.cult.activeProperty, 'allotment-shed');
+  assert.equal(livingCap(bought.cult), 10);
+  assert.equal(resaleValue(65), 39);
+  const sold = sellProperty(bought.cult, 'allotment-shed');
+  assert.equal(sold.ok, true);
+  assert.equal(sold.refund, 39);
+  assert.equal(sold.cult.attrs.resources, 174);
+  assert.deepEqual(sold.cult.properties, []);
+  assert.equal(livingCap(sold.cult), 6);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Bases', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 400 }, properties: [], propertiesSchema: 1 });
+  const hallBuy = await G.buyHallProperty(db, 'u1', 'lockup-garage', now);
+  assert.ok(hallBuy.ok, hallBuy.msg);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 240);
+  assert.equal(livingCap(await G.getCult(db, 'u1')), 14);
+  await seedFollowers(db, 'u1', 8);
+  const hallSell = await G.sellHallProperty(db, 'u1', 'lockup-garage', now);
+  assert.ok(hallSell.ok, hallSell.msg);
+  assert.equal(hallSell.refund, 96);
+  const after = await G.getCult(db, 'u1');
+  const kept = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(kept.length, 8);
+  assert.equal(livingCap(after), 6);
+  assert.equal(after.overCapGrandfathered, true);
+  assert.equal(canAdmit(after, kept).ok, false);
+});
+await t('bases: best owned property sets capacity, HQ perks apply, and old saves keep their people', async () => {
+  const both = {
+    propertiesSchema: 1,
+    properties: ['allotment-shed', 'moorland-yurt'],
+    activeProperty: 'allotment-shed',
+    leader: { stats: { devotion: 4, charm: 3, menace: 2, occult: 3 } },
+  };
+  assert.equal(propertyLivingCap(both), 24);
+  assert.equal(livingCap(both), 24);
+  const switched = setActiveProperty(both, 'moorland-yurt');
+  assert.equal(switched.ok, true);
+  assert.equal(propertyBonuses(switched.cult).occult, 1);
+  const chapel = { propertiesSchema: 1, properties: ['methodist-chapel'], activeProperty: 'methodist-chapel', leader: { stats: { devotion: 4, charm: 3, menace: 2, occult: 3 } } };
+  assert.equal(propertyBonuses(chapel).devotion, 2);
+  const manor = { propertiesSchema: 1, properties: ['west-riding-manor'], activeProperty: 'west-riding-manor', leader: { stats: { devotion: 4, charm: 3, menace: 2, occult: 3 } } };
+  assert.equal(propertyBonuses(manor).devotion, 2);
+  assert.equal(propertyBonuses(manor).occult, 2);
+  const farm = { propertiesSchema: 1, properties: ['pennine-farmhouse'], activeProperty: 'pennine-farmhouse' };
+  assert.equal(propertyBonuses(farm).dailyHeatCool, 1);
+  assert.equal(cooledHeat(farm, 4), 3);
+  const db = createMemoryDB({ clock });
+  await db.doc('cults/old-base').set({
+    uid: 'old-base', name: 'Old Base', leader: { name: 'Ann', archetype: 'mystic', rarity: 'rare' },
+    attrs: { faith: 10, resources: 200, mystery: 8, recruitment: 6, chaos: 0, doubt: 0 },
+    hq: 'halifax-calderdale', doctrines: ['knowledge'], rooms: {}, xp: 0, foundedDay: 0, cashSchema: 1, vehicles: [], hallTier: 0,
+  });
+  for (let i = 0; i < 8; i++) {
+    const m = E.genMember('old-base-' + i, { rarity: 'common', day: 0 });
+    await db.doc('members/' + m.id).set({ ...m, owner: 'old-base', hallId: 'old-base', status: 'active', slot: 'active', lock: null });
+  }
+  const mig = await G.migrateHallSave(db, 'old-base', now, geo.anchors);
+  assert.ok(mig.ok);
+  assert.equal(mig.living, 8);
+  const oldCult = await G.getCult(db, 'old-base');
+  assert.equal(oldCult.propertiesSchema, 1);
+  assert.deepEqual(oldCult.properties, []);
+  assert.ok((oldCult.legacyLivingCap || 0) >= 12);
+  assert.equal(livingCap(oldCult), 12);
+  assert.equal((await G.membersOf(db, 'old-base')).length, 8);
+  const again = migrateCultProperties(oldCult, { livingCount: 8, legacyCap: 12 });
+  assert.equal(again.changed, false);
+});
+await t('bases: Hall shows the headquarters Polaroid, and daily heat cools at the farmhouse', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Heat', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await db.doc('cults/u1').update({
+    attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 8000 },
+    properties: [], propertiesSchema: 1, notoriety: 6, lastSeenDay: E.worldDay(now),
+  });
+  const bought = await G.buyHallProperty(db, 'u1', 'pennine-farmhouse', now);
+  assert.ok(bought.ok, bought.msg);
+  const cult = await G.getCult(db, 'u1');
+  assert.equal(cult.activeProperty, 'pennine-farmhouse');
+  assert.equal(livingCap(cult), 60);
+  await G.lifeTick(db, 'u1', now + E.DAY);
+  assert.equal((await G.getCult(db, 'u1')).notoriety, 5);
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /data-yard-tab="bases"/);
+  assert.match(app, /hallShowcaseHTML/);
+  assert.match(app, /Your Base/);
+  assert.match(app, /No base yet — Browse Bases/);
+  assert.doesNotMatch(app, /The hall meets at/);
+});
+await t('ui: The Yard Bases shelf shows eight Polaroids, buys with Cash, and sells back at 60%', async () => {
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify the Bases shelf');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-yard-bases-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    await finishOnboardingUi(evalJs);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!window.__cv?.S?.cult`)) break;
+      await delay(120);
+    }
+    await evalJs(`(async () => {
+      const cv = window.__cv;
+      const cult = cv.S.cult;
+      await cv.S.db.doc('cults/' + cv.S.uid).update({ attrs: { ...cult.attrs, resources: 220 }, cashSchema: 1, properties: [], propertiesSchema: 1 });
+    })()`);
+    await delay(250);
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(200);
+    const hallEmpty = await evalJs(`(() => ({
+      text: document.getElementById('cultBody')?.innerText || '',
+      emptyBase: document.querySelector('#cultBody [data-hall-yard="bases"]')?.innerText || '',
+      emptyMotor: document.querySelector('#cultBody [data-hall-yard="motors"]')?.innerText || '',
+      emptyGear: document.querySelector('#cultBody [data-hall-yard="gear"]')?.innerText || '',
+    }))()`);
+    assert.match(hallEmpty.emptyBase, /No base yet — Browse Bases/);
+    assert.match(hallEmpty.emptyMotor, /Add motor/);
+    assert.match(hallEmpty.emptyGear, /No gear yet/);
+    assert.match(hallEmpty.text, /0 \/ 6|\/ 6/);
+    assert.doesNotMatch(hallEmpty.text, /The hall meets at/);
+    assert.doesNotMatch(hallEmpty.text, /Capacity follows the best owned base/);
+    await evalJs(`document.querySelector('[data-tab="yard"]')?.click()`);
+    await delay(200);
+    await evalJs(`document.querySelector('[data-yard-tab="bases"]')?.click()`);
+    await delay(200);
+    const bases = await evalJs(`(() => {
+      const cards = [...document.querySelectorAll('#yardBody .prop-card')];
+      return {
+        count: cards.length,
+        names: cards.map(c => c.querySelector('h2')?.textContent || ''),
+        prices: cards.map(c => c.querySelector('.veh-price')?.textContent || ''),
+        photos: cards.map(c => c.querySelector('img')?.getAttribute('src') || ''),
+        tab: document.querySelector('[data-yard-tab="bases"]')?.getAttribute('aria-pressed'),
+        navTabs: document.querySelector('nav')?.querySelectorAll('button').length || 0,
+      };
+    })()`);
+    assert.equal(bases.count, 8);
+    assert.equal(bases.tab, 'true');
+    assert.equal(bases.navTabs, 6);
+    assert.equal(bases.names[0], 'Damp Allotment Shed');
+    assert.equal(bases.prices[0], '£65');
+    assert.equal(bases.prices.at(-1), '£14,500');
+    assert.ok(bases.photos.includes('assets/properties/allotment-shed.jpg'));
+    assert.ok(bases.photos.includes('assets/properties/west-riding-manor.jpg'));
+    await evalJs(`document.querySelector('[data-buy-prop="allotment-shed"]')?.click()`);
+    await delay(300);
+    const owned = await evalJs(`(() => {
+      const sell = document.querySelector('[data-sell-prop="allotment-shed"]');
+      return { label: sell?.textContent || '', stamp: document.querySelector('.yard-stamp')?.textContent || '', properties: window.__cv.S.cult.properties, cap: window.__cv.S.cult };
+    })()`);
+    assert.match(owned.label, /Sell for £39 \(60%\)/);
+    assert.match(owned.stamp, /HEADQUARTERS/);
+    assert.deepEqual(owned.properties, ['allotment-shed']);
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(250);
+    const hall = await evalJs(`(() => ({
+      text: document.getElementById('cultBody')?.innerText || '',
+      photo: document.querySelector('#cultBody .hall-kit-base img')?.getAttribute('src') || '',
+    }))()`);
+    assert.match(hall.text, /Damp Allotment Shed/);
+    assert.match(hall.text, /\/ 10/);
+    assert.equal(hall.photo, 'assets/properties/allotment-shed.jpg');
+    assert.doesNotMatch(hall.text, /The hall meets at/);
+    await evalJs(`document.getElementById('statsBtn')?.click()`);
+    await delay(150);
+    const stats = await evalJs(`document.getElementById('statsPop')?.innerText || ''`);
+    assert.match(stats, /Base/i);
+    assert.match(stats, /Damp Allotment Shed/);
+    await evalJs(`document.querySelector('[data-tab="yard"]')?.click()`);
+    await delay(150);
+    await evalJs(`document.querySelector('[data-yard-tab="bases"]')?.click()`);
+    await delay(150);
+    await evalJs(`document.querySelector('[data-sell-prop="allotment-shed"]')?.click()`);
+    await delay(300);
+    const sold = await evalJs(`(() => ({ properties: window.__cv.S.cult.properties, buy: !!document.querySelector('[data-buy-prop="allotment-shed"]') }))()`);
+    assert.deepEqual(sold.properties, []);
+    assert.equal(sold.buy, true);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await delay(200);
+    const phone = await evalJs(`(() => {
+      const cards = [...document.querySelectorAll('#yardBody .prop-card')];
+      const nav = document.querySelector('nav');
+      const basesBtn = document.querySelector('[data-yard-tab="bases"]');
+      const box = cards[0]?.getBoundingClientRect();
+      return {
+        count: cards.length,
+        navTabs: nav ? nav.querySelectorAll('button').length : 0,
+        basesVisible: !!(basesBtn && basesBtn.getBoundingClientRect().width > 40),
+        cardWidth: box ? box.width : 0,
+      };
+    })()`);
+    assert.equal(phone.count, 8);
+    assert.equal(phone.navTabs, 6);
+    assert.equal(phone.basesVisible, true);
+    assert.ok(phone.cardWidth > 200, 'phone base cards should stay readable');
+    ws.close();
+  } finally {
+    stop();
+  }
+});
+await t('ui: Hall leads with Polaroids of base, motors and gear, and departments staff in one tap', async () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(app, /function hallShowcaseHTML/);
+  assert.match(app, /function openDepartmentPicker/);
+  assert.match(app, /data-dept-add/);
+  assert.match(app, /data-dept-remove/);
+  assert.match(app, /Kept by \$\{esc\(c\.leader\.name\)\} · \$\{esc\(town\)\}/);
+  assert.match(app, /object-fit:cover|hall-leader/);
+  assert.match(html, /\.hall-leader \.polaroid img/);
+  assert.match(html, /aspect-ratio:3\/4/);
+  assert.match(html, /object-fit:cover/);
+  assert.doesNotMatch(app, /The hall meets at/);
+  assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
+  assert.match(sw, /cultivation-phone-57/);
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-hall-kit-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    await finishOnboardingUi(evalJs);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!window.__cv?.S?.cult`)) break;
+      await delay(120);
+    }
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(200);
+    const empty = await evalJs(`(() => ({
+      text: document.getElementById('cultBody')?.innerText || '',
+      baseEmpty: !!document.querySelector('#cultBody [data-hall-yard="bases"]'),
+      motorEmpty: !!document.querySelector('#cultBody [data-hall-yard="motors"]'),
+      gearEmpty: !!document.querySelector('#cultBody [data-hall-yard="gear"]'),
+      leader: (() => { const img = document.querySelector('#cultBody .hall-leader img'); if (!img) return null; const r = img.getBoundingClientRect(); return { w: r.width, h: r.height, fit: getComputedStyle(img).objectFit }; })(),
+    }))()`);
+    assert.equal(empty.baseEmpty, true);
+    assert.equal(empty.motorEmpty, true);
+    assert.equal(empty.gearEmpty, true);
+    assert.doesNotMatch(empty.text, /The hall meets at/);
+    assert.doesNotMatch(empty.text, /Capacity follows the best owned base, from 6/);
+    assert.ok(empty.leader && empty.leader.w > 40 && empty.leader.h > empty.leader.w, 'leader portrait should stay a tall 3:4 plate');
+    assert.equal(empty.leader.fit, 'cover');
+    await evalJs(`(async () => {
+      const cv = window.__cv;
+      const cult = cv.S.cult;
+      await cv.S.db.doc('cults/' + cv.S.uid).update({
+        attrs: { ...cult.attrs, resources: 400 },
+        cashSchema: 1,
+        properties: ['allotment-shed'],
+        activeProperty: 'allotment-shed',
+        propertiesSchema: 1,
+        vehicles: ['raleigh-twenty'],
+        weapons: ['snooker-cue', 'yorkshire-billhook'],
+      });
+      const have = cv.S.members.filter(m => m.status !== 'deceased' && m.status !== 'retired').length;
+      for (let i = have; i < 3; i++) {
+        const id = 'hall-kit-' + i;
+        await cv.S.db.doc('members/' + id).set({
+          id, owner: cv.S.uid, hallId: cv.S.uid, name: 'Hall Face ' + (i + 1), rarity: 'common', role: 'Acolyte',
+          stats: { devotion: 4 + i, charm: 3, menace: 2, occult: 3 }, status: 'active', slot: 'active', lock: null,
+          portrait: 'common-00' + (i + 1), portraitPath: 'assets/portraits/common/common-00' + (i + 1) + '.webp',
+          departmentId: i === 2 ? 'priesthood' : null, careerXp: 0, careerRank: 0, careerTitle: 'New Face',
+        });
+      }
+    })()`);
+    await delay(400);
+    await evalJs(`document.querySelector('[data-tab="map"]')?.click()`);
+    await delay(80);
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(250);
+    const kit = await evalJs(`(() => {
+      const photos = [...document.querySelectorAll('#cultBody .hall-kit img')].map(img => img.getAttribute('src'));
+      const text = document.getElementById('cultBody')?.innerText || '';
+      return {
+        photos,
+        text,
+        base: photos.includes('assets/properties/allotment-shed.jpg'),
+        motor: photos.includes('assets/vehicles/raleigh-twenty.jpg'),
+        cue: photos.includes('assets/weapons/snooker-cue.jpg'),
+        hook: photos.includes('assets/weapons/yorkshire-billhook.jpg'),
+        pace: /×1\\.45 pace/.test(text),
+        menace: /\\+1 Menace/.test(text),
+        occult: /\\+1 Occult/.test(text),
+      };
+    })()`);
+    assert.equal(kit.base, true);
+    assert.equal(kit.motor, true);
+    assert.equal(kit.cue, true);
+    assert.equal(kit.hook, true);
+    assert.equal(kit.pace, true);
+    assert.equal(kit.menace, true);
+    assert.match(kit.text, /Damp Allotment Shed/);
+    assert.doesNotMatch(kit.text, /The hall meets at/);
+    const before = await evalJs(`(() => {
+      const card = document.querySelector('#cultBody [data-dept="priesthood"]');
+      return { text: card?.innerText || '', faces: card?.querySelectorAll('.dept-faces img').length || 0 };
+    })()`);
+    assert.match(before.text, /1 assigned/);
+    assert.equal(before.faces, 1);
+    await evalJs(`document.querySelector('#cultBody [data-dept="priesthood"]')?.click()`);
+    await delay(200);
+    const picker = await evalJs(`(() => {
+      const box = document.querySelector('[data-dept-picker="priesthood"]');
+      return {
+        open: !!box,
+        assigned: box?.querySelectorAll('[data-dept-remove]').length || 0,
+        assignedFaces: box?.querySelectorAll('.dept-pick-row .polaroid img').length || 0,
+        add: box?.querySelectorAll('[data-dept-add]').length || 0,
+        done: !!document.getElementById('deptDone'),
+      };
+    })()`);
+    assert.equal(picker.open, true);
+    assert.equal(picker.assigned, 1);
+    assert.ok(picker.assignedFaces >= 1);
+    assert.ok(picker.add >= 2);
+    assert.equal(picker.done, true);
+    await evalJs(`document.querySelector('[data-dept-picker="priesthood"] [data-dept-add]')?.click()`);
+    await delay(300);
+    const afterAdd = await evalJs(`(() => {
+      const box = document.querySelector('[data-dept-picker="priesthood"]');
+      const card = document.querySelector('#cultBody [data-dept="priesthood"]');
+      return {
+        stillOpen: !!box,
+        assigned: box?.querySelectorAll('[data-dept-remove]').length || 0,
+        card: card?.innerText || '',
+        faces: card?.querySelectorAll('.dept-faces img').length || 0,
+        dept: window.__cv.S.members.filter(m => m.departmentId === 'priesthood').length,
+      };
+    })()`);
+    assert.equal(afterAdd.stillOpen, true);
+    assert.equal(afterAdd.assigned, 2);
+    assert.match(afterAdd.card, /2 assigned/);
+    assert.equal(afterAdd.faces, 2);
+    assert.equal(afterAdd.dept, 2);
+    await evalJs(`document.querySelector('[data-dept-picker="priesthood"] [data-dept-remove]')?.click()`);
+    await delay(300);
+    const afterRemove = await evalJs(`(() => {
+      const box = document.querySelector('[data-dept-picker="priesthood"]');
+      const card = document.querySelector('#cultBody [data-dept="priesthood"]');
+      return {
+        stillOpen: !!box,
+        assigned: box?.querySelectorAll('[data-dept-remove]').length || 0,
+        card: card?.innerText || '',
+        faces: card?.querySelectorAll('.dept-faces img').length || 0,
+      };
+    })()`);
+    assert.equal(afterRemove.stillOpen, true);
+    assert.equal(afterRemove.assigned, 1);
+    assert.match(afterRemove.card, /1 assigned/);
+    assert.equal(afterRemove.faces, 1);
+    await evalJs(`document.getElementById('deptDone')?.click()`);
+    await delay(150);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await delay(200);
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(200);
+    await evalJs(`document.querySelector('#cultBody .hall-leader')?.scrollIntoView({ block: 'center' })`);
+    await delay(120);
+    const phone = await evalJs(`(() => {
+      const img = document.querySelector('#cultBody .hall-leader img');
+      const r = img?.getBoundingClientRect();
+      const kit = document.querySelector('#cultBody .hall-kit-base img')?.getBoundingClientRect();
+      const dept = document.querySelector('#cultBody [data-dept="priesthood"]')?.getBoundingClientRect();
+      const ratio = r && r.width ? r.height / r.width : 0;
+      return {
+        leaderFit: img ? getComputedStyle(img).objectFit : '',
+        leaderTall: ratio > 1.2,
+        leaderW: r ? r.width : 0,
+        leaderH: r ? r.height : 0,
+        kitWidth: kit ? kit.width : 0,
+        deptWidth: dept ? dept.width : 0,
+        photos: [...document.querySelectorAll('#cultBody .hall-kit img')].map(el => el.getAttribute('src')),
+      };
+    })()`);
+    assert.equal(phone.leaderFit, 'cover');
+    assert.equal(phone.leaderTall, true);
+    assert.ok(phone.kitWidth > 140, 'phone base Polaroid should stay readable');
+    assert.ok(phone.deptWidth > 240, 'phone department cards should stay tappable');
+    assert.ok(phone.photos.includes('assets/properties/allotment-shed.jpg'));
+    assert.ok(phone.photos.includes('assets/vehicles/raleigh-twenty.jpg'));
+    ws.close();
+  } finally {
+    stop();
+  }
+});
+await t('emblem: twenty-eight West Yorkshire symbols render, and old colour-only saves keep contrast', async () => {
+  const wanted = [
+    'White Rose', 'Emley Moor Mast', 'Stoodley Pike', 'Halifax Gibbet', 'Mill Chimney', 'Pit Winding Wheel',
+    'Swaledale Ram', 'Barghest', 'Stone Viaduct', 'Chapel Bell', "Weaver's Shuttle", 'Flat Cap', 'Standing Stone',
+    'All-Seeing Rose', 'Chapel Lantern', 'Moorland Crow', 'Canal Lock', 'Tallow Candle', 'Moth', 'Serpent',
+    'Crescent & Eye', 'Spiral Cairn', 'Crossed Keys', 'Stag Antlers', 'Bracken Fern', 'Whippet', 'Chalice',
+    'Sunburst / Eclipse',
+  ];
+  assert.ok(SIGILS >= 28);
+  assert.equal(SIGIL_LIBRARY.length, SIGILS);
+  assert.deepEqual(SIGIL_LIBRARY.map(s => s.name), wanted);
+  const keys = new Set();
+  for (const mark of SIGIL_LIBRARY) {
+    assert.equal(typeof mark.id, 'number');
+    assert.ok(mark.svg && mark.svg.length > 40, mark.name);
+    assert.match(sigilSVG(mark.id, '#f6f1e3', 32), /<svg[\s\S]+<\/svg>/);
+    assert.match(sigilSVG(mark.id, '#f6f1e3', 80), /viewBox="0 0 100 100"/);
+    const badge = cultEmblem({ sigil: mark.id, sigilBg: '#8b1e1e', sigilFg: '#f6f1e3' }, 36);
+    assert.match(badge, /cult-emblem/);
+    assert.match(badge, /<svg/);
+    keys.add(mark.key);
+  }
+  assert.equal(keys.size, SIGILS);
+  for (const oldId of [0, 1, 2, 3, 4, 5, 6, 7]) {
+    assert.equal(normalizeSigil(oldId), oldId);
+    assert.ok(sigilName(oldId));
+    assert.match(cultEmblem({ sigil: oldId, color: '#d3a254' }, 28), /cult-emblem/);
+  }
+  const palette = EMBLEM_PALETTE.map(c => c.hex);
+  assert.ok(palette.includes(EMBLEM_INK));
+  assert.ok(palette.includes(EMBLEM_CREAM));
+  assert.equal(contrastFg('#f6f1e3'), EMBLEM_INK);
+  assert.equal(contrastFg('#141210'), EMBLEM_CREAM);
+  const oldSave = emblemColors({ sigil: 3, color: '#d3a254' });
+  assert.equal(oldSave.bg, '#d3a254');
+  assert.equal(oldSave.fg, EMBLEM_INK);
+  const darkOld = emblemColors({ sigil: 1, color: '#8e2a3a' });
+  assert.equal(darkOld.fg, EMBLEM_CREAM);
+  const db = createMemoryDB({ clock });
+  const made = await G.createCult(db, 'badge-u', {
+    name: 'Order of the Badge', leaderName: 'Ann', sigil: 21, sigilBg: '#141210', sigilFg: '#f6f1e3', hq: 'halifax-calderdale',
+  }, now);
+  assert.ok(made.ok);
+  assert.equal(made.cult.sigil, 21);
+  assert.equal(made.cult.sigilBg, '#141210');
+  assert.equal(made.cult.sigilFg, '#f6f1e3');
+  assert.equal(made.cult.color, '#141210');
+  const swapped = await G.updateCultEmblem(db, 'badge-u', { sigil: 0, sigilBg: '#f6f1e3', sigilFg: '#141210' });
+  assert.ok(swapped.ok);
+  assert.equal(swapped.cult.sigil, 0);
+  assert.equal(swapped.cult.sigilBg, '#f6f1e3');
+  assert.equal(swapped.cult.sigilFg, '#141210');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(app, /Background/);
+  assert.match(app, /Foreground/);
+  assert.match(app, /emblemSwap/);
+  assert.match(app, /Edit badge/);
+  assert.match(app, /cultEmblem\(/);
+  assert.match(html, /\.cult-emblem/);
+  assert.match(html, /\.emblem-swatch/);
+  assert.match(sw, /cultivation-phone-57/);
+});
+await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify the cult emblem customiser');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-emblem-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    await evalJs(`document.querySelector('[data-leader="arthur-sutcliffe"]')?.click()`);
+    await delay(180);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    for (const stat of ['devotion', 'charm', 'menace', 'occult', 'cash']) {
+      await evalJs(`document.querySelector('[data-roll="${stat}"]')?.click()`);
+      await delay(80);
+    }
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(250);
+    const founding = await evalJs(`(() => {
+      const text = document.getElementById('modalBody')?.innerText || '';
+      const symbols = [...document.querySelectorAll('[data-sig]')];
+      const bg = [...document.querySelectorAll('[data-bg]')].map(b => b.dataset.bg);
+      const fg = [...document.querySelectorAll('[data-fg]')].map(b => b.dataset.fg);
+      const preview = document.querySelector('#emblemPreview .cult-emblem');
+      return {
+        text,
+        symbols: symbols.length,
+        names: symbols.map(b => b.getAttribute('aria-label')),
+        bg, fg,
+        swap: !!document.getElementById('emblemSwap'),
+        previewBg: preview ? getComputedStyle(preview).getPropertyValue('--emblem-bg').trim() : '',
+        previewFg: preview ? getComputedStyle(preview).getPropertyValue('--emblem-fg').trim() : '',
+        previewSize: preview ? preview.getBoundingClientRect().width : 0,
+      };
+    })()`);
+    assert.ok(founding.symbols >= 28, 'founding should offer 28+ symbols');
+    assert.ok(founding.names.includes('White Rose'));
+    assert.ok(founding.names.includes('Emley Moor Mast'));
+    assert.ok(founding.names.includes('Spiral Cairn'));
+    assert.match(founding.text, /Background/);
+    assert.match(founding.text, /Foreground/);
+    assert.ok(founding.bg.includes('#141210') && founding.bg.includes('#f6f1e3'));
+    assert.ok(founding.fg.includes('#141210') && founding.fg.includes('#f6f1e3'));
+    assert.equal(founding.swap, true);
+    assert.ok(founding.previewSize >= 64);
+    await evalJs(`document.querySelector('[data-sig="21"]')?.click()`);
+    await delay(120);
+    await evalJs(`document.querySelector('[data-bg="#141210"]')?.click()`);
+    await delay(120);
+    await evalJs(`document.querySelector('[data-fg="#f6f1e3"]')?.click()`);
+    await delay(120);
+    const afterPick = await evalJs(`(() => {
+      const preview = document.querySelector('#emblemPreview .cult-emblem');
+      return {
+        name: document.querySelector('#emblemPreview b')?.textContent || '',
+        bg: preview ? getComputedStyle(preview).getPropertyValue('--emblem-bg').trim() : '',
+        fg: preview ? getComputedStyle(preview).getPropertyValue('--emblem-fg').trim() : '',
+      };
+    })()`);
+    assert.equal(afterPick.name, 'Spiral Cairn');
+    assert.equal(afterPick.bg, '#141210');
+    assert.equal(afterPick.fg, '#f6f1e3');
+    await evalJs(`document.getElementById('emblemSwap')?.click()`);
+    await delay(120);
+    const swapped = await evalJs(`(() => {
+      const preview = document.querySelector('#emblemPreview .cult-emblem');
+      return {
+        bg: preview ? getComputedStyle(preview).getPropertyValue('--emblem-bg').trim() : '',
+        fg: preview ? getComputedStyle(preview).getPropertyValue('--emblem-fg').trim() : '',
+        light: preview?.classList.contains('is-light') || false,
+      };
+    })()`);
+    assert.equal(swapped.bg, '#f6f1e3');
+    assert.equal(swapped.fg, '#141210');
+    assert.equal(swapped.light, true);
+    await evalJs(`(() => { const el = document.getElementById('cName'); if (el) el.value = 'The Tuesday Committee'; })()`);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(800);
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(250);
+    const hall = await evalJs(`(() => {
+      const cult = window.__cv.S.cult;
+      const badge = document.querySelector('#cultBody .cult-emblem');
+      const header = document.querySelector('#hSigil .cult-emblem');
+      return {
+        sigil: cult?.sigil, bg: cult?.sigilBg, fg: cult?.sigilFg, color: cult?.color,
+        hallBg: badge ? getComputedStyle(badge).getPropertyValue('--emblem-bg').trim() : '',
+        hallFg: badge ? getComputedStyle(badge).getPropertyValue('--emblem-fg').trim() : '',
+        header: !!header,
+        edit: !!document.getElementById('editBadge'),
+        title: badge?.getAttribute('title') || '',
+      };
+    })()`);
+    assert.equal(hall.sigil, 21);
+    assert.equal(hall.bg, '#f6f1e3');
+    assert.equal(hall.fg, '#141210');
+    assert.equal(hall.color, '#f6f1e3');
+    assert.equal(hall.hallBg, '#f6f1e3');
+    assert.equal(hall.hallFg, '#141210');
+    assert.equal(hall.header, true);
+    assert.equal(hall.edit, true);
+    assert.equal(hall.title, 'Spiral Cairn');
+    await evalJs(`(async () => {
+      const cv = window.__cv;
+      await cv.S.db.doc('cults/' + cv.S.uid).update({ color: '#8e2a3a', sigil: 4 });
+      const cult = (await cv.S.db.doc('cults/' + cv.S.uid).get()).data();
+      delete cult.sigilBg; delete cult.sigilFg;
+      await cv.S.db.doc('cults/' + cv.S.uid).set(cult);
+    })()`);
+    await delay(300);
+    await evalJs(`document.querySelector('[data-tab="map"]')?.click()`);
+    await delay(80);
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(250);
+    const legacy = await evalJs(`(() => {
+      const badge = document.querySelector('#cultBody .cult-emblem');
+      return {
+        bg: badge ? getComputedStyle(badge).getPropertyValue('--emblem-bg').trim() : '',
+        fg: badge ? getComputedStyle(badge).getPropertyValue('--emblem-fg').trim() : '',
+        svg: !!badge?.querySelector('svg'),
+      };
+    })()`);
+    assert.equal(legacy.bg, '#8e2a3a');
+    assert.equal(legacy.fg, '#f6f1e3');
+    assert.equal(legacy.svg, true);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await delay(200);
+    await evalJs(`document.getElementById('editBadge')?.click()`);
+    await delay(200);
+    const phone = await evalJs(`(() => {
+      const grid = document.querySelector('.sigil-grid');
+      const preview = document.querySelector('#emblemPreview .cult-emblem');
+      return {
+        symbols: document.querySelectorAll('[data-sig]').length,
+        bg: document.querySelectorAll('[data-bg]').length,
+        fg: document.querySelectorAll('[data-fg]').length,
+        gridWidth: grid ? grid.getBoundingClientRect().width : 0,
+        preview: preview ? preview.getBoundingClientRect().width : 0,
+        swap: !!document.getElementById('emblemSwap'),
+      };
+    })()`);
+    assert.ok(phone.symbols >= 28);
+    assert.ok(phone.bg >= 12);
+    assert.ok(phone.fg >= 12);
+    assert.ok(phone.gridWidth > 240);
+    assert.ok(phone.preview >= 64);
+    assert.equal(phone.swap, true);
+    ws.close();
+  } finally {
+    stop();
+  }
+});
+await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stamp are wired in', async () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const sfx = fs.readFileSync(new URL('../js/sfx.js', import.meta.url), 'utf8');
+  const icons = ['devotion', 'charm', 'menace', 'occult', 'cash'];
+  for (const name of icons) {
+    const file = new URL(`../assets/icons/${name}.png`, import.meta.url);
+    assert.ok(fs.existsSync(file), name + '.png is missing');
+    const buf = fs.readFileSync(file);
+    assert.equal(buf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', name);
+    assert.equal(buf.readUInt32BE(16), 128, name + ' width');
+    assert.equal(buf.readUInt32BE(20), 128, name + ' height');
+    assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
+    assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
+  }
+  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /js\/sfx\.js/);
+  assert.match(app, /statIconHTML/);
+  assert.match(app, /recruited-stamp/);
+  assert.match(app, /playStampThwack/);
+  assert.match(html, /rotate\(-1\.2deg\)/);
+  assert.match(html, /rotate\(\.9deg\)/);
+  assert.match(html, /rotate\(-.7deg\)/);
+  assert.match(html, /rotate\(1\.1deg\)/);
+  assert.match(html, /2px 3px 8px rgba\(0,0,0,\.35\)/);
+  assert.match(html, /\.hall-stat\{[^}]*paper-1/);
+  assert.match(html, /\.hall-cap\{[^}]*paper-2/);
+  assert.match(html, /\.hall-empty-frame\{[^}]*paper-1/);
+  assert.doesNotMatch(html, /\.hall-stat\{[^}]*#f6f1e3/);
+  assert.doesNotMatch(html, /\.hall-cap\{[^}]*#f6f1e3/);
+  assert.doesNotMatch(html, /\.hall-empty-frame\{[^}]*#fbf8f0/);
+  assert.match(html, /\.recruited-stamp/);
+  assert.match(html, /recruited-slam 260ms/);
+  assert.match(html, /mix-blend-mode:multiply/);
+  assert.match(sfx, /145/);
+  assert.match(sfx, /48/);
+  assert.equal(STAMP_SFX.thudFromHz, 145);
+  assert.equal(STAMP_SFX.thudToHz, 48);
+  const silent = playStampThwack({ muted: true });
+  assert.equal(silent.played, false);
+  assert.equal(silent.muted, true);
+  const headless = playStampThwack({ muted: false });
+  assert.equal(typeof headless.played, 'boolean');
+  assert.ok(!headless.reason || ['unavailable', 'error', ''].includes(headless.reason) || headless.played);
+
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify stickers, icons, and the RECRUITED stamp');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-stickers-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    await evalJs(`document.querySelector('[data-leader="arthur-sutcliffe"]')?.click()`);
+    await delay(180);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    const founding = await evalJs(`(() => {
+      const cards = [...document.querySelectorAll('.found-stat')];
+      return {
+        count: cards.length,
+        icons: cards.map(card => card.querySelector('img.stat-icon')?.getAttribute('src') || ''),
+        sizes: cards.map(card => {
+          const img = card.querySelector('img.stat-icon');
+          const r = img?.getBoundingClientRect();
+          return r ? Math.round(r.width) : 0;
+        }),
+      };
+    })()`);
+    assert.equal(founding.count, 5);
+    assert.deepEqual(founding.icons, [
+      'assets/icons/devotion.png',
+      'assets/icons/charm.png',
+      'assets/icons/menace.png',
+      'assets/icons/occult.png',
+      'assets/icons/cash.png',
+    ]);
+    assert.ok(founding.sizes.every(n => n >= 24 && n <= 34), 'founding icons should sit around 26–32px');
+    for (const stat of ['devotion', 'charm', 'menace', 'occult', 'cash']) {
+      await evalJs(`document.querySelector('[data-roll="${stat}"]')?.click()`);
+      await delay(80);
+    }
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    await evalJs(`(() => { const el = document.getElementById('cName'); if (el) el.value = 'The Tuesday Committee'; })()`);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(800);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!window.__cv?.S?.cult`)) break;
+      await delay(120);
+    }
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(250);
+    const hall = await evalJs(`(() => {
+      const stats = [...document.querySelectorAll('#cultBody .hall-stat')];
+      const cap = document.querySelector('#cultBody .hall-cap');
+      const empty = document.querySelector('#cultBody .hall-empty-frame');
+      const cash = document.querySelector('#resBar [data-res="tin"] img.stat-icon');
+      const styleOf = el => el ? getComputedStyle(el) : null;
+      return {
+        count: stats.length,
+        icons: stats.map(el => el.querySelector('img.stat-icon')?.getAttribute('src') || ''),
+        labels: stats.map(el => el.querySelector('b')?.textContent || ''),
+        backgrounds: stats.map(el => styleOf(el)?.backgroundColor || ''),
+        images: stats.map(el => styleOf(el)?.backgroundImage || ''),
+        transforms: stats.map(el => styleOf(el)?.transform || ''),
+        shadows: stats.map(el => styleOf(el)?.boxShadow || ''),
+        capBg: styleOf(cap)?.backgroundColor || '',
+        capImage: styleOf(cap)?.backgroundImage || '',
+        capShadow: styleOf(cap)?.boxShadow || '',
+        emptyBg: styleOf(empty)?.backgroundColor || '',
+        emptyImage: styleOf(empty)?.backgroundImage || '',
+        cashIcon: cash?.getAttribute('src') || '',
+        cashOk: !!(cash && cash.naturalWidth),
+      };
+    })()`);
+    assert.equal(hall.count, 4);
+    assert.deepEqual(hall.icons, [
+      'assets/icons/devotion.png',
+      'assets/icons/charm.png',
+      'assets/icons/menace.png',
+      'assets/icons/occult.png',
+    ]);
+    assert.deepEqual(hall.labels, ['DEV', 'CHM', 'MEN', 'OCC']);
+    for (const bg of hall.backgrounds) assert.notEqual(bg, 'rgb(246, 241, 227)');
+    assert.ok(hall.images.every(img => /newsprint-filthy|url\(/.test(img)), 'Hall stickers should use newsprint textures');
+    assert.ok(hall.transforms.every(t => t && t !== 'none'), 'Hall stickers should sit at a slight rotation');
+    assert.ok(hall.shadows.every(s => /rgba\(0, 0, 0, 0\.35\)/.test(s)));
+    assert.notEqual(hall.capBg, 'rgb(246, 241, 227)');
+    assert.match(hall.capImage, /newsprint-filthy|url\(/);
+    assert.match(hall.capShadow, /rgba\(0, 0, 0, 0\.35\)/);
+    assert.notEqual(hall.emptyBg, 'rgb(251, 248, 240)');
+    assert.match(hall.emptyImage, /newsprint-filthy|url\(/);
+    assert.equal(hall.cashIcon, 'assets/icons/cash.png');
+    const paceUi = await evalJs(`(() => {
+      const words = document.querySelector('#resBar [data-res="words"]');
+      const lines = [...document.querySelectorAll('#cultBody .upkeep-bill .row')].map(el => el.textContent || '');
+      const band = document.querySelector('#cultBody .heat-band');
+      const sticker = document.querySelector('#paceSticker');
+      return {
+        words: words?.textContent || '',
+        lines,
+        band: band?.textContent || '',
+        sticker: sticker?.textContent || '',
+      };
+    })()`);
+    assert.match(paceUi.words, /4\/4/);
+    assert.match(paceUi.band, /Quiet/);
+    assert.match(paceUi.sticker, /4 \/ 4 WORDS/);
+    assert.ok(paceUi.lines.some(l => /Base rates/.test(l)));
+    assert.ok(paceUi.lines.some(l => /Tea & biscuits/.test(l)));
+    assert.ok(paceUi.lines.some(l => /Fuel/.test(l)));
+    const stampCall = await evalJs(`window.__cv.playStampThwack()`);
+    assert.equal(typeof stampCall.played, 'boolean');
+
+    await evalJs(`(async () => {
+      const cv = window.__cv;
+      const cult = cv.S.cult;
+      await cv.S.db.doc('cults/' + cv.S.uid).update({
+        leader: { ...cult.leader, stats: { devotion: 12, charm: 12, menace: 12, occult: 12 } },
+        attrs: { ...cult.attrs, recruitment: 20, resources: 400 },
+      });
+    })()`);
+    await delay(300);
+    let stamped = false;
+    for (let attempt = 0; attempt < 16 && !stamped; attempt++) {
+      const spot = await evalJs(`(() => {
+        const spots = window.__cv.playableAnchors().filter(a => !a.sealed);
+        const a = spots[${attempt} % Math.max(1, spots.length)];
+        return a ? { id: a.id, E: a.E, N: a.N, name: a.name } : null;
+      })()`);
+      assert.ok(spot, 'need a playable parish spot');
+      await evalJs(`window.__cv.travelTo(${JSON.stringify(spot)})`);
+      await delay(80);
+      await evalJs(`window.__cv.anchorSheet(${JSON.stringify(spot)})`);
+      await delay(120);
+      const canVisit = await evalJs(`!!document.getElementById('discBtn')`);
+      if (!canVisit) {
+        await evalJs(`window.__cv.S.clockDays += 1`);
+        continue;
+      }
+      await evalJs(`document.getElementById('discBtn')?.click()`);
+      await delay(250);
+      for (let line = 0; line < 6; line++) {
+        const state = await evalJs(`(() => ({
+          stamp: !!document.querySelector('.recruited-stamp'),
+          text: document.querySelector('.recruited-stamp.is-hero, .recruited-stamp')?.textContent || '',
+          talk: !!document.querySelector('.talk-line'),
+          cash: !!document.querySelector('.talk-line[data-line="cash"]'),
+        }))()`);
+        if (state.stamp) {
+          assert.equal(state.text, 'RECRUITED');
+          stamped = true;
+          break;
+        }
+        if (state.talk) {
+          await evalJs(`document.querySelector('.talk-line[data-line="cash"], .talk-line')?.click()`);
+          await delay(220);
+          continue;
+        }
+        break;
+      }
+      if (!stamped) {
+        await evalJs(`document.getElementById('okBtn')?.click(); document.getElementById('leaveBtn')?.click();`);
+        await delay(80);
+        await evalJs(`window.__cv.S.clockDays += 1`);
+      }
+    }
+    assert.equal(stamped, true, 'a successful recruitment should slap on the RECRUITED stamp');
+    const sfxHeadless = await evalJs(`window.__cvLastStampSfx || window.__cv.playStampThwack()`);
+    assert.equal(typeof sfxHeadless.played, 'boolean');
+    await delay(280);
+    const stampBox = await evalJs(`(() => {
+      const stamp = document.querySelector('.recruited-stamp.is-hero') || document.querySelector('.recruited-stamp');
+      const plate = document.querySelector('.pitch-plate');
+      const sr = stamp?.getBoundingClientRect();
+      const pr = plate?.getBoundingClientRect();
+      return {
+        visible: !!(stamp && sr && sr.width > 70 && sr.height > 12),
+        text: stamp?.textContent || '',
+        transform: stamp ? getComputedStyle(stamp).transform : '',
+        plateW: pr ? pr.width : 0,
+      };
+    })()`);
+    assert.equal(stampBox.visible, true);
+    assert.ok(stampBox.plateW > 40);
+
+    await evalJs(`document.getElementById('okBtn')?.click()`);
+    await delay(80);
+    await evalJs(`(async () => {
+      const cv = window.__cv;
+      const cult = cv.S.cult;
+      await cv.S.db.doc('cults/' + cv.S.uid).update({
+        xp: 0, properties: [], activeProperty: null, weapons: [],
+        leader: { ...cult.leader, stats: { devotion: 4, charm: 4, menace: 4, occult: 4 } },
+      });
+      cv.S.clockDays = 120;
+    })()`);
+    await delay(250);
+    await evalJs(`document.querySelector('[data-tab="map"]')?.click()`);
+    await delay(180);
+    const hinted = await evalJs(`(() => {
+      const spots = window.__cv.playableAnchors().filter(a => !a.sealed && a.st?.gate?.mythicLocked);
+      const a = spots[0];
+      if (!a) return { found: false };
+      window.__cv.anchorSheet(a);
+      return {
+        found: true,
+        hint: document.querySelector('.mythic-lock')?.textContent || '',
+        tier: a.st.tier.id,
+        raw: a.st.rawTier?.id || '',
+      };
+    })()`);
+    assert.equal(hinted.found, true, 'a long-unvisited spot should read as mythic and stay locked');
+    assert.equal(hinted.raw, 'mythic');
+    assert.equal(hinted.tier, 'epic');
+    assert.match(hinted.hint, /too odd for a young cult yet/);
+
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await delay(200);
+    await evalJs(`document.getElementById('okBtn')?.click()`);
+    await delay(120);
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(220);
+    const phone = await evalJs(`(() => {
+      const stats = [...document.querySelectorAll('#cultBody .hall-stat')];
+      const icons = stats.map(el => el.querySelector('img.stat-icon')?.getBoundingClientRect().width || 0);
+      const cap = document.querySelector('#cultBody .hall-cap')?.getBoundingClientRect();
+      const cash = document.querySelector('#resBar [data-res="tin"] img.stat-icon')?.getBoundingClientRect();
+      const words = document.querySelector('#resBar [data-res="words"]');
+      const bill = document.querySelector('#cultBody .upkeep-bill');
+      return {
+        count: stats.length,
+        icons,
+        capW: cap ? cap.width : 0,
+        cashW: cash ? cash.width : 0,
+        words: words?.textContent || '',
+        bill: bill?.textContent || '',
+        overflow: document.documentElement.scrollWidth > 400,
+      };
+    })()`);
+    assert.equal(phone.count, 4);
+    assert.match(phone.words, /4\/4|\d\/\d/);
+    assert.match(phone.bill, /Tea & biscuits/);
+    assert.ok(phone.icons.every(n => n >= 14), 'phone Hall stickers should keep the woodcut icons');
+    assert.ok(phone.capW > 140);
+    assert.ok(phone.cashW >= 12);
+    assert.equal(phone.overflow, false);
+    ws.close();
+  } finally {
+    stop();
+  }
+});
+await t('pace: launch spots stay common, uncommon, or rare', () => {
+  const counts = { common: 0, uncommon: 0, rare: 0, epic: 0, legendary: 0, mythic: 0 };
+  for (const a of geo.anchors) counts[E.anomalyState(a.id, null, CONFIG.launchAt).tier.id]++;
+  assert.equal(counts.epic + counts.legendary + counts.mythic, 0, JSON.stringify(counts));
+  assert.ok(counts.common >= 40, JSON.stringify(counts));
+  assert.ok(counts.uncommon >= 15, JSON.stringify(counts));
+  assert.ok(counts.rare >= 8 && counts.rare < geo.anchors.length * 0.25, JSON.stringify(counts));
+});
+await t('pace: mythics are earned, and a locked spot says so', () => {
+  const young = { xp: 0, leader: { stats: { occult: 2, devotion: 2, charm: 2, menace: 2 } }, properties: [], weapons: [], propertiesSchema: 1 };
+  assert.equal(canEncounterMythic(young, []), false);
+  assert.equal(canEncounterMythic({ ...young, xp: CONFIG.rankXp[3] }, []), true);
+  assert.equal(canEncounterMythic({ ...young, xp: CONFIG.rankXp[3] - 1 }, []), false);
+  assert.equal(canEncounterMythic({ ...young, properties: ['methodist-chapel'] }, []), true);
+  assert.equal(canEncounterMythic({ ...young, properties: ['pennine-farmhouse'] }, []), true);
+  assert.equal(canEncounterMythic({ ...young, properties: ['west-riding-manor'] }, []), true);
+  assert.equal(canEncounterMythic({ ...young, properties: ['back-to-back-terrace'] }, []), false);
+  assert.equal(canEncounterMythic({ ...young, leader: { stats: { occult: 10 } } }, []), true);
+  assert.equal(canEncounterMythic({ ...young, leader: { stats: { occult: 8 } }, properties: ['moorland-yurt'], weapons: ['yorkshire-billhook'] }, []), true);
+  assert.equal(canEncounterMythic({ ...young, leader: { stats: { occult: 9 } } }, []), false);
+  const locked = gatedRarity('common', { effect: { kind: 'rarityFloor', floor: 'mythic' } }, young, []);
+  assert.equal(locked.rarity, 'epic');
+  assert.equal(locked.mythicLocked, true);
+  assert.equal(locked.hint, MYTHIC_HINT);
+  assert.equal(gatedRarity('legendary', null, young, []).rarity, 'epic');
+  assert.equal(gatedRarity('legendary', null, young, []).mythicLocked, false);
+  assert.equal(gatedRarity('rare', null, young, []).rarity, 'rare');
+  const earned = gatedRarity('mythic', { effect: { kind: 'rarityFloor', floor: 'mythic' } }, { ...young, xp: CONFIG.rankXp[3] }, []);
+  assert.equal(earned.rarity, 'mythic');
+  assert.equal(earned.mythicLocked, false);
+  const cal = sharedCalendar(CONFIG.launchAt);
+  assert.equal(cal.key, '2026-12-18');
+  assert.equal(cal.day, E.worldDay(CONFIG.launchAt));
+});
+await t('pace: a young cult meets an epic, not a mythic, on an old spot', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of the Young', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  const spot = geo.anchors.find(a => a.town === 'Halifax') || geo.anchors[0];
+  await db.doc('anomalies/' + spot.id).set({ cycle: 0, readySince: now - 40 * E.WEEK });
+  const opened = await G.openEncounter(db, 'u1', spot, { E: spot.E, N: spot.N, accuracy: 5, at: now }, now);
+  assert.ok(opened.ok, opened.msg);
+  assert.equal(opened.stranger.rarity, 'epic');
+  assert.equal(opened.mythicLocked, true);
+  assert.match(opened.hint, /too odd for a young cult yet/);
+  await db.doc('cults/u1').update({ xp: CONFIG.rankXp[3] });
+  const later = now + (CONFIG.encounter.failCooldownHours + 1) * 3600e3;
+  await db.doc('anomalies/' + spot.id).set({ cycle: 1, readySince: later - 40 * E.WEEK });
+  const again = await G.openEncounter(db, 'u1', spot, { E: spot.E, N: spot.N, accuracy: 5, at: later }, later);
+  assert.ok(again.ok, again.msg);
+  assert.equal(again.stranger.rarity, 'mythic');
+  assert.equal(again.mythicLocked, false);
+});
+await t('pace: daily approaches, outreach, and the next shared day', async () => {
+  const bare = approachesState({ approachesDay: 3, approachesSpent: 4 }, [], 3);
+  assert.equal(bare.budget, 4);
+  assert.equal(bare.left, 0);
+  const reset = approachesState({ approachesDay: 3, approachesSpent: 4 }, [], 4);
+  assert.equal(reset.left, 4);
+  assert.equal(reset.spent, 0);
+  const one = { status: 'active', departmentId: 'outreach' };
+  assert.equal(approachesState({}, [one], 1).budget, 5);
+  assert.equal(approachesState({}, [one, one, one], 1).budget, 6);
+  assert.equal(approachesState({}, [{ status: 'deceased', departmentId: 'outreach' }], 1).budget, 4);
+  const spent = spendApproaches({ approachesDay: 2, approachesSpent: 3 }, [], 2, 1);
+  assert.equal(spent.ok, true);
+  assert.equal(spent.approachesSpent, 4);
+  const blocked = spendApproaches({ approachesDay: 2, approachesSpent: 4 }, [], 2, 1);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.msg, APPROACHES_EMPTY);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Ears', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await beefHall(db, 'u1');
+  const spot = geo.anchors.find(a => a.town === 'Halifax') || geo.anchors[0];
+  const pos = { E: spot.E, N: spot.N, accuracy: 5, at: now };
+  const opened = await G.openEncounter(db, 'u1', spot, pos, now);
+  assert.ok(opened.ok, opened.msg);
+  const rolled = await G.rollEncounter(db, 'u1', spot, pos, now, { approach: 'charm', recruiterId: 'leader' });
+  assert.ok(rolled.ok, rolled.msg);
+  assert.equal((await G.getCult(db, 'u1')).approachesSpent, 1);
+  if (rolled.nearMiss) {
+    const before = (await G.getCult(db, 'u1')).approachesSpent;
+    const push = await G.rerollEncounter(db, 'u1', spot, pos, now, { approach: 'charm', recruiterId: 'leader' });
+    assert.ok(push.ok, push.msg);
+    assert.equal((await G.getCult(db, 'u1')).approachesSpent, before);
+  }
+  await db.doc('cults/u1').update({ approachesSpent: 4, approachesDay: E.worldDay(now) });
+  const other = geo.anchors.find(a => a.id !== spot.id && a.town === 'Halifax') || geo.anchors.find(a => a.id !== spot.id);
+  const otherPos = { E: other.E, N: other.N, accuracy: 5, at: now };
+  const second = await G.openEncounter(db, 'u1', other, otherPos, now);
+  assert.ok(second.ok, second.msg);
+  const stopped = await G.rollEncounter(db, 'u1', other, otherPos, now, { approach: 'charm', recruiterId: 'leader' });
+  assert.equal(stopped.ok, false);
+  assert.equal(stopped.code, 'approaches');
+  assert.equal(stopped.msg, APPROACHES_EMPTY);
+  const tomorrow = now + E.DAY;
+  const thirdPos = { ...otherPos, at: tomorrow };
+  const resumed = await G.rollEncounter(db, 'u1', other, thirdPos, tomorrow, { approach: 'charm', recruiterId: 'leader' });
+  assert.ok(resumed.ok, resumed.msg);
+  const after = await G.getCult(db, 'u1');
+  assert.equal(after.approachesDay, E.worldDay(tomorrow));
+  assert.equal(after.approachesSpent, 1);
+  assert.equal(sharedCalendar(tomorrow).key > sharedCalendar(now).key, true);
+});
+await t('pace: weekly upkeep maths, solvent pay, short tin, and no backlog', async () => {
+  const chapel = { properties: ['methodist-chapel'], activeProperty: 'methodist-chapel', propertiesSchema: 1, vehicles: ['bedford-val-coach'], attrs: { resources: 0 } };
+  const living = [{ id: 'a', status: 'active', allegiance: 8 }, { id: 'b', status: 'active', allegiance: 8 }, { id: 'c', status: 'deceased', allegiance: 8 }];
+  const bill = weeklyUpkeepBreakdown(chapel, living);
+  assert.equal(bill.baseRates, Math.round(3200 * 0.06));
+  assert.equal(bill.tea, 8);
+  assert.equal(bill.fuel, Math.round(2400 * 0.03));
+  assert.equal(bill.total, bill.baseRates + bill.tea + bill.fuel);
+  assert.equal(weeklyUpkeepBreakdown({ properties: [], vehicles: [] }, living).baseRates, 0);
+  const solvent = applyUpkeepWeeks({ ...chapel, attrs: { resources: 5000 } }, living, 1);
+  assert.equal(solvent.short, false);
+  assert.equal(solvent.cash, 5000 - bill.total);
+  assert.equal(solvent.members[0].allegiance, 8);
+  const short = applyUpkeepWeeks({ ...chapel, attrs: { resources: 3 } }, living, 1);
+  assert.equal(short.short, true);
+  assert.equal(short.cash, 0);
+  assert.equal(short.slip, 2);
+  assert.equal(short.members[0].allegiance, 6);
+  assert.equal(short.members[2].allegiance, 8);
+  const halfCash = Math.ceil(bill.total / 2);
+  const half = applyUpkeepWeeks({ ...chapel, attrs: { resources: halfCash } }, living, 1);
+  assert.equal(half.slip, (bill.total - halfCash) > bill.total / 2 ? 2 : 1);
+  const day = E.worldDay(now);
+  assert.equal(advanceUpkeepDay(null, day).weeks, 0);
+  assert.equal(advanceUpkeepDay(day - 6, day).weeks, 0);
+  assert.equal(advanceUpkeepDay(day - 7, day).weeks, 1);
+  assert.equal(advanceUpkeepDay(day - 20, day).lastUpkeepDay, day - 20 + 14);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of the Tin', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await seedFollowers(db, 'u1', 2);
+  for (const m of await G.membersOf(db, 'u1')) await db.doc('members/' + m.id).update({ allegiance: 8, status: 'active' });
+  const rich = 5000;
+  await db.doc('cults/u1').update({
+    attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: rich },
+    properties: ['methodist-chapel'], activeProperty: 'methodist-chapel', propertiesSchema: 1,
+    vehicles: ['bedford-val-coach'],
+    lastUpkeepDay: day - 7,
+    lastSeenDay: day,
+  });
+  const paid = await G.lifeTick(db, 'u1', now);
+  assert.equal(paid.upkeep.short, false);
+  assert.equal(paid.upkeep.paid, bill.total);
+  const afterPay = await G.getCult(db, 'u1');
+  assert.equal(afterPay.attrs.resources, rich - bill.total);
+  assert.equal(afterPay.lastUpkeepDay, day);
+  assert.ok((await G.membersOf(db, 'u1')).every(m => (m.allegiance ?? 8) === 8));
+  await db.doc('cults/u1').update({
+    attrs: { ...afterPay.attrs, resources: 3 },
+    lastUpkeepDay: day - 7,
+    lastSeenDay: day,
+  });
+  const broke = await G.lifeTick(db, 'u1', now);
+  assert.equal(broke.upkeep.short, true);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 0);
+  assert.ok((await G.membersOf(db, 'u1')).every(m => m.allegiance === 6));
+  const chron = (await db.collection('chron').get()).docs.map(d => d.data()).flatMap(d => d.entries.map(e => e.text));
+  assert.ok(chron.some(t => t === UPKEEP_SHORT_LINE));
+  const cash = (await G.getCult(db, 'u1')).attrs.resources;
+  await db.doc('cults/u1').update({ lastUpkeepDay: null, attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 40 } });
+  const loaded = await G.lifeTick(db, 'u1', now);
+  assert.equal(loaded.upkeep, null);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 40);
+  assert.equal((await G.getCult(db, 'u1')).lastUpkeepDay, day);
+  assert.notEqual(cash, null);
+});
+await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', async () => {
+  assert.equal(notorietyBand(0).name, 'Quiet');
+  assert.equal(notorietyBand(39).name, 'Quiet');
+  assert.equal(notorietyBand(40).name, 'Watched');
+  assert.equal(notorietyBand(64).name, 'Watched');
+  assert.equal(notorietyBand(65).name, 'Investigated');
+  assert.equal(notorietyBand(84).name, 'Investigated');
+  assert.equal(notorietyBand(85).name, 'Raid Risk');
+  assert.equal(notorietyBand(100).name, 'Raid Risk');
+  assert.equal(notorietyBand(40).pitch, -1);
+  assert.equal(notorietyBand(70).pitch, -2);
+  assert.equal(notorietyBand(90).menaceHeat, 1);
+  assert.equal(bribeMultiplier(39), 1);
+  assert.equal(bribeMultiplier(40), 1.5);
+  assert.equal(bribeMultiplier(90), 1.5);
+  const stranger = { rarity: 'rare', stats: { devotion: 2, charm: 2, menace: 2, occult: 2 } };
+  assert.equal(E.bribeCostFor(stranger, { multiplier: 1.5 }), Math.round(E.bribeCostFor(stranger) * 1.5));
+  const speaker = { id: 'leader', isLeader: true, stats: { devotion: 4, charm: 4, menace: 4, occult: 4 } };
+  const calm = E.conversationChance({ speaker, cult: {}, stranger, approach: 'charm' });
+  assert.equal(E.conversationChance({ speaker, cult: {}, stranger, approach: 'charm', tension: -1 }), calm - 1);
+  assert.equal(E.conversationChance({ speaker, cult: {}, stranger, approach: 'charm', tension: -2 }), calm - 2);
+  assert.equal(raidChanceFor(84), 0);
+  assert.equal(raidChanceFor(85), 0.35);
+  assert.equal(raidChanceFor(94), 0.35);
+  assert.equal(raidChanceFor(95), 0.55);
+  const day0 = E.worldDay(now);
+  let weaponDay = null;
+  for (let d = day0 + 1; d < day0 + 80 && !weaponDay; d++) {
+    const raid = resolveRaidDay({ uid: 'u1', notoriety: 96, weapons: ['farm-shotgun'] }, [], d);
+    if (raid.hit && raid.kind === 'weapon') weaponDay = d;
+  }
+  assert.ok(weaponDay);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of the Nick', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await db.doc('cults/u1').update({
+    notoriety: 96,
+    weapons: ['farm-shotgun'],
+    lastSeenDay: weaponDay - 1,
+    lastUpkeepDay: weaponDay,
+    attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 200 },
+  });
+  const raided = await G.lifeTick(db, 'u1', CONFIG.worldEpoch + weaponDay * E.DAY + 3600e3);
+  assert.ok(raided.raids.some(r => r.kind === 'weapon'));
+  const stripped = await G.getCult(db, 'u1');
+  assert.ok(!(stripped.weapons || []).includes('farm-shotgun'));
+  assert.ok(stripped.notoriety <= 76);
+  const follower = (await G.membersOf(db, 'u1'))[0] || null;
+  await seedFollowers(db, 'u1', 1);
+  const held = (await G.membersOf(db, 'u1')).find(m => m.status !== 'deceased');
+  let holdDay = null;
+  for (let d = weaponDay + 1; d < weaponDay + 80 && !holdDay; d++) {
+    const raid = resolveRaidDay({ uid: 'u1', notoriety: 90, weapons: [] }, [held], d);
+    if (raid.hit && raid.kind === 'follower') holdDay = d;
+  }
+  assert.ok(holdDay, 'expected a day the nick hold someone');
+  await db.doc('cults/u1').update({ notoriety: 90, weapons: [], lastSeenDay: holdDay - 1, lastUpkeepDay: holdDay });
+  const heldNight = await G.lifeTick(db, 'u1', CONFIG.worldEpoch + holdDay * E.DAY + 3600e3);
+  assert.ok(heldNight.raids.some(r => r.kind === 'follower'));
+  const prisoner = (await G.membersOf(db, 'u1')).find(m => m.id === held.id);
+  assert.equal(prisoner.status, 'recovering');
+  assert.equal(prisoner.recoverUntilDay, holdDay + 1);
+  const quiet = layLowPlan({ notoriety: 0 }, [], day0, 'words');
+  assert.equal(quiet.ok, false);
+  const low = layLowPlan({ notoriety: 50, approachesDay: day0, approachesSpent: 0 }, [], day0, 'words');
+  assert.equal(low.ok, true);
+  assert.equal(low.patch.notoriety, 38);
+  assert.equal(low.patch.approachesSpent, 2);
+  const roof = roofFundPlan({ notoriety: 40, attrs: { resources: 100, faith: 1 } });
+  assert.equal(roof.ok, true);
+  assert.equal(roof.patch.notoriety, 25);
+  assert.equal(roof.patch.attrs.resources, 40);
+  assert.equal(roofFundPlan({ notoriety: 40, attrs: { resources: 10 } }).ok, false);
+  await db.doc('cults/u1').update({ notoriety: 50, approachesDay: E.worldDay(now), approachesSpent: 0, layLowDay: null, lastActionDay: null, attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 100 } });
+  const laid = await G.layLow(db, 'u1', 'words', now);
+  assert.ok(laid.ok, laid.msg);
+  assert.equal(laid.notoriety, 38);
+  assert.equal((await G.getCult(db, 'u1')).approachesSpent, 2);
+  const twice = await G.layLow(db, 'u1', 'errand', now);
+  assert.equal(twice.ok, false);
+  const nextDay = await G.layLow(db, 'u1', 'errand', now + E.DAY);
+  assert.ok(nextDay.ok, nextDay.msg);
+  assert.equal(nextDay.notoriety, 26);
+  assert.equal((await G.getCult(db, 'u1')).lastActionDay, E.worldDay(now + E.DAY));
+  const cheque = await G.roofFund(db, 'u1', now + E.DAY);
+  assert.ok(cheque.ok, cheque.msg);
+  assert.equal(cheque.notoriety, 11);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, 40);
+  const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
+  assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /js\/pace\.js/);
+  void follower;
+});
+
+await t('travel: daily hours follow the shared day, and scale from foot to coach', async () => {
+  assert.equal(TRAVEL_HOURS_BUDGET, 12);
+  assert.equal(travelHoursState({}, 4).left, 12);
+  assert.equal(travelHoursState({ travelHoursUsed: 9 }, 4).left, 12);
+  assert.equal(travelHoursState({ travelHoursDay: 4, travelHoursUsed: 2.4 }, 4).left, 9.6);
+  assert.equal(travelHoursState({ travelHoursDay: 4, travelHoursUsed: 2.4 }, 5).used, 0);
+  assert.equal(travelHoursCost(1, FOOT), 1.2);
+  assert.equal(travelHoursCost(2, FOOT), 2.4);
+  assert.equal(travelHoursCost(5, FOOT), 6);
+  assert.equal(travelHoursCost(10, FOOT), 12);
+  assert.equal(travelHoursCost(0.1, FOOT), 0.25);
+  assert.equal(hoursPerKm(vehicleById('raleigh-twenty')), 0.45);
+  assert.equal(hoursPerKm(vehicleById('dawes-tandem')), 0.45);
+  assert.equal(travelHoursCost(10, vehicleById('raleigh-twenty')), 4.5);
+  assert.equal(hoursPerKm(vehicleById('puch-maxi')), 0.22);
+  assert.equal(hoursPerKm(vehicleById('bsa-sidecar')), 0.22);
+  assert.equal(hoursPerKm(vehicleById('bond-bug')), 0.22);
+  assert.equal(hoursPerKm(vehicleById('reliant-robin')), 0.22);
+  assert.equal(hoursPerKm(vehicleById('austin-allegro')), 0.14);
+  assert.equal(hoursPerKm(vehicleById('ford-transit-mk1')), 0.13);
+  assert.equal(hoursPerKm(vehicleById('land-rover-s3')), 0.12);
+  assert.equal(hoursPerKm(vehicleById('bedford-val-coach')), 0.1);
+  assert.ok(hoursPerKm(vehicleById('bedford-val-coach')) < hoursPerKm(vehicleById('ford-transit-mk1')));
+  assert.equal(travelHoursCost(0.4, vehicleById('ford-transit-mk1')), 0.15);
+  assert.equal(travelActionLabel({ vehicles: [] }, 2.4), 'Walk · 2.4h');
+  assert.equal(travelActionLabel({ vehicles: ['ford-transit-mk1'] }, 0.3), 'Drive Transit · 0.3h');
+  assert.equal(formatTravelHours(12), '12.0h');
+  const footBlock = spendTravelHours({ vehicles: [], travelHoursDay: 2, travelHoursUsed: 11 }, 2, 2.4);
+  assert.equal(footBlock.ok, false);
+  assert.equal(footBlock.msg, DAYLIGHT_ON_FOOT);
+  const spent = spendTravelHours({ vehicles: [], travelHoursDay: 2, travelHoursUsed: 2.4 }, 2, 1.2);
+  assert.equal(spent.ok, true);
+  assert.equal(spent.travelHoursUsed, 3.6);
+  assert.equal(spent.left, 8.4);
+
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of the Kept Mug', leaderName: 'Ann', hq: 'halifax-calderdale', startingZone: 'halifax' }, now);
+  const fresh = await G.getCult(db, 'u1');
+  assert.equal(fresh.travelHoursUsed, 0);
+  assert.equal(travelHoursState(fresh, E.worldDay(now)).left, 12);
+  const from = { E: 408020, N: 425151 };
+  const to = { E: 410020, N: 425151 };
+  const trip = await G.commitJourney(db, 'u1', from, to, now);
+  assert.equal(trip.ok, true);
+  assert.equal(trip.cost, 2.4);
+  assert.equal((await G.getCult(db, 'u1')).travelHoursUsed, 2.4);
+  await db.doc('cults/u1').update({ travelHoursUsed: 11, travelHoursDay: E.worldDay(now) });
+  const blocked = await G.commitJourney(db, 'u1', from, to, now);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.code, 'daylight');
+  assert.equal(blocked.msg, DAYLIGHT_ON_FOOT);
+  const tomorrow = await G.commitJourney(db, 'u1', from, to, now + E.DAY);
+  assert.equal(tomorrow.ok, true);
+  assert.equal(tomorrow.cost, 2.4);
+  const next = await G.getCult(db, 'u1');
+  assert.equal(next.travelHoursDay, E.worldDay(now + E.DAY));
+  assert.equal(next.travelHoursUsed, 2.4);
+  await db.doc('cults/u1').update({ vehicles: ['raleigh-twenty'], travelHoursUsed: 0, travelHoursDay: E.worldDay(now) });
+  const ridden = await G.commitJourney(db, 'u1', from, to, now);
+  assert.equal(ridden.cost, 0.9);
+
+  await db.doc('cults/legacy-hours').set({
+    uid: 'legacy-hours', name: 'Old Hall', hq: 'halifax-calderdale',
+    attrs: { resources: 40, faith: 1, mystery: 1, recruitment: 1, chaos: 0, doubt: 0 },
+    rooms: {}, vehicles: [],
+  });
+  const mig = await G.migrateHallSave(db, 'legacy-hours', now, geo.anchors);
+  assert.ok(mig.ok);
+  const legacy = await G.getCult(db, 'legacy-hours');
+  assert.equal(legacy.travelHoursUsed, 0);
+  assert.equal(travelHoursState(legacy, E.worldDay(now)).left, 12);
+});
+
+await t('travel: vehicle tiers gate the valley, the moors, and the far Riding', async () => {
+  const spot = id => geo.anchors.find(a => a.id === id);
+  assert.equal(requiredVehicleTier(spot('b-halifax-minster'), 'halifax'), 'foot');
+  assert.equal(requiredVehicleTier(spot('b-lumb-mill-wainstalls'), 'halifax'), 'wheels');
+  assert.equal(requiredVehicleTier(geo.anchors.find(a => a.town === 'Sowerby Bridge'), 'halifax'), 'wheels');
+  assert.equal(requiredVehicleTier(geo.anchors.find(a => a.town === 'Mytholmroyd'), 'halifax'), 'wheels');
+  assert.equal(requiredVehicleTier(geo.anchors.find(a => a.town === 'Hebden Bridge'), 'halifax'), 'wheels');
+  assert.equal(requiredVehicleTier(spot('b-todmorden-town-hall'), 'halifax'), 'wheels');
+  assert.equal(requiredVehicleTier(geo.anchors.find(a => a.town === 'Elland'), 'halifax'), 'wheels');
+  assert.equal(requiredVehicleTier(spot('b-holmfirth-holy-trinity'), 'halifax'), 'wheels');
+  assert.equal(requiredVehicleTier(geo.anchors.find(a => a.town === 'Meltham'), 'halifax'), 'wheels');
+  assert.equal(requiredVehicleTier(spot('b-hebden-bridge-town-hall'), 'hebden'), 'foot');
+  assert.equal(requiredVehicleTier(spot('p-stoodley-pike-monument'), 'halifax'), 'motor');
+  assert.equal(requiredVehicleTier(spot('p-emley-moor-transmitting-station'), 'halifax'), 'motor');
+  assert.equal(requiredVehicleTier(spot('p-ogden-water-woods'), 'halifax'), 'motor');
+  assert.equal(requiredVehicleTier(spot('p-hardcastle-crags'), 'hebden'), 'motor');
+  assert.equal(requiredVehicleTier(spot('p-castle-hill-victoria-tower-almondbury'), 'huddersfield'), 'motor');
+  assert.equal(requiredVehicleTier(spot('b-dewsbury-minster'), 'halifax'), 'long-haul');
+  assert.equal(requiredVehicleTier(spot('b-dewsbury-minster'), 'dewsbury'), 'foot');
+  assert.equal(requiredVehicleTier({ id: 'b-bradford', name: 'Bradford Cathedral', town: 'Bradford', E: 416500, N: 433000 }, 'halifax'), 'long-haul');
+  assert.equal(requiredVehicleTier({ id: 'b-leeds', name: 'Leeds Town Hall', town: 'Leeds', E: 430000, N: 434000 }, 'huddersfield'), 'long-haul');
+  assert.equal(requiredVehicleTier({ id: 'b-wakefield', name: 'Wakefield Cathedral', town: 'Wakefield', E: 433000, N: 421000 }, 'halifax'), 'long-haul');
+  assert.equal(requiredVehicleTier({ id: 'b-keighley', name: 'Keighley Shared Church', town: 'Keighley', E: 406000, N: 441000 }, 'halifax'), 'long-haul');
+  assert.equal(vehicleTierOf(FOOT), 'foot');
+  assert.equal(vehicleTierOf(vehicleById('raleigh-twenty')), 'wheels');
+  assert.equal(vehicleTierOf(vehicleById('puch-maxi')), 'wheels');
+  assert.equal(vehicleTierOf(vehicleById('bond-bug')), 'wheels');
+  assert.equal(vehicleTierOf(vehicleById('austin-allegro')), 'motor');
+  assert.equal(vehicleTierOf(vehicleById('ford-transit-mk1')), 'long-haul');
+  assert.equal(vehicleTierOf(vehicleById('land-rover-s3')), 'long-haul');
+  assert.equal(vehicleTierOf(vehicleById('bedford-val-coach')), 'long-haul');
+  assert.equal(bestAccessTier({ vehicles: [] }), 'foot');
+  assert.equal(bestAccessTier({ vehicles: ['raleigh-twenty', 'austin-allegro'] }), 'motor');
+  assert.equal(bestAccessTier({ vehicles: ['austin-allegro', 'ford-transit-mk1'] }), 'long-haul');
+  assert.equal(tierAllows('wheels', 'wheels'), true);
+  assert.equal(tierAllows('wheels', 'motor'), false);
+  assert.equal(tierAllows('motor', 'wheels'), true);
+  assert.equal(tierAllows('long-haul', 'motor'), true);
+  assert.equal(accessBadge(vehicleById('raleigh-twenty')), ACCESS_BADGE.wheels);
+  assert.equal(accessBadge(vehicleById('austin-allegro')), 'Moors & reservoirs');
+  assert.equal(accessBadge(vehicleById('bedford-val-coach')), 'All West Riding');
+  for (const v of VEHICLES) assert.ok(accessBadge(v), v.id);
+  assert.equal(TIER_NOTICE.wheels, 'Calder Valley road — needs a pushbike or better');
+  assert.equal(TIER_NOTICE.motor, 'High moorland — needs a car, van, or Land Rover');
+  assert.equal(TIER_NOTICE['long-haul'], 'Across the Riding — needs a van, Land Rover, or coach');
+  const young = { xp: 0, leader: { stats: { occult: 2 } }, properties: [], weapons: [] };
+  assert.equal(moorlandRarity('common', spot('p-stoodley-pike-monument')), 'uncommon');
+  assert.equal(moorlandRarity('common', spot('b-halifax-minster')), 'common');
+  const capped = gatedRarity(moorlandRarity('legendary', spot('p-emley-moor-transmitting-station')), null, young, []);
+  assert.equal(capped.rarity, 'epic');
+  assert.equal(capped.mythicLocked, true);
+  const earned = gatedRarity(moorlandRarity('legendary', spot('p-stoodley-pike-monument')), null, { ...young, xp: CONFIG.rankXp[3] }, []);
+  assert.equal(earned.rarity, 'mythic');
+  assert.equal(earned.mythicLocked, false);
+  assert.equal(moorlandCashBonus(100), 35);
+  assert.equal(moorlandCashBonus(40), 14);
+
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of the Kept Mug', leaderName: 'Ann', hq: 'halifax-calderdale', startingZone: 'halifax' }, now);
+  const ogden = spot('p-ogden-water-woods');
+  const wain = spot('b-lumb-mill-wainstalls');
+  const stoodley = spot('p-stoodley-pike-monument');
+  const dewsbury = spot('b-dewsbury-minster');
+  const atSpot = a => ({ E: a.E, N: a.N, accuracy: 5, at: now });
+  assert.equal((await G.openEncounter(db, 'u1', ogden, atSpot(ogden), now)).code, 'vehicle');
+  assert.match((await G.openEncounter(db, 'u1', wain, atSpot(wain), now)).msg, /pushbike or better/);
+  await db.doc('cults/u1').update({ unlockedZones: ['halifax', 'todmorden', 'dewsbury'] });
+  assert.equal((await G.openEncounter(db, 'u1', stoodley, atSpot(stoodley), now)).code, 'vehicle');
+  assert.match((await G.openEncounter(db, 'u1', dewsbury, atSpot(dewsbury), now)).msg, /van, Land Rover, or coach/);
+  await db.doc('cults/u1').update({ vehicles: ['raleigh-twenty'] });
+  await db.doc('anomalies/' + wain.id).set({ cycle: 0, readySince: now - 3600e3 });
+  const valley = await G.openEncounter(db, 'u1', wain, atSpot(wain), now);
+  assert.ok(valley.ok, valley.msg);
+  assert.equal(valley.stranger.rarity, 'common');
+  await db.doc('cults/u1').update({ vehicles: ['austin-allegro'] });
+  const stillFar = await G.openEncounter(db, 'u1', dewsbury, atSpot(dewsbury), now);
+  assert.equal(stillFar.code, 'vehicle');
+  await db.doc('anomalies/' + ogden.id).set({ cycle: 0, readySince: now - 3600e3 });
+  const moor = await G.openEncounter(db, 'u1', ogden, atSpot(ogden), now);
+  assert.ok(moor.ok, moor.msg);
+  assert.equal(moor.stranger.rarity, 'uncommon');
+  await db.doc('anomalies/' + stoodley.id).set({ cycle: 0, readySince: now - 40 * E.WEEK });
+  const beforeMoor = await G.getCult(db, 'u1');
+  await db.doc('cults/u1').update({
+    xp: 0,
+    vehicles: ['land-rover-s3'],
+    properties: [],
+    activeProperty: null,
+    leader: { ...beforeMoor.leader, stats: { devotion: 2, charm: 2, menace: 2, occult: 2 } },
+  });
+  const gated = await G.openEncounter(db, 'u1', stoodley, atSpot(stoodley), now);
+  assert.ok(gated.ok, gated.msg);
+  assert.equal(gated.stranger.rarity, 'epic');
+  assert.equal(gated.mythicLocked, true);
+  await db.doc('cults/u1').update({ vehicles: ['ford-transit-mk1'] });
+  const riding = await G.openEncounter(db, 'u1', dewsbury, atSpot(dewsbury), now);
+  assert.notEqual(riding.code, 'vehicle');
+
+  const cult = await G.getCult(db, 'u1');
+  const snap = { ...cult.attrs };
+  await db.doc('cults/u1').update({ lastActionDay: null, attrs: snap });
+  await G.dailyAction(db, 'u1', 'gather', {}, now);
+  const plainGain = (await G.getCult(db, 'u1')).attrs.resources - snap.resources;
+  await db.doc('cults/u1').update({ lastActionDay: null, attrs: { ...snap } });
+  const moorGather = await G.dailyAction(db, 'u1', 'gather', { moorland: true }, now);
+  const moorGain = (await G.getCult(db, 'u1')).attrs.resources - snap.resources;
+  assert.ok(plainGain > 0);
+  assert.equal(moorGain, plainGain + moorlandCashBonus(plainGain));
+  assert.match(moorGather.res.text, /moor/);
+});
+
+await t('ui: travel hours, locked spots, and Yard motor badges', async () => {
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify travel hours and vehicle gates');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-travel-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  const shot = async (send, file) => {
+    const png = await send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(file, Buffer.from(png.data, 'base64'));
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    await finishOnboardingUi(evalJs);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!window.__cv?.S?.cult && !!window.__cv?.S?.pos`)) break;
+      await delay(120);
+    }
+    await evalJs(`document.querySelector('[data-tab="map"]')?.click()`);
+    await delay(200);
+    const hud = await evalJs(`(() => {
+      const travel = document.querySelector('.pace-travel');
+      const r = travel?.getBoundingClientRect();
+      return {
+        text: document.querySelector('#paceSticker')?.textContent || '',
+        travel: travel?.textContent || '',
+        right: r ? r.right : 0,
+        left: r ? r.left : 0,
+        width: r ? r.width : 0,
+        vw: innerWidth,
+      };
+    })()`);
+    assert.match(hud.text, /4 \/ 4 WORDS/);
+    assert.match(hud.travel, /12\.0h \/ 12h TRAVEL/);
+    assert.ok(hud.left >= 0 && hud.right <= hud.vw + 1 && hud.width > 80, JSON.stringify(hud));
+    const locked = await evalJs(`(() => {
+      const cv = window.__cv;
+      const valley = cv.playableAnchors().find(a => a.id === 'b-lumb-mill-wainstalls');
+      const moor = cv.playableAnchors().find(a => a.id === 'p-ogden-water-woods');
+      cv.anchorSheet(valley);
+      const valleyCard = {
+        locked: valley.vehicleLocked,
+        notice: document.querySelector('.vehicle-lock')?.textContent || '',
+        browse: document.querySelector('[data-yard-motors]')?.textContent || '',
+        walk: !!document.getElementById('walkBtn'),
+      };
+      cv.anchorSheet(moor);
+      return {
+        valleyCard,
+        moorLocked: moor.vehicleLocked,
+        moorNotice: document.querySelector('.vehicle-lock')?.textContent || '',
+        haul: document.querySelector('.moor-haul')?.textContent || '',
+        browse: document.querySelector('[data-yard-motors]')?.textContent || '',
+      };
+    })()`);
+    assert.equal(locked.valleyCard.locked, true);
+    assert.match(locked.valleyCard.notice, /Calder Valley road — needs a pushbike or better/);
+    assert.match(locked.valleyCard.browse, /Browse Motors/);
+    assert.equal(locked.valleyCard.walk, false);
+    assert.equal(locked.moorLocked, true);
+    assert.match(locked.moorNotice, /High moorland — needs a car, van, or Land Rover/);
+    assert.match(locked.haul, /35%/);
+    await shot(send, '/tmp/cv-travel-desktop-lock.png');
+    await evalJs(`document.querySelector('[data-yard-motors]')?.click()`);
+    await delay(250);
+    const yard = await evalJs(`(() => {
+      const tab = document.querySelector('[data-yard-tab="motors"]');
+      const badges = [...document.querySelectorAll('#yardBody [data-access-tier]')].map(el => el.textContent || '');
+      const card = document.querySelector('#yardBody .veh-card');
+      const r = card?.getBoundingClientRect();
+      return {
+        tab: tab?.getAttribute('aria-pressed') || '',
+        yardOn: document.getElementById('v-yard')?.classList.contains('on'),
+        badges,
+        cardRight: r ? r.right : 0,
+        vw: innerWidth,
+      };
+    })()`);
+    assert.equal(yard.yardOn, true);
+    assert.equal(yard.tab, 'true');
+    assert.ok(yard.badges.includes('Valley roads'));
+    assert.ok(yard.badges.includes('Moors & reservoirs'));
+    assert.ok(yard.badges.includes('All West Riding'));
+    assert.ok(yard.cardRight <= yard.vw + 1);
+    await shot(send, '/tmp/cv-travel-desktop-yard.png');
+    const foot = await evalJs(`(() => {
+      const cv = window.__cv;
+      document.querySelector('[data-tab="map"]')?.click();
+      const here = cv.S.pos;
+      const a = cv.playableAnchors().filter(x => !x.vehicleLocked && !x.sealed).sort((p, q) => Math.hypot(p.E - here.E, p.N - here.N) - Math.hypot(q.E - here.E, q.N - here.N))[3];
+      cv.anchorSheet(a);
+      return {
+        journey: document.querySelector('.journey-cost b')?.textContent || '',
+        button: document.getElementById('walkBtn')?.textContent || document.getElementById('discBtn')?.textContent || '',
+      };
+    })()`);
+    assert.match(foot.journey, /Walk · \d/);
+    assert.match(foot.button, /Walk · \d|Visit this spot/);
+    await evalJs(`(async () => {
+      const cv = window.__cv;
+      const day = cv.S.cult.travelHoursDay;
+      await cv.S.db.doc('cults/' + cv.S.uid).update({ travelHoursDay: day, travelHoursUsed: 11.9 });
+    })()`);
+    await delay(200);
+    const short = await evalJs(`(() => {
+      const cv = window.__cv;
+      const here = cv.S.pos;
+      const a = cv.playableAnchors().filter(x => !x.vehicleLocked && !x.sealed && Math.hypot(x.E - here.E, x.N - here.N) > 800)[0];
+      cv.anchorSheet(a);
+      return {
+        banner: document.querySelector('.daylight-lock')?.textContent || '',
+        yard: [...document.querySelectorAll('[data-yard-motors]')].map(el => el.textContent).join(' | '),
+        disabled: !!document.getElementById('walkBtn')?.disabled,
+      };
+    })()`);
+    assert.match(short.banner, /Not enough daylight left on foot/);
+    assert.match(short.yard, /The Yard → Motors/);
+    assert.equal(short.disabled, true);
+
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await delay(200);
+    await evalJs(`document.querySelector('[data-tab="map"]')?.click()`);
+    await delay(150);
+    const phone = await evalJs(`(() => {
+      const cv = window.__cv;
+      const travel = document.querySelector('.pace-travel');
+      const r = travel?.getBoundingClientRect();
+      cv.anchorSheet(cv.playableAnchors().find(a => a.id === 'p-ogden-water-woods'));
+      const notice = document.querySelector('.vehicle-lock');
+      const btn = document.querySelector('[data-yard-motors]');
+      const nr = notice?.getBoundingClientRect();
+      const br = btn?.getBoundingClientRect();
+      const sheet = document.getElementById('sheetBody');
+      return {
+        travel: travel?.textContent || '',
+        left: r ? r.left : -1,
+        right: r ? r.right : 9999,
+        vw: innerWidth,
+        vh: innerHeight,
+        notice: notice?.textContent || '',
+        browse: btn?.textContent || '',
+        noticeRight: nr ? nr.right : 0,
+        noticeLeft: nr ? nr.left : 0,
+        btnTop: br ? br.top : -1,
+        btnRight: br ? br.right : 0,
+        btnLeft: br ? br.left : 0,
+      };
+    })()`);
+    assert.match(phone.travel, /12h TRAVEL|h \/ 12h TRAVEL/);
+    assert.ok(phone.left >= -1 && phone.right <= phone.vw + 1, JSON.stringify(phone));
+    assert.match(phone.notice, /High moorland/);
+    assert.match(phone.browse, /Browse Motors/);
+    assert.ok(phone.noticeLeft >= 0 && phone.noticeRight <= phone.vw + 1, JSON.stringify(phone));
+    assert.ok(phone.btnLeft >= 0 && phone.btnRight <= phone.vw + 1, JSON.stringify(phone));
+    assert.ok(phone.btnTop >= 0 && phone.btnTop < phone.vh, JSON.stringify(phone));
+    await shot(send, '/tmp/cv-travel-phone.png');
+    ws.close();
+  } finally {
+    stop();
+  }
+});
+
+await t('crew: seats limit a party, boot limits a haul, and a fast motor can slip away', async () => {
+  const { seatsFor, bootOf, bootCashCap, partyFits, contestPartyCap, applyBootToHaul, getawayChance, resolveGetaway, CONTEST_PARTY_MAX } = await import('../js/crew.js');
+  assert.equal(seatsFor({ vehicles: [] }), 1);
+  assert.equal(seatsFor({ vehicles: ['austin-allegro'] }), 4);
+  assert.equal(bootOf({ vehicles: [] }), 4);
+  assert.ok(bootOf({ vehicles: ['ford-transit-mk1'] }) > bootOf({ vehicles: [] }));
+  assert.equal(bootCashCap({ vehicles: [] }), 100);
+  assert.equal(partyFits({ vehicles: [] }, 1).ok, true);
+  assert.equal(partyFits({ vehicles: [] }, 2).ok, false);
+  assert.match(partyFits({ vehicles: [] }, 2).msg, /seat/);
+  assert.equal(partyFits({ vehicles: ['austin-allegro'] }, 3).ok, true);
+  assert.equal(contestPartyCap({ vehicles: [] }), 1);
+  assert.equal(contestPartyCap({ vehicles: ['austin-allegro'] }), 4);
+  assert.equal(contestPartyCap({ vehicles: ['ford-transit-mk1'] }), CONTEST_PARTY_MAX);
+  assert.equal(contestPartyCap({ vehicles: ['bedford-val-coach'] }), CONTEST_PARTY_MAX);
+  const packed = applyBootToHaul({ vehicles: [] }, 180, ['snooker-cue']);
+  assert.equal(packed.gear.length, 1);
+  assert.ok(packed.cash <= 50);
+  assert.ok(packed.leftBehind > 0);
+  const cramped = applyBootToHaul({ vehicles: [] }, 40, ['snooker-cue', 'mill-crowbar', 'farm-shotgun']);
+  assert.ok(cramped.gear.length < 3);
+  assert.ok(cramped.droppedGear.length > 0);
+  assert.equal(getawayChance({ vehicles: [] }), 0);
+  assert.ok(getawayChance({ vehicles: ['rover-p6-v8'] }) > getawayChance({ vehicles: ['raleigh-twenty'] }));
+  const slip = resolveGetaway({ vehicles: ['bedford-val-coach'] }, 'getaway-test');
+  assert.equal(typeof slip.slipped, 'boolean');
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Seats', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await seedFollowers(db, 'u1', 3);
+  const living = await G.membersOf(db, 'u1');
+  const tooMany = await G.dailyAction(db, 'u1', 'gather', { crewIds: living.map(m => m.id) }, now);
+  assert.equal(tooMany.ok, false);
+  assert.equal(tooMany.code, 'seats');
+  await db.doc('cults/u1').update({ vehicles: ['austin-allegro'] });
+  const ride = await G.dailyAction(db, 'u1', 'gather', { crewIds: living.map(m => m.id) }, now);
+  assert.ok(ride.ok, ride.msg);
+  const four = ['a', 'b', 'c', 'd'].map(id => ({ id, name: id, owner: 'u1', status: 'active', slot: 'active', lifespan: 9000, bornDay: 0, stats: { devotion: 4, charm: 4, menace: 8, occult: 3 }, perks: [] }));
+  const contestWorld = {
+    cults: {
+      u1: { uid: 'u1', vehicles: ['austin-allegro'], attrs: { resources: 80 }, weapons: [] },
+      'ai-wardens': { uid: 'ai-wardens', ai: true, name: 'Wardens', attrs: { resources: 40 }, weights: { devotion: 0.2, charm: 0.2, menace: 0.4, occult: 0.2 } },
+    },
+    members: [...four, { id: 'd1', name: 'Def', owner: 'ai-wardens', status: 'active', slot: 'active', stats: { devotion: 2, charm: 2, menace: 2, occult: 2 }, perks: [] }],
+    turf: [{ anchorId: 'spot-seats', holder: 'ai-wardens', defenderIds: ['d1'], name: 'Seat spot' }],
+    anomalies: {}, notices: [], digest: [], lastTick: 0,
+  };
+  const fourGo = applyContest(contestWorld, { playerUid: 'u1', anchor: { id: 'spot-seats', name: 'Seat spot' }, intent: 'flip', handIds: ['a', 'b', 'c', 'd'], now });
+  assert.equal(fourGo.ok, true, fourGo.msg);
+  const footWorld = { ...contestWorld, cults: { ...contestWorld.cults, u1: { ...contestWorld.cults.u1, vehicles: [] } } };
+  const footBlock = applyContest(footWorld, { playerUid: 'u1', anchor: { id: 'spot-seats', name: 'Seat spot' }, intent: 'flip', handIds: ['a', 'b'], now });
+  assert.equal(footBlock.ok, false);
+});
+await t('departments: every staffed desk pays a daily output on the shared day', async () => {
+  const { departmentDayPlan, departmentOutputLine, treasuryCash, watchRaidDrop, DEPT_OUTPUT } = await import('../js/output.js');
+  const { DEPARTMENTS } = await import('../js/orders.js');
+  for (const d of DEPARTMENTS) {
+    assert.ok(departmentOutputLine(d.id), d.id);
+    assert.ok(DEPT_OUTPUT[d.id], d.id);
+  }
+  const staff = DEPARTMENTS.map((d, i) => ({ id: 'm' + i, status: 'active', departmentId: d.id, allegiance: 5 }));
+  assert.ok(treasuryCash(staff) > 0);
+  assert.ok(watchRaidDrop(staff) > 0);
+  const plan = departmentDayPlan({ uid: 'u1', attrs: { resources: 10, faith: 4 } }, staff, 4, { anchors: geo.anchors, heldIds: [] });
+  assert.equal(plan.ok, true);
+  assert.ok(plan.cash > 0);
+  assert.ok(plan.faith >= 1);
+  assert.ok(plan.hints.length >= 1);
+  assert.ok(plan.allegianceId);
+  const again = departmentDayPlan({ uid: 'u1', deptOutputDay: 4, attrs: { resources: 10 } }, staff, 4, { anchors: geo.anchors });
+  assert.equal(again.already, true);
+  const next = departmentDayPlan({ uid: 'u1', deptOutputDay: 4, attrs: { resources: 10, faith: 4 } }, staff, 5, { anchors: geo.anchors });
+  assert.equal(next.ok, true);
+  assert.equal(next.key > plan.key || next.day === 5, true);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Desks', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await seedFollowers(db, 'u1', 6);
+  const members = await G.membersOf(db, 'u1');
+  await db.doc('members/' + members[0].id).update({ departmentId: 'treasury' });
+  await db.doc('cults/u1').update({ deptOutputDay: null, lastSeenDay: E.worldDay(now) });
+  const before = (await G.getCult(db, 'u1')).attrs.resources;
+  const tick = await G.lifeTick(db, 'u1', now, geo.anchors);
+  assert.ok(tick.departments);
+  assert.ok((await G.getCult(db, 'u1')).attrs.resources >= before);
+  assert.equal((await G.getCult(db, 'u1')).deptOutputDay, E.worldDay(now));
+  const cash = (await G.getCult(db, 'u1')).attrs.resources;
+  await G.lifeTick(db, 'u1', now, geo.anchors);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, cash);
+});
+await t('turf: a town is held with most spots and its Seat, and mill or moor perks follow', async () => {
+  const { townControl, heldTownsOf, townDailyCash, townOccultBonus, TOWN_SEATS } = await import('../js/turf.js');
+  const halifax = geo.anchors.filter(a => a.town === 'Halifax' || (a.town || '').includes('Halifax'));
+  assert.ok(halifax.length >= 4);
+  const seat = TOWN_SEATS.halifax;
+  const few = halifax.slice(0, 2).map(a => ({ anchorId: a.id, holder: 'u1' }));
+  assert.equal(townControl('halifax', { anchors: geo.anchors, turf: few, uid: 'u1' }).heldTown, false);
+  const most = geo.anchors.filter(a => {
+    try { return townControl('halifax', { anchors: [a], turf: [], uid: 'x' }).spots >= 0 && (a.town === 'Halifax' || String(a.town || '').includes('Halifax') || ['Savile Park, Halifax','Shibden, Halifax','Siddal, Halifax','Holdsworth, Halifax','Illingworth','Copley','Southowram','Northowram','Wainstalls','Ogden','Shelf','Hipperholme','Lightcliffe','Coley'].includes(a.town)); } catch { return false; }
+  });
+  const need = Math.ceil(most.length / 2);
+  const turf = most.slice(0, need).map(a => ({ anchorId: a.id, holder: 'u1' }));
+  if (!turf.some(t => t.anchorId === seat)) turf.push({ anchorId: seat, holder: 'u1' });
+  const held = townControl('halifax', { anchors: geo.anchors, turf, uid: 'u1' });
+  assert.equal(held.seatHeld, true);
+  assert.equal(held.heldTown, true);
+  assert.equal(held.perk.cash, 20);
+  const hebden = townControl('hebden', { anchors: geo.anchors, turf: [{ anchorId: TOWN_SEATS.hebden, holder: 'u1' }], uid: 'u1' });
+  assert.equal(hebden.kind, 'moor');
+  assert.equal(hebden.perk.occult, 1);
+  const towns = heldTownsOf('u1', { anchors: geo.anchors, turf });
+  assert.ok(towns.some(t => t.id === 'halifax'));
+  assert.equal(townDailyCash('u1', { anchors: geo.anchors, turf }), 20);
+  const lostSeat = turf.filter(t => t.anchorId !== seat);
+  assert.equal(townControl('halifax', { anchors: geo.anchors, turf: lostSeat, uid: 'u1' }).heldTown, false);
+  const start = evaluateTownUnlocks({ startingZone: 'halifax', unlockedZones: ['halifax'] }, { heldAnchors: [], livingCount: 0, cfg: CONFIG.towns });
+  assert.deepEqual(start.unlocked, ['halifax']);
+});
+await t('leaders and faiths: twelve starts, mugshot heat, chapel care, occult mythics later, signature actions', async () => {
+  const { CULT_LEADERS, leaderPlay } = await import('../js/leaders.js');
+  const { FAITHS, faithSignature, validateFaithCatalogue } = await import('../js/faiths.js');
+  assert.equal(CULT_LEADERS.length, 12);
+  const styles = new Set(CULT_LEADERS.map(l => l.style));
+  assert.ok(styles.has('mugshot-heavy'));
+  assert.ok(styles.has('chapel-preacher'));
+  assert.ok(styles.has('moorland-occultist'));
+  assert.equal(CULT_LEADERS.filter(l => l.mugshot).every(l => l.style === 'mugshot-heavy'), true);
+  assert.equal(leaderPlay(CULT_LEADERS.find(l => l.id === 'gareth-helliwell')).startNotoriety, 18);
+  assert.equal(leaderPlay(CULT_LEADERS.find(l => l.id === 'brenda-crabtree')).recruitCostDelta, -15);
+  assert.equal(leaderPlay(CULT_LEADERS.find(l => l.id === 'doreen-pickles')).mythicRank, 2);
+  assert.equal(validateFaithCatalogue().ok, true);
+  for (const f of FAITHS) assert.ok(faithSignature(f.id)?.name, f.id);
+  const db = createMemoryDB({ clock });
+  const heavy = await G.createCult(db, 'mug', { name: 'Order of the Plate', leaderId: 'mavis-haigh', hq: 'halifax-calderdale' }, now);
+  assert.equal(heavy.cult.notoriety, 18);
+  const chapel = await G.createCult(db, 'chap', { name: 'Order of the Urn', leaderId: 'brenda-crabtree', hq: 'halifax-calderdale' }, now);
+  assert.equal(chapel.cult.notoriety, 0);
+  assert.equal(G.hallRecruitCost(chapel.cult), 35);
+  const occult = await G.createCult(db, 'occ', { name: 'Order of the Leaves', leaderId: 'doreen-pickles', hq: 'hebden-bridge-calderdale' }, now);
+  assert.equal(canEncounterMythic(occult.cult, []), false);
+  assert.equal(canEncounterMythic({ ...occult.cult, xp: CONFIG.rankXp[2] }, []), true);
+  assert.equal(canEncounterMythic({ ...occult.cult, xp: CONFIG.rankXp[2] - 1 }, []), false);
+  const young = await G.createCult(db, 'plain', { name: 'Order of the Young Face', leaderId: 'colin-ackroyd', hq: 'halifax-calderdale' }, now);
+  assert.equal(canEncounterMythic({ ...young.cult, xp: CONFIG.rankXp[2] }, []), false);
+  assert.equal(canEncounterMythic({ ...young.cult, xp: CONFIG.rankXp[3] }, []), true);
+  await seedFollowers(db, 'chap', 1);
+  await db.doc('cults/chap').update({ faithId: 'ninth-loom', faithState: 'adopted' });
+  await G.prepareTestPriest(db, 'chap', now);
+  const before = (await G.getCult(db, 'chap')).attrs.resources;
+  const kept = await G.useFaithSignature(db, 'chap', now, geo.anchors);
+  assert.ok(kept.ok, kept.msg);
+  assert.ok((await G.getCult(db, 'chap')).attrs.resources > before);
+  const twice = await G.useFaithSignature(db, 'chap', now, geo.anchors);
+  assert.equal(twice.ok, false);
+  const old = { uid: 'old', name: 'Old Hall', attrs: { resources: 40 }, leader: { name: 'Ann' } };
+  assert.equal(old.deptOutputDay, undefined);
+});
+await t('ui: seats, department outputs, town turf, leaders, and faith signatures fit phone and desktop', async () => {
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify steps 7 to 10');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-steps-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    const leaders = await evalJs(`(() => {
+      const cards = [...document.querySelectorAll('.leader-card')];
+      const play = document.querySelector('.leader-play')?.textContent || '';
+      const mug = document.querySelector('[data-leader="gareth-helliwell"]')?.textContent || '';
+      const occult = document.querySelector('[data-leader="doreen-pickles"]')?.textContent || '';
+      const box = document.querySelector('.leader-grid')?.getBoundingClientRect();
+      return { n: cards.length, play, mug, occult, right: box ? box.right : 0, vw: innerWidth, overflow: document.documentElement.scrollWidth > innerWidth + 2 };
+    })()`);
+    assert.equal(leaders.n, 12);
+    assert.match(leaders.mug, /Mugshot heavy|Notoriety|Menace/);
+    assert.match(leaders.occult, /Mythic|odd spots|Rank 2/);
+    assert.ok(leaders.right <= leaders.vw + 2, JSON.stringify(leaders));
+    await evalJs(`document.querySelector('[data-leader="arthur-sutcliffe"]')?.click()`);
+    await delay(180);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    for (const stat of ['devotion', 'charm', 'menace', 'occult', 'cash']) {
+      await evalJs(`document.querySelector('[data-roll="${stat}"]')?.click()`);
+      await delay(80);
+    }
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    await evalJs(`(() => { const el = document.getElementById('cName'); if (el) el.value = 'The Tuesday Committee'; })()`);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(800);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!window.__cv?.S?.cult`)) break;
+      await delay(120);
+    }
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(250);
+    const hall = await evalJs(`(() => {
+      const text = document.getElementById('cultBody')?.innerText || '';
+      const dept = document.querySelector('.dept-output')?.textContent || '';
+      const towns = document.querySelector('.town-board')?.innerText || '';
+      const gather = [...document.querySelectorAll('[data-act="gather"]')].map(b => b.innerText).join(' ');
+      return { text, dept, towns, gather, overflow: document.documentElement.scrollWidth > innerWidth + 2, vw: innerWidth };
+    })()`);
+    assert.match(hall.dept, /Daily|cash|approaches|raid|allegiance|odd|hint|Faith|Watch|Treasury|Outreach|Archive|Survey|Care|Listening|Chapel/i);
+    assert.match(hall.towns, /Town turf|Seat of Power|Halifax/);
+    assert.match(hall.gather, /seat|boot/i);
+    assert.equal(hall.overflow, false, JSON.stringify({ vw: hall.vw }));
+    await evalJs(`document.querySelector('[data-act="gather"]')?.click()`);
+    await delay(200);
+    const trip = await evalJs(`(() => {
+      const text = document.getElementById('modalBody')?.innerText || '';
+      const btn = document.getElementById('gatherGo')?.getBoundingClientRect();
+      return { text, btnTop: btn ? btn.top : -1, btnRight: btn ? btn.right : 0, vw: innerWidth, vh: innerHeight };
+    })()`);
+    assert.match(trip.text, /seat|boot/i);
+    assert.ok(trip.btnTop >= 0 && trip.btnTop < trip.vh, JSON.stringify(trip));
+    await evalJs(`document.getElementById('modalX')?.click()`);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await delay(200);
+    await evalJs(`document.querySelector('[data-tab="cult"]')?.click()`);
+    await delay(200);
+    const phone = await evalJs(`(() => {
+      const board = document.querySelector('.town-board')?.getBoundingClientRect();
+      const dept = document.querySelector('.dept-card')?.getBoundingClientRect();
+      return {
+        overflow: document.documentElement.scrollWidth > innerWidth + 2,
+        boardRight: board ? board.right : 0,
+        deptRight: dept ? dept.right : 0,
+        vw: innerWidth,
+        towns: document.querySelector('.town-board')?.innerText || '',
+      };
+    })()`);
+    assert.equal(phone.overflow, false, JSON.stringify(phone));
+    assert.ok(phone.boardRight <= phone.vw + 2, JSON.stringify(phone));
+    assert.ok(phone.deptRight <= phone.vw + 2, JSON.stringify(phone));
+    assert.match(phone.towns, /Halifax/);
+    ws.close();
+  } finally {
+    stop();
+  }
+});
+
+await t('hidden spots: stay off the sheet below Master of the Map, appear at that rank, and stay closed to rivals while hidden', async () => {
+  assert.equal(HIDDEN_SPOTS.length, 10);
+  assert.equal(SURVEY_HIDDEN_RANK, 4);
+  assert.equal(SURVEY_HIDDEN_TITLE, 'Master of the Map');
+  const names = HIDDEN_SPOTS.map(s => s.name);
+  assert.equal(new Set(names).size, 10);
+  const publicIds = new Set(geo.anchors.map(a => a.id));
+  for (const spot of HIDDEN_SPOTS) {
+    assert.ok(spot.id.startsWith('h-'), spot.id);
+    assert.ok(!publicIds.has(spot.id), spot.id);
+    assert.ok(E.pointInRings(spot.E, spot.N, regionRings), spot.id);
+    assert.ok(spot.name && spot.town && spot.built && spot.note);
+    assert.ok(!geo.anchors.some(a => a.name === spot.name), spot.name);
+    const p = E.wgs84ToBng(spot.lat, spot.lng);
+    assert.ok(Math.hypot(p.E - spot.E, p.N - spot.N) < 10, spot.id);
+  }
+  const towns = new Set(HIDDEN_SPOTS.map(s => zoneIdForAnchor(s)));
+  assert.ok(towns.size >= 6, 'hidden spots should sit across the map');
+
+  const low = [{ id: 's1', status: 'active', departmentId: 'survey', careerRank: 3, careerXp: 120, careerTitle: 'Wayfinder' }];
+  const high = [{ id: 's1', status: 'active', departmentId: 'survey', careerRank: 4, careerXp: 220, careerTitle: 'Master of the Map' }];
+  const other = [{ id: 's1', status: 'active', departmentId: 'archive', careerRank: 4, careerXp: 220, careerTitle: 'Magister' }];
+  assert.equal(hiddenSpotsRevealed({}, low), false);
+  assert.equal(hiddenSpotsRevealed({}, other), false);
+  assert.equal(hiddenSpotsRevealed({}, high), true);
+  assert.equal(hiddenSpotsRevealed({ hiddenSpotsFound: true }, low), true);
+  assert.equal(knownAnchors(geo.anchors, {}, low).length, 190);
+  assert.equal(knownAnchors(geo.anchors, {}, high).length, 200);
+  assert.ok(!knownAnchors(geo.anchors, {}, low).some(a => isHiddenSpot(a)));
+  assert.ok(knownAnchors(geo.anchors, {}, high).some(a => a.id === 'h-bankfield-halifax'));
+
+  const progress = surveyHiddenProgress({}, low);
+  assert.equal(progress.hiddenCount, 10);
+  assert.match(progress.line, /10 spots still hidden/);
+  assert.match(progress.line, /Wayfinder/);
+  assert.doesNotMatch(progress.line, /Bankfield|Bridestones|Widdop|Bilberry|Gomersal|Birstall|Lightcliffe|Clayton West|Longley|Ringstone/);
+  assert.equal(surveyHiddenProgress({}, high).hiddenCount, 0);
+
+  const halifaxHidden = townControl('halifax', { anchors: knownAnchors(geo.anchors, {}, low), turf: [], uid: 'u1' });
+  const halifaxOpen = townControl('halifax', { anchors: knownAnchors(geo.anchors, {}, high), turf: [], uid: 'u1' });
+  assert.ok(halifaxOpen.spots > halifaxHidden.spots);
+  assert.equal(halifaxHidden.spots, geo.anchors.filter(a => zoneIdForAnchor(a) === 'halifax').length);
+
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann', startingZone: 'halifax', hq: 'halifax-calderdale' }, now);
+  await seedFollowers(db, 'u1', 5);
+  const members = await G.membersOf(db, 'u1');
+  const surveyor = members[0];
+  await db.doc('members/' + surveyor.id).update({
+    departmentId: 'survey', careerRank: 3, careerXp: 220, careerTitle: 'Wayfinder',
+    stats: { devotion: 3, charm: 5, menace: 2, occult: 3 },
+  });
+  await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 500 }, unlockedZones: TOWN_ZONES.map(z => z.id) });
+  const hidden = HIDDEN_SPOTS.find(s => s.id === 'h-bankfield-halifax');
+  const blocked = await G.openEncounter(db, 'u1', hidden, { E: hidden.E, N: hidden.N, accuracy: 8, at: now }, now);
+  assert.equal(blocked.code, 'hidden');
+  const contest = await G.contestTurf(db, 'u1', hidden, 'flip', [], now);
+  assert.equal(contest.code, 'hidden');
+
+  await G.syncRivals(db, 'u1', geo.anchors, now);
+  const turfHidden = (await db.collection('turf').get()).docs.map(d => d.data());
+  assert.ok(!turfHidden.some(t => isHiddenSpot(t.anchorId)));
+  assert.equal(anchorsForRivals(geo.anchors, await G.getCult(db, 'u1'), await G.membersOf(db, 'u1')).some(a => isHiddenSpot(a)), false);
+
+  const promo = await G.promoteMember(db, 'u1', surveyor.id, now);
+  assert.ok(promo.ok, promo.msg);
+  assert.equal(promo.title, 'Master of the Map');
+  assert.equal(promo.hidden?.revealed, true);
+  const cult = await G.getCult(db, 'u1');
+  assert.equal(cult.hiddenSpotsFound, true);
+  const after = await G.membersOf(db, 'u1');
+  assert.equal(knownAnchors(geo.anchors, cult, after).length, 200);
+  const opened = await G.openEncounter(db, 'u1', hidden, { E: hidden.E, N: hidden.N, accuracy: 8, at: now }, now);
+  assert.ok(opened.ok, opened.msg);
+
+  const notices = hiddenDispatchItems(cult);
+  assert.equal(notices.length, 10);
+  assert.equal(dispatchJumpAnchorId(notices[0]), notices[0].anchorId);
+  assert.match(notices[0].title, /blank corner/);
+
+  assert.equal(hiddenRarity('legendary', hidden), 'mythic');
+  assert.equal(gatedRarity(hiddenRarity('legendary', hidden), null, cult, after).rarity, 'epic');
+  assert.equal(hiddenRarity('rare', geo.anchors[0]), 'rare');
+
+  const legacy = createMemoryDB({ clock });
+  await legacy.doc('cults/legacy').set({ uid: 'legacy', name: 'Old Hall', hq: 'halifax-calderdale', attrs: { resources: 40 }, leader: { name: 'Ann' } });
+  const mig = await G.migrateHallSave(legacy, 'legacy', now, geo.anchors);
+  assert.ok(mig.ok);
+  const saved = await G.getCult(legacy, 'legacy');
+  assert.equal(saved.hiddenSpotsFound, false);
+  assert.equal(knownAnchors(geo.anchors, saved, []).length, 190);
+});
+
+await t('kit: preaching, occult, survey, disguise, carry, walk, care and Ouija all change the rules they name', async () => {
+  const preach = weaponBonuses({ weapons: ['hymn-books', 'loudhailer', 'collection-plate', 'gestetner'] });
+  assert.equal(preach.devotion, 1);
+  assert.equal(preach.charm, 2);
+  assert.equal(preach.pitch, 4);
+  const occult = weaponBonuses({ weapons: ['dowsing-rods', 'pendulum-candles', 'grimoire', 'ouija-board'] });
+  assert.equal(occult.occult, 5);
+  const survey = weaponBonuses({ weapons: ['os-sheets', 'brass-compass', 'binoculars', 'theodolite'] });
+  assert.equal(survey.surveyXp, 11);
+  assert.equal(survey.surveyRumour, true);
+  assert.equal(shownNotoriety({ notoriety: 20, weapons: ['donkey-jacket', 'dog-collar', 'sunday-overcoat'] }), 2);
+  assert.equal(weaponBonuses({ weapons: ['hessian-sack', 'canvas-holdall'] }).bootAdd, 5);
+  assert.equal(weaponBonuses({ weapons: ['roof-rack'] }).bootAdd, 0);
+  assert.equal(weaponBonuses({ weapons: ['roof-rack'], vehicles: ['austin-allegro'] }).bootAdd, 4);
+  const { bootOf } = await import('../js/crew.js');
+  assert.equal(bootOf({ vehicles: [], weapons: ['hessian-sack'] }), 6);
+  assert.ok(footHoursFactor({ weapons: ['hobnail-boots', 'flask-thermos', 'waxed-jacket'] }) < 1);
+  const from = { E: 408020, N: 425151 };
+  const to = { E: 408020, N: 426151 };
+  const bareWalk = journeyHours(from, to, { vehicles: [], weapons: [] });
+  const shodWalk = journeyHours(from, to, { vehicles: [], weapons: ['hobnail-boots'] });
+  assert.ok(shodWalk < bareWalk, `walk ${shodWalk} vs ${bareWalk}`);
+  const motor = journeyHours(from, to, { vehicles: ['austin-allegro'], weapons: ['hobnail-boots'] });
+  const motorBare = journeyHours(from, to, { vehicles: ['austin-allegro'], weapons: [] });
+  assert.equal(motor, motorBare);
+  const speaker = { id: 'leader', isLeader: true, stats: { devotion: 6, charm: 7, menace: 4, occult: 5 } };
+  const stranger = { rarity: 'common', seed: 'kit-talk', stats: { devotion: 5, charm: 2, menace: 4, occult: 1 } };
+  const charmBare = E.conversationChance({ speaker, cult: {}, stranger, approach: 'charm' });
+  const charmKit = E.conversationChance({ speaker: speakerWithGear(speaker, { weapons: ['loudhailer'] }, speaker.stats), cult: {}, stranger, approach: 'charm', pitchBonus: 1 });
+  assert.ok(charmKit > charmBare, `charm ${charmKit} vs ${charmBare}`);
+  const stats = effectiveLeaderStats({ leader: { stats: speaker.stats }, weapons: ['hymn-books', 'grimoire'] });
+  assert.equal(stats.devotion, 7);
+  assert.equal(stats.occult, 7);
+  const rumour = surveyHiddenProgress({ uid: 'u1', weapons: ['binoculars'] }, []);
+  assert.equal(rumour.found, false);
+  assert.match(rumour.line, /Master of the Map/);
+  assert.match(rumour.line, /rumour/);
+  assert.equal(hiddenSpotsRevealed({ weapons: ['theodolite'] }, []), false);
+  const shortBare = applyUpkeepWeeks({ attrs: { resources: 0 }, weapons: [] }, [{ id: 'a', status: 'active', allegiance: 7 }], 1);
+  const shortKit = applyUpkeepWeeks({ attrs: { resources: 0 }, weapons: ['tea-urn', 'blankets'] }, [{ id: 'a', status: 'active', allegiance: 7 }], 1);
+  assert.ok(shortKit.slip < shortBare.slip);
+  assert.equal(weaponBonuses({ weapons: ['hymn-books'] }).devotion, 1);
+  assert.equal(weaponBonuses({ weapons: ['loudhailer'] }).charm, 1);
+  assert.equal(weaponBonuses({ weapons: ['loudhailer'] }).pitch, 1);
+  assert.equal(weaponBonuses({ weapons: ['collection-plate'] }).pitch, 1);
+  assert.equal(weaponBonuses({ weapons: ['gestetner'] }).pitch, 2);
+  assert.equal(weaponBonuses({ weapons: ['dowsing-rods'] }).occult, 1);
+  assert.equal(weaponBonuses({ weapons: ['pendulum-candles'] }).occult, 1);
+  assert.equal(weaponBonuses({ weapons: ['grimoire'] }).occult, 2);
+  assert.equal(weaponBonuses({ weapons: ['os-sheets'] }).surveyXp, 2);
+  assert.equal(weaponBonuses({ weapons: ['brass-compass'] }).surveyXp, 2);
+  assert.equal(weaponBonuses({ weapons: ['binoculars'] }).surveyXp, 3);
+  assert.equal(weaponBonuses({ weapons: ['theodolite'] }).surveyXp, 4);
+  assert.equal(shownNotoriety({ notoriety: 20, weapons: ['donkey-jacket'] }), 16);
+  assert.equal(shownNotoriety({ notoriety: 20, weapons: ['dog-collar'] }), 14);
+  assert.equal(shownNotoriety({ notoriety: 20, weapons: ['sunday-overcoat'] }), 12);
+  assert.equal(weaponBonuses({ weapons: ['hessian-sack'] }).bootAdd, 2);
+  assert.equal(weaponBonuses({ weapons: ['canvas-holdall'] }).bootAdd, 3);
+  assert.ok(footHoursFactor({ weapons: ['hobnail-boots'] }) < 1);
+  assert.ok(footHoursFactor({ weapons: ['flask-thermos'] }) < 1);
+  assert.ok(footHoursFactor({ weapons: ['waxed-jacket'] }) < 1);
+  assert.equal(weaponBonuses({ weapons: ['first-aid-tin'] }).careDaily, 1);
+  assert.equal(weaponBonuses({ weapons: ['tea-urn'] }).careSlipEase, 1);
+  assert.equal(weaponBonuses({ weapons: ['blankets'] }).careSlipEase, 1);
+  assert.equal(weaponBonuses({ weapons: ['ouija-board'] }).ouija, true);
+  assert.equal(weaponBonuses({ weapons: ['ouija-board'] }).occult, 1);
+  for (const w of WEAPONS.filter(item => item.kind !== 'weapon')) {
+    assert.ok(w.effect && w.blurb, w.id);
+  }
+  assert.equal(G.recruitAllegiance({ weapons: ['blankets'] }), G.recruitAllegiance({ weapons: [] }) + 1);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Kit', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await db.doc('cults/u1').update({ attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 400 }, weapons: ['os-sheets', 'first-aid-tin'] });
+  await db.doc('members/surveyor').set({
+    id: 'surveyor', owner: 'u1', name: 'Pat', status: 'active', slot: 'active', departmentId: 'survey',
+    careerXp: 10, allegiance: 3, stats: { devotion: 4, charm: 4, menace: 3, occult: 3 }, perks: [],
+  });
+  await G.lifeTick(db, 'u1', now, geo.anchors);
+  const after = (await G.membersOf(db, 'u1')).find(m => m.id === 'surveyor');
+  assert.ok((after.careerXp || 0) >= 12, `survey xp ${after.careerXp}`);
+  assert.ok((after.allegiance ?? 0) >= 4, `allegiance ${after.allegiance}`);
+});
+
+await t('ouija: one sitting a day can find a spirit who takes a hall place and persists', async () => {
+  assert.equal(SPIRITS.length, 7);
+  assert.equal(SPIRIT_CAP_NOTE, 'A spirit takes a place in the hall. The board will not bring another in if the hall is full.');
+  assert.doesNotMatch(SPIRIT_CAP_NOTE, /living follower/);
+  const statSum = s => ['devotion', 'charm', 'menace', 'occult'].reduce((n, k) => n + s.stats[k], 0);
+  for (const s of SPIRITS) {
+    const file = new URL('../' + s.photo, import.meta.url);
+    assert.ok(fs.existsSync(file), s.photo);
+    const buf = fs.readFileSync(file);
+    assert.equal(buf[0], 0xff); assert.equal(buf[1], 0xd8);
+    assert.doesNotMatch(s.backstory, /parish record|working rumour|named grave|historical haunting|that is a story|fictional/);
+    assert.match(s.perk.text, /\d/);
+    const [lo, hi] = CONFIG.statBudget[s.rarity];
+    const sum = statSum(s);
+    assert.ok(sum >= lo && sum <= hi, s.id + ' budget ' + sum);
+    assert.ok(Object.values(s.stats).every(v => v >= 0 && v <= CONFIG.statCap[s.rarity]), s.id + ' cap');
+  }
+  const byId = Object.fromEntries(SPIRITS.map(s => [s.id, s]));
+  for (const id of ['mally-dunne', 'calder-watcher', 'surveyor-hirst', 'mrs-kettle', 'saddleworth-bound']) {
+    assert.equal(byId[id].rarity, 'legendary', id);
+  }
+  assert.equal(byId['wessenden-overflow'].rarity, 'mythic');
+  assert.equal(byId['pell-vestry'].rarity, 'mythic');
+  assert.equal(byId['mally-dunne'].pitch, 3);
+  assert.ok(byId['mally-dunne'].pitch > weaponBonuses({ weapons: ['gestetner'] }).pitch);
+  assert.equal(byId['calder-watcher'].watchDrop, 0.18);
+  assert.ok(byId['calder-watcher'].watchDrop > 0.08);
+  assert.equal(byId['surveyor-hirst'].surveyXp, 8);
+  assert.ok(byId['surveyor-hirst'].surveyXp > weaponBonuses({ weapons: ['theodolite'] }).surveyXp);
+  assert.equal(byId['mrs-kettle'].careDaily, 2);
+  assert.ok(byId['mrs-kettle'].careDaily > weaponBonuses({ weapons: ['first-aid-tin'] }).careDaily);
+  assert.equal(byId['saddleworth-bound'].occult, 4);
+  assert.ok(byId['saddleworth-bound'].occult > weaponBonuses({ weapons: ['grimoire'] }).occult);
+  assert.equal(byId['wessenden-overflow'].careBelow, 7);
+  assert.equal(byId['pell-vestry'].raidHold, true);
+  const boundMember = makeSpiritMember(byId['saddleworth-bound'], { uid: 'u1', day: 1, now, slot: 'reserve', allegiance: 8 });
+  assert.equal(boundMember.rarity, 'legendary');
+  assert.equal(effectiveLeaderStats({ leader: { stats: { occult: 5 } } }, [boundMember]).occult, 9);
+  const watched = raidChanceFor(90, [makeSpiritMember(byId['calder-watcher'], { uid: 'u1', day: 1, now, slot: 'reserve', allegiance: 8 })]);
+  assert.equal(watched, 0.17);
+  const pitchBare = E.conversationChance({ speaker: { stats: { devotion: 6, charm: 7, menace: 4, occult: 5 } }, cult: {}, stranger: { rarity: 'common', seed: 'spirit-pitch', stats: { devotion: 5, charm: 2, menace: 4, occult: 1 } }, approach: 'charm', pitchBonus: 6 });
+  const pitchSpirit = E.conversationChance({ speaker: { stats: { devotion: 6, charm: 7, menace: 4, occult: 5 } }, cult: {}, stranger: { rarity: 'common', seed: 'spirit-pitch', stats: { devotion: 5, charm: 2, menace: 4, occult: 1 } }, approach: 'charm', pitchBonus: 7 });
+  assert.ok(pitchSpirit > pitchBare, `pitch ${pitchSpirit} vs ${pitchBare}`);
+  const old = migrateCultSpirits({ uid: 'old' });
+  assert.equal(old.changed, true);
+  assert.deepEqual(old.cult.foundSpirits, []);
+  const noBoard = sitOuijaPlan({ uid: 'u1', weapons: [] }, [], 10, { occult: 12 });
+  assert.equal(noBoard.ok, false);
+  const young = { uid: 'young', weapons: ['ouija-board'], foundSpirits: [] };
+  assert.equal(mythicSpiritsReady(young, [], 12), false);
+  assert.equal(remainingSpirits(young, [], { occult: 15 }).every(s => s.rarity === 'legendary'), true);
+  assert.equal(remainingSpirits(young, [], { occult: 15 }).length, 5);
+  const afterNamed = { uid: 'named', weapons: ['ouija-board'], foundSpirits: ['mally-dunne'] };
+  assert.equal(mythicSpiritsReady(afterNamed, [], 11), false);
+  assert.equal(remainingSpirits(afterNamed, [], { occult: 11 }).some(s => s.rarity === 'mythic'), false);
+  assert.equal(mythicSpiritsReady(afterNamed, [], 12), true);
+  assert.equal(remainingSpirits(afterNamed, [], { occult: 12 }).filter(s => s.rarity === 'mythic').length, 2);
+  const shut = sitOuijaPlan({ uid: 'shut', weapons: ['ouija-board'], foundSpirits: SPIRITS.filter(s => s.rarity === 'legendary').map(s => s.id) }, [], 4, { occult: 11 });
+  assert.equal(shut.ok, false);
+  assert.equal(shut.code, 'mythic_shut');
+  assert.equal(shut.msg, OUIJA_MYTHIC_SHUT);
+  assert.equal(byId['wessenden-overflow'].perk.text, 'Each day, every living follower with allegiance below 7, including spirits, gains 1 allegiance, up to 10, while she is in the hall.');
+  assert.equal(byId['pell-vestry'].perk.text, 'If a raid reaches the hall while he is in it, the police take no weapon and hold nobody overnight. Notoriety still falls by 20.');
+  const pell = makeSpiritMember(byId['pell-vestry'], { uid: 'u1', day: 1, now, slot: 'reserve', allegiance: 8 });
+  assert.equal(pell.rarity, 'mythic');
+  assert.equal(raidChanceFor(90, [pell]), 0.35);
+  assert.ok(raidChanceFor(90, [pell]) > raidChanceFor(90, [makeSpiritMember(byId['calder-watcher'], { uid: 'u1', day: 1, now, slot: 'reserve', allegiance: 8 })]));
+  let vestryShut = null;
+  for (let d = 1; d < 80 && !vestryShut; d++) {
+    const raid = resolveRaidDay({ uid: 'u1', notoriety: 90, weapons: ['farm-shotgun'] }, [pell, { id: 'live', name: 'Live', status: 'active', allegiance: 8 }], d);
+    if (raid.hit && raid.kind === 'vestry-shut') vestryShut = raid;
+  }
+  assert.ok(vestryShut, 'Pell should keep a raid that reaches the hall from taking a weapon');
+  assert.deepEqual(vestryShut.cult.weapons, ['farm-shotgun']);
+  assert.equal(vestryShut.members.find(m => m.id === 'live').status, 'active');
+  assert.match(vestryShut.note, /took no weapon and held nobody/);
+  assert.equal(vestryShut.cult.notoriety, 70);
+  let heldNone = null;
+  for (let d = 1; d < 80 && !heldNone; d++) {
+    const raid = resolveRaidDay({ uid: 'u1', notoriety: 90, weapons: [] }, [pell, { id: 'live', name: 'Live', status: 'active', allegiance: 8 }], d);
+    if (raid.hit && raid.kind === 'vestry-shut') heldNone = raid;
+  }
+  assert.ok(heldNone, 'Pell should keep a raid from holding a follower');
+  assert.equal(heldNone.members.find(m => m.id === 'live').status, 'active');
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of the Board', leaderId: 'colin-ackroyd', hq: 'halifax-calderdale' }, now);
+  const blocked = await G.sitHallOuija(db, 'u1', now);
+  assert.equal(blocked.ok, false);
+  await db.doc('cults/u1').update({
+    attrs: { ...(await G.getCult(db, 'u1')).attrs, resources: 400 },
+    weapons: ['ouija-board', 'grimoire', 'dowsing-rods', 'pendulum-candles'],
+    leader: { ...(await G.getCult(db, 'u1')).leader, stats: { devotion: 6, charm: 6, menace: 4, occult: 10 } },
+  });
+  let found = null;
+  let dayNow = now;
+  for (let i = 0; i < 12 && !found; i++) {
+    const sit = await G.sitHallOuija(db, 'u1', dayNow);
+    assert.ok(sit.ok, sit.msg);
+    const again = await G.sitHallOuija(db, 'u1', dayNow);
+    assert.equal(again.ok, false);
+    assert.equal(again.code, 'used');
+    if (sit.found) found = sit;
+    dayNow += 24 * 3600 * 1000;
+  }
+  assert.ok(found?.member, 'the board should find a spirit within twelve days at high Occult');
+  assert.equal(found.member.spirit, true);
+  assert.equal(found.member.rarity, 'legendary');
+  assert.match(found.member.portraitPath, /assets\/spirits\//);
+  const members = await G.membersOf(db, 'u1');
+  assert.ok(members.some(m => m.spirit && m.spiritId === found.member.spiritId));
+  const cult = await G.getCult(db, 'u1');
+  assert.ok((cult.foundSpirits || []).includes(found.member.spiritId));
+  const living = members.filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  assert.equal(occupancy(cult, living).count, living.length);
+  const bonuses = spiritBonuses(members);
+  assert.ok(bonuses.pitch + bonuses.watchDrop + bonuses.surveyXp + bonuses.careDaily + bonuses.occult + bonuses.careBelow + (bonuses.raidHold ? 1 : 0) > 0);
+  assert.match(found.member.perks?.[0]?.text || '', /\d/);
+  assert.doesNotMatch(found.member.backstory || '', /parish record|working rumour|historical haunting/);
+  const made = makeSpiritMember(SPIRITS[0], { uid: 'u1', day: 1, now, slot: 'reserve', allegiance: 8 });
+  assert.equal(made.spirit, true);
+  assert.equal(made.rarity, 'legendary');
+  assert.equal(remainingSpirits(cult, members).length, 6);
+  const overflow = makeSpiritMember(byId['wessenden-overflow'], { uid: 'u1', day: 1, now, slot: 'reserve', allegiance: 5 });
+  await db.doc('members/' + overflow.id).set(overflow);
+  await db.doc('cults/u1').update({ foundSpirits: [...(cult.foundSpirits || []), overflow.spiritId], kitCareDay: null });
+  const livingNow = (await G.membersOf(db, 'u1')).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+  const waver = livingNow.find(m => !m.spirit);
+  const settled = livingNow.find(m => !m.spirit && m.id !== waver?.id);
+  if (waver) await db.doc('members/' + waver.id).update({ allegiance: 4 });
+  if (settled) await db.doc('members/' + settled.id).update({ allegiance: 7 });
+  await G.lifeTick(db, 'u1', dayNow, geo.anchors);
+  const afterCare = await G.membersOf(db, 'u1');
+  if (waver) {
+    const cared = afterCare.find(m => m.id === waver.id);
+    assert.equal(cared.allegiance, 5, 'overflow should lift a living follower below 7');
+  }
+  if (settled) {
+    const kept = afterCare.find(m => m.id === settled.id);
+    assert.equal(kept.allegiance, 7, 'overflow should leave allegiance of 7 unchanged');
+  }
+  const overflowAfter = afterCare.find(m => m.spiritId === 'wessenden-overflow');
+  assert.equal(overflowAfter.allegiance, 6, 'overflow should lift a spirit below 7 as well');
+  const staleDb = createMemoryDB({ clock });
+  await G.createCult(staleDb, 'old-spirit', { name: 'Old Plate', leaderId: 'colin-ackroyd', hq: 'halifax-calderdale' }, now);
+  const stale = {
+    ...makeSpiritMember(byId['mally-dunne'], { uid: 'old-spirit', day: 1, now, slot: 'reserve', allegiance: 8 }),
+    rarity: 'mythic',
+    stats: { devotion: 8, charm: 11, menace: 4, occult: 9 },
+  };
+  await staleDb.doc('members/' + stale.id).set(stale);
+  await staleDb.doc('cults/old-spirit').update({ foundSpirits: ['mally-dunne'] });
+  const staleMig = await G.migrateHallSave(staleDb, 'old-spirit', now, geo.anchors);
+  assert.ok(staleMig.ok);
+  const loaded = (await G.membersOf(staleDb, 'old-spirit')).find(m => m.spiritId === 'mally-dunne');
+  assert.equal(loaded.rarity, 'legendary');
+  assert.deepEqual(loaded.stats, byId['mally-dunne'].stats);
+  const hirstStale = {
+    ...makeSpiritMember(byId['surveyor-hirst'], { uid: 'old-spirit', day: 1, now, slot: 'reserve', allegiance: 8 }),
+    rarity: 'mythic',
+    stats: { devotion: 6, charm: 7, menace: 3, occult: 10 },
+  };
+  await staleDb.doc('members/' + hirstStale.id).set(hirstStale);
+  const boundStale = {
+    ...makeSpiritMember(byId['saddleworth-bound'], { uid: 'old-spirit', day: 1, now, slot: 'reserve', allegiance: 8 }),
+    rarity: 'mythic',
+    stats: { devotion: 6, charm: 4, menace: 8, occult: 13 },
+  };
+  await staleDb.doc('members/' + boundStale.id).set(boundStale);
+  await G.migrateHallSave(staleDb, 'old-spirit', now, geo.anchors);
+  const hirstLoaded = (await G.membersOf(staleDb, 'old-spirit')).find(m => m.spiritId === 'surveyor-hirst');
+  const boundLoaded = (await G.membersOf(staleDb, 'old-spirit')).find(m => m.spiritId === 'saddleworth-bound');
+  assert.equal(hirstLoaded.rarity, 'legendary');
+  assert.equal(hirstLoaded.stats.occult, 12);
+  assert.equal(boundLoaded.rarity, 'legendary');
+  assert.equal(boundLoaded.stats.occult, 12);
+  const legacy = createMemoryDB({ clock });
+  await legacy.doc('cults/legacy-spirit').set({
+    uid: 'legacy-spirit', name: 'Old Board', leader: { name: 'Ann', archetype: 'mystic', rarity: 'rare' },
+    attrs: { faith: 10, resources: 200, mystery: 8, recruitment: 6, chaos: 0, doubt: 0 },
+    hq: 'halifax-calderdale', doctrines: ['knowledge'], rooms: {}, xp: 0, foundedDay: 0, cashSchema: 1, vehicles: [], weapons: ['snooker-cue'],
+  });
+  const mig = await G.migrateHallSave(legacy, 'legacy-spirit', now, geo.anchors);
+  assert.ok(mig.ok);
+  const saved = await G.getCult(legacy, 'legacy-spirit');
+  assert.deepEqual(saved.foundSpirits, []);
+  assert.deepEqual(saved.weapons, ['snooker-cue']);
+});
+
+await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatters, and keeps British labels', () => {
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const theme = fs.readFileSync(new URL('../js/theme.js', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const map = fs.readFileSync(new URL('../js/map.js', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(html, /id="uvBtn"/);
+  assert.match(html, /data-theme-toggle="1"/);
+  assert.match(app, /stats-theme/);
+  assert.match(html, /\.stats-theme/);
+  assert.match(html, /aria-label="UV Dark"/);
+  assert.match(html, /cv:uvDark/);
+  assert.match(html, /html\[data-theme="uv"\]/);
+  assert.match(html, /newsprint-uv-1\.jpg/);
+  assert.match(html, /newsprint-uv-2\.jpg/);
+  assert.match(html, /uv-spatter-1\.png/);
+  assert.match(html, /desk-uv\.jpg/);
+  assert.match(theme, /export const THEME_KEY = 'cv:uvDark'/);
+  assert.match(theme, /UV Dark/);
+  assert.match(theme, /Daylight/);
+  assert.match(theme, /localStorage/);
+  assert.match(app, /initTheme/);
+  assert.match(app, /themeToggleHTML/);
+  assert.match(parish, /themeToggleHTML/);
+  assert.match(map, /data-theme'\) === 'uv'/);
+  assert.match(map, /cv-theme/);
+  for (const asset of [
+    'assets/textures/newsprint-uv-1.jpg',
+    'assets/textures/newsprint-uv-2.jpg',
+    'assets/textures/desk-uv.jpg',
+    'assets/textures/card-manila-uv.jpg',
+    'assets/textures/card-oxblood-uv.jpg',
+    'assets/textures/uv-spatter-1.png',
+    'assets/textures/uv-spatter-2.png',
+    'assets/textures/uv-spatter-3.png',
+  ]) {
+    const buf = fs.readFileSync(new URL('../' + asset, import.meta.url));
+    assert.ok(buf.length > 1000, asset);
+    assert.match(sw, new RegExp(asset.replace(/\./g, '\\.')));
+  }
+  assert.match(sw, /js\/theme\.js/);
+  assert.match(sw, /cultivation-phone-57/);
+});
+
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

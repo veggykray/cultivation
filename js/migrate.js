@@ -2,6 +2,10 @@
 // Old procedural ids look like a-{E}-{N}. Those are mapped to the nearest
 // verified building. Unknown ids that cannot be parsed are dropped.
 import { RIVAL_CULTS } from './flavour.js';
+import { migrateCultCash } from './vehicles.js';
+import { migrateCultWeapons } from './weapons.js';
+import { migrateCultProperties } from './properties.js';
+import { oldHallLivingCap } from './halls.js';
 
 export function parseOldAnchorId(id) {
   const m = /^a-(-?\d+)-(-?\d+)$/.exec(String(id || ''));
@@ -11,6 +15,7 @@ export function parseOldAnchorId(id) {
 export function resolveAnchorId(id, anchors) {
   if (!id || !Array.isArray(anchors) || !anchors.length) return null;
   if (anchors.some(a => a.id === id)) return id;
+  if (String(id).startsWith('h-')) return null;
   const old = parseOldAnchorId(id);
   if (!old) return null;
   let best = null, bd = Infinity;
@@ -134,4 +139,25 @@ export async function migrateSavedAnchors(db, anchors, playerUid) {
     if (Object.keys(rest).length) await db.doc('cults/' + uid).update(rest);
   }
   return { ok: true, plan };
+}
+
+export async function migrateSavedCash(db) {
+  if (!db) return { ok: false };
+  const cultQ = await db.collection('cults').get();
+  let n = 0;
+  for (const doc of cultQ.docs) {
+    const cult = doc.data();
+    const mig = migrateCultCash(cult);
+    const gear = migrateCultWeapons(mig.cult);
+    const prop = migrateCultProperties(gear.cult, { legacyCap: oldHallLivingCap(gear.cult) });
+    if (!mig.changed && !gear.changed && !prop.changed) continue;
+    await db.doc('cults/' + (cult.uid || doc.id)).update({
+      attrs: mig.cult.attrs, vehicles: mig.cult.vehicles, weapons: gear.cult.weapons, cashSchema: mig.cult.cashSchema,
+      properties: prop.cult.properties, activeProperty: prop.cult.activeProperty, propertiesSchema: prop.cult.propertiesSchema,
+      ...(Number.isFinite(prop.cult.legacyLivingCap) ? { legacyLivingCap: prop.cult.legacyLivingCap } : {}),
+      ...(prop.cult.overCapGrandfathered ? { overCapGrandfathered: true } : {}),
+    });
+    n++;
+  }
+  return { ok: true, migrated: n };
 }

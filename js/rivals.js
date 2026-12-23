@@ -5,6 +5,11 @@
 import { CONFIG, STAT_KEYS } from './config.js';
 import { RIVAL_CULTS, SIGNATURES, genderOfName } from './flavour.js';
 import * as E from './engine.js';
+import { CASH_SCHEMA, addCash, formatCash, vehicleBonuses } from './vehicles.js';
+import { gearContestBonus, gearDefenceBonus, heatChronicle, weaponHeat } from './weapons.js';
+import { cooledHeat, propertyHeatResist } from './properties.js';
+import { contestPartyCap, partyFits, resolveGetaway } from './crew.js';
+import { rivalPressure, townControl, TOWN_SEATS } from './turf.js';
 
 export { RIVAL_CULTS };
 
@@ -17,8 +22,8 @@ export const TURF_INTENTS = {
   },
   nick: {
     id: 'nick',
-    label: 'Steal resources',
-    hint: 'Uses Charm, with some Menace. The rival keeps the spot, but you take Resources.',
+    label: 'Nick cash',
+    hint: 'Uses Charm, with some Menace. The rival keeps the spot, but you take Cash.',
     weights: { devotion: 0.15, charm: 0.45, menace: 0.25, occult: 0.15 },
   },
   poach: {
@@ -54,6 +59,29 @@ function clone(w) {
 }
 
 function heldSet(turf) { return new Set((turf || []).map(t => t.anchorId)); }
+
+// Early on, a rival may sit only a little ahead of the player's own spots.
+// Once the player has a handful of visits or holds, the ordinary holdCap applies.
+export function rivalHoldCeiling(world, playerUid) {
+  const cap = CONFIG.rivals.holdCap;
+  const player = playerUid && world?.cults?.[playerUid];
+  if (!player || player.ai) return cap;
+  const held = (world.turf || []).filter(t => t.holder === playerUid).length;
+  const visits = player.discoveries || 0;
+  const progress = Math.max(held, visits);
+  if (progress >= (CONFIG.rivals.earlyUntil || 6)) return cap;
+  const lead = CONFIG.rivals.earlyLead ?? 1;
+  return Math.min(cap, Math.max(CONFIG.rivals.startHolds, progress + lead));
+}
+
+function expandReady(world, cult, ctx) {
+  if (!cult) return false;
+  const ceiling = Math.min(CONFIG.rivals.holdCap, rivalHoldCeiling(world, ctx.playerUid));
+  if ((cult.anchorsHeld || 0) >= ceiling) return false;
+  const every = CONFIG.rivals.expandEveryTicks || 1;
+  if (Number.isFinite(cult.lastExpandTick) && ctx.step - cult.lastExpandTick < every) return false;
+  return true;
+}
 
 function holderOf(turf, anchorId) {
   return turf.find(t => t.anchorId === anchorId)?.holder || null;
@@ -124,7 +152,7 @@ function makeRivalCult(def, now) {
         gender: plate.gender || genderOfName(def.leaderName),
         portrait: plate.id, portraitPath: plate.path, portraitProvider: plate.provider,
       },
-      sigil: def.sigil, color: def.color,
+      sigil: def.sigil, color: def.color, sigilBg: def.color,
       bio: def.bio, lore: '',
       hq: def.hq, doctrines: [def.doctrine],
       attrs: {
@@ -136,6 +164,7 @@ function makeRivalCult(def, now) {
       rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: day, lastSeenDay: day,
       challengesOff: false, blocked: [], presets: {},
       world: 'yorkshire-1970s', rulesVersion: CONFIG.rulesVersion,
+      vehicles: [], weapons: [], cashSchema: CASH_SCHEMA,
       hostility: def.hostility, notoriety: def.notoriety,
       recent: [{ t: now, text: `${def.leaderName} founded ${def.name} at ${def.town}.` }],
       weights: def.weights,
@@ -272,7 +301,12 @@ function topMembers(members, weights, n, seed) {
 function defOf(id) { return RIVAL_CULTS.find(d => d.id === id); }
 
 function pushRecent(cult, now, text) {
-  cult.recent = [{ t: now, text }, ...(cult.recent || [])].slice(0, 6);
+  const prev = cult.recent || [];
+  if (prev[0]?.text === text) {
+    cult.recent = [{ t: now, text }, ...prev.slice(1)].slice(0, 6);
+    return;
+  }
+  cult.recent = [{ t: now, text }, ...prev].slice(0, 6);
 }
 
 function pushNotice(world, now, text, by) {
@@ -353,6 +387,123 @@ function plantTurf(world, anchor, uid, defenderIds, now) {
   return doc;
 }
 
+export const IDLE_DIGEST_LINES = [
+  'nailed a notice up and went home for their tea',
+  'left a wet glove on the step and said nowt',
+  'counted the milk bottles and went in out of the rain',
+  'chalked a hymn number on the coal-house and walked off',
+  'stood at the bus stop until the bus had gone',
+  'wiped their feet, then wiped a name off the book',
+  'left a pie with the wrong bite taken out of it',
+  'moved a chair to face the stairs and called it a meeting',
+  'pinned a receipt to the gate and would not say for what',
+  'watched the mill chimney until the light went',
+  'put a clean hook on the wall and left it there',
+  'turned every hymn board to the same number',
+  'left sweets in the passage, minus two, and a coat',
+  'measured the ginnel with a length of wet string',
+  'sat in the snug and wrote nothing down',
+  'knocked once, waited, and knocked the same knock again',
+  'took the long way round the churchyard for no stated reason',
+  'left a tin on the wall with the lid on tight',
+  'asked after the kettle and did not stay for it',
+  'drew a line on the towpath and dared the water to cross it',
+  'folded a notice into a paper boat and left it in the drain',
+  'stood under the lamp until the lamp thought better of it',
+  'borrowed a pencil, returned it shorter, and called that a full day',
+  'went home for their tea, having first made sure you knew they had been',
+];
+
+function idleRecentLine(fragment) {
+  const text = String(fragment || '');
+  return text.charAt(0).toUpperCase() + text.slice(1) + (text.endsWith('.') ? '' : '.');
+}
+
+function pickIdleDigestLine(rivalId, step, usedIdle) {
+  const start = E.hash(`idle:${rivalId}:${step}`) % IDLE_DIGEST_LINES.length;
+  for (let i = 0; i < IDLE_DIGEST_LINES.length; i++) {
+    const line = IDLE_DIGEST_LINES[(start + i) % IDLE_DIGEST_LINES.length];
+    if (!usedIdle || !usedIdle.has(line)) {
+      if (usedIdle) usedIdle.add(line);
+      return line;
+    }
+  }
+  return IDLE_DIGEST_LINES[start];
+}
+
+function pickIdleRecentLine(cult, rivalId, step) {
+  const start = E.hash(`idle-recent:${rivalId}:${step}`) % IDLE_DIGEST_LINES.length;
+  const prev = (cult.recent || [])[0]?.text;
+  for (let i = 0; i < IDLE_DIGEST_LINES.length; i++) {
+    const line = idleRecentLine(IDLE_DIGEST_LINES[(start + i) % IDLE_DIGEST_LINES.length]);
+    if (line !== prev) return line;
+  }
+  return idleRecentLine(IDLE_DIGEST_LINES[start]);
+}
+
+function emptyRivalBag() {
+  return {
+    expanded: 0, happenings: 0, recruited: 0, attacks: 0, attacksWon: 0, poaches: 0, notices: 0,
+    hostilityDelta: 0, notorietyDelta: 0, resourcesDelta: 0,
+    membersGained: 0, spotsGained: 0, playerSpotsLost: 0, playerFollowersLost: 0,
+    hostilityClamped: false, notorietyClamped: false, resourcesClamped: false,
+  };
+}
+
+function snapshotRival(world, uid, playerUid) {
+  const cult = world.cults[uid] || {};
+  return {
+    hostility: cult.hostility || 0,
+    notoriety: cult.notoriety || 0,
+    resources: cult.attrs?.resources || 0,
+    members: livingOf(world.members, uid).length,
+    spots: (world.turf || []).filter(t => t.holder === uid).length,
+    playerSpots: playerUid ? (world.turf || []).filter(t => t.holder === playerUid).length : 0,
+    playerMembers: playerUid ? livingOf(world.members, playerUid).length : 0,
+  };
+}
+
+function recordRivalDeltas(bag, before, after) {
+  bag.hostilityDelta += after.hostility - before.hostility;
+  bag.notorietyDelta += after.notoriety - before.notoriety;
+  bag.resourcesDelta += after.resources - before.resources;
+  bag.membersGained += after.members - before.members;
+  bag.spotsGained += after.spots - before.spots;
+  bag.playerSpotsLost += before.playerSpots - after.playerSpots;
+  bag.playerFollowersLost += before.playerMembers - after.playerMembers;
+  if (after.hostility === before.hostility && after.hostility >= 100) bag.hostilityClamped = true;
+  if (after.notoriety === before.notoriety && after.notoriety >= 100) bag.notorietyClamped = true;
+  if (after.resources === before.resources && after.resources >= (CONFIG.cash?.cap || 999999)) bag.resourcesClamped = true;
+}
+
+function signedDelta(n) {
+  return (n > 0 ? '+' : '') + n;
+}
+
+function formatDigestEffects(bag) {
+  const bits = [];
+  const claimed = Math.max(0, (bag.spotsGained || 0) - (bag.playerSpotsLost || 0));
+  const street = Math.max(0, (bag.membersGained || 0) - (bag.playerFollowersLost || 0));
+  if (claimed === 1) bits.push('+1 spot');
+  else if (claimed > 1) bits.push(`+${claimed} spots`);
+  if (street === 1) bits.push('+1 member');
+  else if (street > 1) bits.push(`+${street} members`);
+  if (bag.playerSpotsLost === 1) bits.push('-1 of your spots');
+  else if (bag.playerSpotsLost > 1) bits.push(`-${bag.playerSpotsLost} of your spots`);
+  const held = Math.max(0, (bag.attacks || 0) - (bag.attacksWon || 0));
+  if (held === 1) bits.push('your spot held');
+  else if (held > 1) bits.push(`your spots held (${held})`);
+  if (bag.playerFollowersLost === 1) bits.push('-1 of your followers');
+  else if (bag.playerFollowersLost > 1) bits.push(`-${bag.playerFollowersLost} of your followers`);
+  if (bag.resourcesDelta) bits.push(`Cash ${bag.resourcesDelta > 0 ? '+' : '-'}${formatCash(Math.abs(bag.resourcesDelta))}`);
+  else if (bag.happenings && bag.resourcesClamped) bits.push('Cash at the ceiling');
+  if (bag.notorietyDelta) bits.push(`Notoriety ${signedDelta(bag.notorietyDelta)}`);
+  else if ((bag.expanded || bag.happenings || bag.recruited || bag.attacksWon || bag.poaches) && bag.notorietyClamped && !bag.notorietyDelta) bits.push('Notoriety at 100');
+  if (bag.hostilityDelta) bits.push(`Hostility ${signedDelta(bag.hostilityDelta)}`);
+  else if ((bag.notices || bag.attacks || bag.poaches) && bag.hostilityClamped && !bag.hostilityDelta) bits.push('Hostility at 100');
+  return bits;
+}
+
 function claimHappening(world, rival, anchor, hap, now, used) {
   const st = E.anomalyState(anchor.id, world.anomalies[anchor.id], now);
   if (!st.ready) return null;
@@ -369,25 +520,35 @@ function claimHappening(world, rival, anchor, hap, now, used) {
     lastClaimBy: rival.uid, lastClaimAt: now, lastMember: m.id, lastTier: m.rarity,
   };
   const fx = hap?.effect || {};
-  if (fx.resources) rival.attrs.resources = E.clamp((rival.attrs.resources || 0) + fx.resources, 0, 100);
-  else rival.attrs.resources = E.clamp((rival.attrs.resources || 0) + 2, 0, 100);
+  if (fx.resources) rival.attrs.resources = addCash(rival.attrs.resources, fx.resources);
+  else rival.attrs.resources = addCash(rival.attrs.resources, 50);
   return m;
 }
 
-function summarise(def, bag) {
+function summarise(def, bag, opts = {}) {
   const bits = [];
-  if (bag.happenings) bits.push('reached an odd landmark first and gained Resources');
+  if (bag.happenings) bits.push(bag.resourcesDelta ? 'reached an odd landmark first and gained Cash' : 'reached an odd landmark first');
   if (bag.expanded) bits.push(bag.expanded === 1 ? 'took an unclaimed spot' : `took ${bag.expanded} unclaimed spots`);
   if (bag.recruited) bits.push('came back with someone who had not planned to join anything');
   if (bag.attacksWon) bits.push('took one of your spots while you were away');
   else if (bag.attacks) bits.push('challenged one of your spots, and it held');
   if (bag.poaches) bits.push('recruited one of your wavering followers');
-  if (!bits.length && bag.notices) bits.push('nailed a notice up and went home for their tea');
+  if (!bits.length && bag.notices) bits.push(pickIdleDigestLine(def.id, opts.step, opts.usedIdle));
   if (!bits.length) return null;
-  return `${def.leaderName} (${def.name}) ${bits.join(', and ')}.`;
+  const fx = formatDigestEffects(bag);
+  const tail = fx.length ? ` (${fx.join(', ')})` : '';
+  return `${def.leaderName} (${def.name}) ${bits.join(', and ')}${tail}.`;
 }
 
 function rivalAct(world, def, ctx) {
+  const cult = world.cults[def.id];
+  if (!cult) return;
+  const before = snapshotRival(world, def.id, ctx.playerUid);
+  rivalTurn(world, def, ctx);
+  recordRivalDeltas(ctx.bags[def.id], before, snapshotRival(world, def.id, ctx.playerUid));
+}
+
+function rivalTurn(world, def, ctx) {
   const cult = world.cults[def.id];
   if (!cult) return;
   const bag = ctx.bags[def.id];
@@ -400,7 +561,7 @@ function rivalAct(world, def, ctx) {
     if (holder && holder !== ctx.playerUid) return null;
     return { h, a, player: holder === ctx.playerUid };
   }).find(Boolean);
-  const canExpand = bag.expanded + bag.happenings < CONFIG.rivals.maxExpand && cult.anchorsHeld < CONFIG.rivals.holdCap;
+  const canExpand = bag.expanded + bag.happenings < CONFIG.rivals.maxExpand && expandReady(world, cult, ctx);
     const canRecruit = bag.recruited < CONFIG.rivals.maxRecruit && livingOf(world.members, def.id).length < Math.min(CONFIG.rivals.rollCap, CONFIG.population?.absoluteCap || 50);
   const border = ctx.playerUid ? nearestPlayerAnchor(world, ctx.anchors, ctx.playerUid, from) : null;
   const inReach = border && border.d <= CONFIG.rivals.reachM;
@@ -411,6 +572,7 @@ function rivalAct(world, def, ctx) {
     plantTurf(world, anchor, def.id, stand, ctx.now);
     cult.anchorsHeld = (cult.anchorsHeld || 0) + 1;
     cult.notoriety = Math.min(100, (cult.notoriety || 0) + 1);
+    cult.lastExpandTick = ctx.step;
     bag.expanded++;
     pushRecent(cult, ctx.now, `Took the unclaimed spot at ${anchor.near || anchor.name}.`);
   };
@@ -432,7 +594,13 @@ function rivalAct(world, def, ctx) {
     return;
   }
 
+  const heldTowns = ctx.playerUid ? Object.keys(TOWN_SEATS).filter(z => townControl(z, { anchors: ctx.anchors, turf: world.turf, uid: ctx.playerUid }).heldTown).length : 0;
+  const pressure = rivalPressure((world.turf || []).filter(t => t.holder === ctx.playerUid).length, heldTowns);
   if (def.personality === 'menace' && ctx.budget.anchor > 0 && inReach) {
+    attackPlayer(world, def, cult, bag, ctx, border.anchor);
+    return;
+  }
+  if (pressure.harder && ctx.budget.anchor > 0 && inReach && r() < 0.45) {
     attackPlayer(world, def, cult, bag, ctx, border.anchor);
     return;
   }
@@ -442,7 +610,7 @@ function rivalAct(world, def, ctx) {
     if (pool.length && tryPoach(world, def, cult, bag, ctx, pool, r)) return;
   }
 
-  if (canExpand) {
+  if (canExpand && r() < (CONFIG.rivals.expandChance ?? 1)) {
     const spot = nearestNeutral(world, ctx.anchors, from);
     if (spot) { expandOnto(spot); return; }
   }
@@ -469,7 +637,7 @@ function rivalAct(world, def, ctx) {
   const line = def.notices[E.hash(`note:${def.id}:${ctx.step}`) % def.notices.length];
   bag.notices++;
   pushNotice(world, ctx.now, line, def.name);
-  pushRecent(cult, ctx.now, 'Left a notice and went home for their tea.');
+  pushRecent(cult, ctx.now, pickIdleRecentLine(cult, def.id, ctx.step));
   cult.hostility = E.clamp((cult.hostility || 0) + 1, 0, 100);
 }
 
@@ -483,8 +651,21 @@ function attackPlayer(world, def, cult, bag, ctx, anchor) {
   const mul = fortified ? CONFIG.rivals.fortifyDefence : CONFIG.rivals.homeDefence;
   const atk = groupScore(attackers, def.weights, `raid:${def.id}:${anchor.id}:${ctx.step}`);
   const block = groupScore(defenders, def.weights, `hold:${anchor.id}:${ctx.step}`);
-  const defTotal = Math.round(block.total * mul);
+  const defTotal = Math.round(block.total * mul) + (vehicleBonuses(player).defence || 0) + gearDefenceBonus(player);
   bag.attacks++;
+  const heat = weaponHeat(player);
+  if (player && heat) {
+    player.notoriety = Math.min(100, (player.notoriety || 0) + heat);
+    const note = heatChronicle(player);
+    if (note) pushRecent(player, ctx.now, note);
+  }
+  const slip = resolveGetaway(player, `raid-away:${ctx.playerUid}:${anchor.id}:${ctx.step}`);
+  if (atk.total > defTotal && slip.slipped) {
+    cult.hostility = E.clamp((cult.hostility || 0) + 2, 0, 100);
+    pushRecent(cult, ctx.now, `Came for ${anchor.near || anchor.name}. Your motor was already turning out of the ginnel.`);
+    pushNotice(world, ctx.now, `${def.name} found ${anchor.near || anchor.name} empty of your lot. The yard had been quicker.`, def.name);
+    return;
+  }
   if (atk.total > defTotal) {
     const stand = attackers.slice(0, 2).map(m => m.id);
     plantTurf(world, anchor, def.id, stand, ctx.now);
@@ -497,8 +678,9 @@ function attackPlayer(world, def, cult, bag, ctx, anchor) {
     pushRecent(cult, ctx.now, `Took your spot at ${place}.`);
     pushNotice(world, ctx.now, `${def.name} now hold ${place}.`, def.name);
     if (player && (player.attrs?.resources || 0) > 0) {
-      player.attrs = { ...player.attrs, resources: player.attrs.resources - 1 };
-      cult.attrs = { ...cult.attrs, resources: E.clamp((cult.attrs.resources || 0) + 1, 0, 100) };
+      const nick = Math.min(25, player.attrs.resources || 0);
+      player.attrs = { ...player.attrs, resources: addCash(player.attrs.resources, -nick) };
+      cult.attrs = { ...cult.attrs, resources: addCash(cult.attrs.resources, nick) };
     }
   } else {
     cult.hostility = E.clamp((cult.hostility || 0) + 2, 0, 100);
@@ -517,7 +699,7 @@ function tryPoach(world, def, cult, bag, ctx, pool, r) {
   }
   const talkers = topMembers(livingOf(world.members, def.id), { devotion: 0.1, charm: 0.6, menace: 0.1, occult: 0.2 }, 2, `poach:${def.id}:${ctx.step}`);
   const charm = groupScore(talkers, { devotion: 0.1, charm: 0.6, menace: 0.1, occult: 0.2 }, `poach-score:${def.id}:${target.id}:${ctx.step}`);
-  const resist = E.memberStats(target).devotion * 6 + (target.allegiance ?? 7) * 2;
+  const resist = E.memberStats(target).devotion * 6 + (target.allegiance ?? 7) * 2 + (vehicleBonuses(world.cults[ctx.playerUid]).poachResist || 0);
   if (charm.total > resist) {
     if (!transferMember(world, target, def.id, ctx.now, 'talked off the followers')) {
       pushRecent(cult, ctx.now, `Tried to talk ${target.name} over. Their hall is already full.`);
@@ -562,12 +744,18 @@ export function planRivalSync(world, opts) {
   const gap = tickNow - last;
   const steps = Math.min(CONFIG.rivals.maxCatchup, gap);
   const truncated = gap > steps;
-  const bags = Object.fromEntries(RIVAL_CULTS.map(d => [d.id, { expanded: 0, happenings: 0, recruited: 0, attacks: 0, attacksWon: 0, poaches: 0, notices: 0 }]));
+  const bags = Object.fromEntries(RIVAL_CULTS.map(d => [d.id, emptyRivalBag()]));
   const ctx = {
     anchors, byId: new Map(anchors.map(a => [a.id, a])),
     happenings: opts.happenings || [],
     playerUid, now, bags,
-    budget: { anchor: CONFIG.rivals.maxAnchorLoss, poach: CONFIG.rivals.maxPoach },
+    budget: {
+      anchor: CONFIG.rivals.maxAnchorLoss + (playerUid && rivalPressure(
+        (next.turf || []).filter(t => t.holder === playerUid).length,
+        Object.keys(TOWN_SEATS).filter(z => townControl(z, { anchors, turf: next.turf, uid: playerUid }).heldTown).length,
+      ).extraLoss),
+      poach: CONFIG.rivals.maxPoach,
+    },
     step: last,
   };
   const order = RIVAL_CULTS.map(d => d.id).sort();
@@ -581,8 +769,9 @@ export function planRivalSync(world, opts) {
   next.lastTick = tickNow;
   const lines = [];
   if (truncated && steps) lines.push({ kind: 'preface', text: 'You were away longer than the chronicle can list in full. This is the part that still matters.' });
+  const usedIdle = new Set();
   for (const id of order) {
-    const text = summarise(defOf(id), bags[id]);
+    const text = summarise(defOf(id), bags[id], { usedIdle, step: tickNow });
     if (text) lines.push({ kind: 'rival', rivalId: id, text });
   }
   if (lines.length) {
@@ -601,7 +790,7 @@ function eligibleAttacker(m, uid, day) {
 export function applyContest(world, opts) {
   const next = clone(world);
   const intent = TURF_INTENTS[opts.intent];
-  if (!intent) return { ok: false, code: 'intent', msg: 'Choose what you want: the spot, their Resources, or one of their followers.', world: next };
+  if (!intent) return { ok: false, code: 'intent', msg: 'Choose what you want: the spot, their Cash, or one of their followers.', world: next };
   const anchor = opts.anchor;
   if (!anchor?.id) return { ok: false, code: 'anchor', msg: 'That spot is not on the map.', world: next };
   const turf = next.turf.find(t => t.anchorId === anchor.id);
@@ -611,7 +800,10 @@ export function applyContest(world, opts) {
   if (!rival?.ai) return { ok: false, code: 'not_ai', msg: 'That cult is run by another player. Challenge them from the Challenges tab.', world: next };
   const day = E.worldDay(opts.now);
   const ids = [...new Set(opts.handIds || [])];
-  if (ids.length < 1 || ids.length > CONFIG.rivals.party) return { ok: false, code: 'hand', msg: `Send between 1 and ${CONFIG.rivals.party}.`, world: next };
+  const contestCap = contestPartyCap(next.cults[opts.playerUid]);
+  if (ids.length < 1 || ids.length > contestCap) return { ok: false, code: ids.length > contestCap ? 'seats' : 'hand', msg: `Send between 1 and ${contestCap}. The motor's seats and a contest cap of 6 both apply.`, world: next };
+  const rideFit = partyFits(next.cults[opts.playerUid], ids.length, contestCap);
+  if (!rideFit.ok) return { ok: false, code: rideFit.code, msg: rideFit.msg, world: next };
   const attackers = ids.map(id => next.members.find(m => m.id === id));
   if (attackers.some(m => !m || !eligibleAttacker(m, opts.playerUid, day))) return { ok: false, code: 'hand', msg: 'One of those followers cannot go: deceased, already locked for a contest, or still in overflow.', world: next };
   const def = defOf(rival.uid) || { weights: rival.weights, notices: [], leaderName: rival.leader?.name, name: rival.name };
@@ -619,6 +811,8 @@ export function applyContest(world, opts) {
   let defenders = (turf.defenderIds || []).map(id => next.members.find(m => m.id === id && m.owner === rival.uid && m.status !== 'deceased')).filter(Boolean);
   if (!defenders.length) defenders = topMembers(livingOf(next.members, rival.uid).filter(m => !m.protected), weights, 2, 'def:' + anchor.id);
   const atk = groupScore(attackers, intent.weights, `contest:${opts.playerUid}:${anchor.id}:${opts.intent}:${ids.join(',')}`);
+  atk.total += vehicleBonuses(next.cults[opts.playerUid]).attack || 0;
+  atk.total += gearContestBonus(next.cults[opts.playerUid], intent.weights);
   const block = groupScore(defenders, weights, `contest-def:${rival.uid}:${anchor.id}:${opts.intent}`);
   const defTotal = Math.round(block.total * CONFIG.rivals.rivalHome);
   const win = atk.total > defTotal;
@@ -630,9 +824,9 @@ export function applyContest(world, opts) {
   if (win && opts.intent === 'flip') {
     plantTurf(next, anchor, opts.playerUid, ids.slice(0, 2), opts.now);
     flipped = true;
-    if (tier === 'decisive') nicked = Math.min(2, rival.attrs?.resources || 0);
+    if (tier === 'decisive') nicked = Math.min(50, rival.attrs?.resources || 0);
   } else if (win && opts.intent === 'nick') {
-    nicked = Math.min(tier === 'decisive' ? 4 : tier === 'solid' ? 3 : 2, rival.attrs?.resources || 0);
+    nicked = Math.min(tier === 'decisive' ? 100 : tier === 'solid' ? 75 : 50, rival.attrs?.resources || 0);
   } else if (win && opts.intent === 'poach') {
     const roster = livingOf(next.members, rival.uid);
     const room = roster.filter(m => !m.protected && !m.lock);
@@ -641,20 +835,27 @@ export function applyContest(world, opts) {
       const sure = tier !== 'narrow' || (E.hash('poach-narrow:' + prefer.id + anchor.id) % 2 === 0);
       if (sure && prefer) poached = transferMember(next, prefer, opts.playerUid, opts.now, 'came over after the contest');
     }
-    if (!poached) nicked = Math.min(1, rival.attrs?.resources || 0);
+    if (!poached) nicked = Math.min(25, rival.attrs?.resources || 0);
   }
   if (nicked && rival.attrs) {
     rival.attrs = { ...rival.attrs, resources: Math.max(0, (rival.attrs.resources || 0) - nicked) };
-    if (player?.attrs) player.attrs = { ...player.attrs, resources: E.clamp((player.attrs.resources || 0) + nicked, 0, 100) };
+    if (player?.attrs) player.attrs = { ...player.attrs, resources: addCash(player.attrs.resources, nicked) };
   }
   if (!win && player?.attrs && (player.attrs.resources || 0) > 0 && (def.personality === 'menace' || def.personality === 'scavenge')) {
-    player.attrs = { ...player.attrs, resources: player.attrs.resources - 1 };
-    if (rival.attrs) rival.attrs = { ...rival.attrs, resources: E.clamp((rival.attrs.resources || 0) + 1, 0, 100) };
+    const slip = resolveGetaway(player, `contest-away:${opts.playerUid}:${anchor.id}:${opts.now}`);
+    if (!slip.slipped) {
+      const lost = Math.min(25, player.attrs.resources || 0);
+      player.attrs = { ...player.attrs, resources: addCash(player.attrs.resources, -lost) };
+      if (rival.attrs) rival.attrs = { ...rival.attrs, resources: addCash(rival.attrs.resources, lost) };
+    }
   }
   rival.hostility = E.clamp((rival.hostility || 0) + (win ? 3 : 8), 0, 100);
   rival.notoriety = Math.min(100, (rival.notoriety || 0) + (win ? 0 : 1));
-  if (player) player.notoriety = Math.min(100, (player.notoriety || 0) + (win ? 2 : 0));
-  const text = contestText({ win, intent: opts.intent, tier, place, rival, nicked, flipped, poached, lostTin: !win && player?.attrs });
+  if (player) player.notoriety = Math.min(100, (player.notoriety || 0) + (win ? Math.max(0, 2 - (vehicleBonuses(player).notorietyResist || 0) - propertyHeatResist(player)) : 0));
+  const heat = cooledHeat(player, weaponHeat(player));
+  if (player && heat) player.notoriety = Math.min(100, (player.notoriety || 0) + heat);
+  const heatNote = heat ? heatChronicle(player) : '';
+  const text = contestText({ win, intent: opts.intent, tier, place, rival, nicked, flipped, poached, lostTin: !win && player?.attrs }) + (heatNote ? ` ${heatNote}` : '');
   pushRecent(rival, opts.now, text);
   refreshCounts(next);
   return {
@@ -671,13 +872,13 @@ function contestText({ win, intent, tier, place, rival, nicked, flipped, poached
     return `${who} kept ${place}. ${tier === 'draw' ? 'Nobody would budge, which they will call a win.' : 'Your lot came back lighter, and shorter of small talk.'}`;
   }
   if (intent === 'flip' && flipped) {
-    return `${place} is yours. ${who} has gone to be furious somewhere with a kettle.${nicked ? ` You also took ${nicked} Resources from them.` : ''}`;
+    return `${place} is yours. ${who} has gone to be furious somewhere with a kettle.${nicked ? ` You also took ${formatCash(nicked)} from them.` : ''}`;
   }
   if (intent === 'nick') {
-    return nicked ? `${who} still holds ${place}. You took ${nicked} Resources.` : `${who} still holds ${place}, and they had no Resources left to take.`;
+    return nicked ? `${who} still holds ${place}. You took ${formatCash(nicked)}.` : `${who} still holds ${place}, and they had no Cash left to take.`;
   }
   if (poached) return `${poached.name} came back with you from ${place}. ${who} will pretend it was the weather.`;
-  return `${who} would not let anyone leave ${place}.${nicked ? ` You took ${nicked} Resources.` : ' You have their attention, which is not a comfort.'}`;
+  return `${who} would not let anyone leave ${place}.${nicked ? ` You took ${formatCash(nicked)}.` : ' You have their attention, which is not a comfort.'}`;
 }
 
 export function applyFortify(world, opts) {
@@ -686,8 +887,9 @@ export function applyFortify(world, opts) {
   if (!player) return { ok: false, code: 'no_cult', msg: 'Create your cult first.', world: next };
   const turf = next.turf.find(t => t.anchorId === opts.anchor?.id);
   if (!turf || turf.holder !== opts.playerUid) return { ok: false, code: 'not_yours', msg: 'You do not hold that spot.', world: next };
-  if ((player.attrs?.resources || 0) < 1) return { ok: false, code: 'tin', msg: 'You need 1 Resource to fortify a spot.', world: next };
-  player.attrs = { ...player.attrs, resources: player.attrs.resources - 1 };
+  const fortifyCost = CONFIG.cash?.fortify || 25;
+  if ((player.attrs?.resources || 0) < fortifyCost) return { ok: false, code: 'tin', msg: `You need ${formatCash(fortifyCost)} to fortify a spot.`, world: next };
+  player.attrs = { ...player.attrs, resources: addCash(player.attrs.resources, -fortifyCost) };
   player.fortifiedAnchor = turf.anchorId;
   player.fortifyUntil = opts.now + CONFIG.rivals.tickMs;
   const place = opts.anchor.near || opts.anchor.name || 'the spot';

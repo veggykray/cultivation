@@ -136,7 +136,7 @@ def load_osm_lines(path, classify, simplify_m, min_len=40):
 def water_meta(tags):
     name = tags.get('name') or ''
     ww = tags.get('waterway')
-    if ww == 'river' and any(k in name for k in ('Calder', 'Colne', 'Holme')):
+    if ww == 'river' and any(k in name for k in ('Calder', 'Colne', 'Holme', 'Dearne', 'Spen')):
         return {'id': name.lower().replace(' ', '-'), 'name': name, 'kind': 'river'}
     if ww == 'canal' and any(k in name for k in ('Rochdale', 'Hebble', 'Huddersfield', 'Calder')):
         kind_name = name.replace(' & ', ' and ')
