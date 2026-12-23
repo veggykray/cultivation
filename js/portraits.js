@@ -124,7 +124,7 @@ export function portraitHTML(member, opts = {}) {
     : '';
   if (!ref?.path) return `<span class="polaroid tier-${esc(tier)}">${lost}${label}</span>`;
   const loading = opts.eager ? 'eager' : 'lazy';
-  return `<span class="polaroid${zoom ? ' photo-zoom' : ''} tier-${esc(tier)}"${zoomAttrs}><img src="${esc(ref.path)}" alt="${alt}" loading="${loading}" width="240" height="320" onerror="this.classList.add('gone');var f=this.nextElementSibling;if(f)f.hidden=false">${lost}${label}</span>`;
+  return `<span class="polaroid${zoom ? ' photo-zoom' : ''} tier-${esc(tier)}"${zoomAttrs}${opts.living ? ' data-living' : ''}><img src="${esc(ref.path)}" alt="${alt}" loading="${loading}" width="240" height="320" onerror="this.classList.add('gone');var f=this.nextElementSibling;if(f)f.hidden=false">${lost}${label}</span>`;
 }
 
 // Documented hook. Copy this shape into CONFIG.portraitProvider to leave the

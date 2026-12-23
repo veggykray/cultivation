@@ -350,6 +350,8 @@ body:has(.parish.on) .toastbox{z-index:80}
 .polaroid.photo-zoom{cursor:zoom-in}
 .polaroid img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:#241c16;filter:contrast(1.08) saturate(.85)}
 .polaroid img.gone{display:none}
+.polaroid video.living{position:absolute;pointer-events:none;opacity:0;background:none}
+.polaroid video.living.on{opacity:1}
 .polaroid .plab{position:absolute;left:0;right:0;bottom:1px;text-align:center;font:700 15px/1.3 "Caveat",cursive;letter-spacing:.02em;text-transform:none;color:#1f1b16;text-shadow:var(--paper-halo)}
 .plate-lost{display:flex;aspect-ratio:3/4;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:repeating-linear-gradient(135deg,#d8ccb0 0 8px,#cbbd9c 8px 16px);color:#0e0c0a;line-height:1.2;text-align:center}
 .plate-lost[hidden]{display:none}
@@ -781,7 +783,8 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .lightbox-x{position:absolute;right:calc(10px + var(--safe-r));top:calc(10px + var(--safe-t));width:44px;height:44px;padding:0;border:2px solid #17140f;background:#f6f1e3;color:#0e0c0a;border-radius:0;font-size:28px;z-index:2}
 .lightbox-card{margin:0;max-width:min(960px,100%);max-height:100%;display:flex;flex-direction:column;align-items:center;gap:10px;background:#fbf8f0;padding:12px 12px 8px;box-shadow:4px 8px 18px rgba(0,0,0,.55);position:relative}
 .lightbox-card:before{content:"";position:absolute;top:-10px;left:50%;width:90px;height:22px;margin-left:-45px;background:var(--tape);transform:rotate(-3deg);box-shadow:0 1px 2px rgba(0,0,0,.25)}
-.lightbox-card img{display:block;max-width:100%;max-height:min(78dvh,820px);width:auto;height:auto;object-fit:contain;background:#120f0c;box-shadow:none;filter:saturate(.92) contrast(1.05)}
+.lightbox-card [hidden]{display:none!important}
+.lightbox-card img,.lightbox-card video{display:block;max-width:100%;max-height:min(78dvh,820px);width:auto;height:auto;object-fit:contain;background:#120f0c;box-shadow:none;filter:saturate(.92) contrast(1.05)}
 .lightbox-card figcaption{text-align:center;color:#0e0c0a;font-family:"Caveat",cursive}
 .lightbox-card figcaption b{display:block;font-size:26px;font-weight:700}
 .lightbox-card figcaption span{display:block;margin-top:4px;color:#221e18;font-weight:700;font-family:"Courier Prime",monospace;text-transform:capitalize}
@@ -1694,6 +1697,7 @@ html[data-theme="uv"] .pb-side{background:#16141f;background-image:var(--uv-spat
   <button type="button" class="lightbox-x" id="lightboxX" aria-label="Close photograph">×</button>
   <figure class="lightbox-card">
     <img id="lightboxImg" alt="">
+    <video id="lightboxVid" muted loop playsinline aria-hidden="true" hidden></video>
     <figcaption>
       <b id="lightboxCaption"></b>
       <span id="lightboxMeta" class="tiny"></span>

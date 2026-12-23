@@ -7,6 +7,7 @@ import { createMemoryDB } from './memdb.js';
 import { MapView } from './map.js';
 import { sigilSVG, tierIconSVG, SIGILS, SIGIL_LIBRARY, EMBLEM_PALETTE, cultEmblem, emblemColors, sigilName } from './art.js';
 import { portraitHTML, loadManifest } from './portraits.js';
+import { clipFor, watchLivingPlates } from './animated.js';
 import { renderAdmin, adminClick, adminChange } from './admin.js';
 import { TURF_INTENTS, groupScore, hostilityLabel, leanStat } from './rivals.js';
 import { bindParish, openParishBoard } from './parish-ui.js';
@@ -195,9 +196,29 @@ function openLightbox({ src, caption = '', meta = '', alt = '' } = {}) {
   box.classList.add('on');
   box.hidden = false;
   $('lightboxX')?.focus();
+  playClip(clipFor(src));
+}
+// The still stays up until the clip is really playing, so a missing file or a
+// phone that refuses autoplay just leaves the photograph.
+function stopClip() {
+  const vid = $('lightboxVid'); if (!vid) return;
+  vid.onplaying = null;
+  vid.hidden = true;
+  $('lightboxImg').hidden = false;
+  if (vid.hasAttribute('src')) { vid.pause(); vid.removeAttribute('src'); vid.load(); }
+}
+function playClip(clip) {
+  stopClip();
+  const vid = $('lightboxVid');
+  if (!vid || !clip || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  vid.onplaying = () => { vid.hidden = false; $('lightboxImg').hidden = true; };
+  vid.muted = true;
+  vid.src = clip;
+  vid.play().catch(() => {});
 }
 function closeLightbox() {
   const box = $('lightbox'); if (!box) return;
+  stopClip();
   box.classList.remove('on');
   box.hidden = true;
   const img = $('lightboxImg');
@@ -234,6 +255,7 @@ function bindPhotoLightbox() {
   });
 }
 bindPhotoLightbox();
+watchLivingPlates();
 function preloadBackdrops() {
   for (const src of Object.values(BACKDROPS)) { const i = new Image(); i.decoding = 'async'; i.src = src; }
 }
@@ -955,7 +977,7 @@ function drawPitch() {
   const talkBtns = done ? '' : pitchBlocked
     ? `<p class="banner">${esc(P.APPROACHES_EMPTY)}</p>`
     : `<div class="talk-choices">${choices.map(c => `<button type="button" class="talk-line" data-line="${esc(c.id)}" ${p.rolling ? 'disabled' : ''}><span>${esc(c.text)}</span></button>`).join('')}</div>`;
-  const recCard = rec ? `<div class="row" style="align-items:flex-start;gap:10px"><div class="pitch-rec">${portraitHTML(rec)}</div><div class="grow"><b>${esc(rec.name)}</b><div class="tiny mute">${esc(rec.role || 'Cult Leader')}</div><div class="stats">${STAT_KEYS.map(k => `${STAT_LABELS[k]} ${speakerStats[k]}`).join(' · ')}</div></div>${done || recs.length < 2 ? '' : '<button id="swapRec">Someone else</button>'}</div>` : '<p class="banner">The leader is not here to speak.</p>';
+  const recCard = rec ? `<div class="row" style="align-items:flex-start;gap:10px"><div class="pitch-rec">${portraitHTML(rec, { living: true })}</div><div class="grow"><b>${esc(rec.name)}</b><div class="tiny mute">${esc(rec.role || 'Cult Leader')}</div><div class="stats">${STAT_KEYS.map(k => `${STAT_LABELS[k]} ${speakerStats[k]}`).join(' · ')}</div></div>${done || recs.length < 2 ? '' : '<button id="swapRec">Someone else</button>'}</div>` : '<p class="banner">The leader is not here to speak.</p>';
   const picker = p.picking ? `<div class="box" style="margin-top:8px"><p class="tiny mute">The leader can speak alone. Tap a follower if you would rather send them.</p><div class="list">${recs.map(x => `<button class="hit" data-rec="${esc(x.id)}"><span class="grow"><b>${esc(x.name)}</b><br><span class="tiny mute">${esc(x.role || 'Cult Leader')}</span></span>${x.id === rec?.id ? '<span class="pill">Speaking</span>' : ''}</button>`).join('')}</div></div>` : '';
   let outcome = '';
   if (last && enc.status && enc.status !== 'open') {
@@ -981,7 +1003,7 @@ function drawPitch() {
     <p class="mute tiny">${esc(buildingTypeLabel(p.anchor))} · ${esc(p.anchor.town || '')}${p.anchor.built ? ' · built ' + esc(p.anchor.built) : ''}</p>
     ${p.anchor.note ? `<p class="tiny mute">${esc(p.anchor.note)}</p>` : ''}
     <div class="pitch-head">
-      <div class="pitch-plate${recruited ? ' is-recruited' : ''}">${portraitHTML(m)}${recruited ? recruitedStampHTML({ slam: slamStamp }) : ''}</div>
+      <div class="pitch-plate${recruited ? ' is-recruited' : ''}">${portraitHTML(m, { living: true })}${recruited ? recruitedStampHTML({ slam: slamStamp }) : ''}</div>
       <div class="grow">
         <h2 style="margin:0">${esc(m.name)}</h2>
         <div class="row small">${tierIconSVG(t, 16)} ${t.name} ${esc(m.role)}</div>
@@ -1069,7 +1091,7 @@ function reveal(m, repeat) {
   const odd = m.origin?.happening?.text ? `<p class="small">${esc(E.happeningText({ text: m.origin.happening.text }, m.origin.portal || 'that spot'))}</p>` : '';
   if (!repeat) playStampThwack();
   modal(`<div style="text-align:center;perspective:900px"><p class="mute">${repeat ? 'Already among your followers. Here is their card.' : 'They were waiting at this spot.'}</p>
-  <div class="reveal recruited-plate${!repeat ? ' is-stamp-slam' : ''}" style="max-width:280px;margin:8px auto 0">${portraitHTML(m)}${repeat ? '' : recruitedStampHTML({ slam: true })}</div>
+  <div class="reveal recruited-plate${!repeat ? ' is-stamp-slam' : ''}" style="max-width:280px;margin:8px auto 0">${portraitHTML(m, { living: true })}${repeat ? '' : recruitedStampHTML({ slam: true })}</div>
   <h2 style="margin-top:14px">${esc(m.name)}</h2><div class="row" style="justify-content:center">${tierIconSVG(t, 18)} ${t.name} ${esc(m.role)}</div>
   <p style="font-style:italic;font-family:'IM Fell English',serif;font-size:19px">“${esc(m.quote)}”</p>
   ${odd}<p class="small">${esc(m.backstory)}</p>
@@ -1308,7 +1330,7 @@ async function memberDetail(id, { keepScroll = false } = {}) {
   const trickBlock = parishTrick
     ? `<div class="box" style="margin-top:10px"><b>Parish Trick · ${esc(parishTrick.name)}</b><p class="small" style="margin:6px 0 0">${esc(parishTrick.reason)}</p></div>`
     : `<div class="box" style="margin-top:10px"><b>Parish Trick</b><p class="small" style="margin:6px 0 0">This plate carries no Parish Trick.</p></div>`;
-  modal(`<div class="row" style="align-items:flex-start;gap:16px"><div style="flex:1 1 220px;max-width:280px">${portraitHTML(m)}</div>
+  modal(`<div class="row" style="align-items:flex-start;gap:16px"><div style="flex:1 1 220px;max-width:280px">${portraitHTML(m, { living: true })}</div>
   <div style="flex:2 1 280px"><h2 style="margin:0">${esc(m.name)}</h2>
   ${mine && m.status !== 'deceased' ? `<div class="rename-row"><label for="renameIn">Name in the hall</label><div class="row"><input id="renameIn" maxlength="40" value="${esc(m.name)}" autocomplete="nickname"><button type="button" id="renameGo">Keep this name</button></div><p class="tiny mute">A new name is kept in the save, and used wherever this follower is mentioned.</p></div>` : ''}
   <div class="row small">${m.spirit ? `<span class="pill spirit-pill">Spirit</span> ${tierIconSVG(t, 18)} ${t.name}` : `${tierIconSVG(t, 18)} ${t.name}`} ${esc(m.role)} · Total stats ${E.power(m)} <span class="tiny mute">(cap ${E.statCapFor(m.rarity)} a stat)</span></div>
@@ -1772,7 +1794,7 @@ function openOuijaResult(r) {
   const board = weaponById('ouija-board');
   const spirit = r.member || r.spirit;
   const plate = r.found && spirit
-    ? `<figure class="polaroid photo-zoom" data-photo-src="${esc(spirit.portraitPath || r.spirit.photo)}" data-photo-caption="${esc(spirit.name)}" data-photo-meta="Spirit" role="button" tabindex="0"><img src="${esc(spirit.portraitPath || r.spirit.photo)}" alt="${esc(spirit.name)}"><figcaption class="plab">${esc(spirit.name)}</figcaption></figure>`
+    ? `<figure class="polaroid photo-zoom" data-living data-photo-src="${esc(spirit.portraitPath || r.spirit.photo)}" data-photo-caption="${esc(spirit.name)}" data-photo-meta="Spirit" role="button" tabindex="0"><img src="${esc(spirit.portraitPath || r.spirit.photo)}" alt="${esc(spirit.name)}"><figcaption class="plab">${esc(spirit.name)}</figcaption></figure>`
     : `<figure class="polaroid"><img src="${esc(board.photo)}" alt="Ouija Board"><figcaption class="plab">The board</figcaption></figure>`;
   modal(`<h2>The Ouija board</h2>
     ${plate}

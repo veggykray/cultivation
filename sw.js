@@ -1,6 +1,6 @@
 // Tiny app shell. Relative URLs so the same worker serves
 // https://veggykray.github.io/cultivation/ and a local /.
-const CACHE = 'cultivation-phone-61';
+const CACHE = 'cultivation-phone-62';
 const CORE = [
   './',
   './index.html',
@@ -18,6 +18,7 @@ const CORE = [
   './js/migrate.js',
   './js/art.js',
   './js/portraits.js',
+  './js/animated.js',
   './js/memdb.js',
   './js/admin.js',
   './js/rivals.js',
@@ -170,6 +171,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (req.destination === 'audio' || url.pathname.endsWith('.mp3')) return;
+  if (req.destination === 'video' || url.pathname.endsWith('.mp4')) return;
   const image = req.destination === 'image' || url.pathname.endsWith('.webp') || url.pathname.endsWith('.png') || url.pathname.endsWith('.jpg') || url.pathname.endsWith('.jpeg');
   if (image) {
     event.respondWith(caches.open(CACHE).then(async cache => {

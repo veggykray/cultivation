@@ -216,7 +216,7 @@ function inspectInner() {
   if (card.pinned) notes.push('Pinned');
   if (card.curdled) notes.push('Curdled −2');
   if (hiddenEdges(card).length) notes.push(card.owner === 'player' ? 'Smudged from them' : 'Smudged');
-  return `<div class="pb-inspect-art">${portraitHTML(card, { eager: true, zoom: false })}</div>
+  return `<div class="pb-inspect-art">${portraitHTML(card, { eager: true, zoom: false, living: true })}</div>
     <div class="pb-inspect-copy">
       <div class="pb-inspect-kicker">${esc(who)} · ${esc(rarity)} · ${esc(card.role || 'Acolyte')}${notes.length ? ' · ' + esc(notes.join(' · ')) : ''}</div>
       <b class="pb-inspect-name">${esc(card.name)}</b>
