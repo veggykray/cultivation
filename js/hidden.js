@@ -2,7 +2,7 @@
 // Parish Survey reaches Master of the Map.
 import { CONFIG } from './config.js';
 import { careerRankIndex, careerTitle, careerXpOf } from './orders.js';
-import { isLiving } from './halls.js';
+import { isLiving, isAwayOnJob } from './halls.js';
 import { rarityIndex } from './engine.js';
 import { weaponBonuses } from './weapons.js';
 
@@ -228,7 +228,7 @@ export function hiddenSpotById(id) {
 }
 
 export function surveyStaff(members) {
-  return (members || []).filter(m => isLiving(m) && m.departmentId === 'survey');
+  return (members || []).filter(m => isLiving(m) && !isAwayOnJob(m) && m.departmentId === 'survey');
 }
 
 export function bestSurveyRank(members) {

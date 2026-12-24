@@ -447,6 +447,27 @@ export function gearDefenceBonus(cult) {
   return gearContestBonus(cult, { menace: 0.5, occult: 0.15, devotion: 0.2, charm: 0.1 });
 }
 
+export function gearHallTag(w) {
+  if (!w) return '';
+  const bits = [];
+  if (w.menace) bits.push(`+${w.menace} Menace`);
+  if (w.occult) bits.push(`+${w.occult} Occult`);
+  if (w.charm) bits.push(`+${w.charm} Charm`);
+  if (w.devotion) bits.push(`+${w.devotion} Devotion`);
+  if (w.pitch) bits.push(`pitch +${w.pitch}`);
+  if (w.heat) bits.push(`heat ${w.heat}`);
+  if (w.surveyXp) bits.push(`Survey XP +${w.surveyXp}/day`);
+  if (w.surveyRumour) bits.push('hidden rumour');
+  if (w.notorietyCool) bits.push(`Notoriety −${w.notorietyCool}`);
+  if (w.bootAdd) bits.push(w.needsMotor ? `boot +${w.bootAdd} with a motor` : `boot +${w.bootAdd}`);
+  if (w.footHoursCut) bits.push(`foot −${Math.round(w.footHoursCut * 100)}%`);
+  if (w.careDaily) bits.push('daily allegiance');
+  if (w.careSlipEase) bits.push('short week ease');
+  if (w.recruitAllegiance) bits.push('+1 new allegiance');
+  if (w.ouija) bits.push('sit the board');
+  return bits.join(' · ') || 'In the boot';
+}
+
 export function gearSummary(cult) {
   const owned = ownedWeaponIds(cult);
   const bonuses = weaponBonuses(cult);

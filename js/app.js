@@ -14,7 +14,7 @@ import { parishTrickFor } from './parish.js';
 import { buildingSubtitle, buildingTypeLabel, spotPlace, spotSceneKey } from './cartography.js';
 import { migrateSavedAnchors, migrateSavedCash } from './migrate.js';
 import { VEHICLES, fleetSummary, formatCash, ownedVehicleIds, ownsVehicle, resaleValue, vehicleById } from './vehicles.js';
-import { WEAPONS, GEAR_KINDS, effectiveLeaderStats, gearContestBonus, gearSummary, heaviestWeapon, ownedWeaponIds, ownsWeapon, shownNotoriety, weaponById } from './weapons.js';
+import { WEAPONS, GEAR_KINDS, effectiveLeaderStats, gearContestBonus, gearHallTag, gearSummary, heaviestWeapon, ownedWeaponIds, ownsWeapon, shownNotoriety, weaponById } from './weapons.js';
 import { SPIRIT_CAP_NOTE, livingSpirits } from './spirits.js';
 import {
   arrivedAt, lerpPos, partyPosFromSave, transportOf, travelBadge, travelDurationMs, travelSeats, travelSpeed,
@@ -22,7 +22,7 @@ import {
   tierAllows, isMoorlandAnchor, moorlandRarity, tierNotice, accessBadge, vehicleTierOf, MOOR_HAUL_NOTE, formatTravelHours,
   daylightMessage, TOWN_CENTRES,
 } from './travel.js';
-import { occupancy, nextHallTier } from './halls.js';
+import { occupancy, nextHallTier, isAwayOnJob } from './halls.js';
 import { PROPERTIES, activeProperty, ownedPropertyIds, ownsProperty, propertyById, propertySummary } from './properties.js';
 import * as P from './pace.js';
 import { TOWN_ZONES, zoneById, zoneIdForAnchor, zoneBounds, unlockedZonesOf, lockReason, startingZoneOf } from './towns.js';
@@ -30,8 +30,9 @@ import { landmarkTier, landmarkLabel, landmarkPerk, heldLandmarkEffects, claimDc
 import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked, departmentById } from './orders.js';
 import { FAITHS, FAITH_GROUPS, faithById, faithEffects, faithSigilSVG, faithSignature, unalignedLabel } from './faiths.js';
 import { seatsFor, bootOf, bootCashCap, partyCap, contestPartyCap, crewLine, getawayLine } from './crew.js';
-import { departmentOutputLine } from './output.js';
-import { townControl, townStatusLine, heldTownsOf } from './turf.js';
+import { departmentOutputLine, weeklyIncomeBreakdown } from './output.js';
+import { townControl, townStatusLine, heldTownsOf, townDailyCash } from './turf.js';
+import { ODD_JOBS, jobById, jobsOf, jobDaysLeft, jobAwayLine, jobPayFor, jobIncomeThisWeek, canTakeJob } from './jobs.js';
 import {
   HIDDEN_SPOTS, HIDDEN_HAUL_NOTE, knownAnchors, allKnownAnchorRecords, hiddenSpotsRevealed,
   hiddenRarity, isHiddenSpot, surveyHiddenProgress, hiddenDispatchItems,
@@ -447,6 +448,13 @@ function upkeepNow() {
   const bill = P.weeklyUpkeepBreakdown(S.cult, living());
   const sched = P.upkeepSchedule(S.cult, today());
   return { ...bill, ...sched };
+}
+function incomeNow() {
+  const anchors = allAnchors();
+  const turf = Object.entries(S.turf || {}).map(([anchorId, t]) => ({ anchorId, ...t }));
+  const millDaily = townDailyCash(S.uid, { anchors, turf, uid: S.uid });
+  const jobPay = jobIncomeThisWeek(S.cult, today());
+  return weeklyIncomeBreakdown({ members: living(), townCashDaily: millDaily, jobPay });
 }
 function resourceItems() {
   const c = S.cult, a = c.attrs || {}, used = c.lastActionDay === today();
@@ -1186,8 +1194,8 @@ function cardHTML(m, o = {}) {
   return `<button class="card${o.sel ? ' sel' : ''}${m.spirit ? ' spirit-card' : ''}" data-mid="${esc(m.id)}" aria-label="${esc(m.name)}, ${m.spirit ? 'Spirit ' : ''}${rankName} ${esc(m.role)}, total stats ${E.power(m)}" ${o.disabled ? 'disabled' : ''}>
   <span class="art">${portraitHTML(m)}</span>
   <span class="rk"><span class="pill${m.spirit ? ' spirit-pill' : ''}" style="background:#000a">${m.spirit ? `Spirit · ${tierIconSVG(t, 14)}${t.name}` : `${tierIconSVG(t, 14)}${t.name}`}</span></span>
-  ${m.lock ? '<span class="lockb pill" style="background:#000a">Promised</span>' : S.favs.has(m.id) ? '<span class="lockb pill" style="background:#000a">★</span>' : ''}
-  <span class="meta"><span class="nm">${esc(m.name)}</span><br><span class="tiny mute">${esc(m.role)} · ${esc(careerTitle(m))} · ${life.dead ? 'Deceased' : m.status === 'retired' ? 'Retired' : life.label}${m.protected ? ' · Kept' : ''}</span>
+  ${m.lock ? '<span class="lockb pill" style="background:#000a">Promised</span>' : isAwayOnJob(m) ? '<span class="lockb pill" style="background:#000a">Away</span>' : S.favs.has(m.id) ? '<span class="lockb pill" style="background:#000a">★</span>' : ''}
+  <span class="meta"><span class="nm">${esc(m.name)}</span><br><span class="tiny mute">${esc(m.role)} · ${esc(careerTitle(m))} · ${life.dead ? 'Deceased' : m.status === 'retired' ? 'Retired' : isAwayOnJob(m) ? jobAwayLine(m, S.cult, today()) : life.label}${m.protected ? ' · Kept' : ''}</span>
   <span class="perkline tiny">${perkLine(m)}</span>
   <span class="stats">${statLine(m)}</span></span></button>`;
 }
@@ -1310,11 +1318,11 @@ async function memberDetail(id, { keepScroll = false } = {}) {
   ${trickBlock}
   <p class="small"><b>Stands out at:</b> ${esc(bestName(m))} · <b>Goes quiet at:</b> ${esc(worstName(m))}<br><b>Manner:</b> ${esc((m.personality || []).join(', '))}<br><b>Quirk:</b> ${esc(m.quirk)}</p>
   <p style="font-style:italic;font-family:'IM Fell English',serif;font-size:18px">“${esc(m.quote)}”</p><p class="small">${esc(m.backstory)}</p></div></div>
-  <div class="box" style="margin-top:12px"><div class="row small"><span class="pill">${life.dead ? 'Deceased' : life.label}</span><span>Age ${years} · ${life.dead ? m.lifespan + ' days as a follower' : life.left + ' of ' + m.lifespan + ' days left'}</span><span>Sworn ${m.allegiance ?? 7}/10${(m.allegiance ?? 7) < 6 ? ' (still settling)' : ''}</span>${m.status === 'recovering' ? '<span class="pill">Held overnight</span>' : ''}<span>XP ${m.xp || 0}</span><span>${m.slot === 'active' ? 'Active followers' : m.slot === 'reserve' ? 'Reserve' : m.slot === 'pending' ? 'Overflow' : esc(m.slot)}</span>${m.protected ? '<span class="pill">Founding follower, cannot be taken</span>' : ''}${m.lock ? '<span class="pill">Locked for a contest</span>' : ''}</div>
+  <div class="box" style="margin-top:12px"><div class="row small"><span class="pill">${life.dead ? 'Deceased' : life.label}</span><span>Age ${years} · ${life.dead ? m.lifespan + ' days as a follower' : life.left + ' of ' + m.lifespan + ' days left'}</span><span>Sworn ${m.allegiance ?? 7}/10${(m.allegiance ?? 7) < 6 ? ' (still settling)' : ''}</span>${m.status === 'recovering' ? '<span class="pill">Held overnight</span>' : ''}${isAwayOnJob(m) ? `<span class="pill">${esc(jobAwayLine(m, S.cult, today()))}</span>` : ''}<span>XP ${m.xp || 0}</span><span>${m.slot === 'active' ? 'Active followers' : m.slot === 'reserve' ? 'Reserve' : m.slot === 'pending' ? 'Overflow' : esc(m.slot)}</span>${m.protected ? '<span class="pill">Founding follower, cannot be taken</span>' : ''}${m.lock ? '<span class="pill">Locked for a contest</span>' : ''}</div>
   <p class="tiny mute" style="margin:8px 0 0">Their years were fixed when they joined and run one game-day to the real day. Changing cults does not reset their age.</p></div>
   <h3 style="margin-top:14px">Where they came from</h3><p class="small">${esc(m.origin?.kind || 'nobody wrote it down')}${m.origin?.portal ? `, at ${esc(m.origin.portal)}, ${esc(settName(m.origin.settlement))} (the ${m.origin.cycle + 1}${['st', 'nd', 'rd'][m.origin.cycle] || 'th'} time that spot woke)` : ''}. First recruited by ${esc(cultName(m.originalOwner))}.</p>
   <div class="list small">${(m.history || []).map(h => `<div>${new Date(h.at).toLocaleDateString('en-GB')} · ${esc(h.how)} → ${esc(cultName(h.owner))}${h.from ? ` (from ${esc(cultName(h.from))})` : ''}</div>`).join('')}</div>
-  ${mine && m.status !== 'retired' && !life.dead ? careerPanelHTML(m) : ''}
+  ${mine && m.status !== 'retired' && !life.dead && !isAwayOnJob(m) ? careerPanelHTML(m) : isAwayOnJob(m) ? `<div class="box" style="margin-top:12px"><b>Out on odd work</b><p class="small" style="margin:6px 0 0">${esc(jobAwayLine(m, S.cult, today()))} They cannot speak, train, gather, or keep a department desk until they come back.</p></div>` : ''}
   ${mine ? `<div class="keep-close"><div class="row"><button id="favBtn">${S.favs.has(m.id) ? '★ Kept close — take the star off' : '★ Keep this one close'}</button>${canActive ? '<button id="toActive">Make active</button>' : ''}${canReserve ? '<button id="toReserve">Move to reserve</button>' : ''}</div>
     <p class="tiny"><b>Keep this one close: ${S.favs.has(m.id) ? 'ON' : 'OFF'}.</b> This pins them to the top of the Followers list and marks their plate with a star. It is saved on this device only.</p></div>` : ''}
   <p class="tiny mute">ID ${esc(m.id)} · ${esc(m.loreSource || 'followers')} · plate ${esc(m.portrait || 'unnumbered')}</p>`, { keepScroll });
@@ -1359,8 +1367,9 @@ function hallCapHTML(cult, members) {
     <div class="bar"><i style="width:${pct}%;background:${occ.full ? 'var(--wine)' : 'var(--brass)'}"></i></div>
   </div>`;
 }
-function hallKitPlate({ src, name, badge, featured = false, kind = '' }) {
-  return `<figure class="polaroid hall-kit${featured ? ' is-featured' : ''}${kind ? ` hall-kit-${kind}` : ''} photo-zoom" data-photo-src="${esc(src)}" data-photo-caption="${esc(name)}" data-photo-meta="${esc(badge || '')}" role="button" tabindex="0" aria-label="Enlarge photograph: ${esc(name)}">
+function hallKitPlate({ src, name, badge, meta, featured = false, kind = '' }) {
+  const photoMeta = meta || badge || '';
+  return `<figure class="polaroid hall-kit${featured ? ' is-featured' : ''}${kind ? ` hall-kit-${kind}` : ''} photo-zoom" data-photo-src="${esc(src)}" data-photo-caption="${esc(name)}" data-photo-meta="${esc(photoMeta)}" role="button" tabindex="0" aria-label="Enlarge photograph: ${esc(name)}">
     <img src="${esc(src)}" alt="${esc(name)}" decoding="async" loading="eager">
     <figcaption class="plab">${esc(name)}</figcaption>
     ${badge ? `<span class="hall-kit-badge">${esc(badge)}</span>` : ''}
@@ -1370,14 +1379,7 @@ function hallEmptyPlate(yardTab, label) {
   return `<button type="button" class="hall-plate-empty" data-hall-yard="${esc(yardTab)}"><span class="hall-empty-frame">${esc(label)}</span></button>`;
 }
 function weaponHallTag(w) {
-  if (!w) return '';
-  const bits = [];
-  if (w.menace) bits.push(`+${w.menace} Menace`);
-  if (w.occult) bits.push(`+${w.occult} Occult`);
-  if (w.charm) bits.push(`+${w.charm} Charm`);
-  if (w.devotion) bits.push(`+${w.devotion} Devotion`);
-  if (w.heat) bits.push(`heat ${w.heat}`);
-  return bits.join(' · ') || w.effect || '';
+  return gearHallTag(w);
 }
 function hallShowcaseHTML(c) {
   const hq = activeProperty(c);
@@ -1397,7 +1399,7 @@ function hallShowcaseHTML(c) {
     ? `<div class="hall-kit-grid">${motors.map(v => hallKitPlate({ src: v.photo, name: v.badge || v.name, badge: v.id === ride.id ? `×${Number(v.speed).toFixed(2)} pace` : `${v.seats} rider${v.seats === 1 ? '' : 's'}`, featured: v.id === ride.id, kind: 'motor' })).join('')}</div>`
     : hallEmptyPlate('motors', 'Add motor');
   const gearBlock = weapons.length
-    ? `<div class="hall-kit-grid">${weapons.map(w => hallKitPlate({ src: w.photo, name: w.name, badge: weaponHallTag(w), featured: carried?.id === w.id, kind: 'gear' })).join('')}</div>`
+    ? `<div class="hall-kit-grid">${weapons.map(w => `<div class="hall-kit-card">${hallKitPlate({ src: w.photo, name: w.name, meta: w.effect, featured: carried?.id === w.id, kind: 'gear' })}<p class="hall-kit-perk">${esc(weaponHallTag(w))}</p></div>`).join('')}</div>`
     : hallEmptyPlate('gear', 'No gear yet — The Yard');
   return `<section class="hall-showcase" aria-label="Hall kit">
     <div class="hall-kit-block"><h2>Your Base</h2>${baseBlock}</div>
@@ -1413,10 +1415,11 @@ function departmentsHTML() {
   const L = living();
   return `<div class="dept-grid">${DEPARTMENTS.map(d => {
     const assigned = L.filter(m => m.departmentId === d.id);
+    const awayHere = assigned.filter(m => isAwayOnJob(m)).length;
     const open = departmentUnlocked(d, L.length);
     const role = (d.purpose || '').split(',')[0];
     return `<button type="button" class="dept-card${open ? '' : ' is-locked'}" data-dept="${esc(d.id)}" ${open ? '' : 'disabled'} aria-label="${esc(d.name)}, ${open ? assigned.length + ' assigned' : 'locked'}">
-      <span class="dept-card-top"><b>${esc(d.name)}</b><span class="pill">${open ? assigned.length + ' assigned' : 'Locked'}</span></span>
+      <span class="dept-card-top"><b>${esc(d.name)}</b><span class="pill">${open ? assigned.length + ' assigned' + (awayHere ? ` · ${awayHere} away` : '') : 'Locked'}</span></span>
       <span class="tiny mute">${esc(role)}</span>
       <span class="tiny dept-output">${esc(departmentOutputLine(d.id))}</span>
       ${d.id === 'survey' ? `<span class="tiny dept-hidden">${esc(surveyHiddenProgress(S.cult, L).line)}</span>` : ''}
@@ -1433,7 +1436,9 @@ function deptPickerRow(m, dept, { assigned = false } = {}) {
   const key = dept.stats[0];
   const stats = E.memberStats(m);
   const other = m.departmentId && m.departmentId !== dept.id ? departmentById(m.departmentId) : null;
-  const action = assigned
+  const action = isAwayOnJob(m)
+    ? `<span class="pill">Away</span>`
+    : assigned
     ? `<button type="button" class="wine" data-dept-remove="${esc(m.id)}">Remove</button>`
     : `<button type="button" class="primary" data-dept-add="${esc(m.id)}">${other ? 'Move here' : 'Add'}</button>`;
   return `<div class="dept-pick-row" data-pick-id="${esc(m.id)}">
@@ -1449,7 +1454,7 @@ function departmentPickerHTML(deptId) {
   if (!dept) return '<p>That department is not in the book.</p>';
   const L = living();
   const here = L.filter(m => m.departmentId === dept.id);
-  const rest = L.filter(m => m.departmentId !== dept.id).sort((a, b) => {
+  const rest = L.filter(m => m.departmentId !== dept.id && !isAwayOnJob(m)).sort((a, b) => {
     const au = a.departmentId ? 1 : 0, bu = b.departmentId ? 1 : 0;
     if (au !== bu) return au - bu;
     return deptStatValue(b, dept) - deptStatValue(a, dept) || a.name.localeCompare(b.name);
@@ -1510,24 +1515,40 @@ function dueLabel(days) {
 function parishBooksHTML(c) {
   const words = wordsNow();
   const bill = upkeepNow();
+  const income = incomeNow();
+  const net = income.total - bill.total;
   const band = P.notorietyBand(shownNotoriety(c));
   const laid = c.layLowDay === today();
   const errandSpent = c.lastActionDay === today();
   const cash = c.attrs?.resources || 0;
   const quiet = shownNotoriety(c) <= 0;
+  const incomeHint = income.total
+    ? 'Treasury, held mill towns, and odd jobs due back this week.'
+    : 'Nobody is bringing cash in yet. Staff the Workshop, hold a mill town, or send someone out on odd work.';
   return `<section class="parish-books" aria-label="Notoriety and upkeep">
     <div class="row" style="align-items:flex-end">
       <span class="heat-band${band.id === 'quiet' ? '' : ' hot'}">${esc(band.name)}</span>
       <span class="pace-words">${words.left} / ${words.budget} WORDS</span>
     </div>
     <h2 style="margin-top:14px">Weekly upkeep</h2>
-    <p class="small mute">The shared week. ${esc(dueLabel(bill.daysUntil))}. Base rates, tea and biscuits, then fuel.</p>
+    <p class="small mute">The shared week. ${esc(dueLabel(bill.daysUntil))}. Base rates, tea and biscuits, then fuel. Income is the week's take against that bill.</p>
     <div class="box upkeep-bill">
+      <div class="row upkeep-head"><span class="grow">Income</span></div>
+      <div class="row"><span class="grow">Treasury &amp; Workshop</span><b>${formatCash(income.treasuryWeek)}</b></div>
+      <p class="tiny mute upkeep-note">${income.treasuryDaily ? `${formatCash(income.treasuryDaily)} a day while the Workshop is staffed.` : 'No hands in the Workshop today.'}</p>
+      <div class="row"><span class="grow">Held mill towns</span><b>${formatCash(income.millWeek)}</b></div>
+      <p class="tiny mute upkeep-note">${income.millDaily ? `${formatCash(income.millDaily)} a day from mill towns you still hold.` : 'No mill town is held yet.'}</p>
+      <div class="row"><span class="grow">Odd jobs due this week</span><b>${formatCash(income.jobs)}</b></div>
+      <p class="tiny mute upkeep-note">${esc(incomeHint)}</p>
+      <div class="row"><span class="grow">The week's take</span><b>${formatCash(income.total)}</b></div>
+      <div class="row upkeep-head"><span class="grow">Outgoings</span></div>
       <div class="row"><span class="grow">Base rates</span><b>${formatCash(bill.baseRates)}</b></div>
       <div class="row"><span class="grow">Tea &amp; biscuits</span><b>${formatCash(bill.tea)}</b></div>
       <div class="row"><span class="grow">Fuel</span><b>${formatCash(bill.fuel)}</b></div>
       <div class="row"><span class="grow">The bill</span><b>${formatCash(bill.total)}</b></div>
+      <div class="row upkeep-net"><span class="grow">Left after the bill</span><b>${formatCash(net)}</b></div>
     </div>
+    ${oddJobsHTML(c)}
     <h2 style="margin-top:16px">Keeping your head down</h2>
     <p class="small mute">${laid ? 'Heads are already down today.' : 'Lay low once a day: two approaches, or today\'s errand. Or a quiet cheque to the vicar.'}</p>
     <div class="actions">
@@ -1536,6 +1557,58 @@ function parishBooksHTML(c) {
       <button class="act" id="roofFund" ${quiet || cash < P.ROOF_COST ? 'disabled' : ''}><b>Parish roof fund</b><span class="small mute">Quiet cheque to the vicar's roof appeal · ${formatCash(P.ROOF_COST)} · −15 Notoriety</span></button>
     </div>
   </section>`;
+}
+function oddJobsHTML(c) {
+  const day = today();
+  const L = living();
+  const active = jobsOf(c);
+  const cards = ODD_JOBS.map(job => {
+    const row = active.find(j => j.jobId === job.id);
+    const worker = row ? L.find(m => m.id === row.memberId) : null;
+    const left = row ? jobDaysLeft(row, day) : 0;
+    const leftLine = !row ? '' : left <= 0 ? 'Due back today.' : left === 1 ? '1 day left.' : `${left} days left.`;
+    const need = job.need ? `${STAT_LABELS[job.stat] || job.stat} ${job.need}` : 'Any follower';
+    const bonus = `Matching ${STAT_LABELS[job.stat] || job.stat} ${job.bonusAt}+ adds ${formatCash(job.bonus)}.`;
+    return `<article class="job-card${row ? ' is-out' : ''}" data-job="${esc(job.id)}">
+      <b>${esc(job.title)}</b>
+      <p class="small">${esc(job.blurb)}</p>
+      <p class="tiny mute">${job.days} day${job.days === 1 ? '' : 's'} · ${esc(need)} · ${formatCash(job.pay)}. ${esc(bonus)}</p>
+      ${row
+        ? `<p class="small job-away"><b>${esc(worker?.name || 'A follower')}</b> is out. ${esc(leftLine)} ${formatCash(row.pay)} on return.</p>`
+        : `<button type="button" class="primary" data-job-send="${esc(job.id)}">Send someone</button>`}
+    </article>`;
+  }).join('');
+  return `<section class="odd-jobs" aria-label="Weird jobs">
+    <h2 style="margin-top:16px">Weird jobs</h2>
+    <p class="small mute">Odd work from the valley. Send one follower for a day or four. They are out until they come back with the cash, and they cannot speak, train, or keep a department desk while they are gone. The leader stays in the hall.</p>
+    <div class="job-grid">${cards}</div>
+  </section>`;
+}
+function openJobPicker(jobId) {
+  const job = jobById(jobId);
+  if (!job) return toast('That job is not on the board.');
+  if (jobsOf(S.cult).some(j => j.jobId === job.id)) return toast('Somebody is already out on that job.');
+  const day = today();
+  const pool = living().filter(m => canTakeJob(m, job, day).ok);
+  const blocked = living().filter(m => !canTakeJob(m, job, day).ok);
+  modal(`<h2>${esc(job.title)}</h2>
+    <p class="small">${esc(job.blurb)}</p>
+    <p class="tiny mute">${job.days} day${job.days === 1 ? '' : 's'} away. Pay starts at ${formatCash(job.pay)}. A matching ${esc(STAT_LABELS[job.stat] || job.stat)} can add a little.</p>
+    ${pool.length ? `<div class="list">${pool.map(m => `<button type="button" class="hit" data-job-member="${esc(m.id)}"><span class="grow"><b>${esc(m.name)}</b><br><span class="tiny mute">${esc(STAT_LABELS[job.stat] || job.stat)} ${E.memberStats(m)[job.stat] || 0} · ${formatCash(jobPayFor(job, m))}</span></span></button>`).join('')}</div>` : '<p class="banner">Nobody free can take this job. The leader stays to keep the hall.</p>'}
+    ${blocked.length ? `<p class="tiny mute" style="margin-top:8px">${blocked.map(m => esc(canTakeJob(m, job, day).msg)).join(' ')}</p>` : ''}`);
+  $('modalBody').onclick = async e => {
+    const pick = e.target.closest('[data-job-member]');
+    if (!pick) return;
+    pick.disabled = true;
+    const r = await G.assignOddJob(S.db, S.uid, pick.dataset.jobMember, job.id, now());
+    toast(r.ok ? r.msg : r.msg);
+    if (r.ok) {
+      closeModal();
+      await refreshHallMembers();
+      S.cult = await G.getCult(S.db, S.uid);
+      renderCult();
+    } else pick.disabled = false;
+  };
 }
 function townBoardHTML() {
   if (!S.cult) return '';
@@ -1555,7 +1628,7 @@ function gatherPicker() {
   const c = S.cult; if (!c) return;
   const seats = seatsFor(c);
   const cap = partyCap(c, Math.max(3, seats));
-  const elig = living().filter(m => !m.lock && m.slot !== 'pending');
+  const elig = living().filter(m => !m.lock && m.slot !== 'pending' && !isAwayOnJob(m));
   const sel = [];
   const draw = () => {
     modal(`<h2>Gathering trip</h2>
@@ -1649,6 +1722,11 @@ $('cultBody').addEventListener('click', async e => {
   if (deptBtn) {
     if (deptBtn.disabled) return;
     openDepartmentPicker(deptBtn.dataset.dept);
+    return;
+  }
+  const jobSend = e.target.closest('[data-job-send]');
+  if (jobSend) {
+    openJobPicker(jobSend.dataset.jobSend);
     return;
   }
   const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -1940,7 +2018,7 @@ function openConvocation(priest) {
   $('convGo').onclick = () => openFaithDirectory(true);
 }
 function trainPicker() {
-  const L = living().filter(m => !m.lock && m.slot !== 'pending');
+  const L = living().filter(m => !m.lock && m.slot !== 'pending' && !isAwayOnJob(m));
   if (!L.length) {
     modal(`<h2>Train a follower</h2><p>There is nobody in the hall to train yet. The leader can walk out and recruit alone. Training waits until someone has joined.</p><button class="primary" id="okBtn">Carry on</button>`);
     $('okBtn').onclick = closeModal;
@@ -2471,6 +2549,7 @@ async function tick() {
     if (r?.departments?.notes?.length) toast(r.departments.notes[0]);
     if (S.cult?.hiddenSpotsFound && !S.cult?.hiddenNoticeAck) renderTicker();
     if (r?.towns?.cash) toast(`Held mill towns brought ${formatCash(r.towns.cash)}.`);
+    if (r?.jobs?.returned?.length) toast(r.jobs.returned[r.jobs.returned.length - 1].line);
     await G.sweepExpired(S.db, S.uid, now());
   } catch (e) { console.warn(e); }
 }

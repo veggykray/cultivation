@@ -814,11 +814,15 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .hall-showcase{display:grid;gap:14px;margin:0 0 8px}
 .hall-kit-block h2{margin-bottom:8px}
 .hall-kit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.hall-kit{margin:0;transform:rotate(-.6deg)}
+.hall-kit-card{display:grid;gap:6px;min-width:0}
+.hall-kit{margin:0;transform:rotate(-.6deg);padding:7px 7px 28px}
 .hall-kit:nth-child(even){transform:rotate(.7deg)}
+.hall-kit-card:nth-child(even) .hall-kit{transform:rotate(.7deg)}
 .hall-kit img{width:100%;aspect-ratio:4/3;object-fit:cover;object-position:center;display:block;background:#241c16;filter:contrast(1.08) saturate(.85)}
 .hall-kit.is-featured{outline:3px solid #9e1e18;outline-offset:2px}
-.hall-kit-badge{position:absolute;top:10px;right:8px;z-index:3;padding:2px 6px;border:1.5px solid #17140f;background-color:#e4d7b6;background-image:var(--paper-tint-inner),var(--paper-1);background-repeat:no-repeat;background-size:cover;font:700 11px/1.2 "Special Elite",monospace;color:#0e0c0a;box-shadow:1px 2px 4px rgba(0,0,0,.28)}
+.hall-kit .plab{white-space:normal;overflow-wrap:anywhere;line-height:1.05;padding:0 4px;font-size:14px}
+.hall-kit-badge{position:absolute;top:10px;right:8px;z-index:3;max-width:calc(100% - 16px);padding:2px 6px;border:1.5px solid #17140f;background-color:#e4d7b6;background-image:var(--paper-tint-inner),var(--paper-1);background-repeat:no-repeat;background-size:cover;font:700 11px/1.2 "Special Elite",monospace;color:#0e0c0a;box-shadow:1px 2px 4px rgba(0,0,0,.28);overflow-wrap:anywhere}
+.hall-kit-perk{margin:0;padding:6px 8px;border:1.5px solid #17140f;background-color:#e4d7b6;background-image:var(--paper-tint-inner),var(--paper-1);background-repeat:no-repeat;background-size:cover;font:700 11px/1.25 "Special Elite",monospace;color:#0e0c0a;box-shadow:1px 2px 4px rgba(0,0,0,.28);overflow-wrap:anywhere}
 .hall-kit-meta{margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .hall-base-main{max-width:340px}
 .hall-thumb-strip{display:flex;gap:8px;overflow-x:auto;margin-top:10px;padding:4px 0 8px}
@@ -948,7 +952,19 @@ button.journey{text-transform:none;font-family:"Special Elite","Courier New",mon
 .heat-band.hot{color:#f6efe2;background-color:#6e1c22;background-image:var(--grain),linear-gradient(rgba(110,28,34,.42),rgba(110,28,34,.42)),var(--card-oxblood);border-color:#1a0c0e}
 .mythic-lock{font-family:"IM Fell English",serif;font-style:italic}
 .upkeep-bill .row{justify-content:space-between}
+.upkeep-bill .upkeep-head{margin-top:8px;font-family:"IM Fell English",serif;font-size:16px}
+.upkeep-bill .upkeep-note{margin:0 0 6px}
+.upkeep-bill .upkeep-net{margin-top:8px;padding-top:6px;border-top:1.5px solid #17140f}
 .parish-books{margin-top:16px}
+.job-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:8px}
+.job-card{position:relative;padding:16px 12px 12px;border:0;background-color:#e4d7b6;background-image:var(--grain),var(--paper-tint),var(--paper-1);background-repeat:repeat,no-repeat,no-repeat;background-size:auto,cover,cover;box-shadow:2px 3px 8px rgba(0,0,0,.35);overflow:visible}
+.job-card:nth-child(odd){transform:rotate(-.5deg)}
+.job-card:nth-child(even){transform:rotate(.45deg);background-image:var(--grain),var(--paper-tint),var(--paper-2)}
+.job-card:before{content:"";position:absolute;top:-8px;left:50%;width:54px;height:16px;margin-left:-27px;background:var(--tape);box-shadow:0 1px 2px rgba(0,0,0,.25);transform:rotate(-5deg);z-index:3;pointer-events:none}
+.job-card b{display:block;font-family:"IM Fell English",serif;font-size:18px;font-weight:400}
+.job-card.is-out{outline:2px solid #9e1e18;outline-offset:1px}
+.job-away{margin:8px 0 0}
+@media(min-width:700px){.job-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pace-words-line{margin:8px 0}
 @media(max-width:699px){
   .res[data-res=words] .rl{display:none}
@@ -988,7 +1004,7 @@ button.journey{text-transform:none;font-family:"Special Elite","Courier New",mon
   header .music-btn{display:none}
 }
 /* Photographic filthy newsprint. One crop per surface, never tiled. */
-.newsprint,header,nav,.view:not(#v-map) .wrap,.sheet,.modal .inner,.box,.card,.stand,.mini,.banner,.act,.faith-card,.stats-pop,.chips,.legend,.dispatch-card,.toast,.mapbar input,.mapbar button,.fab button,#keyBtn,.res,.cap-meter,pre,.pb-shell:not(.play),.pb-rival,.pb-toss,.pb-inspect,.pb-result,.lightbox-card,.map-attr,.veh-card,.dept-card,.town-chip,.dept-pick-row,.hall-thumb,.spot-rival,.travel-badge,.hall-kit-badge,.access-badge,.talk-tell{
+.newsprint,header,nav,.view:not(#v-map) .wrap,.sheet,.modal .inner,.box,.card,.stand,.mini,.banner,.act,.faith-card,.stats-pop,.chips,.legend,.dispatch-card,.toast,.mapbar input,.mapbar button,.fab button,#keyBtn,.res,.cap-meter,pre,.pb-shell:not(.play),.pb-rival,.pb-toss,.pb-inspect,.pb-result,.lightbox-card,.map-attr,.veh-card,.dept-card,.town-chip,.dept-pick-row,.hall-thumb,.spot-rival,.travel-badge,.hall-kit-badge,.hall-kit-perk,.job-card,.access-badge,.talk-tell{
   color:var(--ink);
   font-weight:700;
   text-shadow:var(--paper-halo);
@@ -1328,6 +1344,7 @@ html[data-theme="uv"] .pace-travel,
 html[data-theme="uv"] .scout-fog-card,
 html[data-theme="uv"] .heat-band,
 html[data-theme="uv"] .dept-card,
+html[data-theme="uv"] .job-card,
 html[data-theme="uv"] .town-chip,
 html[data-theme="uv"] .veh-card,
 html[data-theme="uv"] .leader-card,
@@ -1343,6 +1360,8 @@ html[data-theme="uv"] .die6,
 html[data-theme="uv"] .dept-pick-row,
 html[data-theme="uv"] .hall-thumb,
 html[data-theme="uv"] .hall-kit-badge,
+html[data-theme="uv"] .hall-kit-perk,
+html[data-theme="uv"] .job-card,
 html[data-theme="uv"] .pill:not(.spirit-pill):not(.dev),
 html[data-theme="uv"] .access-badge{
   color:#e7e4f4;
@@ -1382,6 +1401,7 @@ html[data-theme="uv"] .lightbox-card,
 html[data-theme="uv"] .map-attr,
 html[data-theme="uv"] .veh-card,
 html[data-theme="uv"] .dept-card,
+html[data-theme="uv"] .job-card,
 html[data-theme="uv"] .town-chip,
 html[data-theme="uv"] .dept-pick-row,
 html[data-theme="uv"] .hall-thumb,
@@ -1423,6 +1443,7 @@ html[data-theme="uv"] .hall-cap,
 html[data-theme="uv"] .found-stat:nth-child(even),
 html[data-theme="uv"] .veh-card:nth-child(even),
 html[data-theme="uv"] .dept-card:nth-child(even),
+html[data-theme="uv"] .job-card:nth-child(even),
 html[data-theme="uv"] .town-chip:nth-child(even),
 html[data-theme="uv"] .dept-pick-row:nth-child(even),
 html[data-theme="uv"] .hall-thumb:nth-child(even),
@@ -1467,6 +1488,8 @@ html[data-theme="uv"] .map-attr,
 html[data-theme="uv"] .ticker .dispatch-body,
 html[data-theme="uv"] button.hit,
 html[data-theme="uv"] .hall-kit-badge,
+html[data-theme="uv"] .hall-kit-perk,
+html[data-theme="uv"] .job-card,
 html[data-theme="uv"] .dept-more,
 html[data-theme="uv"] .access-badge{color:#ddd8ee}
 html[data-theme="uv"] .r2{background:#1c1a28;color:#ece8f8;border-color:#c9d4ee}
@@ -1491,6 +1514,7 @@ html[data-theme="uv"] input,
 html[data-theme="uv"] select,
 html[data-theme="uv"] textarea{color:#ece8f8;border-color:#c9d4ee;background-color:#1a1826;background-image:var(--grain),linear-gradient(180deg,#221f30,#16141f)}
 html[data-theme="uv"] .dept-card,
+html[data-theme="uv"] .job-card,
 html[data-theme="uv"] .hall-thumb,
 html[data-theme="uv"] .spot-rival,
 html[data-theme="uv"] .veh-card,
@@ -1505,6 +1529,7 @@ html[data-theme="uv"] .ouija-card{
   border-color:transparent;
 }
 html[data-theme="uv"] .dept-card:nth-child(even),
+html[data-theme="uv"] .job-card:nth-child(even),
 html[data-theme="uv"] .hall-thumb:nth-child(even),
 html[data-theme="uv"] .veh-card:nth-child(even),
 html[data-theme="uv"] .town-chip:nth-child(even),
@@ -1594,7 +1619,10 @@ html[data-theme="uv"] .modal.on::before{background:radial-gradient(ellipse at 50
 html[data-theme="uv"] .recruited-stamp{background:rgba(28,24,42,.9);color:#f0a8a0;border-color:#f0a8a0}
 html[data-theme="uv"] .emblem-preview{background:#1a1826;color:#ece8f8;border-color:#c9d4ee}
 html[data-theme="uv"] .dept-pick-row,
-html[data-theme="uv"] .hall-kit-badge{color:#ece8f8;border-color:#c9d4ee}
+html[data-theme="uv"] .hall-kit-badge,
+html[data-theme="uv"] .hall-kit-perk,
+html[data-theme="uv"] .job-card{color:#ece8f8;border-color:#c9d4ee}
+html[data-theme="uv"] .job-card.is-out{outline:2px solid #f0a8a0;outline-offset:1px}
 html[data-theme="uv"] .leader-card.is-on{background:#221f30}
 html[data-theme="uv"] .dept-card:hover,
 html[data-theme="uv"] .dept-card:focus-visible{outline:3px solid #f0a8a0;outline-offset:1px}
@@ -1644,6 +1672,7 @@ html[data-theme="uv"] .faith-card,
 html[data-theme="uv"] .veh-card,
 html[data-theme="uv"] .leader-card,
 html[data-theme="uv"] .dept-card,
+html[data-theme="uv"] .job-card,
 html[data-theme="uv"] .town-chip,
 html[data-theme="uv"] .found-stat,
 html[data-theme="uv"] .cap-meter,
