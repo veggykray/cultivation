@@ -820,7 +820,7 @@ function rivalHoldCard(rival) {
   const leader = rival?.leader || {};
   const leaderName = leader.name || 'their leader';
   return `<button type="button" class="spot-rival" data-scout-rival="${esc(rival.uid)}" style="--hall:${esc(rival.color || '#b3231c')}" aria-label="${esc(rival.name)}, kept by ${esc(leaderName)}. Opens their hall.">
-    <span class="spot-rival-plate">${portraitHTML({ name: leaderName, rarity: leader.rarity || 'uncommon', portrait: leader.portrait, portraitPath: leader.portraitPath, portraitProvider: leader.portraitProvider, gender: leader.gender }, { zoom: false, eager: true })}</span>
+    <span class="spot-rival-plate">${portraitHTML({ name: leaderName, rarity: leader.rarity || 'uncommon', portrait: leader.portrait, portraitPath: leader.portraitPath, portraitProvider: leader.portraitProvider, gender: leader.gender }, { zoom: false, eager: true, living: true })}</span>
     <span class="spot-rival-copy">
       <b>${esc(rival.name)}</b>
       <span class="tiny mute">Kept by ${esc(leaderName)}</span>
@@ -1687,7 +1687,7 @@ function renderCult() {
   const statsNow = effectiveLeaderStats(c, living());
   const town = zoneById(startingZoneOf(c)).name;
   $('cultBody').innerHTML = `${hallBanner(c)}<div class="hall-head">
-    <div class="hall-leader">${portraitHTML({ name: c.leader.name, rarity: c.leader.rarity || 'uncommon', portrait: c.leader.portrait, portraitPath: c.leader.portraitPath, portraitProvider: c.leader.portraitProvider, gender: c.leader.gender }, { eager: true })}</div>
+    <div class="hall-leader">${portraitHTML({ name: c.leader.name, rarity: c.leader.rarity || 'uncommon', portrait: c.leader.portrait, portraitPath: c.leader.portraitPath, portraitProvider: c.leader.portraitProvider, gender: c.leader.gender }, { eager: true, living: true })}</div>
     <div class="hall-head-copy">
       <div class="row hall-badge-row">${cultEmblem(c, 36)}<h1 style="margin:0">${esc(c.name)}</h1><button type="button" class="hall-edit-badge" id="editBadge">Edit badge</button></div>
       <p class="hall-kept">Kept by ${esc(c.leader.name)} · ${esc(town)}</p>
@@ -2073,7 +2073,7 @@ function standCard(c) {
     if (recentLines.length === 2) break;
   }
   const recent = recentLines.map(text => `<div class="tiny mute">${esc(text)}</div>`).join('') || '<div class="tiny mute">No recent activity yet.</div>';
-  return `<article class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'uncommon', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider })}</div><div><div class="row" style="gap:6px">${cultEmblem(c, 28)}<b>${esc(c.name)}</b>${mine ? '<span class="pill">You</span>' : ''}</div><div class="tiny mute">${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><div class="row" style="margin-top:6px"><span class="pill">Spots ${holds}</span><span class="pill">Followers ${roll}</span><span class="pill">Notoriety ${c.notoriety || c.reputation || 0}</span></div>${host == null ? '' : `<div class="attr"><span class="small">Hostility</span><span class="bar" title="${esc(hostilityLabel(host))}"><i style="width:${Math.max(4, Math.min(100, host))}%;background:${c.color || 'var(--wine)'}"></i></span><b>${host}</b></div><div class="tiny mute host-stamp">${esc(hostilityLabel(host))}</div>`}${recent}<div class="acts">${mine ? `<button data-fort="1">Fortify</button><button data-rt="board">Standings</button><button id="standMap">Map</button>` : `<button data-scout="${esc(c.uid)}">Scout</button><button class="primary" data-qcontest="${esc(c.uid)}">Contest</button><button data-showhall="${esc(c.uid)}">On the map</button>`}</div></div></article>`;
+  return `<article class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'uncommon', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider }, { living: true })}</div><div><div class="row" style="gap:6px">${cultEmblem(c, 28)}<b>${esc(c.name)}</b>${mine ? '<span class="pill">You</span>' : ''}</div><div class="tiny mute">${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><div class="row" style="margin-top:6px"><span class="pill">Spots ${holds}</span><span class="pill">Followers ${roll}</span><span class="pill">Notoriety ${c.notoriety || c.reputation || 0}</span></div>${host == null ? '' : `<div class="attr"><span class="small">Hostility</span><span class="bar" title="${esc(hostilityLabel(host))}"><i style="width:${Math.max(4, Math.min(100, host))}%;background:${c.color || 'var(--wine)'}"></i></span><b>${host}</b></div><div class="tiny mute host-stamp">${esc(hostilityLabel(host))}</div>`}${recent}<div class="acts">${mine ? `<button data-fort="1">Fortify</button><button data-rt="board">Standings</button><button id="standMap">Map</button>` : `<button data-scout="${esc(c.uid)}">Scout</button><button class="primary" data-qcontest="${esc(c.uid)}">Contest</button><button data-showhall="${esc(c.uid)}">On the map</button>`}</div></div></article>`;
 }
 function renderRivals() {
   if (!S.cult) { $('rivalsBody').innerHTML = ''; return; }
@@ -2139,7 +2139,7 @@ async function openScout(uid) {
   const lean = leanStat(members);
   const holds = rivalAnchors(uid);
   closeSheet();
-  modal(`<div class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'rare', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider })}</div><div><h2 style="margin:0">${esc(c.name)}</h2><div class="small mute">Kept by ${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><p>${esc(c.bio || '')}</p><div class="row"><span class="pill">Followers ${members.length}</span><span class="pill">Spots ${holds.length}</span><span class="pill">Leans ${esc(STAT_LABELS[lean.best] || lean.best)}</span><span class="pill">${esc(hostilityLabel(c.hostility || 0))}</span></div></div></div>
+  modal(`<div class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'rare', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider }, { living: true })}</div><div><h2 style="margin:0">${esc(c.name)}</h2><div class="small mute">Kept by ${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><p>${esc(c.bio || '')}</p><div class="row"><span class="pill">Followers ${members.length}</span><span class="pill">Spots ${holds.length}</span><span class="pill">Leans ${esc(STAT_LABELS[lean.best] || lean.best)}</span><span class="pill">${esc(hostilityLabel(c.hostility || 0))}</span></div></div></div>
   <h3>Where they are stood</h3><div class="list">${holds.slice(0, 8).map(({ a, d }) => `<button class="hit" data-go="${esc(a.id)}"><span class="grow"><b>${esc(a.name)}</b><br><span class="tiny mute">${esc(spotLine(a))} · ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}</span></span><span class="tiny">Contest</span></button>`).join('') || '<p class="mute">They do not hold any spots.</p>'}</div>
   <p class="tiny mute">You can see how many followers they have, not their names. Contest a spot to meet the followers defending it.</p>`);
   $('modalBody').onclick = e => { const b = e.target.closest('[data-go]'); if (!b) return; const a = anchorById(b.dataset.go); if (!a) return; closeModal(); showRivalAnchor(a); };
@@ -2322,7 +2322,7 @@ function foundingRolls(st) {
 function leaderCardHTML(leader, selected) {
   const plate = leaderPortraitMember(leader);
   return `<button type="button" class="leader-card${selected ? ' is-on' : ''}${leader.mugshot ? ' mugshot' : ''}" data-leader="${esc(leader.id)}" aria-pressed="${selected ? 'true' : 'false'}">
-    <span class="leader-plate">${portraitHTML(plate, { zoom: false, eager: true })}</span>
+    <span class="leader-plate">${portraitHTML(plate, { zoom: false, eager: true, living: true })}</span>
     <b>${esc(leader.name)}</b>
     <span class="tiny">${esc(leaderCaption(leader))}</span>
     <span class="tiny mute">${esc(leader.bio)}</span>

@@ -1,9 +1,9 @@
-// Polaroids that move when enlarged. Every follower and spirit can have one
-// silent looping clip at assets/animated/<id>.mp4, where id is the portrait id
-// or the spirit id. To add one, drop the file in. With no file, the lightbox
+// Polaroids that move when enlarged. Every follower, spirit and leader can have
+// one silent looping clip at assets/animated/<id>.mp4, where id is the portrait,
+// spirit or leader id. To add one, drop the file in. With no file, the lightbox
 // just keeps the still.
 export function clipFor(src) {
-  const id = /assets\/(?:portraits\/[a-z]+|spirits)\/([a-z0-9-]+)\.(?:webp|jpg)$/.exec(src || '')?.[1];
+  const id = /assets\/(?:portraits\/[a-z]+|spirits|leaders)\/([a-z0-9-]+)\.(?:webp|jpg)$/.exec(src || '')?.[1];
   return id ? `assets/animated/${id}.mp4` : null;
 }
 

@@ -308,7 +308,7 @@ function leaderPlate(cult) {
     portraitPath: leader.portraitPath,
     portraitProvider: leader.portraitProvider,
     gender: leader.gender,
-  }, { eager: true, zoom: false });
+  }, { eager: true, zoom: false, living: true });
 }
 
 function packFor(uid) {
