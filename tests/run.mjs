@@ -3,7 +3,7 @@ import { createMemoryDB } from '../js/memdb.js';
 import * as G from '../js/game.js';
 import * as E from '../js/engine.js';
 import { CONFIG, STAT_KEYS } from '../js/config.js';
-import { getManifest, portraitHTML, createRemoteProvider, PORTRAIT_PROVIDER_HOOK } from '../js/portraits.js';
+import { getManifest, portraitHTML, createRemoteProvider, PORTRAIT_PROVIDER_HOOK, pickLocal, collectUsedPortraitIds } from '../js/portraits.js';
 import { RIVAL_CULTS, PROSPECT_TELLS } from '../js/flavour.js';
 import { planRivalSync, applyContest, groupScore, TURF_INTENTS, rivalHoldCeiling, IDLE_DIGEST_LINES } from '../js/rivals.js';
 import { wantsFreshStart, stripFreshParam, wipeLocalSave, wipeSavedGame, SAVE_PREFIX } from '../js/save.js';
@@ -470,9 +470,9 @@ await t('npc rival auto-accepts and resolves', async () => {
   const c = await G.createChallenge(db, 'u1', npc, { ranked: true, stake: 2, hand }, now); assert.ok(c.ok, c.msg);
   assert.equal((await db.doc('challenges/' + c.id).get()).data().status, 'resolved');
 });
-await t('portraits: 240 plates match the manifest, no duplicate on a roll while spares remain', () => {
+await t('portraits: 261 plates match the manifest, no duplicate on a roll while spares remain', () => {
   const man = getManifest();
-  assert.equal(man.length, 240);
+  assert.equal(man.length, 261);
   const counts = {};
   for (const p of man) {
     counts[p.tier] = (counts[p.tier] || 0) + 1;
@@ -480,16 +480,16 @@ await t('portraits: 240 plates match the manifest, no duplicate on a roll while 
     assert.ok(p.vibe && p.setting && p.props, p.id);
     assert.ok(fs.existsSync(new URL('../' + p.path, import.meta.url)), p.path);
   }
-  assert.deepEqual(counts, { common: 60, uncommon: 50, rare: 45, epic: 35, legendary: 30, mythic: 20 });
+  assert.deepEqual(counts, { common: 67, uncommon: 56, rare: 49, epic: 37, legendary: 31, mythic: 21 });
   const used = [];
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 21; i++) {
     const m = E.genMember('plate' + i, { rarity: 'mythic', usedPortraits: used });
     assert.ok(m.portrait && m.portraitPath.endsWith('.webp'));
     assert.equal(m.portraitProvider, 'local-manifest');
     assert.ok(!used.includes(m.portrait), 'duplicate ' + m.portrait);
     used.push(m.portrait);
   }
-  assert.equal(new Set(used).size, 20);
+  assert.equal(new Set(used).size, 21);
   const overflow = E.genMember('overflow', { rarity: 'mythic', usedPortraits: man.filter(p => p.tier === 'mythic').map(p => p.id) });
   assert.ok(man.some(p => p.id === overflow.portrait));
   const html = portraitHTML({ name: '"Damp" Trevor Clough', rarity: 'common', portrait: 'common-001', portraitPath: 'assets/portraits/common/common-001.webp' });
@@ -505,6 +505,81 @@ await t('portraits: 240 plates match the manifest, no duplicate on a roll while 
   assert.match(legacy, /assets\/portraits\/common\/common-\d+\.webp/);
   assert.ok(PORTRAIT_PROVIDER_HOOK.modes.includes('remote'));
   assert.equal(typeof createRemoteProvider, 'function');
+});
+await t('portraits: exhausted pools reuse the least recently seen plate', () => {
+  const man = getManifest();
+  const mythics = man.filter(p => p.tier === 'mythic').map(p => p.id);
+  assert.equal(mythics.length, 21);
+  const overflow = pickLocal('mythic', () => 0.99, mythics);
+  assert.equal(overflow.id, mythics[0]);
+  const rotated = [...mythics.slice(1), mythics[0]];
+  assert.equal(pickLocal('mythic', () => 0.1, rotated).id, mythics[1]);
+  const used = collectUsedPortraitIds({
+    members: [
+      { id: 'alive', portrait: 'common-001', acquiredAt: 10, status: 'active' },
+      { id: 'fallen', portrait: 'common-002', acquiredAt: 20, status: 'deceased' },
+    ],
+    cults: [{ leader: { portrait: 'rare-001' }, foundedAt: 5, recentPortraits: [{ id: 'common-003', at: 30 }] }],
+    anomalies: {
+      spot: { encounter: { uid: 'u1', status: 'open', openedAt: 40, stranger: { portrait: 'common-004' } } },
+    },
+  });
+  assert.deepEqual(used.slice(-1), ['common-004']);
+  assert.ok(used.includes('common-001') && used.includes('common-002') && used.includes('rare-001') && used.includes('common-003'));
+});
+await t('portraits: early pulls, encounters, and rival faces stay unique while spare plates remain', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Spare Faces', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  const synced = await G.syncRivals(db, 'u1', geo.anchors, now);
+  assert.ok(synced.ok, synced.msg);
+  const worldMembers = (await db.collection('members').get()).docs.map(d => d.data());
+  const rivalPlates = worldMembers.filter(m => m.owner !== 'u1').map(m => m.portrait).filter(Boolean);
+  assert.ok(rivalPlates.length >= 16, 'rivals should already wear plates');
+  assert.equal(new Set(rivalPlates).size, rivalPlates.length, 'rival founding reused a plate: ' + rivalPlates.join(','));
+  const fallen = E.genMember('fallen-face', { rarity: 'common', usedPortraits: rivalPlates, day: E.worldDay(now) });
+  await db.doc('members/' + fallen.id).set({ ...fallen, owner: 'u1', hallId: 'u1', status: 'deceased', slot: 'reserve', acquiredAt: now - 1000, diedDay: E.worldDay(now), history: [] });
+  const halifax = geo.anchors.filter(a => a.town === 'Halifax' || a.settlement === 'halifax-calderdale');
+  const seen = [];
+  const openedSpots = [];
+  for (const spot of halifax) {
+    if (seen.length >= 8) break;
+    const pos = { E: spot.E, N: spot.N, accuracy: 5, at: now };
+    const opened = await G.openEncounter(db, 'u1', spot, pos, now);
+    if (!opened.ok) continue;
+    const plate = opened.stranger.portrait;
+    assert.ok(plate, spot.id);
+    assert.ok(!seen.includes(plate), 'early encounter duplicate ' + plate);
+    assert.ok(!rivalPlates.includes(plate), 'encounter reused a rival plate ' + plate);
+    assert.notEqual(plate, fallen.portrait, 'encounter reused a fallen follower plate');
+    seen.push(plate);
+    openedSpots.push(spot);
+    const left = await G.walkAwayEncounter(db, 'u1', spot, pos, now);
+    assert.ok(left.ok, left.msg);
+  }
+  assert.ok(seen.length >= 6, 'needed several early encounters, got ' + seen.length);
+  const cult = await G.getCult(db, 'u1');
+  assert.ok(Array.isArray(cult.recentPortraits) && cult.recentPortraits.length >= seen.length);
+  const later = now + (CONFIG.encounter.failCooldownHours + 0.2) * 3600e3;
+  const againSpot = openedSpots[0];
+  const reopen = await G.openEncounter(db, 'u1', againSpot, { E: againSpot.E, N: againSpot.N, accuracy: 5, at: later }, later);
+  assert.ok(reopen.ok, reopen.msg);
+  assert.ok(!seen.includes(reopen.stranger.portrait), 'recently seen prospect came back too soon: ' + reopen.stranger.portrait);
+  const oldSave = createMemoryDB({ clock });
+  await G.createCult(oldSave, 'u1', { name: 'Order of Old Plates', leaderName: 'Bea', hq: 'halifax-calderdale' }, now);
+  const kept = E.genMember('legacy-save', { rarity: 'common', day: E.worldDay(now) });
+  await oldSave.doc('members/' + kept.id).set({ ...kept, owner: 'u1', hallId: 'u1', status: 'active', slot: 'active', acquiredAt: now, history: [] });
+  const legacyCult = await G.getCult(oldSave, 'u1');
+  delete legacyCult.recentPortraits;
+  await oldSave.doc('cults/u1').set(legacyCult);
+  const legacySpot = halifax[0];
+  const legacyOpen = await G.openEncounter(oldSave, 'u1', legacySpot, { E: legacySpot.E, N: legacySpot.N, accuracy: 5, at: now }, now);
+  assert.ok(legacyOpen.ok, legacyOpen.msg);
+  assert.notEqual(legacyOpen.stranger.portrait, kept.portrait);
+  assert.equal((await oldSave.doc('members/' + kept.id).get()).data().portrait, kept.portrait);
+  const standIns = padRoster([{ ...kept, status: 'deceased' }, { ...fallen, portrait: 'common-010', status: 'active' }], 5, 'parish-dupes');
+  const standPlates = standIns.map(m => m.portrait).filter(Boolean);
+  assert.equal(new Set(standPlates).size, standPlates.length, 'parish stand-in reused a plate');
+  assert.ok(!standIns.filter(m => m.standIn).some(m => m.portrait === kept.portrait), 'stand-in reused a fallen plate');
 });
 await t('portraits: remote provider falls back to the local drawer', async () => {
   const provider = createRemoteProvider({ libraryUrl: 'http://127.0.0.1:9/library', generateUrl: 'http://127.0.0.1:9/generate' });
@@ -740,7 +815,7 @@ await t('ui: recruitment odds sit on the approach boxes, and photos open a light
 });
 await t('portraits: every plate has a gender tag of m, f, or any', () => {
   const man = getManifest();
-  assert.equal(man.length, 240);
+  assert.equal(man.length, 261);
   for (const p of man) assert.ok(['m', 'f', 'any'].includes(p.gender), p.id + ' gender ' + p.gender);
   const any = man.filter(p => p.gender === 'any');
   assert.ok(any.length >= 1, 'masked plates should be tagged any');
@@ -1514,7 +1589,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1525,7 +1600,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1549,7 +1624,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2053,7 +2128,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2165,7 +2240,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2236,7 +2311,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2393,7 +2468,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2417,7 +2492,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2735,7 +2810,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3394,7 +3469,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -3986,7 +4061,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
     assert.ok(fs.existsSync(file), w.photo);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4266,7 +4341,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4524,7 +4599,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -4787,7 +4862,7 @@ await t('emblem: twenty-eight West Yorkshire symbols render, and old colour-only
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -4990,7 +5065,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -5568,7 +5643,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6626,7 +6701,7 @@ await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatter
     assert.match(sw, new RegExp(asset.replace(/\./g, '\\.')));
   }
   assert.match(sw, /js\/theme\.js/);
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
 });
 
 await t('fog: a new hall starts with a small clear patch and a zoomed-in home view', () => {
@@ -6660,7 +6735,7 @@ await t('fog: a new hall starts with a small clear patch and a zoomed-in home vi
   assert.match(html, /\.scout-fog-card/);
   assert.match(html, /masking-tape/);
   assert.match(sw, /js\/fog\.js/);
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
 });
 await t('fog: walking a route lifts the mist and opens the next ring of spots', () => {
   const home = TOWN_CENTRES.halifax;
@@ -6771,7 +6846,7 @@ await t('ui: newer Yard, department, turf, and pill slips keep the taped stick-o
   assert.match(html, /html\[data-theme="uv"\] \.dept-card/);
   assert.match(html, /html\[data-theme="uv"\] \.town-chip/);
   assert.match(html, /uv-spatter-1\.png/);
-  assert.match(sw, /cultivation-phone-64/);
+  assert.match(sw, /cultivation-phone-65/);
 });
 
 await t('gear: hall tags stay short, and long survey effects never become the Polaroid badge', () => {

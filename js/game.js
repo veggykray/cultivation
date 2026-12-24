@@ -3,7 +3,7 @@
 import { CONFIG, ARCHETYPES } from './config.js';
 import { LEADER_PORTRAIT_PROVIDER, leaderById, leaderByName, defaultLeaderStats } from './leaders.js';
 import * as E from './engine.js';
-import { assignPortraitAsync } from './portraits.js';
+import { assignPortraitAsync, collectUsedPortraitIds } from './portraits.js';
 import { planRivalSync, applyContest, applyFortify } from './rivals.js';
 import { occupancy, canAdmit, slotForLiving, defaultHallFields, accountDoc, livingMembers, nextHallTier, hallIdOf, isLiving, isAwayOnJob, oldHallLivingCap } from './halls.js';
 import { zoneIdForHq, zoneIdForAnchor, zoneOpen, evaluateTownUnlocks, zoneById } from './towns.js';
@@ -146,6 +146,30 @@ export function usedPortraitIds(members) {
   }
   return ids;
 }
+const RECENT_PORTRAIT_CAP = 48;
+async function worldUsedPortraitIds(db, uid, extra = []) {
+  const [members, anomalies, cults, cult] = await Promise.all([
+    db.collection('members').get(),
+    db.collection('anomalies').get(),
+    db.collection('cults').get(),
+    uid ? getCult(db, uid) : null,
+  ]);
+  return collectUsedPortraitIds({
+    members: members.docs.map(d => d.data()),
+    cults: cults.docs.map(d => d.data()),
+    anomalies: Object.fromEntries(anomalies.docs.map(d => [d.id, d.data()])),
+    recent: cult?.recentPortraits || [],
+    extra,
+  });
+}
+async function rememberRecentPortrait(db, uid, portraitId, now) {
+  if (!uid || !portraitId) return;
+  const cult = await getCult(db, uid);
+  if (!cult) return;
+  const prev = Array.isArray(cult.recentPortraits) ? cult.recentPortraits : [];
+  const next = [...prev.filter(x => (typeof x === 'string' ? x : x?.id) !== portraitId), { id: portraitId, at: now }].slice(-RECENT_PORTRAIT_CAP);
+  await db.doc(`cults/${uid}`).update({ recentPortraits: next });
+}
 async function maybeRemotePortrait(m, used) {
   if (CONFIG.portraitProvider?.id !== 'remote') return m;
   try {
@@ -173,9 +197,10 @@ export async function createCult(db, uid, draft, now) {
   const arch = ARCHETYPES.find(a => a.id === draft.archetype) || ARCHETYPES[0];
   const leaderTier = named?.rarity || E.leaderTierFor(arch.id);
   const leaderGender = named?.gender || E.genderOfName(leaderName);
+  const usedLeader = named ? [] : await worldUsedPortraitIds(db, uid);
   const leaderPlate = named
     ? { id: named.id, path: named.portraitPath, provider: LEADER_PORTRAIT_PROVIDER, gender: named.gender }
-    : E.portraitForSeed('leader:' + uid, leaderTier, [], leaderGender);
+    : E.portraitForSeed('leader:' + uid, leaderTier, usedLeader, leaderGender);
   const startingZone = draft.startingZone || zoneIdForHq(draft.hq) || 'halifax';
   const zone = zoneById(startingZone);
   const stats = {
@@ -363,7 +388,7 @@ export async function openEncounter(db, uid, anchor, pos, now, anchorIds = null)
     }
     const day = E.worldDay(now);
     const living = await livingOfHall(db, uid);
-    const used = usedPortraitIds(living);
+    const used = await worldUsedPortraitIds(db, uid);
     let hap = null;
     if (Array.isArray(anchorIds) && anchorIds.length) hap = E.activeHappenings(anchorIds, now).find(h => h.anchorId === anchor.id) || null;
     const gate = gatedRarity(hiddenRarity(moorlandRarity(st.tier.id, anchor), anchor), hap, cult, livingCheck);
@@ -379,6 +404,7 @@ export async function openEncounter(db, uid, anchor, pos, now, anchorIds = null)
       opening: E.prospectOpening(stranger),
     };
     await aref.set({ ...withPitch(prev, uid, encounter), cycle: st.cycle, readySince: prev?.readySince ?? st.readySince });
+    await rememberRecentPortrait(db, uid, stranger.portrait, now);
     return { ok: true, encounter, stranger, cult, happening: hap, clue: E.prospectOpening(stranger), opening: encounter.opening, mythicLocked: gate.mythicLocked, hint: gate.hint };
   });
 }
@@ -651,10 +677,11 @@ export async function dailyAction(db, uid, kind, opts, now) {
       const living = livingNow;
       const room = canAdmit(cult, living);
       if (room.ok) {
-        const used = usedPortraitIds(living);
+        const used = await worldUsedPortraitIds(db, uid);
         let m = E.genMember(res.recruit.seed, { rarity: res.recruit.rarity, day, usedPortraits: used, origin: { kind: kind === 'event' ? 'event' : 'notice in the window', at: now } });
         m = await maybeRemotePortrait(m, used);
         recruited = { ...m, ...defaultCareerFields(m), owner: uid, hallId: hallIdOf(cult, uid), originalOwner: uid, acquiredAt: now, status: 'active', slot: slotFor(cult, living), protected: false, allegiance: recruitAllegiance(cult), xp: 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: 'recruited' }] };
+        await rememberRecentPortrait(db, uid, recruited.portrait, now);
         const ex = await db.doc(`members/${m.id}`).get();
         if (!ex.exists) await db.doc(`members/${m.id}`).set(recruited);
       } else {
@@ -1065,9 +1092,10 @@ export async function createNpcCult(db, now, n = 0) {
   const hqs = ['hebden-bridge-calderdale', 'todmorden-calderdale', 'elland-calderdale', 'huddersfield-kirklees'];
   const uid = 'npc-' + (n % 4) + '-' + now.toString(36);
   const day = E.worldDay(now);
-  const plate = E.portraitForSeed('npc-leader:' + uid, 'rare', [], E.genderOfName(leaders[n % 4]));
+  const used = await worldUsedPortraitIds(db, null);
+  const plate = E.portraitForSeed('npc-leader:' + uid, 'rare', used, E.genderOfName(leaders[n % 4]));
   await db.doc(`cults/${uid}`).set({ uid, npc: true, name: names[n % 4] + ' (test rival)', leader: { name: leaders[n % 4], archetype: 'mystic', rarity: 'rare', gender: plate.gender || E.genderOfName(leaders[n % 4]), portrait: plate.id, portraitPath: plate.path, portraitProvider: plate.provider }, ...emblemFields({ sigil: (n + 3) % SIGILS, color: ['#8fb0a0', '#c96b5a', '#b3a2d8', '#d6c27a'][n % 4] }), bio: 'A cult run by the game for testing. It accepts a contest without being asked twice. Marked (test rival) so nobody confuses it for a neighbour.', hq: hqs[n % 4], doctrines: ['unity'], attrs: { faith: 10, resources: 200, mystery: 10, recruitment: 7, chaos: 0, doubt: 0 }, xp: 40, reputation: 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0, rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: day, lastSeenDay: day, challengesOff: false, blocked: [], presets: {}, vehicles: [], weapons: [], cashSchema: CASH_SCHEMA });
-  const used = [];
+  if (plate.id) used.push(plate.id);
   for (let i = 0; i < 10; i++) {
     const rar = ['common', 'common', 'common', 'uncommon', 'uncommon', 'rare', 'common', 'uncommon', 'common', 'rare'][i];
     const m = E.genMember(`npc:${uid}:${i}`, { rarity: rar, day, usedPortraits: used, origin: { kind: 'test rival', at: now } });

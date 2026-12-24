@@ -1,6 +1,6 @@
 // Pluggable portrait provider.
 //
-// Default: the local manifest at data/portraits.json (240 Polaroid plates today).
+// Default: the local manifest at data/portraits.json (261 Polaroid plates today).
 // Later: set CONFIG.portraitProvider to PORTRAIT_PROVIDER_HOOK.remote and fill in
 // a library URL plus an on-demand generate URL. The UI only ever asks for
 // { id, path } and never learns which provider answered.
@@ -63,8 +63,92 @@ function genderFits(plateGender, want) {
   return plateGender === want || plateGender === 'any' || !plateGender;
 }
 
+export function plateIdOf(value) {
+  if (!value) return null;
+  if (typeof value === 'string') return value;
+  if (typeof value !== 'object') return null;
+  if (typeof value.portrait === 'string') return value.portrait;
+  if (value.portrait && typeof value.portrait.id === 'string') return value.portrait.id;
+  if (typeof value.id === 'string' && (value.path || value.portraitPath || value.url || value.at != null)) return value.id;
+  return null;
+}
+
+function lastUsedIndex(usedIds) {
+  const last = new Map();
+  (usedIds || []).forEach((entry, i) => {
+    const id = plateIdOf(entry);
+    if (id) last.set(id, i);
+  });
+  return last;
+}
+
+function rankedUsedIds(entries) {
+  const rank = new Map();
+  const note = (id, at) => {
+    if (!id) return;
+    const n = Number.isFinite(at) ? at : 0;
+    const prev = rank.get(id);
+    if (prev == null || n >= prev) rank.set(id, n);
+  };
+  for (const entry of entries || []) {
+    if (!entry) continue;
+    if (typeof entry === 'string') { note(entry, 0); continue; }
+    const id = plateIdOf(entry);
+    const at = Number(entry.at ?? entry.openedAt ?? entry.acquiredAt ?? entry.foundedAt ?? 0) || 0;
+    note(id, entry.open ? Number.MAX_SAFE_INTEGER - 1 : at);
+  }
+  return [...rank.entries()].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0])).map(([id]) => id);
+}
+
+function encounterRows(anomalies) {
+  const rows = [];
+  const docs = Array.isArray(anomalies) ? anomalies : Object.values(anomalies || {});
+  for (const doc of docs) {
+    if (!doc) continue;
+    const pitches = { ...(doc.pitches || {}) };
+    if (doc.encounter) pitches[doc.encounter.uid || '_encounter'] = pitches[doc.encounter.uid || '_encounter'] || doc.encounter;
+    for (const enc of Object.values(pitches)) {
+      const id = plateIdOf(enc?.stranger) || plateIdOf(enc);
+      if (!id) continue;
+      const open = ['open', 'near'].includes(enc.status);
+      rows.push({ id, at: enc.openedAt || enc.at || 0, open });
+    }
+  }
+  return rows;
+}
+
+// Oldest plates first, currently open prospects last. pickLocal treats a later
+// index as more recently used when every spare plate of that tier is gone.
+export function collectUsedPortraitIds({ members = [], cults = [], anomalies = {}, recent = [], extra = [] } = {}) {
+  const entries = [];
+  for (const m of members || []) {
+    const id = plateIdOf(m);
+    if (id) entries.push({ id, at: m.acquiredAt || m.diedDay || 0 });
+  }
+  const cultList = Array.isArray(cults) ? cults : Object.values(cults || {});
+  for (const cult of cultList) {
+    const id = plateIdOf(cult?.leader);
+    if (id) entries.push({ id, at: cult.foundedAt || 0 });
+    for (const rec of cult?.recentPortraits || []) {
+      const plate = plateIdOf(rec);
+      if (plate) entries.push({ id: plate, at: rec?.at || 0 });
+    }
+  }
+  entries.push(...encounterRows(anomalies));
+  for (const rec of recent || []) {
+    const id = plateIdOf(rec);
+    if (id) entries.push({ id, at: rec?.at || 0 });
+  }
+  for (const rec of extra || []) {
+    const id = plateIdOf(rec);
+    if (id) entries.push({ id, at: rec?.at || 0 });
+  }
+  return rankedUsedIds(entries);
+}
+
 // rand01 is a function returning [0, 1). One call, so the caller stays deterministic.
-// usedIds are skipped while any plate of this tier is still spare.
+// usedIds are skipped while any plate of this tier is still spare. usedIds should
+// run oldest-first so a genuine overflow reuses the least recently seen face.
 // gender, when m or f, keeps male plates off female names and the other way round.
 export function pickLocal(tier, rand01, usedIds = [], gender = null) {
   let pool = poolFor(tier);
@@ -74,9 +158,17 @@ export function pickLocal(tier, rand01, usedIds = [], gender = null) {
     const gendered = pool.filter(p => genderFits(p.gender, gender));
     if (gendered.length) pool = gendered;
   }
-  const used = new Set(usedIds || []);
-  const free = pool.filter(p => !used.has(p.id));
-  const choices = free.length ? free : pool;
+  const last = lastUsedIndex(usedIds);
+  const free = pool.filter(p => !last.has(p.id));
+  let choices = free;
+  if (!choices.length) {
+    let oldest = Infinity;
+    for (const p of pool) {
+      const at = last.has(p.id) ? last.get(p.id) : -1;
+      if (at < oldest) oldest = at;
+    }
+    choices = pool.filter(p => (last.has(p.id) ? last.get(p.id) : -1) === oldest);
+  }
   const rec = choices[Math.floor(u * choices.length) % choices.length];
   return { id: rec.id, tier: rec.tier, path: rec.path, provider: 'local-manifest', vibe: rec.vibe, setting: rec.setting, props: rec.props, gender: rec.gender || 'any' };
 }
