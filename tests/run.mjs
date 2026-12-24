@@ -61,6 +61,11 @@ import {
   HIDDEN_SPOTS, SURVEY_HIDDEN_RANK, SURVEY_HIDDEN_TITLE, knownAnchors, hiddenSpotsRevealed,
   surveyHiddenProgress, hiddenDispatchItems, hiddenRarity, isHiddenSpot, anchorsForRivals,
 } from '../js/hidden.js';
+import {
+  FOG_SCHEMA, START_SPOT_COUNT, START_ZOOM, startFog, nearestSpots, anchorRevealed, pointRevealed,
+  revealRoute, applyScout, migrateFog, scoutPlan, revealedAnchors, foggedAnchors, startViewFor,
+} from '../js/fog.js';
+import { TOWN_CENTRES } from '../js/travel.js';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
@@ -1505,7 +1510,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-58/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1516,7 +1521,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-58/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1540,7 +1545,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-58/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2044,7 +2049,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-58/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2156,7 +2161,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-58/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2227,7 +2232,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-58/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2384,7 +2389,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-58/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2408,7 +2413,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-58/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2726,7 +2731,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-58/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3385,7 +3390,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-58/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -3923,7 +3928,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
     assert.ok(fs.existsSync(file), w.photo);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-58/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4203,7 +4208,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-58/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4461,7 +4466,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-58/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -4724,7 +4729,7 @@ await t('emblem: twenty-eight West Yorkshire symbols render, and old colour-only
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-58/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -4927,7 +4932,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-58/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -5495,7 +5500,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-58/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6553,7 +6558,134 @@ await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatter
     assert.match(sw, new RegExp(asset.replace(/\./g, '\\.')));
   }
   assert.match(sw, /js\/theme\.js/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-58/);
+});
+
+await t('fog: a new hall starts with a small clear patch and a zoomed-in home view', () => {
+  const home = TOWN_CENTRES.halifax;
+  const fog = startFog(home, geo.anchors);
+  const clear = revealedAnchors(fog, geo.anchors);
+  const hidden = foggedAnchors(fog, geo.anchors);
+  assert.equal(fog.fogSchema, FOG_SCHEMA);
+  assert.ok(clear.length >= 3 && clear.length <= 5, 'start should clear a handful of spots, got ' + clear.length);
+  assert.ok(clear.length <= START_SPOT_COUNT + 1);
+  assert.ok(hidden.length > 40, 'most of the sheet should stay under fog');
+  const close = nearestSpots(home, geo.anchors, START_SPOT_COUNT);
+  for (const a of close) assert.equal(anchorRevealed(fog, a), true, a.id);
+  const far = geo.anchors.find(a => a.id === 'b-holmfirth-holy-trinity');
+  assert.equal(anchorRevealed(fog, far), false);
+  assert.equal(pointRevealed(fog, far.E, far.N), false);
+  const view = startViewFor(home, geo.anchors, 1100, 800);
+  assert.ok(view.s >= 0.11 && view.s <= 0.22, 'start zoom ' + view.s);
+  assert.ok(view.s > 0.04, 'start should be closer than the old county fit');
+  assert.equal(START_ZOOM, 0.15);
+  const map = fs.readFileSync(new URL('../js/map.js', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(map, /drawWarFog/);
+  assert.match(map, /focusStart/);
+  assert.match(map, /homeView/);
+  assert.match(app, /Scout the fog/);
+  assert.match(app, /fogged/);
+  assert.match(html, /id="scoutFogBtn"/);
+  assert.match(html, /\.scout-fog-card/);
+  assert.match(html, /masking-tape/);
+  assert.match(sw, /js\/fog\.js/);
+  assert.match(sw, /cultivation-phone-58/);
+});
+await t('fog: walking a route lifts the mist and opens the next ring of spots', () => {
+  const home = TOWN_CENTRES.halifax;
+  let fog = startFog(home, geo.anchors);
+  const startClear = revealedAnchors(fog, geo.anchors);
+  const edge = startClear.slice().sort((a, b) => Math.hypot(a.E - home.E, a.N - home.N) - Math.hypot(b.E - home.E, b.N - home.N)).at(-1);
+  assert.ok(edge, 'need an edge spot in the starting patch');
+  const before = revealedAnchors(fog, geo.anchors).length;
+  fog = revealRoute(fog, home, edge, geo.anchors);
+  const after = revealedAnchors(fog, geo.anchors);
+  assert.ok(after.length > before, 'walking to the edge should reveal further spots');
+  assert.ok(after.some(a => !startClear.some(s => s.id === a.id)), 'a new spot should come out of the fog');
+  const opensOut = startClear.some(a => {
+    const next = revealRoute(startFog(home, geo.anchors), home, a, geo.anchors);
+    return revealedAnchors(next, geo.anchors).length > startClear.length;
+  });
+  assert.equal(opensOut, true, 'a starting player should be able to walk to an edge spot that opens more of the sheet');
+  for (const homeTown of Object.values(TOWN_CENTRES)) {
+    const townFog = startFog(homeTown, geo.anchors);
+    const townClear = revealedAnchors(townFog, geo.anchors);
+    assert.ok(townClear.length >= 3 && townClear.length <= 6, homeTown.id + ' start clear ' + townClear.length);
+    const canOpen = townClear.some(a => revealedAnchors(revealRoute(townFog, homeTown, a, geo.anchors), geo.anchors).length > townClear.length);
+    assert.equal(canOpen, true, homeTown.id + ' should have a walk that opens more fog');
+  }
+});
+await t('fog: scouting clears a nearby foggy patch, and Survey can do it once a day', async () => {
+  const home = TOWN_CENTRES.halifax;
+  const fog = startFog(home, geo.anchors);
+  const scouted = applyScout(fog, home, geo.anchors);
+  assert.ok(scouted.target, 'there should be fog to scout');
+  assert.equal(anchorRevealed(fog, scouted.target), false);
+  assert.ok(revealedAnchors(scouted.fog, geo.anchors).length > revealedAnchors(fog, geo.anchors).length);
+  const free = scoutPlan({ fogScoutDay: null }, [{ id: 's1', status: 'active', departmentId: 'survey' }], 10, { approachesLeft: 0, hoursLeft: 0 });
+  assert.equal(free.ok, true);
+  assert.equal(free.free, true);
+  const paid = scoutPlan({ fogScoutDay: 10 }, [{ id: 's1', status: 'active', departmentId: 'survey' }], 10, { approachesLeft: 2, hoursLeft: 4 });
+  assert.equal(paid.ok, true);
+  assert.equal(paid.free, false);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Fog', leaderName: 'Ann', startingZone: 'halifax', hq: 'halifax-calderdale' }, now);
+  await G.ensureFogSave(db, 'u1', geo.anchors);
+  const before = await G.getCult(db, 'u1');
+  assert.equal(before.fogSchema, 1);
+  assert.ok(before.fogPatches.length >= 1);
+  const startCount = revealedAnchors(before, geo.anchors).length;
+  const walked = await G.revealFogTravel(db, 'u1', home, nearestSpots(home, geo.anchors, 4).at(-1), geo.anchors);
+  assert.equal(walked.ok, true);
+  const afterWalk = await G.getCult(db, 'u1');
+  assert.ok(revealedAnchors(afterWalk, geo.anchors).length > startCount);
+  const scout = await G.scoutFogPatch(db, 'u1', now, geo.anchors, home);
+  assert.equal(scout.ok, true, scout.msg);
+  const afterScout = await G.getCult(db, 'u1');
+  assert.ok(revealedAnchors(afterScout, geo.anchors).length > revealedAnchors(afterWalk, geo.anchors).length);
+});
+await t('fog: old saves keep fog cleared around home, held spots and unlocked towns', async () => {
+  const home = TOWN_CENTRES.halifax;
+  const heldSpot = geo.anchors.find(a => a.id === 'b-halifax-minster');
+  const legacy = migrateFog(
+    { startingZone: 'halifax', unlockedZones: ['halifax', 'sowerby'], hq: 'halifax-calderdale', mapPos: { E: heldSpot.E, N: heldSpot.N } },
+    { anchors: geo.anchors, held: [heldSpot], home, mapPos: { E: heldSpot.E, N: heldSpot.N } },
+  );
+  assert.equal(legacy.migrated, true);
+  assert.equal(anchorRevealed(legacy.fog, heldSpot), true);
+  const sowerby = geo.anchors.find(a => a.town === 'Sowerby Bridge' || a.town === 'Sowerby');
+  assert.ok(sowerby);
+  assert.equal(anchorRevealed(legacy.fog, sowerby), true, 'unlocked towns should stay clear on old saves');
+  const holmfirth = geo.anchors.find(a => a.id === 'b-holmfirth-holy-trinity');
+  assert.equal(anchorRevealed(legacy.fog, holmfirth), false, 'locked towns stay under fog');
+  const fresh = migrateFog(
+    { fogSchema: 1, fogPatches: [], fogSpots: [], startingZone: 'halifax', unlockedZones: ['halifax'], hq: 'halifax-calderdale' },
+    { anchors: geo.anchors, held: [], home, mapPos: null },
+  );
+  assert.equal(fresh.migrated, false);
+  assert.ok(revealedAnchors(fresh.fog, geo.anchors).length <= 5);
+  const db = createMemoryDB({ clock });
+  await db.doc('cults/legacy').set({ uid: 'legacy', name: 'Old Hall', hq: 'halifax-calderdale', startingZone: 'halifax', unlockedZones: ['halifax'], attrs: { resources: 4 }, rooms: {} });
+  await db.doc('turf/' + heldSpot.id).set({ anchorId: heldSpot.id, holder: 'legacy', name: heldSpot.name, town: heldSpot.town });
+  const mig = await G.ensureFogSave(db, 'legacy', geo.anchors);
+  assert.equal(mig.ok, true);
+  const saved = await G.getCult(db, 'legacy');
+  assert.equal(saved.fogSchema, 1);
+  assert.equal(anchorRevealed(saved, heldSpot), true);
+  const hidden = HIDDEN_SPOTS[0];
+  assert.equal(anchorRevealed(startFog(home, geo.anchors), hidden), false);
+});
+await t('fog: hidden Survey spots stay off the sheet until Master of the Map, even after the mist lifts', () => {
+  const home = TOWN_CENTRES.halifax;
+  const fog = startFog(home, geo.anchors);
+  assert.equal(knownAnchors(geo.anchors, { hiddenSpotsFound: false }, []).some(isHiddenSpot), false);
+  const lifted = revealRoute(fog, home, HIDDEN_SPOTS[0], geo.anchors);
+  assert.ok(HIDDEN_SPOTS.every(s => !knownAnchors(geo.anchors, {}, []).some(a => a.id === s.id)));
+  assert.equal(hiddenSpotsRevealed({ hiddenSpotsFound: false }, []), false);
+  assert.ok(lifted.fogPatches.length >= fog.fogPatches.length);
 });
 
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

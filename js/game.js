@@ -15,12 +15,12 @@ import { buyWeapon as purchaseWeapon, sellWeapon as disposeWeapon, effectiveLead
 import { foundSpiritIds, makeSpiritMember, migrateCultSpirits, refreshedSpiritFields, sitOuijaPlan, spiritBonuses, spiritById, spiritNeedsRefresh } from './spirits.js';
 import { buyProperty as purchaseProperty, sellProperty as disposeProperty, setActiveProperty as chooseActiveProperty, cooledHeat, defaultPropertyFields, migrateCultProperties, propertySummary } from './properties.js';
 import {
-  gatedRarity, spendApproaches, notorietyBand, bribeMultiplier, advanceUpkeepDay, applyUpkeepWeeks,
+  gatedRarity, spendApproaches, approachesState, notorietyBand, bribeMultiplier, advanceUpkeepDay, applyUpkeepWeeks,
   resolveRaidDay, releaseRecovering, layLowPlan, roofFundPlan, paceDefaults, UPKEEP_SHORT_LINE, APPROACHES_EMPTY,
 } from './pace.js';
 import {
   travelBadge, spendTravelHours, journeyHours, requiredVehicleTier, tierNotice, vehicleAllowsAnchor,
-  isMoorlandAnchor, moorlandRarity, moorlandCashBonus,
+  isMoorlandAnchor, moorlandRarity, moorlandCashBonus, TOWN_CENTRES, travelHoursState,
 } from './travel.js';
 import { SIGILS, emblemColors, normalizeSigil } from './art.js';
 import { leaderPlay } from './leaders.js';
@@ -32,6 +32,9 @@ import {
   hiddenSpotAllowed, hiddenSpotsRevealed, hiddenRarity, hiddenCashBonus, isHiddenSpot,
   surveyCanRevealHidden, knownAnchors,
 } from './hidden.js';
+import {
+  migrateFog, fogSaveFields, revealRoute, applyScout, scoutPlan, fogOf,
+} from './fog.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const err = (code, msg, extra = {}) => ({ ok: false, code, msg, ...extra });
@@ -213,6 +216,7 @@ export async function createCult(db, uid, draft, now) {
     ...paceDefaults(day),
     challengesOff: false, blocked: [], presets: {}, world: 'yorkshire-1970s', rulesVersion: CONFIG.rulesVersion,
     vehicles: [], weapons: [], cashSchema: CASH_SCHEMA, mapPos: null, foundSpirits: [], ouijaDay: null,
+    fogSchema: 1, fogPatches: [], fogSpots: [], fogScoutDay: null,
     ...defaultPropertyFields(),
     ...defaultHallFields(uid, { startingZone, unlockedZones: [startingZone] }),
   };
@@ -1430,6 +1434,7 @@ export async function migrateHallSave(db, uid, now, anchors = []) {
   }
   await refreshTownUnlocks(db, uid, now, anchors);
   await revealHiddenSpotsIfReady(db, uid, now);
+  await ensureFogSave(db, uid, anchors);
   return { ok: true, overCap: !!patch.overCapGrandfathered, living: living.length };
 }
 
@@ -1569,6 +1574,78 @@ export async function saveMapPos(db, uid, mapPos) {
   const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
   await db.doc(`cults/${uid}`).update({ mapPos: { E: mapPos.E, N: mapPos.N } });
   return { ok: true, mapPos: { E: mapPos.E, N: mapPos.N } };
+}
+
+function homeOfCult(cult, anchors = []) {
+  if (cult?.mapPos && Number.isFinite(cult.mapPos.E) && Number.isFinite(cult.mapPos.N)) return cult.mapPos;
+  const zone = cult?.startingZone || '';
+  if (zone && TOWN_CENTRES[zone]) return TOWN_CENTRES[zone];
+  const hq = cult?.hq;
+  const byHq = Object.values(TOWN_CENTRES).find(c => c.hq === hq);
+  if (byHq) return byHq;
+  const local = (anchors || []).find(a => a.settlement === hq);
+  return local ? { E: local.E, N: local.N } : TOWN_CENTRES.halifax;
+}
+
+export async function ensureFogSave(db, uid, anchors = []) {
+  const cult = await getCult(db, uid);
+  if (!cult || cult.ai) return { ok: false };
+  const turf = (await db.collection('turf').get()).docs.map(d => d.data()).filter(t => t.holder === uid);
+  const held = turf.map(t => (anchors || []).find(a => a.id === t.anchorId) || t).filter(a => Number.isFinite(a?.E));
+  const home = homeOfCult({ ...cult, mapPos: null }, anchors);
+  const plan = migrateFog(cult, { anchors, held, home, mapPos: cult.mapPos });
+  if (!plan.changed && cult.fogSchema === 1) return { ok: true, skipped: true, fog: fogOf(cult) };
+  const fields = fogSaveFields(plan.fog);
+  await db.doc(`cults/${uid}`).update(fields);
+  return { ok: true, migrated: !!plan.migrated, fog: fields };
+}
+
+export async function revealFogTravel(db, uid, from, to, anchors = []) {
+  const cult = await getCult(db, uid);
+  if (!cult) return err('no_cult', 'Create your cult first.');
+  await ensureFogSave(db, uid, anchors);
+  const fresh = await getCult(db, uid);
+  const next = revealRoute(fogOf(fresh), from, to, anchors);
+  const fields = fogSaveFields(next);
+  await db.doc(`cults/${uid}`).update(fields);
+  return { ok: true, fog: fields };
+}
+
+export async function scoutFogPatch(db, uid, now, anchors = [], pos = null) {
+  const cult = await getCult(db, uid);
+  if (!cult) return err('no_cult', 'Create your cult first.');
+  await ensureFogSave(db, uid, anchors);
+  const fresh = await getCult(db, uid);
+  const members = await membersOf(db, uid);
+  const day = E.worldDay(now);
+  const words = approachesState(fresh, members, day);
+  const hours = travelHoursState(fresh, day);
+  const here = pos && Number.isFinite(pos.E) ? pos : homeOfCult(fresh, anchors);
+  const plan = scoutPlan(fresh, members, day, { approachesLeft: words.left, hoursLeft: hours.left });
+  if (!plan.ok) return err('scout', plan.msg, plan);
+  const scouted = applyScout(fogOf(fresh), here, anchors);
+  if (!scouted.target) return err('clear', 'The sheet is clear as far as you can see.');
+  const update = { ...fogSaveFields(scouted.fog) };
+  if (!plan.free) {
+    const spent = spendApproaches(fresh, members, day, plan.approaches);
+    if (!spent.ok) return err('words', spent.msg);
+    const walked = spendTravelHours(fresh, day, plan.hours);
+    if (!walked.ok) return err('daylight', walked.msg);
+    update.approachesDay = spent.approachesDay;
+    update.approachesSpent = spent.approachesSpent;
+    update.travelHoursDay = walked.travelHoursDay;
+    update.travelHoursUsed = walked.travelHoursUsed;
+  } else {
+    update.fogScoutDay = day;
+  }
+  await db.doc(`cults/${uid}`).update(update);
+  await chronicle(db, uid, now, `The fog lifted around ${scouted.target.name || 'the next patch'}.`, 'survey');
+  return {
+    ok: true, ...plan, target: scouted.target,
+    fog: fogSaveFields({ ...scouted.fog, fogScoutDay: update.fogScoutDay ?? scouted.fog.fogScoutDay }),
+    approachesDay: update.approachesDay, approachesSpent: update.approachesSpent,
+    travelHoursDay: update.travelHoursDay, travelHoursUsed: update.travelHoursUsed,
+  };
 }
 
 export async function commitJourney(db, uid, from, to, now) {

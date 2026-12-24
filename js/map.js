@@ -4,6 +4,7 @@ import {
   WATERWAYS, LAND_WASHES, classifySurveySymbol, closeZoomAlpha,
 } from './cartography.js';
 import { zoneIdForAnchor } from './towns.js';
+import { pointRevealed, START_ZOOM } from './fog.js';
 
 const INK = '#2a2118';
 const INK_SOFT = '#4a3b2a';
@@ -53,7 +54,7 @@ export class MapView {
     this.paper = this.makePaper();
     if (this.w < 80 || this.h2 < 60) { this.dirty = true; return; }
     const grew = this._fitBox && (this.w > this._fitBox.w + 48 || this.h2 > this._fitBox.h + 48);
-    if (!this.view || this.view.s <= 0 || (!this.userMoved && grew)) this.fit();
+    if (!this.view || this.view.s <= 0 || (!this.userMoved && grew)) this.homeView();
     this.dirty = true;
   }
   makePaper() {
@@ -114,6 +115,26 @@ export class MapView {
     const s = Math.min((this.w - 28) / (x1 - x0), Math.max(36, this.h2 - inset) / (y1 - y0));
     this.view = { E: (x0 + x1) / 2, N: (y0 + y1) / 2, s: Math.max(0.004, s) };
     this._fitBox = { w: this.w, h: this.h2 }; this.userMoved = false;
+    this.dirty = true;
+  }
+  homeView() {
+    const start = this.h.startView?.();
+    if (start && Number.isFinite(start.E) && Number.isFinite(start.N)) {
+      this.view = { E: start.E, N: start.N, s: Math.max(0.08, start.s || START_ZOOM) };
+      this._fitBox = { w: this.w, h: this.h2 };
+      this.userMoved = false;
+      this.clampView();
+      this.dirty = true;
+      return;
+    }
+    this.fit();
+  }
+  focusStart(E, N, s) {
+    if (!this.w || !this.h2) return;
+    this.view = { E, N, s: Math.max(0.08, s || START_ZOOM) };
+    this._fitBox = { w: this.w, h: this.h2 };
+    this.userMoved = false;
+    this.clampView();
     this.dirty = true;
   }
   centerOn(E, N, s) { this.view.E = E; this.view.N = N; if (s) this.view.s = s; this.clampView(); this.userMoved = true; this.dirty = true; }
@@ -387,7 +408,10 @@ export class MapView {
     this.drawOpenZones(st.zones || []);
     g.textAlign = 'center'; g.textBaseline = 'middle'; const placed = [];
     this.markers = []; this.anim = !!st.travel;
-    const list = st.anchors; const cell = 54;
+    const fogOn = !!st.fogOn;
+    const fog = st.fog || null;
+    const seen = (E, N) => !fogOn || pointRevealed(fog, E, N, 30) || (st.pos && Math.hypot((st.pos.E || 0) - E, (st.pos.N || 0) - N) < 520);
+    const list = (st.anchors || []).filter(a => seen(a.E, a.N)); const cell = 54;
     const labelled = [];
     if (s < 0.022) {
       const buckets = new Map();
@@ -413,8 +437,9 @@ export class MapView {
       for (const m of this.spreadMarks(raw, s > 0.08 ? 24 : 18)) { this.marker(m.a, m.x, m.y, closeA); labelled.push(m); }
     }
     this.drawBuildingLabels(labelled, placed, st.focus);
-    this.drawSettlementLabels(placed);
+    this.drawSettlementLabels(placed, fogOn ? fog : null, st.pos);
     for (const hq of st.hqs) {
+      if (!seen(hq.E, hq.N) && !hq.mine) continue;
       const [x, y] = this.toScreen(hq.E, hq.N); if (y < 64 || y > this.h2 - 48) continue; g.save(); g.translate(x, y - 22);
       g.beginPath(); g.moveTo(0, 12); g.lineTo(-9, -2); g.lineTo(-9, -12); g.lineTo(9, -12); g.lineTo(9, -2); g.closePath();
       g.fillStyle = hq.mine ? '#c4963a' : (hq.color || '#7a3040'); g.fill(); g.strokeStyle = mapInk(); g.lineWidth = 1.5; g.stroke();
@@ -444,10 +469,12 @@ export class MapView {
       if (s > 0.05) { g.beginPath(); g.arc(x, y, 100 * s, 0, 7); g.setLineDash([4, 4]); g.strokeStyle = '#8a623088'; g.lineWidth = 1.2; g.stroke(); g.setLineDash([]); }
     }
     if (st.focus) { const [x, y] = this.toScreen(st.focus.E, st.focus.N); g.beginPath(); g.arc(x, y, 20, 0, 7); g.strokeStyle = OCHRE; g.lineWidth = 2; g.stroke(); }
-    this.drawSealedFog(st.zones || []);
-    this.drawSealedLabels(st.zones || []);
+    this.drawSealedLabels(st.zones || [], fogOn ? fog : null);
+    if (fogOn) this.drawWarFog(st);
+    else this.drawSealedFog(st.zones || []);
     for (const z of st.zones || []) {
       if (!z.sealed || !z.bounds) continue;
+      if (fogOn && !pointRevealed(fog, z.bounds.E, z.bounds.N, 0)) continue;
       const [x, y] = this.toScreen(z.bounds.E, z.bounds.N);
       this.markers.push({ x, y, zone: z });
     }
@@ -457,11 +484,12 @@ export class MapView {
   shortBuildingName(a) {
     return String(a.name || '').replace(/,.*$/, '').replace(/\s+\(.*\)$/, '');
   }
-  drawSettlementLabels(placed) {
+  drawSettlementLabels(placed, fog = null, pos = null) {
     const g = this.g, s = this.view.s;
     g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const t of this.geo.settlements) {
       const minS = t.streets > 200 ? 0 : t.streets > 40 ? 0.012 : t.streets > 8 ? 0.03 : 0.07; if (s < minS) continue;
+      if (fog && !pointRevealed(fog, t.E, t.N, 0) && !(pos && Math.hypot(pos.E - t.E, pos.N - t.N) < 520)) continue;
       const [x, y] = this.toScreen(t.E, t.N); if (x < 8 || y < 56 || x > this.w - 8 || y > this.h2 - 48) continue;
       const fs = t.streets > 200 ? 17 : t.streets > 40 ? 14 : 12;
       g.font = `${t.streets > 200 ? '' : 'italic '}${fs}px "IM Fell English", Georgia, serif`;
@@ -582,6 +610,12 @@ export class MapView {
     const v = this.view;
     const ids = zones.filter(z => z.bounds).map(z => `${z.id}:${z.sealed ? 1 : 0}`).join(',');
     return [v.E.toFixed(2), v.N.toFixed(2), v.s.toFixed(5), this.w, this.h2, this.dpr, ids].join('|');
+  }
+  warFogKey(st) {
+    const v = this.view;
+    const patches = (st.fog?.fogPatches || []).map(p => `${Math.round(p.E)},${Math.round(p.N)},${Math.round(p.r)}`).join(';');
+    const pos = st.pos ? `${Math.round(st.pos.E)},${Math.round(st.pos.N)}` : '';
+    return [v.E.toFixed(2), v.N.toFixed(2), v.s.toFixed(5), this.w, this.h2, this.dpr, uvMap() ? 1 : 0, patches, pos].join('|');
   }
   buildFogLayer(zones) {
     const dpr = this.dpr || 1;
@@ -714,13 +748,98 @@ export class MapView {
     g.drawImage(this.fogLayer, 0, 0, this.w, this.h2);
     g.restore();
   }
-  drawSealedLabels(zones) {
+  buildWarFogLayer(st) {
+    const dpr = this.dpr || 1;
+    const w = Math.max(2, Math.round(this.w * dpr));
+    const h = Math.max(2, Math.round(this.h2 * dpr));
+    const uv = uvMap();
+    const mask = document.createElement('canvas');
+    mask.width = w; mask.height = h;
+    const m = mask.getContext('2d');
+    m.setTransform(dpr, 0, 0, dpr, 0, 0);
+    m.fillStyle = '#fff';
+    m.fillRect(0, 0, this.w, this.h2);
+    const holes = document.createElement('canvas');
+    holes.width = w; holes.height = h;
+    const hg = holes.getContext('2d');
+    hg.setTransform(dpr, 0, 0, dpr, 0, 0);
+    hg.fillStyle = '#fff';
+    const patches = [...(st.fog?.fogPatches || [])];
+    if (st.pos && Number.isFinite(st.pos.E)) patches.push({ E: st.pos.E, N: st.pos.N, r: 540 });
+    for (const p of patches) {
+      const [x, y] = this.toScreen(p.E, p.N);
+      const r = Math.max(16, p.r * this.view.s);
+      this.traceOrganicBlob(hg, x, y, r, r * 0.92, this.fogHash(`${Math.round(p.E)}:${Math.round(p.N)}:clear`), 16);
+      hg.fill();
+    }
+    const softHoles = this.blurCanvas(holes, Math.max(12, 18 * dpr));
+    m.setTransform(1, 0, 0, 1, 0, 0);
+    m.globalCompositeOperation = 'destination-out';
+    m.drawImage(softHoles, 0, 0);
+    m.globalCompositeOperation = 'source-over';
+    const soft = this.blurCanvas(mask, Math.max(8, 12 * dpr));
+    const fog = document.createElement('canvas');
+    fog.width = w; fog.height = h;
+    const f = fog.getContext('2d');
+    if (uv) {
+      f.fillStyle = '#07060e';
+      f.fillRect(0, 0, w, h);
+      f.fillStyle = '#12101c';
+      f.fillRect(0, 0, w, h);
+    } else {
+      f.fillStyle = '#d8ccb0';
+      f.fillRect(0, 0, w, h);
+      f.fillStyle = '#cfc3a6';
+      f.fillRect(0, 0, w, h);
+    }
+    const img = f.getImageData(0, 0, w, h); const d = img.data;
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
+      const n = Math.imul(x + 31, 374761393) ^ Math.imul(y + 17, 668265263);
+      const grain = ((n >>> 16) & 255) - 128;
+      d[i] = Math.max(0, Math.min(255, d[i] + grain * (uv ? 0.05 : 0.045)));
+      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + grain * (uv ? 0.04 : 0.038)));
+      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + grain * (uv ? 0.07 : 0.03) + (uv ? 6 : 0)));
+    }
+    f.putImageData(img, 0, 0);
+    f.globalCompositeOperation = 'destination-in';
+    f.drawImage(soft, 0, 0);
+    f.globalCompositeOperation = 'source-atop';
+    f.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const rnd = this.fogRand(this.fogHash('war-mist'));
+    for (let i = 0; i < 18; i++) {
+      const x = rnd() * this.w, y = rnd() * this.h2;
+      const rad = 40 + rnd() * 90;
+      const grd = f.createRadialGradient(x, y, rad * 0.12, x, y, rad);
+      grd.addColorStop(0, uv ? 'rgba(72,64,140,.38)' : 'rgba(214,204,180,.55)');
+      grd.addColorStop(1, uv ? 'rgba(7,6,14,0)' : 'rgba(207,195,166,0)');
+      f.fillStyle = grd;
+      f.beginPath(); f.arc(x, y, rad, 0, 7); f.fill();
+    }
+    f.setTransform(1, 0, 0, 1, 0, 0);
+    f.globalCompositeOperation = 'source-over';
+    return fog;
+  }
+  drawWarFog(st) {
+    const key = this.warFogKey(st);
+    if (this._fogKey !== key || !this.fogLayer) {
+      this.fogLayer = this.buildWarFogLayer(st);
+      this._fogKey = key;
+    }
+    const g = this.g;
+    g.save();
+    g.globalAlpha = 1;
+    g.drawImage(this.fogLayer, 0, 0, this.w, this.h2);
+    g.drawImage(this.fogLayer, 0, 0, this.w, this.h2);
+    g.restore();
+  }
+  drawSealedLabels(zones, fog = null) {
     const g = this.g;
     g.save();
     g.font = 'italic 13px "IM Fell English", Georgia, serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const z of zones) {
       if (!z.sealed || !z.bounds) continue;
+      if (fog && !pointRevealed(fog, z.bounds.E, z.bounds.N, 0)) continue;
       const [x, y] = this.toScreen(z.bounds.E, z.bounds.N);
       if (x < 12 || y < 48 || x > this.w - 12 || y > this.h2 - 36) continue;
       const label = z.name + ' · sealed';
