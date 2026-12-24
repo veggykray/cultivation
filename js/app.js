@@ -20,7 +20,7 @@ import {
   arrivedAt, lerpPos, partyPosFromSave, transportOf, travelBadge, travelDurationMs, travelSeats, travelSpeed,
   travelHoursState, travelActionLabel, journeyHours, travelHoursAfford, requiredVehicleTier, bestAccessTier,
   tierAllows, isMoorlandAnchor, moorlandRarity, tierNotice, accessBadge, vehicleTierOf, MOOR_HAUL_NOTE, formatTravelHours,
-  daylightMessage,
+  daylightMessage, TOWN_CENTRES,
 } from './travel.js';
 import { occupancy, nextHallTier } from './halls.js';
 import { PROPERTIES, activeProperty, ownedPropertyIds, ownsProperty, propertyById, propertySummary } from './properties.js';
@@ -44,6 +44,10 @@ import {
   DISPATCH_FIND_ZOOM, happeningDispatchItems, currentDispatchItem,
   dispatchJumpAnchorId, nextDispatchIndex,
 } from './dispatch.js';
+import {
+  fogOf, anchorRevealed, settlementRevealed, startViewFor, scoutPlan,
+  START_ZOOM,
+} from './fog.js';
 
 const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -59,7 +63,7 @@ export const S = {
   members: [], cults: {}, anomalies: {}, chFrom: [], chTo: [], chron: [], review: { anchors: {}, extra: {} }, heritage: [],
   pos: null, clockDays: ls.get('clockDays', 0), tiersOn: new Set(CONFIG.tiers.map(t => t.id)), readyOnly: false,
   showCandidates: false, tab: 'map', cardFilter: 'active', cardSort: 'power', rivalsTab: 'standings', chronTab: 'log', favs: new Set(ls.get('favs', [])),
-  travel: null, travelRaf: 0, fastTravel: false, turf: {}, rivalMeta: null,
+  travel: null, travelRaf: 0, fastTravel: false, turf: {}, rivalMeta: null, mapHomeFocused: false,
   lastResult: null, adminState: { sett: '' }, deptPicker: null,
   filtersOpen: false, keyOpen: false, statsOpen: false, dispatchOpen: false, dispatchIndex: 0, dispatchDismissed: new Set(),
 };
@@ -274,7 +278,7 @@ function perkLine(m) {
 function bestName(m) { return STAT_LABELS[m.bestStat] || STAT_LABELS[E.canonicalStat(typeof m.strength === 'string' ? m.strength : '')] || '—'; }
 function worstName(m) { return STAT_LABELS[m.worstStat] || STAT_LABELS[E.canonicalStat(m.weakness)] || '—'; }
 let hapSeen = null;
-function happeningIds() { return playableAnchors().filter(a => !a.sealed).map(a => a.id); }
+function happeningIds() { return playableAnchors().filter(a => !a.sealed && !a.fogged).map(a => a.id); }
 function currentHappenings() {
   if (!S.geo) return [];
   return E.activeHappenings(happeningIds(), now());
@@ -335,10 +339,29 @@ function playableAnchors() {
       vehicleLocked: S.cult ? !tierAllows(have, vehicleTier) : false,
       moorland: isMoorlandAnchor(a),
       hiddenSpot: isHiddenSpot(a),
+      fogged: S.cult ? !spotClearOfFog(a) : false,
       unreviewed: !!(S.owner && S.showCandidates && a.review?.s !== 'approved'),
       st: spotState(a, t, hapBy.get(a.id) || null),
     };
   });
+}
+function cultFog() {
+  return fogOf(S.cult);
+}
+function homePatch() {
+  const zone = S.cult?.startingZone;
+  if (zone && TOWN_CENTRES[zone]) return TOWN_CENTRES[zone];
+  const hq = sett(S.cult?.hq);
+  return hq ? { E: hq.E, N: hq.N } : (S.pos || null);
+}
+function spotClearOfFog(a) {
+  if (!S.cult || !a) return true;
+  if (anchorRevealed(cultFog(), a)) return true;
+  if (S.pos && Math.hypot(S.pos.E - a.E, S.pos.N - a.N) < 520) return true;
+  return false;
+}
+function fogReady() {
+  return !!(S.cult && Array.isArray(S.cult.fogPatches) && S.cult.fogPatches.length);
 }
 function holdOf(id) {
   const t = S.turf?.[id];
@@ -351,7 +374,7 @@ export function liveAnchorRecords() {
 }
 function visibleAnchors() {
   const odd = new Set(currentHappenings().map(h => h.anchorId));
-  return playableAnchors().filter(a => odd.has(a.id) || holdOf(a.id) || (a.st.ready ? S.tiersOn.has(a.st.tier.id) : !S.readyOnly));
+  return playableAnchors().filter(a => !a.fogged && (odd.has(a.id) || holdOf(a.id) || (a.st.ready ? S.tiersOn.has(a.st.tier.id) : !S.readyOnly)));
 }
 
 // ---------- header ----------
@@ -495,6 +518,10 @@ function renderResources() {
     if (S.statsOpen) { syncThemeToggles(pop); syncMusicToggles(pop); }
   }
 }
+function renderScoutFogBtn() {
+  const btn = $('scoutFogBtn'); if (!btn) return;
+  btn.hidden = !S.cult;
+}
 function renderPaceSticker() {
   const el = $('paceSticker'); if (!el) return;
   if (!S.cult) { el.hidden = true; el.innerHTML = ''; return; }
@@ -583,7 +610,7 @@ function mapState() {
   const odd = new Set(currentHappenings().map(h => h.anchorId));
   const open = new Set(openZoneIds());
   const zones = TOWN_ZONES.map(z => ({ ...z, sealed: S.cult ? !open.has(z.id) : false, bounds: zoneBounds(allAnchors(), z.id), lock: S.cult ? lockReason(S.cult, z.id, { heldAnchors: heldMineAnchors() }) : '' }));
-  return { anchors: visibleAnchors().map(a => { const hold = holdOf(a.id); const row = odd.has(a.id) ? { ...a, happening: true } : { ...a }; if (hold) row.hold = hold; return row; }), hiddenAnchors: hiddenSpotsRevealed(S.cult, S.members) ? HIDDEN_SPOTS : [], hqs: Object.entries(hq).map(([id, h]) => ({ ...h, id })), pos: S.pos, travel: S.travel, focus: S.focus, zones };
+  return { anchors: visibleAnchors().map(a => { const hold = holdOf(a.id); const row = odd.has(a.id) ? { ...a, happening: true } : { ...a }; if (hold) row.hold = hold; return row; }), hiddenAnchors: hiddenSpotsRevealed(S.cult, S.members) ? HIDDEN_SPOTS.filter(a => spotClearOfFog(a)) : [], hqs: Object.entries(hq).map(([id, h]) => ({ ...h, id })), pos: S.pos, travel: S.travel, focus: S.focus, zones, fog: cultFog(), fogOn: !!S.cult };
 }
 function hqFallback() {
   const hq = sett(S.cult?.hq);
@@ -640,9 +667,49 @@ function finishTravel() {
   setPartyPos(trip.to.E, trip.to.N);
   S.travel = null;
   persistPartyPos();
+  revealWalkedFog(trip.from, trip.to);
   renderTravelBadge();
   const done = trip.onArrive;
   if (typeof done === 'function') done();
+}
+async function revealWalkedFog(from, to) {
+  if (!S.db || !S.uid || !S.cult) return;
+  try {
+    const r = await G.revealFogTravel(S.db, S.uid, from, to, allAnchors());
+    if (r?.fog) S.cult = { ...S.cult, ...r.fog };
+    refreshSettlementList();
+    map && (map.dirty = true);
+  } catch (e) { console.warn(e); }
+}
+async function ensureFogNow() {
+  if (!S.db || !S.uid || !S.cult) return;
+  if (fogReady() && S.cult.fogSchema === 1) return;
+  try {
+    const r = await G.ensureFogSave(S.db, S.uid, allAnchors());
+    if (r?.fog) S.cult = { ...S.cult, ...r.fog };
+    refreshSettlementList();
+  } catch (e) { console.warn(e); }
+}
+function refreshSettlementList() {
+  const list = $('settlementList'); if (!list || !S.geo) return;
+  const fog = cultFog();
+  const names = S.cult
+    ? S.geo.settlements.filter(s => settlementRevealed(fog, s) || (S.pos && Math.hypot(S.pos.E - s.E, S.pos.N - s.N) < 700))
+    : S.geo.settlements;
+  list.innerHTML = names.map(s => `<option value="${esc(s.name)}">`).join('');
+}
+function mapStartView() {
+  if (!S.cult) return null;
+  const home = S.pos || homePatch();
+  if (!home) return null;
+  return startViewFor(home, allAnchors(), map?.w || 800, map?.h2 || 600);
+}
+function maybeFocusStart() {
+  if (!map || !S.cult || S.mapHomeFocused) return;
+  const start = mapStartView();
+  if (!start) return;
+  map.focusStart(start.E, start.N, start.s || START_ZOOM);
+  S.mapHomeFocused = true;
 }
 function tickTravel(ts) {
   const trip = S.travel; if (!trip) return;
@@ -708,6 +775,7 @@ function travelTo(dest) {
 function goToAnchor(a) {
   a = playableAnchors().find(x => x.id === a.id) || a;
   if (!a.st) a = { ...a, st: E.anomalyState(a.id, S.anomalies?.[a.id], now()), landmarkTier: landmarkTier(a) };
+  if (a.fogged) { toast('The fog still sits on that place. Walk or scout first.'); return; }
   if (a.sealed) { zoneSheet(zoneIdForAnchor(a)); return; }
   anchorSheet(a);
 }
@@ -998,21 +1066,64 @@ function reveal(m, repeat) {
   <div class="row" style="justify-content:center"><button class="primary" id="seeCard">See their card</button><button id="okBtn">Carry on</button></div></div>`);
   $('okBtn').onclick = closeModal; $('seeCard').onclick = () => memberDetail(m.id);
 }
-$('search').addEventListener('change', e => { const s = S.geo.settlements.find(x => x.name.toLowerCase() === e.target.value.trim().toLowerCase()); if (s) { startTravel({ E: s.E, N: s.N, name: s.name, radius: 180 }, () => map.centerOn(s.E, s.N, 0.09)); e.target.blur(); } else toast('Nobody round here calls it that.'); });
+$('search').addEventListener('change', e => {
+  const name = e.target.value.trim().toLowerCase();
+  const s = S.geo.settlements.find(x => x.name.toLowerCase() === name);
+  if (!s) { toast('Nobody round here calls it that.'); return; }
+  if (S.cult && !settlementRevealed(cultFog(), s) && !(S.pos && Math.hypot(S.pos.E - s.E, S.pos.N - s.N) < 700)) {
+    toast('The fog still sits on that name. Walk or scout first.');
+    e.target.blur();
+    return;
+  }
+  startTravel({ E: s.E, N: s.N, name: s.name, radius: 180 }, () => map.centerOn(s.E, s.N, 0.09));
+  e.target.blur();
+});
 $('fitBtn').onclick = () => map.fit();
 $('zoomInBtn').onclick = () => map.zoomBy(1.45);
 $('zoomOutBtn').onclick = () => map.zoomBy(1 / 1.45);
-$('locBtn').onclick = () => { ensurePartyPos(); if (S.pos && map) map.centerOn(S.pos.E, S.pos.N, Math.max(map.view?.s || 0.1, 0.1)); };
+$('locBtn').onclick = () => { ensurePartyPos(); if (S.pos && map) map.centerOn(S.pos.E, S.pos.N, Math.max(map.view?.s || START_ZOOM, START_ZOOM)); };
 function nearby() {
   ensurePartyPos();
   const ref = S.pos || map.toWorld(map.w / 2, map.h2 / 2);
-  const list = playableAnchors().map(a => ({ a, d: E.dist(ref, a) })).sort((x, y) => x.d - y.d).slice(0, 25);
+  const list = playableAnchors().filter(a => !a.fogged).map(a => ({ a, d: E.dist(ref, a) })).sort((x, y) => x.d - y.d).slice(0, 25);
   const odd = new Set(currentHappenings().map(h => h.anchorId));
   const where = S.pos ? 'where the party is stood on the map' : 'the middle of the map';
   sheet(`<h3>What's near</h3><p class="tiny mute">Measured from ${where}.</p><div class="list">${list.map(({ a, d }) => { const hold = holdOf(a.id); return `<button class="hit" data-anchor="${esc(a.id)}">${a.st.ready ? tierIconSVG(a.st.tier, 20) : '<span class="pill">quiet</span>'}<span class="grow"><b>${esc(a.name)}</b>${odd.has(a.id) ? ' <span class="pill">odd</span>' : ''}${hold ? ` <span class="pill">${hold.mine ? 'yours' : esc(hold.name)}</span>` : ''}<br><span class="tiny mute">${esc(spotLine(a))} · ${a.st.ready ? a.st.tier.name : 'back in ' + fmtDur(a.st.cooldownLeft)}</span></span><span class="tiny">${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}</span></button>`; }).join('') || '<p>Nothing to stand on.</p>'}</div>`);
   $('sheetBody').onclick = e => { const b = e.target.closest('[data-anchor]'); if (!b) return; const a = playableAnchors().find(x => x.id === b.dataset.anchor); map.centerOn(a.E, a.N, Math.max(map.view.s, 0.1)); goToAnchor(a); };
 }
 $('nearbyBtn').onclick = nearby;
+function scoutFogSheet() {
+  if (!S.cult) { toast('Create your cult first.'); return; }
+  ensurePartyPos();
+  const day = today();
+  const words = wordsNow();
+  const hours = travelNow();
+  const plan = scoutPlan(S.cult, living(), day, { approachesLeft: words.left, hoursLeft: hours.left });
+  const staffed = plan.staffed;
+  sheet(`<div class="scout-fog-sheet">
+    <h3>Scout the fog</h3>
+    <p>${esc(plan.line || plan.msg || 'The mist sits on the rest of the sheet.')}</p>
+    <p class="tiny mute">${staffed ? 'Parish Survey can clear one patch a day without spending a Word.' : 'Staff Parish Survey and they will walk the fog line once a day.'} Walking to a clear spot also pushes the mist back.</p>
+    <div class="row" style="margin-top:10px">
+      <button type="button" class="primary scout-fog-card" id="scoutFogGo" ${plan.ok ? '' : 'disabled'}>Scout the fog</button>
+      <button type="button" id="scoutFogClose">Leave it</button>
+    </div>
+  </div>`);
+  $('scoutFogClose') && ($('scoutFogClose').onclick = closeSheet);
+  $('scoutFogGo') && ($('scoutFogGo').onclick = async () => {
+    $('scoutFogGo').disabled = true;
+    const r = await G.scoutFogPatch(S.db, S.uid, now(), allAnchors(), S.pos);
+    if (!r.ok) { toast(r.msg); scoutFogSheet(); return; }
+    S.cult = { ...S.cult, ...r.fog, approachesDay: r.approachesDay ?? S.cult.approachesDay, approachesSpent: r.approachesSpent ?? S.cult.approachesSpent, travelHoursDay: r.travelHoursDay ?? S.cult.travelHoursDay, travelHoursUsed: r.travelHoursUsed ?? S.cult.travelHoursUsed, fogScoutDay: r.fog?.fogScoutDay ?? S.cult.fogScoutDay };
+    refreshSettlementList();
+    closeSheet();
+    map && (map.dirty = true);
+    renderPaceSticker();
+    toast(r.free ? 'Parish Survey marked a new patch. The fog has drawn back.' : 'You scouted the fog. A new patch of the sheet is clear.');
+    if (r.target && map) map.centerOn(r.target.E, r.target.N, Math.max(map.view?.s || START_ZOOM, START_ZOOM));
+  });
+}
+$('scoutFogBtn')?.addEventListener('click', scoutFogSheet);
 function myHeldSpots() {
   return heldMineAnchors().map(a => {
     const ref = S.pos || sett(S.cult?.hq);
@@ -2188,7 +2299,7 @@ function onboarding() {
     const steps = [
       `<h1>Cultivation</h1><p style="font-family:'IM Fell English',serif;font-size:21px">Rain on the streets. Mill chimneys against a sky the colour of a used tea towel. Calderdale and Huddersfield, about 1974, and a lot of people who will not quite say what they do on a Tuesday.</p>
        <p>You will lead a cult. You will visit historic spots, notice when a place has gone odd, recruit uneasy locals, and contest rival cults for the spots worth keeping. Four rival cults are already out there. They do not wait.</p>
-       <p class="small mute">You start alone, on foot, at the hall in your chosen town. Tap a spot on the map and the party walks or rides there. Recruiting with a window notice still works, on the Hall tab.</p>
+       <p class="small mute">You start alone, on foot, on your home patch. Only the nearest places are clear. The rest of the sheet sits under fog until you walk or scout. Tap a clear spot and the party walks or rides there. Recruiting with a window notice still works, on the Hall tab.</p>
        ${S.mode === 'demo' ? '<p class="banner">This is a single-device demo. Nothing here is shared with another player.</p>' : ''}`,
       `<h2>Who leads the cult</h2><p class="small mute">Twelve faces from the valley. Eight Polaroids, four custody plates. Tap one to keep them.</p>
        <div class="leader-grid">${CULT_LEADERS.map(l => leaderCardHTML(l, l.id === st.leaderId)).join('')}</div>
@@ -2205,7 +2316,7 @@ function onboarding() {
        <label for="cLore" style="display:block;margin-top:8px">A private motto (optional, not scored)</label><input id="cLore" maxlength="200" value="${esc(st.lore)}">
        <label for="cHq" style="display:block;margin-top:10px">Starting town</label>
        <div class="list">${TOWN_ZONES.map(z => `<label class="row"><input type="radio" name="zone" value="${z.id}" ${st.startingZone === z.id ? 'checked' : ''} style="width:auto;min-height:0"><span><b>${esc(z.name)}</b><br><span class="small mute">${esc(z.blurb)}</span></span></label>`).join('')}</div>
-       <p class="tiny mute">Only this town's spots begin open. Neighbouring towns stay sealed until you meet their milestones. Other cults see the town and nothing finer.</p>`,
+       <p class="tiny mute">You begin with a few nearby places clear of fog. Neighbouring towns stay sealed until you meet their milestones, and the rest of the sheet stays under fog until you walk or scout.</p>`,
     ];
     setScene(st.step === 0 ? 'moor' : 'alley', { lock: true });
     modal(`<div class="${st.step === 1 ? '' : ''}" style="max-width:${st.step === 1 ? '920px' : st.step === 3 ? '640px' : '560px'};margin:0 auto">${st.step === 0 ? sceneBanner('moor', 'Come in out of the rain') : ''}${steps[st.step]}<div class="row" style="margin-top:16px">${st.step ? '<button id="obBack">Back</button>' : ''}<span class="grow"></span><button class="primary" id="obNext">${st.step === steps.length - 1 ? 'Create the cult' : st.step === 0 ? 'Come in' : 'Next'}</button></div><p class="tiny mute">Step ${st.step + 1} of ${steps.length}</p></div>`, { keepScroll, wide: st.step === 1 || st.step === 3 });
@@ -2247,7 +2358,7 @@ function go(tab) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + tab));
   document.querySelectorAll('#tabs button').forEach(b => b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   applyTabScene();
-  renderAll(); if (tab === 'map') map?.resize();
+  renderAll(); if (tab === 'map') { map?.resize(); maybeFocusStart(); }
 }
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.tab); };
 addEventListener('hashchange', () => go(location.hash.slice(1)));
@@ -2336,6 +2447,7 @@ export function renderAll() {
   rq = requestAnimationFrame(() => {
     renderHeader(); renderLegend(); renderTicker(); if (map) map.dirty = true;
     renderTravelBadge();
+    renderScoutFogBtn();
     maybeDigest();
     if (S.tab === 'cult') renderCult(); if (S.tab === 'yard') renderYard(); if (S.tab === 'cards') renderCards(); if (S.tab === 'rivals') renderRivals(); if (S.tab === 'chronicle') renderChron(); if (S.tab === 'admin') renderAdmin();
     bindSceneFades($('main'));
@@ -2380,7 +2492,7 @@ async function connect() {
 }
 function subscribe() {
   const db = S.db; const onErr = e => { console.warn(e); toast('Lost connection to the shared world. Showing what was last loaded.'); };
-  db.collection('cults').onSnapshot(q => { S.cults = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); const had = !!S.cult; S.cult = S.cults[S.uid] || null; if (S.cult) ensurePartyPos(); if (!q.metadata.fromCache) { const first = !S.cultsLoaded; S.cultsLoaded = true; if (!S.cult && !$('modal').classList.contains('on')) onboarding(); if (first || !had) tick(); if (S.cult && (first || !had)) syncRivalsSafe(); } renderAll(); }, onErr);
+  db.collection('cults').onSnapshot(q => { S.cults = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); const had = !!S.cult; S.cult = S.cults[S.uid] || null; if (S.cult) { ensurePartyPos(); ensureFogNow(); } if (!q.metadata.fromCache) { const first = !S.cultsLoaded; S.cultsLoaded = true; if (!S.cult && !$('modal').classList.contains('on')) onboarding(); if (first || !had) tick(); if (S.cult && (first || !had)) syncRivalsSafe(); } renderAll(); if (S.cult && !had) maybeFocusStart(); }, onErr);
   db.collection('members').where('owner', '==', S.uid).onSnapshot(q => { S.members = q.docs.map(d => d.data()); renderAll(); }, onErr);
   db.collection('anomalies').onSnapshot(q => { S.anomalies = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); renderAll(); }, onErr);
   db.collection('challenges').where('from', '==', S.uid).onSnapshot(q => { S.chFrom = q.docs.map(d => d.data()); renderAll(); }, onErr);
@@ -2404,14 +2516,15 @@ async function syncRivalsSafe() {
   try { await loadManifest(); } catch (e) { toast('Portraits failed to load. Names will have to do.'); }
   preloadBackdrops();
   setScene('moor');
-  $('settlementList').innerHTML = S.geo.settlements.map(s => `<option value="${esc(s.name)}">`).join('');
-  map = new MapView($('mapc'), S.geo, { state: mapState, onAnchor: goToAnchor, onHq: goToHq, onZone: zoneSheet, onEmpty: () => {} });
+  refreshSettlementList();
+  map = new MapView($('mapc'), S.geo, { state: mapState, startView: mapStartView, onAnchor: goToAnchor, onHq: goToHq, onZone: zoneSheet, onEmpty: () => {} });
   renderChips(); renderLegend();
   $('hSub').textContent = 'Loading other cults…';
   await connect();
   try { await migrateSavedAnchors(S.db, knownAnchorRecords(), S.uid); } catch (e) { console.warn(e); }
   try { await migrateSavedCash(S.db); } catch (e) { console.warn(e); }
   try { if (S.uid) await G.migrateHallSave(S.db, S.uid, now(), knownAnchorRecords()); } catch (e) { console.warn(e); }
+  try { if (S.uid) await G.ensureFogSave(S.db, S.uid, knownAnchorRecords()); } catch (e) { console.warn(e); }
   subscribe();
   syncRivalsSafe();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -2420,7 +2533,7 @@ async function syncRivalsSafe() {
   syncMusicToggles();
   initTheme();
   syncThemeToggles();
-  window.__cv = { S, map, anchorSheet, goToAnchor, startTravel, finishTravel, travelTo, playableAnchors, currentHappenings, openContest, openParishBoard, ensurePartyPos, renderYard, renderCult, openDepartmentPicker, playStampThwack };
+  window.__cv = { S, map, anchorSheet, goToAnchor, startTravel, finishTravel, travelTo, playableAnchors, currentHappenings, openContest, openParishBoard, ensurePartyPos, renderYard, renderCult, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog };
   go(location.hash.slice(1) || 'map');
   setInterval(() => { map.dirty = true; renderHeader(); }, 30000);
   setInterval(tick, 5 * 60000);
