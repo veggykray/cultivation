@@ -2,6 +2,7 @@
 // one silent looping clip at assets/animated/<id>.mp4, where id is the portrait,
 // spirit or leader id. To add one, drop the file in. With no file, the lightbox
 // just keeps the still.
+import { movingPolaroidsOn, PREFS_EVENT } from './prefs.js';
 export function clipFor(src) {
   const id = /assets\/(?:portraits\/[a-z]+|spirits|leaders)\/([a-z0-9-]+)\.(?:webp|jpg)$/.exec(src || '')?.[1];
   return id ? `assets/animated/${id}.mp4` : null;
@@ -11,6 +12,7 @@ export function clipFor(src) {
 // over the photograph only while the plate is on screen and only once it is
 // really playing, so lists stay cheap and a missing clip leaves the still.
 function wake(plate) {
+  if (!movingPolaroidsOn()) return;
   const img = plate.querySelector('img');
   const clip = clipFor(img?.getAttribute('src'));
   if (!clip || plate.querySelector('video')) return;
@@ -45,8 +47,16 @@ function rest(plate) {
   vid.remove();
 }
 
+export function restLivingPlates(root = document.body) {
+  root.querySelectorAll?.('[data-living]').forEach(rest);
+}
+
+let watching = false;
 export function watchLivingPlates(root = document.body) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!movingPolaroidsOn()) restLivingPlates(root);
+  if (watching) return;
+  watching = true;
   const seen = new IntersectionObserver(entries => {
     for (const e of entries) {
       if (e.isIntersecting) wake(e.target);
@@ -60,4 +70,11 @@ export function watchLivingPlates(root = document.body) {
   };
   find(root);
   new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(find))).observe(root, { childList: true, subtree: true });
+  document.addEventListener(PREFS_EVENT, () => {
+    if (!movingPolaroidsOn()) { restLivingPlates(root); return; }
+    root.querySelectorAll?.('[data-living]').forEach(plate => {
+      const box = plate.getBoundingClientRect();
+      if (box.width && box.height && box.bottom > 0 && box.top < (globalThis.innerHeight || 0)) wake(plate);
+    });
+  });
 }
