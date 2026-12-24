@@ -4,7 +4,7 @@ import * as G from '../js/game.js';
 import * as E from '../js/engine.js';
 import { CONFIG, STAT_KEYS } from '../js/config.js';
 import { getManifest, portraitHTML, createRemoteProvider, PORTRAIT_PROVIDER_HOOK } from '../js/portraits.js';
-import { RIVAL_CULTS } from '../js/flavour.js';
+import { RIVAL_CULTS, PROSPECT_TELLS } from '../js/flavour.js';
 import { planRivalSync, applyContest, groupScore, TURF_INTENTS, rivalHoldCeiling, IDLE_DIGEST_LINES } from '../js/rivals.js';
 import { wantsFreshStart, stripFreshParam, wipeLocalSave, wipeSavedGame, SAVE_PREFIX } from '../js/save.js';
 import {
@@ -720,7 +720,11 @@ await t('ui: recruitment odds sit on the approach boxes, and photos open a light
   assert.doesNotMatch(app, /oddsBox/);
   assert.doesNotMatch(app, /\$\{esc\(a\.label\)\} \(\$\{pct\}%\)/);
   assert.doesNotMatch(app, /pitchOdds\(m, a\.id, p\.sweetener, rec\)\.chancePct/);
-  assert.match(app, /Nobody is showing you the odds/);
+  assert.match(app, /They are still stood there. Have a look at them, then say your piece./);
+  assert.doesNotMatch(app, /Nobody is showing you the odds/);
+  assert.doesNotMatch(app, /Read what they said/);
+  assert.match(app, /talk-tell/);
+  assert.match(app, /prospectTell/);
   assert.match(app, /data-line=/);
   assert.match(app, /function talkChoices\(/);
   assert.match(html, /id="lightbox"/);
@@ -1510,7 +1514,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1521,7 +1525,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1545,7 +1549,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2049,7 +2053,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2161,7 +2165,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2232,7 +2236,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2389,7 +2393,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2413,7 +2417,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2731,7 +2735,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3390,7 +3394,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -3727,6 +3731,60 @@ await t('recruitment: hidden conversation odds, cash bribe, no raw percentages i
   assert.equal((await G.getCult(db, 'u1')).attrs.resources, before - bribe);
   assert.ok(!String(rolled.encounter.last.spoken || '').includes('%'));
 });
+await t('recruitment: a quiet tell points at the line most likely to land', () => {
+  const forbidden = /\b(Devotion|Charm|Menace|Occult|odds?|percent|%|weak point|hide behind)\b/i;
+  for (const [angle, pool] of Object.entries(PROSPECT_TELLS)) {
+    assert.ok(pool.length >= 4, angle + ' needs several tells');
+    assert.equal(new Set(pool).size, pool.length, angle + ' tells should not repeat');
+    for (const line of pool) {
+      assert.doesNotMatch(line, forbidden, line);
+      assert.doesNotMatch(line, /%/);
+    }
+  }
+  const samples = {
+    devotion: { rarity: 'common', seed: 'tell-devotion', stats: { devotion: 1, charm: 4, menace: 4, occult: 5 } },
+    charm: { rarity: 'common', seed: 'tell-charm', stats: { devotion: 5, charm: 1, menace: 4, occult: 4 } },
+    menace: { rarity: 'common', seed: 'tell-menace', stats: { devotion: 4, charm: 5, menace: 1, occult: 4 } },
+    occult: { rarity: 'common', seed: 'tell-occult', stats: { devotion: 5, charm: 2, menace: 4, occult: 1 } },
+    even: { rarity: 'common', seed: 'tell-even', stats: { devotion: 3, charm: 3, menace: 3, occult: 3 } },
+  };
+  for (const [angle, stranger] of Object.entries(samples)) {
+    const tell = E.prospectTell(stranger);
+    assert.equal(E.prospectTell(stranger), tell, angle + ' tell should stay put');
+    assert.ok(PROSPECT_TELLS[angle].includes(tell), angle + ' tell not from its pool: ' + tell);
+    if (angle === 'even') assert.equal(E.prospectTellAngle(stranger), null);
+    else {
+      assert.equal(E.prospectTellAngle(stranger), angle);
+      const speaker = { id: 'leader', isLeader: true, stats: { devotion: 5, charm: 5, menace: 5, occult: 5 } };
+      const cult = { attrs: { recruitment: 6 } };
+      const land = E.conversationChance({ speaker, cult, stranger, approach: angle });
+      for (const other of ['devotion', 'charm', 'menace', 'occult']) {
+        if (other === angle) continue;
+        const miss = E.conversationChance({ speaker, cult, stranger, approach: other });
+        assert.ok(land > miss, `${angle} should beat ${other}: ${land} vs ${miss}`);
+      }
+    }
+  }
+  const seen = { devotion: new Set(), charm: new Set(), menace: new Set(), occult: new Set(), even: new Set() };
+  for (let i = 0; i < 80; i++) {
+    const m = E.genMember('tell-variety:' + i, { rarity: i % 2 ? 'uncommon' : 'common', day: 0 });
+    const angle = E.prospectTellAngle(m) || 'even';
+    const tell = E.prospectTell(m);
+    assert.ok(PROSPECT_TELLS[angle].includes(tell), m.seed + ' ' + tell);
+    assert.doesNotMatch(tell, forbidden, tell);
+    seen[angle].add(tell);
+  }
+  for (const angle of ['devotion', 'charm', 'menace', 'occult']) {
+    assert.ok(seen[angle].size >= 2, angle + ' tells did not vary: ' + [...seen[angle]]);
+  }
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(html, /\.talk-tell\{[^}]*paper-2/);
+  assert.match(html, /\.talk-tell:before/);
+  assert.match(html, /html\[data-theme="uv"\] \.talk-tell/);
+  assert.match(app, /class="talk-tell"/);
+  assert.match(app, /They are still stood there/);
+});
 await t('followers: rename persists, and old saves keep their people', async () => {
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order of Names', leaderId: 'jean-earnshaw', hq: 'halifax-calderdale' }, now);
@@ -3928,7 +3986,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
     assert.ok(fs.existsSync(file), w.photo);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4208,7 +4266,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4466,7 +4524,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -4729,7 +4787,7 @@ await t('emblem: twenty-eight West Yorkshire symbols render, and old colour-only
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -4932,7 +4990,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -5138,6 +5196,8 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
           text: document.querySelector('.recruited-stamp.is-hero, .recruited-stamp')?.textContent || '',
           talk: !!document.querySelector('.talk-line'),
           cash: !!document.querySelector('.talk-line[data-line="cash"]'),
+          tell: document.querySelector('.talk-tell')?.textContent || '',
+          pitch: document.querySelector('.pitch')?.innerText || '',
         }))()`);
         if (state.stamp) {
           assert.equal(state.text, 'RECRUITED');
@@ -5145,6 +5205,10 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
           break;
         }
         if (state.talk) {
+          assert.ok(state.tell.trim().length > 12, 'recruitment should show a quiet tell');
+          assert.doesNotMatch(state.tell, /\b(Devotion|Charm|Menace|Occult)\b/);
+          assert.doesNotMatch(state.tell, /%/);
+          assert.match(state.pitch, /Have a look at them, then say your piece|They have not gone/);
           await evalJs(`document.querySelector('.talk-line[data-line="cash"], .talk-line')?.click()`);
           await delay(220);
           continue;
@@ -5500,7 +5564,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6558,7 +6622,7 @@ await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatter
     assert.match(sw, new RegExp(asset.replace(/\./g, '\\.')));
   }
   assert.match(sw, /js\/theme\.js/);
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
 });
 
 await t('fog: a new hall starts with a small clear patch and a zoomed-in home view', () => {
@@ -6592,7 +6656,7 @@ await t('fog: a new hall starts with a small clear patch and a zoomed-in home vi
   assert.match(html, /\.scout-fog-card/);
   assert.match(html, /masking-tape/);
   assert.match(sw, /js\/fog\.js/);
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
 });
 await t('fog: walking a route lifts the mist and opens the next ring of spots', () => {
   const home = TOWN_CENTRES.halifax;
@@ -6703,7 +6767,7 @@ await t('ui: newer Yard, department, turf, and pill slips keep the taped stick-o
   assert.match(html, /html\[data-theme="uv"\] \.dept-card/);
   assert.match(html, /html\[data-theme="uv"\] \.town-chip/);
   assert.match(html, /uv-spatter-1\.png/);
-  assert.match(sw, /cultivation-phone-59/);
+  assert.match(sw, /cultivation-phone-60/);
 });
 
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
