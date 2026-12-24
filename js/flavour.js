@@ -1140,6 +1140,48 @@ export const PROSPECT_OPENINGS = {
   ],
 };
 
+// Quiet physical tells. Keyed by the gap a careful look might catch, never by a stat name.
+export const PROSPECT_TELLS = {
+  devotion: [
+    'One shoe is polished. The other is not. Sunday was a while ago.',
+    'They keep a folded paper in the inside pocket and do not take it out. The crease is old.',
+    'The collar is neat. The hands are not. They keep smoothing a cuff that does not need it.',
+    'They stand as if a chair has been offered, and sitting would commit them.',
+    'When the wind drops they look toward the lych-gate, then pretend it was the weather.',
+    'The coat is buttoned to the throat. The top button is done up wrong, as if they dressed after sitting still too long.',
+  ],
+  charm: [
+    'They have not looked at your face yet. The bus timetable is getting a thorough reading.',
+    'A smile starts, and is put away before it arrives.',
+    'The shopping bag is held in both hands, as if company were a thing that might be dropped.',
+    'They answer the street more readily than they answer you.',
+    'They step half a pace nearer when a lorry passes, then remember themselves.',
+    'Nobody has used their name today. It shows in the way they wait.',
+  ],
+  menace: [
+    'They keep their back to the wall without seeming to notice they have done it.',
+    'The hands stay in the pockets, and the pockets are not warm.',
+    'Every time a door bangs they count the street again.',
+    'They give the mill yard a wide berth, even though the path is shorter.',
+    'The chin is up. The feet are already pointed toward the next lamp.',
+    'They flinch at a raised voice from the chip shop, then pretend it was the cold.',
+  ],
+  occult: [
+    'They keep checking the mill clock, though it has not moved.',
+    'A smear on the cuff is rubbed at, then hidden, then rubbed at again.',
+    'They will not stand in the shadow of the ginnel, even in daylight.',
+    'The wireless in a nearby house is only weather, and they are not convinced.',
+    'They glance at the gatepost as if a mark might still be drying.',
+    'When a bird lifts off the wall they watch it longer than the bird deserves.',
+  ],
+  even: [
+    'They give the pavement the same attention they give you. Nothing is being offered.',
+    'The face is ordinary. The waiting is ordinary. The weather is doing most of the talking.',
+    'They have the look of someone who has not yet decided whether this is a conversation.',
+    'Hands in pockets, eyes on the middle distance. The street has not asked anything of them yet.',
+  ],
+};
+
 export const CONVERSATION_LINES = {
   devotion: [
     'There is a spare chair in the hall, and the old words still work if you sit for them.',

@@ -988,7 +988,7 @@ button.journey{text-transform:none;font-family:"Special Elite","Courier New",mon
   header .music-btn{display:none}
 }
 /* Photographic filthy newsprint. One crop per surface, never tiled. */
-.newsprint,header,nav,.view:not(#v-map) .wrap,.sheet,.modal .inner,.box,.card,.stand,.mini,.banner,.act,.faith-card,.stats-pop,.chips,.legend,.dispatch-card,.toast,.mapbar input,.mapbar button,.fab button,#keyBtn,.res,.cap-meter,pre,.pb-shell:not(.play),.pb-rival,.pb-toss,.pb-inspect,.pb-result,.lightbox-card,.map-attr,.veh-card,.dept-card,.town-chip,.dept-pick-row,.hall-thumb,.spot-rival,.travel-badge,.hall-kit-badge,.access-badge{
+.newsprint,header,nav,.view:not(#v-map) .wrap,.sheet,.modal .inner,.box,.card,.stand,.mini,.banner,.act,.faith-card,.stats-pop,.chips,.legend,.dispatch-card,.toast,.mapbar input,.mapbar button,.fab button,#keyBtn,.res,.cap-meter,pre,.pb-shell:not(.play),.pb-rival,.pb-toss,.pb-inspect,.pb-result,.lightbox-card,.map-attr,.veh-card,.dept-card,.town-chip,.dept-pick-row,.hall-thumb,.spot-rival,.travel-badge,.hall-kit-badge,.access-badge,.talk-tell{
   color:var(--ink);
   font-weight:700;
   text-shadow:var(--paper-halo);
@@ -1037,7 +1037,7 @@ nav{transform:none}
 .stand:nth-child(odd){transform:rotate(-.7deg)}
 .stand:nth-child(even){transform:rotate(.65deg)}
 .polaroid{background-color:#e8dcc0;background-image:var(--grain),linear-gradient(180deg,#efe4c8,#dccba6);filter:sepia(.18) contrast(1.04);transform:rotate(-.6deg)}
-.polaroid:before,header:before,.stand:before,.scene-banner:before,.lightbox-card:before,.hall-stat:before,.hall-cap:before,.hall-empty-frame:before,.veh-card:before,.dept-card:before,.town-chip:before,.dept-pick-row:before,.hall-thumb:before,.spot-rival:before{
+.polaroid:before,header:before,.stand:before,.scene-banner:before,.lightbox-card:before,.hall-stat:before,.hall-cap:before,.hall-empty-frame:before,.veh-card:before,.dept-card:before,.town-chip:before,.dept-pick-row:before,.hall-thumb:before,.spot-rival:before,.talk-tell:before{
   background-color:rgba(176,142,64,.8);
   background-image:repeating-linear-gradient(90deg,rgba(255,236,180,.16) 0 1px,transparent 1px 4px),linear-gradient(180deg,rgba(90,60,20,.12),transparent 40%,rgba(60,40,16,.16));
   clip-path:polygon(2% 18%,8% 0,94% 8%,100% 28%,97% 100%,6% 92%,0 70%);
@@ -1253,6 +1253,9 @@ button.primary b,button.primary strong,button.wine b,button.wine strong,.pitch-a
 @media(max-width:389px){.pitch-out .recruited-stamp.is-hero{font-size:15px}.stats .stat-icon{width:11px;height:11px}}
 .reroll-state{font-family:"Archivo Black","Arial Black",sans-serif;letter-spacing:.04em;text-transform:uppercase}
 .talk-open{margin-top:10px}
+.talk-tell{position:relative;overflow:visible;margin:14px 0 4px;padding:16px 12px 12px;transform:rotate(-.45deg);background-color:#d8cab0;background-image:var(--paper-tint-inner),var(--paper-2);background-repeat:no-repeat;background-size:cover;background-position:top right}
+.talk-tell:before{content:"";position:absolute;top:-7px;left:50%;width:42px;height:12px;margin-left:-21px;background:var(--tape);box-shadow:0 1px 2px rgba(0,0,0,.25);transform:rotate(5deg);z-index:2;pointer-events:none}
+.talk-tell .small{font-family:"IM Fell English",Georgia,serif;font-size:16px;line-height:1.35;font-style:italic}
 .talk-choices{display:grid;gap:8px;margin-top:8px}
 .talk-line{display:block;width:100%;text-align:left;text-transform:none;letter-spacing:0;font-family:"IM Fell English",Georgia,serif;font-size:17px;line-height:1.3;padding:12px 12px 14px;min-height:56px;white-space:normal}
 .talk-said{font-style:italic}
@@ -1318,6 +1321,7 @@ html[data-theme="uv"] .hall-stat,
 html[data-theme="uv"] .hall-cap,
 html[data-theme="uv"] .hall-empty-frame,
 html[data-theme="uv"] .found-stat,
+html[data-theme="uv"] .talk-tell,
 html[data-theme="uv"] .ouija-card,
 html[data-theme="uv"] .pace-words,
 html[data-theme="uv"] .pace-travel,
@@ -1386,7 +1390,8 @@ html[data-theme="uv"] .pill:not(.spirit-pill):not(.dev),
 html[data-theme="uv"] .travel-badge,
 html[data-theme="uv"] .hall-kit-badge,
 html[data-theme="uv"] .access-badge,
-html[data-theme="uv"] .ouija-card{
+html[data-theme="uv"] .ouija-card,
+html[data-theme="uv"] .talk-tell{
   background-image:var(--uv-spatter-1),var(--paper-tint-inner),var(--paper-1);
   background-repeat:no-repeat,no-repeat,no-repeat;
   background-size:cover,cover,cover;
@@ -1645,6 +1650,7 @@ html[data-theme="uv"] .cap-meter,
 html[data-theme="uv"] pre,
 html[data-theme="uv"] .mini,
 html[data-theme="uv"] .box,
+html[data-theme="uv"] .talk-tell,
 html[data-theme="uv"] .wrap{color:#e7e4f4}
 html[data-theme="uv"] .pb-side{background:#16141f;background-image:var(--uv-spatter-2),var(--paper-tint-inner),var(--paper-2);background-size:cover}
 @media(max-width:420px){

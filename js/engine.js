@@ -3,7 +3,7 @@
 import { CONFIG, ROLES, ROLE_LEAN, SYNERGIES, STAT_KEYS, STAT_LABELS, LEADER_TIER, APPROACHES } from './config.js';
 import { CASH_UNIT, addCash, formatCash, vehicleBonuses } from './vehicles.js';
 import { bedsFor, livingCap } from './halls.js';
-import { NAMES, NAME_POOLS, QUIRKS, PASTS, QUOTES, SIGNATURES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS, RECRUIT_LINES, PROSPECT_OPENINGS, CONVERSATION_LINES, namesForGender, genderOfName, nameFitsPortrait } from './flavour.js';
+import { NAMES, NAME_POOLS, QUIRKS, PASTS, QUOTES, SIGNATURES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS, RECRUIT_LINES, PROSPECT_OPENINGS, PROSPECT_TELLS, CONVERSATION_LINES, namesForGender, genderOfName, nameFitsPortrait } from './flavour.js';
 import { leaderById, leaderAsSpeaker } from './leaders.js';
 import { pickLocal } from './portraits.js';
 
@@ -550,6 +550,19 @@ export function prospectOpening(stranger) {
   const lean = prospectLean(stranger);
   const pool = PROSPECT_OPENINGS[lean.even ? 'charm' : lean.best] || PROSPECT_OPENINGS.charm;
   const r = rng('opening:' + (stranger?.seed || stranger?.id || stranger?.name || 'prospect'));
+  return r.pick(pool);
+}
+
+// The line most likely to land is the stranger's thin side, not the armour they speak from.
+export function prospectTellAngle(stranger) {
+  const lean = prospectLean(stranger);
+  return lean.even ? null : lean.worst;
+}
+
+export function prospectTell(stranger) {
+  const angle = prospectTellAngle(stranger);
+  const pool = PROSPECT_TELLS[angle || 'even'] || PROSPECT_TELLS.even;
+  const r = rng('tell:' + (stranger?.seed || stranger?.id || stranger?.name || 'prospect'));
   return r.pick(pool);
 }
 

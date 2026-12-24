@@ -937,6 +937,7 @@ function drawPitch() {
   const slamStamp = recruited && !p.stampSlammed;
   const last = enc.last || p.result;
   const opening = enc.opening || E.prospectOpening(m);
+  const tell = E.prospectTell(m);
   const hap = p.happening || (enc.hap ? { text: enc.hap.text } : null);
   const recs = pitchRecruiters();
   const choices = talkChoices(p);
@@ -982,10 +983,11 @@ function drawPitch() {
     ${hap ? `<p class="banner">${esc(E.happeningText(hap, spotPlace(p.anchor)))}</p>` : ''}
     <p class="small pace-words-line">Approaches: <b>${words.left} / ${words.budget}</b> today</p>
     <div class="box talk-open"><p class="small" style="margin:0"><b>${esc(m.name.split(' ')[0])} says:</b> “${esc(opening)}”</p></div>
+    ${done ? '' : `<div class="talk-tell"><p class="small" style="margin:0">${esc(tell)}</p></div>`}
     <h3 style="margin-top:12px">Who speaks</h3>
     ${recCard}${picker}
     ${done ? '' : `<h3 style="margin-top:12px">${near ? 'They are wavering' : 'What you say'}</h3>
-    <p class="tiny mute">${near ? 'They have not gone. One more line, or leave them to the weather.' : 'Read what they said. Pick the line you think will land. Nobody is showing you the odds.'}</p>
+    <p class="tiny mute">${near ? 'They have not gone. One more line, or leave them to the weather.' : 'They are still stood there. Have a look at them, then say your piece.'}</p>
     ${talkBtns}`}
     ${outcome}
     <div class="row pitch-actions">${actions.join('')}</div>
