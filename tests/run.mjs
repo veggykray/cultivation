@@ -21,7 +21,7 @@ import {
 } from '../js/cartography.js';
 import { resolveAnchorId, planAnchorMigration, migrateSavedAnchors, migrateSavedCash } from '../js/migrate.js';
 import { VEHICLES, buyVehicle, sellVehicle, formatCash, migrateCultCash, vehicleBonuses, resaleValue, vehicleById } from '../js/vehicles.js';
-import { WEAPONS, buyWeapon, sellWeapon, migrateCultWeapons, weaponBonuses, gearContestBonus, gearDefenceBonus, speakerWithGear, weaponHeat, gearSummary, shownNotoriety, footHoursFactor, effectiveLeaderStats } from '../js/weapons.js';
+import { WEAPONS, buyWeapon, sellWeapon, migrateCultWeapons, weaponBonuses, gearContestBonus, gearDefenceBonus, speakerWithGear, weaponHeat, gearSummary, gearHallTag, shownNotoriety, footHoursFactor, effectiveLeaderStats } from '../js/weapons.js';
 import { SPIRITS, SPIRIT_CAP_NOTE, OUIJA_MYTHIC_SHUT, sitOuijaPlan, migrateCultSpirits, spiritBonuses, makeSpiritMember, remainingSpirits, mythicSpiritsReady } from '../js/spirits.js';
 import {
   FOOT, arrivedAt, lerpPos, partyPosFromSave, transportOf, travelBadge, travelDurationMs, travelSpeed,
@@ -1514,7 +1514,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1525,7 +1525,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1549,7 +1549,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2053,7 +2053,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2165,7 +2165,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2236,7 +2236,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2393,7 +2393,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2417,7 +2417,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2735,7 +2735,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3394,7 +3394,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -3986,7 +3986,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
     assert.ok(fs.existsSync(file), w.photo);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4266,7 +4266,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4524,7 +4524,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -4787,7 +4787,7 @@ await t('emblem: twenty-eight West Yorkshire symbols render, and old colour-only
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -4990,7 +4990,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -5159,6 +5159,9 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.ok(paceUi.lines.some(l => /Base rates/.test(l)));
     assert.ok(paceUi.lines.some(l => /Tea & biscuits/.test(l)));
     assert.ok(paceUi.lines.some(l => /Fuel/.test(l)));
+    assert.ok(paceUi.lines.some(l => /Income/.test(l)));
+    assert.ok(paceUi.lines.some(l => /Treasury/.test(l)));
+    assert.ok(paceUi.lines.some(l => /Left after the bill/.test(l)));
     const stampCall = await evalJs(`window.__cv.playStampThwack()`);
     assert.equal(typeof stampCall.played, 'boolean');
 
@@ -5297,6 +5300,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.equal(phone.count, 4);
     assert.match(phone.words, /4\/4|\d\/\d/);
     assert.match(phone.bill, /Tea & biscuits/);
+    assert.match(phone.bill, /Left after the bill/);
     assert.ok(phone.icons.every(n => n >= 14), 'phone Hall stickers should keep the woodcut icons');
     assert.ok(phone.capW > 140);
     assert.ok(phone.cashW >= 12);
@@ -5564,7 +5568,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6622,7 +6626,7 @@ await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatter
     assert.match(sw, new RegExp(asset.replace(/\./g, '\\.')));
   }
   assert.match(sw, /js\/theme\.js/);
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
 });
 
 await t('fog: a new hall starts with a small clear patch and a zoomed-in home view', () => {
@@ -6656,7 +6660,7 @@ await t('fog: a new hall starts with a small clear patch and a zoomed-in home vi
   assert.match(html, /\.scout-fog-card/);
   assert.match(html, /masking-tape/);
   assert.match(sw, /js\/fog\.js/);
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
 });
 await t('fog: walking a route lifts the mist and opens the next ring of spots', () => {
   const home = TOWN_CENTRES.halifax;
@@ -6767,7 +6771,125 @@ await t('ui: newer Yard, department, turf, and pill slips keep the taped stick-o
   assert.match(html, /html\[data-theme="uv"\] \.dept-card/);
   assert.match(html, /html\[data-theme="uv"\] \.town-chip/);
   assert.match(html, /uv-spatter-1\.png/);
-  assert.match(sw, /cultivation-phone-60/);
+  assert.match(sw, /cultivation-phone-61/);
+});
+
+await t('gear: hall tags stay short, and long survey effects never become the Polaroid badge', () => {
+  const theo = WEAPONS.find(w => w.id === 'theodolite');
+  const bins = WEAPONS.find(w => w.id === 'binoculars');
+  assert.match(theo.effect, /Master of the Map/);
+  assert.match(bins.effect, /Master of the Map/);
+  assert.equal(gearHallTag(theo), 'Survey XP +4/day · hidden rumour');
+  assert.equal(gearHallTag(bins), 'Survey XP +3/day · hidden rumour');
+  for (const w of WEAPONS) {
+    const tag = gearHallTag(w);
+    assert.ok(tag.length < 48, `${w.id} tag too long: ${tag}`);
+    assert.doesNotMatch(tag, /Master of the Map|hidden spot|weekly upkeep|Sit the board/);
+  }
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(app, /hall-kit-perk/);
+  assert.match(app, /meta: w\.effect/);
+  assert.doesNotMatch(app, /bits\.join\(' · '\) \|\| w\.effect/);
+  assert.match(html, /\.hall-kit-perk/);
+  assert.match(html, /\.hall-kit \.plab\{white-space:normal/);
+});
+
+await t('upkeep: weekly income uses treasury, mill towns and odd jobs, then left after the bill', async () => {
+  const { weeklyIncomeBreakdown, treasuryCash } = await import('../js/output.js');
+  const { jobIncomeThisWeek } = await import('../js/jobs.js');
+  const staff = [
+    { id: 't1', status: 'active', departmentId: 'treasury' },
+    { id: 't2', status: 'active', departmentId: 'treasury' },
+    { id: 'away', status: 'active', departmentId: 'treasury', jobId: 'wharf-tins' },
+  ];
+  assert.equal(treasuryCash(staff), 30);
+  const income = weeklyIncomeBreakdown({ members: staff, townCashDaily: 20, jobPay: 24 });
+  assert.equal(income.treasuryDaily, 30);
+  assert.equal(income.treasuryWeek, 210);
+  assert.equal(income.millWeek, 140);
+  assert.equal(income.jobs, 24);
+  assert.equal(income.total, 374);
+  const empty = weeklyIncomeBreakdown({ members: [], townCashDaily: 0, jobPay: 0 });
+  assert.equal(empty.total, 0);
+  const day = E.worldDay(now);
+  assert.equal(jobIncomeThisWeek({ oddJobs: [{ jobId: 'terrace-sit', memberId: 'a', startedDay: day, dueDay: day + 2, days: 2, pay: 24 }] }, day), 24);
+  assert.equal(jobIncomeThisWeek({ oddJobs: [{ jobId: 'boundary-stones', memberId: 'a', startedDay: day, dueDay: day + 8, days: 4, pay: 48 }] }, day), 0);
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /Left after the bill/);
+  assert.match(app, /Treasury &amp; Workshop/);
+  assert.match(app, /Odd jobs due this week/);
+});
+
+await t('jobs: assign, lock the follower out, advance days, pay cash, and free them again', async () => {
+  const { ODD_JOBS, jobById, assignJobPlan, settleJobsPlan, migrateCultJobs, jobPayFor } = await import('../js/jobs.js');
+  const { isAwayOnJob } = await import('../js/halls.js');
+  const { treasuryCash } = await import('../js/output.js');
+  assert.ok(ODD_JOBS.length >= 6);
+  assert.ok(ODD_JOBS.every(j => j.days >= 1 && j.days <= 4 && j.pay > 0 && j.title && j.blurb));
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of the Tin', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await seedFollowers(db, 'u1', 3);
+  const members = await G.membersOf(db, 'u1');
+  const worker = members[0];
+  await db.doc('members/' + worker.id).update({
+    stats: { devotion: 4, charm: 6, menace: 3, occult: 3 },
+    departmentId: 'treasury',
+    status: 'active',
+    slot: 'active',
+  });
+  const day = E.worldDay(now);
+  const job = jobById('terrace-sit');
+  const pay = jobPayFor(job, { stats: { charm: 6 } });
+  assert.equal(pay, job.pay + job.bonus);
+  const sent = await G.assignOddJob(db, 'u1', worker.id, 'terrace-sit', now);
+  assert.equal(sent.ok, true, sent.msg);
+  const away = (await G.membersOf(db, 'u1')).find(m => m.id === worker.id);
+  assert.equal(isAwayOnJob(away), true);
+  assert.equal(away.jobDueDay, day + 2);
+  assert.equal(E.eligibleRecruiters(await G.membersOf(db, 'u1'), day).some(m => m.id === worker.id), false);
+  assert.equal(G.eligibleForHand(away, 'u1', day), false);
+  const blockedTrain = await G.dailyAction(db, 'u1', 'train', { memberId: worker.id, stat: 'charm' }, now);
+  assert.equal(blockedTrain.ok, false);
+  const blockedDept = await G.assignDepartment(db, 'u1', worker.id, 'care', now);
+  assert.equal(blockedDept.ok, false);
+  const blockedSpeak = E.pickConversationSpeaker(await G.getCult(db, 'u1'), await G.membersOf(db, 'u1'), worker.id, day);
+  assert.equal(blockedSpeak.id, 'leader');
+  assert.equal(treasuryCash(await G.membersOf(db, 'u1')), 0);
+  const again = await G.assignOddJob(db, 'u1', members[1].id, 'terrace-sit', now);
+  assert.equal(again.ok, false);
+  const cultMid = await G.getCult(db, 'u1');
+  assert.equal((cultMid.oddJobs || []).length, 1);
+  const cashBefore = cultMid.attrs.resources;
+  await db.doc('cults/u1').update({ lastSeenDay: day, lastUpkeepDay: day, deptOutputDay: day, townPayDay: day, kitCareDay: day, surveyKitDay: day });
+  const stillOut = await G.lifeTick(db, 'u1', now + E.DAY);
+  assert.equal(stillOut.jobs, null);
+  assert.equal(isAwayOnJob((await G.membersOf(db, 'u1')).find(m => m.id === worker.id)), true);
+  const back = await G.lifeTick(db, 'u1', now + 2 * E.DAY);
+  assert.equal(back.jobs.cash, pay);
+  const home = (await G.membersOf(db, 'u1')).find(m => m.id === worker.id);
+  assert.equal(isAwayOnJob(home), false);
+  assert.equal(home.jobId, null);
+  assert.equal((await G.getCult(db, 'u1')).oddJobs.length, 0);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, cashBefore + pay + 15);
+  assert.equal(E.eligibleRecruiters(await G.membersOf(db, 'u1'), day + 2).some(m => m.id === worker.id), true);
+  const chron = (await db.collection('chron').get()).docs.map(d => d.data()).flatMap(d => d.entries.map(e => e.text));
+  assert.ok(chron.some(t => t.includes(worker.name) && /came back/.test(t) && t.includes(formatCash(pay))));
+  const trained = await G.dailyAction(db, 'u1', 'train', { memberId: worker.id, stat: 'devotion' }, now + 2 * E.DAY);
+  assert.equal(trained.ok, true, trained.msg);
+  const legacy = migrateCultJobs({ uid: 'old' }, [{ id: 'm1', status: 'active' }]);
+  assert.equal(legacy.changed, true);
+  assert.deepEqual(legacy.cult.oddJobs, []);
+  const stale = migrateCultJobs({ oddJobs: [{ jobId: 'wharf-tins', memberId: 'gone', startedDay: 1, dueDay: 2, days: 1, pay: 12 }] }, [{ id: 'm1', status: 'active', jobId: 'wharf-tins' }]);
+  assert.equal(stale.cult.oddJobs.length, 0);
+  assert.equal(stale.members[0].jobId, null);
+  const plan = assignJobPlan({ oddJobs: [] }, [{ id: 'm2', name: 'Pat', status: 'active', slot: 'active', stats: { charm: 2 } }], 'm2', 'wharf-tins', 10);
+  assert.equal(plan.ok, true);
+  const settledEarly = settleJobsPlan({ oddJobs: plan.oddJobs }, [{ id: 'm2', name: 'Pat', status: 'active', ...plan.memberPatch }], 10);
+  assert.equal(settledEarly.returned.length, 0);
+  const settledDue = settleJobsPlan({ oddJobs: plan.oddJobs }, [{ id: 'm2', name: 'Pat', status: 'active', ...plan.memberPatch }], 11);
+  assert.equal(settledDue.returned.length, 1);
+  assert.equal(settledDue.cash, plan.row.pay);
 });
 
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

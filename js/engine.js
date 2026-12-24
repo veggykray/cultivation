@@ -2,7 +2,7 @@
 // so it can be unit-tested in Node and every player's device computes the same answer.
 import { CONFIG, ROLES, ROLE_LEAN, SYNERGIES, STAT_KEYS, STAT_LABELS, LEADER_TIER, APPROACHES } from './config.js';
 import { CASH_UNIT, addCash, formatCash, vehicleBonuses } from './vehicles.js';
-import { bedsFor, livingCap } from './halls.js';
+import { bedsFor, livingCap, isAwayOnJob } from './halls.js';
 import { NAMES, NAME_POOLS, QUIRKS, PASTS, QUOTES, SIGNATURES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS, RECRUIT_LINES, PROSPECT_OPENINGS, PROSPECT_TELLS, CONVERSATION_LINES, namesForGender, genderOfName, nameFitsPortrait } from './flavour.js';
 import { leaderById, leaderAsSpeaker } from './leaders.js';
 import { pickLocal } from './portraits.js';
@@ -421,6 +421,7 @@ export function dailyAction(kind, cult, day, opts = {}) {
   } else if (kind === 'train') {
     const m = opts.member; if (!m) return { error: 'Pick someone to train.' };
     if (m.lock) return { error: 'They are already locked for a contest.' };
+    if (isAwayOnJob(m)) return { error: 'They are out on odd work.' };
     const stat = canonicalStat(opts.stat || m.worstStat || m.weakness || 'devotion');
     if (!STAT_KEYS.includes(stat)) return { error: 'That is not a stat you can train.' };
     const cur = memberStats(m)[stat] || 0;
@@ -518,7 +519,7 @@ export function hallRecruitBonus(cult) {
   return Math.max(0, Math.floor(rec / (CONFIG.encounter.hallBonusDiv || 3)));
 }
 export function eligibleRecruiters(members, day) {
-  return (members || []).filter(m => m && m.status !== 'deceased' && m.status !== 'retired' && m.status !== 'recovering' && !lifeState(m, day).dead && !m.lock && m.slot !== 'pending');
+  return (members || []).filter(m => m && m.status !== 'deceased' && m.status !== 'retired' && m.status !== 'recovering' && !lifeState(m, day).dead && !m.lock && m.slot !== 'pending' && !isAwayOnJob(m));
 }
 export function bestRecruiter(members, approach, day) {
   const pool = eligibleRecruiters(members, day);

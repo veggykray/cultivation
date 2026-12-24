@@ -1,6 +1,6 @@
 // Daily department output. One shared calendar day, same clock as approaches.
 import { DEPARTMENTS, departmentById } from './orders.js';
-import { isLiving } from './halls.js';
+import { isLiving, isAwayOnJob } from './halls.js';
 import { addCash, formatCash } from './vehicles.js';
 import { dayKeyFromDay } from './pace.js';
 
@@ -54,7 +54,7 @@ export function departmentOutputLine(deptId) {
 export function staffedCounts(members) {
   const counts = Object.fromEntries(DEPARTMENTS.map(d => [d.id, 0]));
   for (const m of members || []) {
-    if (!isLiving(m) || m.status === 'recovering') continue;
+    if (!isLiving(m) || m.status === 'recovering' || isAwayOnJob(m)) continue;
     if (m.departmentId && counts[m.departmentId] != null) counts[m.departmentId]++;
   }
   return counts;
@@ -70,6 +70,23 @@ export function treasuryCash(members) {
   const n = staffedCounts(members).treasury || 0;
   if (n <= 0) return 0;
   return Math.min(DEPT_OUTPUT.treasury.cashCap, n * DEPT_OUTPUT.treasury.cashEach);
+}
+
+export function weeklyIncomeBreakdown({ members = [], townCashDaily = 0, jobPay = 0 } = {}) {
+  const treasuryDaily = treasuryCash(members);
+  const millDaily = Math.max(0, Math.round(Number(townCashDaily) || 0));
+  const jobs = Math.max(0, Math.round(Number(jobPay) || 0));
+  const treasuryWeek = treasuryDaily * 7;
+  const millWeek = millDaily * 7;
+  return {
+    treasuryDaily,
+    millDaily,
+    jobs,
+    treasuryWeek,
+    millWeek,
+    daily: treasuryDaily + millDaily,
+    total: treasuryWeek + millWeek + jobs,
+  };
 }
 
 function pickHint(anchors, heldIds, salt) {
@@ -114,7 +131,7 @@ export function departmentDayPlan(cult, members, day, { anchors = [], heldIds = 
   if (staff.watch) notes.push('The Watch kept a look out. Raid risk is lower today.');
   if (staff.outreach) notes.push('Outreach added words on the street.');
   if (staff.care) {
-    const pool = (members || []).filter(m => isLiving(m) && (m.allegiance ?? 7) < 10)
+    const pool = (members || []).filter(m => isLiving(m) && !isAwayOnJob(m) && (m.allegiance ?? 7) < 10)
       .sort((a, b) => (a.allegiance ?? 7) - (b.allegiance ?? 7) || (a.id < b.id ? -1 : 1));
     if (pool[0]) {
       allegianceId = pool[0].id;
