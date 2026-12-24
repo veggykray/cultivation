@@ -2158,5 +2158,194 @@
     "vibe": "pale elderly man in his 80s in a filthy raincoat, face half wrapped in dirty bandages",
     "setting": "walking towards the camera through thick fog on a moorland track at night, blinding flash",
     "props": "mud-caked wellingtons, a rusty meat hook"
+  },
+  {
+    "id": "common-061",
+    "tier": "common",
+    "path": "assets/portraits/common/common-061.webp",
+    "gender": "m",
+    "vibe": "young British Pakistani mill apprentice in his early twenties, steady and unsmiling",
+    "setting": "wet stone mill railings at dusk, harsh flash on cobbles",
+    "props": "faded navy donkey jacket, wool scarf, battered tin lunchbox"
+  },
+  {
+    "id": "common-062",
+    "tier": "common",
+    "path": "assets/portraits/common/common-062.webp",
+    "gender": "f",
+    "vibe": "young British Indian student, late teens, solemn and watchful",
+    "setting": "pebbledash terraced hallway with a frosted glass door, indoor flash",
+    "props": "mustard knit cardigan over a patterned 1970s blouse, stack of damp library books"
+  },
+  {
+    "id": "common-063",
+    "tier": "common",
+    "path": "assets/portraits/common/common-063.webp",
+    "gender": "m",
+    "vibe": "young white Yorkshire Northern Soul lad with feathered hair, squinting into the flash",
+    "setting": "outside a brick working men's club in the rain at night",
+    "props": "badge-covered tweed jacket over an open cream shirt"
+  },
+  {
+    "id": "common-064",
+    "tier": "common",
+    "path": "assets/portraits/common/common-064.webp",
+    "gender": "f",
+    "vibe": "young British Chinese takeaway counter worker in her early twenties, polite half-smile",
+    "setting": "tiled chip-shop wall under a fluorescent striplight, direct flash",
+    "props": "plain white apron over a striped 1970s jumper, rows of vinegar bottles with blank labels"
+  },
+  {
+    "id": "common-065",
+    "tier": "common",
+    "path": "assets/portraits/common/common-065.webp",
+    "gender": "f",
+    "vibe": "young British Bangladeshi seamstress in her twenties, quiet and composed",
+    "setting": "damp cobbled back ginnel between terraces at dusk",
+    "props": "dark patterned sari under a heavy brown wool coat, string-tied paper parcel"
+  },
+  {
+    "id": "common-066",
+    "tier": "common",
+    "path": "assets/portraits/common/common-066.webp",
+    "gender": "f",
+    "vibe": "young Yorkshire teen girl with a choppy fringe, guarded, eating a white mint",
+    "setting": "wet bus shelter with a rain-spotted timetable, grey daylight and flash",
+    "props": "oversized thrift sheepskin coat, fingerless knitted gloves"
+  },
+  {
+    "id": "common-067",
+    "tier": "common",
+    "path": "assets/portraits/common/common-067.webp",
+    "gender": "m",
+    "vibe": "young British Sikh bus conductor in his mid twenties, calm and formal",
+    "setting": "misted-up bus depot yard with old buses behind, fog and flash",
+    "props": "dark turban, worn uniform overcoat, leather ticket satchel"
+  },
+  {
+    "id": "uncommon-051",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-051.webp",
+    "gender": "f",
+    "vibe": "young British Pakistani night-shift nurse in her twenties, tired and steady",
+    "setting": "dim green-tiled hospital corridor at night, harsh flash",
+    "props": "white nurse's cap, navy cape over a patterned cardigan, tartan thermos flask"
+  },
+  {
+    "id": "uncommon-052",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-052.webp",
+    "gender": "m",
+    "vibe": "young British Chinese polytechnic student in his early twenties, reserved",
+    "setting": "cluttered bedsit with peeling wallpaper and a bare bulb",
+    "props": "wire-rimmed glasses, brown corduroy jacket, brass drawing compass"
+  },
+  {
+    "id": "uncommon-053",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-053.webp",
+    "gender": "m",
+    "vibe": "young British Indian greengrocer's son in his twenties, moustached and unimpressed",
+    "setting": "back yard of a greengrocer's under harsh flash, crates stacked behind",
+    "props": "brown check tank top, flared cord trousers, twine-wrapped ledger"
+  },
+  {
+    "id": "uncommon-054",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-054.webp",
+    "gender": "f",
+    "vibe": "young white Yorkshire art-school dropout in her early twenties, faint knowing smile",
+    "setting": "misty canal towpath beside a dark mill, flash through fog",
+    "props": "hand-knitted Fair Isle jumper, wool beret, battered 35mm camera"
+  },
+  {
+    "id": "uncommon-055",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-055.webp",
+    "gender": "m",
+    "vibe": "young canal-lock apprentice in his late teens, freckled and wary",
+    "setting": "wet stone canal wall and lock timbers at night, harsh flash",
+    "props": "mud-splashed oilskin jacket, flat cap, heavy iron lock key"
+  },
+  {
+    "id": "uncommon-056",
+    "tier": "uncommon",
+    "path": "assets/portraits/uncommon/uncommon-056.webp",
+    "gender": "f",
+    "vibe": "young British East Asian post-office clerk in her mid twenties, neat and unreadable",
+    "setting": "behind a wooden post-office counter and brass grille, peeling wallpaper",
+    "props": "dark turtleneck, tweed skirt, bundle of red-stamped envelopes tied with string"
+  },
+  {
+    "id": "rare-046",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-046.webp",
+    "gender": "f",
+    "vibe": "British Indian woman in her late twenties, grave and sidelong",
+    "setting": "empty damp church porch at twilight, rain on the stone, harsh flash",
+    "props": "deep plum wool coat, floral silk headscarf, small brass bell"
+  },
+  {
+    "id": "rare-047",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-047.webp",
+    "gender": "m",
+    "vibe": "young watchmaker's apprentice in his twenties with a thin moustache, startled wide eyes",
+    "setting": "dim back-street clock repair shop crowded with pendulum clocks",
+    "props": "beige tweed jacket, knitted tie, jeweller's loupe on a cord"
+  },
+  {
+    "id": "rare-048",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-048.webp",
+    "gender": "f",
+    "vibe": "young British Chinese herbalist's granddaughter in her early twenties, still and watchful",
+    "setting": "shadowed wooden apothecary backroom lined with jars and paper bags",
+    "props": "dark wool cardigan, tied bundles of dried moorland heather"
+  },
+  {
+    "id": "rare-049",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-049.webp",
+    "gender": "m",
+    "vibe": "young Yorkshire student occultist in his early twenties, long unkempt hair, unsmiling",
+    "setting": "misty moor beside a wet stone boundary marker, flat grey light and flash",
+    "props": "dark duffle coat, folded Ordnance Survey map, brass plumb-bob on a cord"
+  },
+  {
+    "id": "epic-036",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-036.webp",
+    "gender": "f",
+    "vibe": "British South Asian woman in her late twenties, motionless and unblinking",
+    "setting": "flooded stone mill cellar, one candle on a ledge, harsh camera flash",
+    "props": "heavy dark trench coat over a faded crimson sari, standing in black water"
+  },
+  {
+    "id": "epic-037",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-037.webp",
+    "gender": "m",
+    "vibe": "young British East Asian archivist in his mid twenties, pale and intent",
+    "setting": "candlelit stone vestry with damp walls and off-kilter flash shadows",
+    "props": "dark overcoat, horn-rimmed glasses, old cracked leather parish register"
+  },
+  {
+    "id": "legendary-031",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-031.webp",
+    "gender": "f",
+    "vibe": "elderly matriarch wrapped in a heavy shawl, deadpan uncanny stare through thick spectacles",
+    "setting": "rain-streaked terraced parlour with stopped mantle clocks and damp peeling wallpaper, stark flash",
+    "props": "dark patterned shawl, four stopped wooden clocks"
+  },
+  {
+    "id": "mythic-021",
+    "tier": "mythic",
+    "path": "assets/portraits/mythic/mythic-021.webp",
+    "gender": "any",
+    "vibe": "young figure in a soaked oversized raincoat, face half-caught and unsettling",
+    "setting": "far end of a fog-choked stone viaduct tunnel at night, harsh flash",
+    "props": "clouded glass jar of murky canal water held up towards the camera"
   }
 ]

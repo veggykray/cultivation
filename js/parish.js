@@ -267,7 +267,7 @@ export function standInMember(seed, i, usedPortraits = []) {
 
 export function padRoster(members, n, seed) {
   const living = withParishTricks((members || []).filter(m => m && m.status !== 'deceased'));
-  const used = living.map(m => (typeof m.portrait === 'string' ? m.portrait : m.portrait?.id)).filter(Boolean);
+  const used = (members || []).map(m => (typeof m.portrait === 'string' ? m.portrait : m.portrait?.id)).filter(Boolean);
   const out = living.slice();
   let i = 0;
   while (out.length < n) {

@@ -3,7 +3,7 @@ import { createMemoryDB } from '../js/memdb.js';
 import * as G from '../js/game.js';
 import * as E from '../js/engine.js';
 import { CONFIG, STAT_KEYS } from '../js/config.js';
-import { getManifest, portraitHTML, createRemoteProvider, PORTRAIT_PROVIDER_HOOK } from '../js/portraits.js';
+import { getManifest, portraitHTML, createRemoteProvider, PORTRAIT_PROVIDER_HOOK, pickLocal, collectUsedPortraitIds } from '../js/portraits.js';
 import { RIVAL_CULTS, PROSPECT_TELLS } from '../js/flavour.js';
 import { planRivalSync, applyContest, groupScore, TURF_INTENTS, rivalHoldCeiling, IDLE_DIGEST_LINES } from '../js/rivals.js';
 import { wantsFreshStart, stripFreshParam, wipeLocalSave, wipeSavedGame, SAVE_PREFIX } from '../js/save.js';
@@ -470,9 +470,9 @@ await t('npc rival auto-accepts and resolves', async () => {
   const c = await G.createChallenge(db, 'u1', npc, { ranked: true, stake: 2, hand }, now); assert.ok(c.ok, c.msg);
   assert.equal((await db.doc('challenges/' + c.id).get()).data().status, 'resolved');
 });
-await t('portraits: 240 plates match the manifest, no duplicate on a roll while spares remain', () => {
+await t('portraits: 261 plates match the manifest, no duplicate on a roll while spares remain', () => {
   const man = getManifest();
-  assert.equal(man.length, 240);
+  assert.equal(man.length, 261);
   const counts = {};
   for (const p of man) {
     counts[p.tier] = (counts[p.tier] || 0) + 1;
@@ -480,16 +480,16 @@ await t('portraits: 240 plates match the manifest, no duplicate on a roll while 
     assert.ok(p.vibe && p.setting && p.props, p.id);
     assert.ok(fs.existsSync(new URL('../' + p.path, import.meta.url)), p.path);
   }
-  assert.deepEqual(counts, { common: 60, uncommon: 50, rare: 45, epic: 35, legendary: 30, mythic: 20 });
+  assert.deepEqual(counts, { common: 67, uncommon: 56, rare: 49, epic: 37, legendary: 31, mythic: 21 });
   const used = [];
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 21; i++) {
     const m = E.genMember('plate' + i, { rarity: 'mythic', usedPortraits: used });
     assert.ok(m.portrait && m.portraitPath.endsWith('.webp'));
     assert.equal(m.portraitProvider, 'local-manifest');
     assert.ok(!used.includes(m.portrait), 'duplicate ' + m.portrait);
     used.push(m.portrait);
   }
-  assert.equal(new Set(used).size, 20);
+  assert.equal(new Set(used).size, 21);
   const overflow = E.genMember('overflow', { rarity: 'mythic', usedPortraits: man.filter(p => p.tier === 'mythic').map(p => p.id) });
   assert.ok(man.some(p => p.id === overflow.portrait));
   const html = portraitHTML({ name: '"Damp" Trevor Clough', rarity: 'common', portrait: 'common-001', portraitPath: 'assets/portraits/common/common-001.webp' });
@@ -505,6 +505,81 @@ await t('portraits: 240 plates match the manifest, no duplicate on a roll while 
   assert.match(legacy, /assets\/portraits\/common\/common-\d+\.webp/);
   assert.ok(PORTRAIT_PROVIDER_HOOK.modes.includes('remote'));
   assert.equal(typeof createRemoteProvider, 'function');
+});
+await t('portraits: exhausted pools reuse the least recently seen plate', () => {
+  const man = getManifest();
+  const mythics = man.filter(p => p.tier === 'mythic').map(p => p.id);
+  assert.equal(mythics.length, 21);
+  const overflow = pickLocal('mythic', () => 0.99, mythics);
+  assert.equal(overflow.id, mythics[0]);
+  const rotated = [...mythics.slice(1), mythics[0]];
+  assert.equal(pickLocal('mythic', () => 0.1, rotated).id, mythics[1]);
+  const used = collectUsedPortraitIds({
+    members: [
+      { id: 'alive', portrait: 'common-001', acquiredAt: 10, status: 'active' },
+      { id: 'fallen', portrait: 'common-002', acquiredAt: 20, status: 'deceased' },
+    ],
+    cults: [{ leader: { portrait: 'rare-001' }, foundedAt: 5, recentPortraits: [{ id: 'common-003', at: 30 }] }],
+    anomalies: {
+      spot: { encounter: { uid: 'u1', status: 'open', openedAt: 40, stranger: { portrait: 'common-004' } } },
+    },
+  });
+  assert.deepEqual(used.slice(-1), ['common-004']);
+  assert.ok(used.includes('common-001') && used.includes('common-002') && used.includes('rare-001') && used.includes('common-003'));
+});
+await t('portraits: early pulls, encounters, and rival faces stay unique while spare plates remain', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Spare Faces', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  const synced = await G.syncRivals(db, 'u1', geo.anchors, now);
+  assert.ok(synced.ok, synced.msg);
+  const worldMembers = (await db.collection('members').get()).docs.map(d => d.data());
+  const rivalPlates = worldMembers.filter(m => m.owner !== 'u1').map(m => m.portrait).filter(Boolean);
+  assert.ok(rivalPlates.length >= 16, 'rivals should already wear plates');
+  assert.equal(new Set(rivalPlates).size, rivalPlates.length, 'rival founding reused a plate: ' + rivalPlates.join(','));
+  const fallen = E.genMember('fallen-face', { rarity: 'common', usedPortraits: rivalPlates, day: E.worldDay(now) });
+  await db.doc('members/' + fallen.id).set({ ...fallen, owner: 'u1', hallId: 'u1', status: 'deceased', slot: 'reserve', acquiredAt: now - 1000, diedDay: E.worldDay(now), history: [] });
+  const halifax = geo.anchors.filter(a => a.town === 'Halifax' || a.settlement === 'halifax-calderdale');
+  const seen = [];
+  const openedSpots = [];
+  for (const spot of halifax) {
+    if (seen.length >= 8) break;
+    const pos = { E: spot.E, N: spot.N, accuracy: 5, at: now };
+    const opened = await G.openEncounter(db, 'u1', spot, pos, now);
+    if (!opened.ok) continue;
+    const plate = opened.stranger.portrait;
+    assert.ok(plate, spot.id);
+    assert.ok(!seen.includes(plate), 'early encounter duplicate ' + plate);
+    assert.ok(!rivalPlates.includes(plate), 'encounter reused a rival plate ' + plate);
+    assert.notEqual(plate, fallen.portrait, 'encounter reused a fallen follower plate');
+    seen.push(plate);
+    openedSpots.push(spot);
+    const left = await G.walkAwayEncounter(db, 'u1', spot, pos, now);
+    assert.ok(left.ok, left.msg);
+  }
+  assert.ok(seen.length >= 6, 'needed several early encounters, got ' + seen.length);
+  const cult = await G.getCult(db, 'u1');
+  assert.ok(Array.isArray(cult.recentPortraits) && cult.recentPortraits.length >= seen.length);
+  const later = now + (CONFIG.encounter.failCooldownHours + 0.2) * 3600e3;
+  const againSpot = openedSpots[0];
+  const reopen = await G.openEncounter(db, 'u1', againSpot, { E: againSpot.E, N: againSpot.N, accuracy: 5, at: later }, later);
+  assert.ok(reopen.ok, reopen.msg);
+  assert.ok(!seen.includes(reopen.stranger.portrait), 'recently seen prospect came back too soon: ' + reopen.stranger.portrait);
+  const oldSave = createMemoryDB({ clock });
+  await G.createCult(oldSave, 'u1', { name: 'Order of Old Plates', leaderName: 'Bea', hq: 'halifax-calderdale' }, now);
+  const kept = E.genMember('legacy-save', { rarity: 'common', day: E.worldDay(now) });
+  await oldSave.doc('members/' + kept.id).set({ ...kept, owner: 'u1', hallId: 'u1', status: 'active', slot: 'active', acquiredAt: now, history: [] });
+  const legacyCult = await G.getCult(oldSave, 'u1');
+  delete legacyCult.recentPortraits;
+  await oldSave.doc('cults/u1').set(legacyCult);
+  const legacySpot = halifax[0];
+  const legacyOpen = await G.openEncounter(oldSave, 'u1', legacySpot, { E: legacySpot.E, N: legacySpot.N, accuracy: 5, at: now }, now);
+  assert.ok(legacyOpen.ok, legacyOpen.msg);
+  assert.notEqual(legacyOpen.stranger.portrait, kept.portrait);
+  assert.equal((await oldSave.doc('members/' + kept.id).get()).data().portrait, kept.portrait);
+  const standIns = padRoster([{ ...kept, status: 'deceased' }, { ...fallen, portrait: 'common-010', status: 'active' }], 5, 'parish-dupes');
+  const standPlates = standIns.map(m => m.portrait).filter(Boolean);
+  assert.equal(new Set(standPlates).size, standPlates.length, 'parish stand-in reused a plate');
+  assert.ok(!standIns.filter(m => m.standIn).some(m => m.portrait === kept.portrait), 'stand-in reused a fallen plate');
 });
 await t('portraits: remote provider falls back to the local drawer', async () => {
   const provider = createRemoteProvider({ libraryUrl: 'http://127.0.0.1:9/library', generateUrl: 'http://127.0.0.1:9/generate' });
@@ -740,7 +815,7 @@ await t('ui: recruitment odds sit on the approach boxes, and photos open a light
 });
 await t('portraits: every plate has a gender tag of m, f, or any', () => {
   const man = getManifest();
-  assert.equal(man.length, 240);
+  assert.equal(man.length, 261);
   for (const p of man) assert.ok(['m', 'f', 'any'].includes(p.gender), p.id + ' gender ' + p.gender);
   const any = man.filter(p => p.gender === 'any');
   assert.ok(any.length >= 1, 'masked plates should be tagged any');
