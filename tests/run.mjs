@@ -7449,7 +7449,68 @@ await t('whist: trump career cuts, trump ties go to the leader, and led-suit ran
   assert.equal(resolveTrick(lead, followSuit, 'Clergy', 'charm'), 'follower');
   assert.equal(resolveTrick(lead, off, 'Clergy', 'charm'), 'leader');
   const tied = whistCard('tied', { charm: 9, devotion: 1, menace: 1, occult: 1 }, { career: 'Trades' });
+  assert.equal(lead.rank, tied.rank);
+  assert.equal(lead.suit, tied.suit);
   assert.equal(resolveTrick(lead, tied, 'Clergy', 'charm'), 'leader');
+  const trumpTiedLead = whistCard('trump-tied-lead', { occult: 6, devotion: 1, charm: 1, menace: 1 }, { career: 'Clergy' });
+  const trumpTiedFollow = whistCard('trump-tied-follow', { occult: 6, devotion: 1, charm: 1, menace: 1 }, { career: 'Clergy' });
+  assert.equal(trumpTiedLead.rank, trumpTiedFollow.rank);
+  assert.equal(resolveTrick(trumpTiedLead, trumpTiedFollow, 'Clergy', 'occult'), 'leader');
+  assert.equal(resolveTrick(lead, whistCard('low-follow', { charm: 4, devotion: 1, menace: 1, occult: 1 }, { career: 'Trades' }), 'Clergy', 'charm'), 'leader');
+  for (const result of [
+    resolveTrick(lead, tied, 'Clergy', 'charm'),
+    resolveTrick(trumpTiedLead, trumpTiedFollow, 'Clergy', 'occult'),
+    resolveTrick(lead, off, 'Clergy', 'charm'),
+    resolveTrick(lead, trumpLow, 'Clergy', 'charm'),
+    resolveTrick(tied, lead, 'Clergy', 'charm'),
+    resolveTrick(trumpTiedFollow, trumpTiedLead, 'Clergy', 'occult'),
+  ]) {
+    assert.ok(result === 'leader' || result === 'follower');
+    assert.notEqual(result, 'draw');
+    assert.notEqual(result, 'tie');
+  }
+
+  const suitLead = whistCard('suit-lead', { charm: 7, devotion: 1, menace: 1, occult: 1 }, { career: 'Locals', owner: 'player' });
+  const suitTie = whistCard('suit-tie', { charm: 7, devotion: 1, menace: 1, occult: 1 }, { career: 'Trades', owner: 'rival' });
+  const suitPadP = whistCard('suit-pad-p', { menace: 3, devotion: 1, charm: 1, occult: 1 }, { career: 'Civic', owner: 'player' });
+  const suitPadR = whistCard('suit-pad-r', { menace: 4, devotion: 1, charm: 1, occult: 1 }, { career: 'Medical', owner: 'rival' });
+  let suitMatch = createWhistMatch({
+    playerPool: [suitLead, suitPadP, whistCard('suit-pad-p2', { occult: 2, devotion: 1, charm: 1, menace: 1 }, { career: 'Occult', owner: 'player' })],
+    rivalPool: [suitTie, suitPadR, whistCard('suit-pad-r2', { occult: 5, devotion: 1, charm: 1, menace: 1 }, { career: 'Occult', owner: 'rival' })],
+    seed: 'equal-suit',
+  });
+  suitMatch = placeBid(suitMatch, 'player', 1).match;
+  suitMatch = placeBid(suitMatch, 'rival', 0).match;
+  suitMatch.playerHand = [suitLead, suitPadP];
+  suitMatch.rivalHand = [suitTie, suitPadR];
+  suitMatch.trumpCareer = 'Clergy';
+  suitMatch.leader = 'player';
+  suitMatch.trick = { ledSuit: null, leadWho: null, leadCard: null, followCard: null, winner: null };
+  suitMatch = playCard(suitMatch, 'player', 'suit-lead').match;
+  suitMatch = playCard(suitMatch, 'rival', 'suit-tie').match;
+  assert.equal(suitMatch.trick.winner, 'player');
+  assert.equal(suitMatch.tricksWon.player, 1);
+  assert.equal(suitMatch.tricksWon.rival, 0);
+
+  const trumpLead = whistCard('eq-trump-lead', { occult: 6, devotion: 1, charm: 1, menace: 1 }, { career: 'Clergy', owner: 'rival' });
+  const trumpTie = whistCard('eq-trump-tie', { occult: 6, devotion: 1, charm: 1, menace: 1 }, { career: 'Clergy', owner: 'player' });
+  let trumpMatch = createWhistMatch({
+    playerPool: [trumpTie, suitPadP, whistCard('eq-pad-p2', { charm: 2, devotion: 1, menace: 1, occult: 1 }, { career: 'Locals', owner: 'player' })],
+    rivalPool: [trumpLead, suitPadR, whistCard('eq-pad-r2', { charm: 3, devotion: 1, menace: 1, occult: 1 }, { career: 'Locals', owner: 'rival' })],
+    seed: 'equal-trump',
+  });
+  trumpMatch = placeBid(trumpMatch, 'player', 1).match;
+  trumpMatch = placeBid(trumpMatch, 'rival', 0).match;
+  trumpMatch.playerHand = [trumpTie, suitPadP];
+  trumpMatch.rivalHand = [trumpLead, suitPadR];
+  trumpMatch.trumpCareer = 'Clergy';
+  trumpMatch.leader = 'rival';
+  trumpMatch.trick = { ledSuit: null, leadWho: null, leadCard: null, followCard: null, winner: null };
+  trumpMatch = playCard(trumpMatch, 'rival', 'eq-trump-lead').match;
+  trumpMatch = playCard(trumpMatch, 'player', 'eq-trump-tie').match;
+  assert.equal(trumpMatch.trick.winner, 'rival');
+  assert.equal(trumpMatch.tricksWon.rival, 1);
+  assert.equal(trumpMatch.tricksWon.player, 0);
 });
 
 await t('whist: exact bids score 3 + bid, missed bids score tricks won', () => {
@@ -7481,6 +7542,7 @@ await t('whist: a full three-round match deals, bids, follows suit, and tallies'
     }
     assert.equal(match.rounds.length, round);
     const row = match.rounds[round - 1];
+    assert.equal(row.tricks.player + row.tricks.rival, match.handSize);
     assert.equal(row.points.player, scoreRound(row.bids.player, row.tricks.player));
     assert.equal(row.points.rival, scoreRound(row.bids.rival, row.tricks.rival));
     if (round < 3) {
@@ -7492,10 +7554,32 @@ await t('whist: a full three-round match deals, bids, follows suit, and tallies'
   assert.equal(match.rounds.length, 3);
   assert.ok(['player', 'rival', 'draw'].includes(match.winner));
   const ui = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(ui, /Can't total/);
   assert.match(ui, /Must follow/);
   assert.match(ui, /TRUMP/);
+  assert.match(ui, /WON TRICK/);
+  assert.match(ui, /holds against/);
+  assert.match(ui, /Next trick/);
+  assert.doesNotMatch(ui, /trick is a draw|tied trick|Trick drawn/i);
+  assert.match(ui, /YOU: \$\{match\.tricksWon\.player\}/);
+  assert.match(ui, /fromSetup && next\?\.classList.contains\('play'\) \? 0 : y/);
+  assert.match(ui, /requestAnimationFrame/);
+  assert.match(html, /\.wh-rival-copy b,\.wh-rival-copy span\{display:block\}/);
+  assert.match(html, /\.wh-topbar\{min-height:149px\}/);
+  assert.match(ui, /heldBidSlipHTML/);
+  assert.match(ui, /Their hand is down/);
+  assert.match(ui, /wh-backs-fan/);
+  assert.match(ui, /Trick taken. Read the stamp/);
+  assert.match(html, /\.wh-backs\{[^}]*min-height:100px/);
+  assert.match(html, /\.wh-status\{margin:0 0 10px;min-height:72px/);
+  assert.match(ui, /You —\/— · —/);
+  assert.match(html, /\.wh-live-tally\{position:relative/);
+  assert.match(html, /\.wh-cue,\.wh-callout\{[^}]*min-height:112px/);
+  assert.match(html, /\.wh-note\{margin:6px 2px 8px;min-height:64px\}/);
+  assert.match(ui, /Lead holds the trick unless the follower strictly beats them/);
+  assert.doesNotMatch(ui, /<table class="wh-score"/);
   assert.match(app, /Play Nomination Whist/);
   assert.match(app, /Sit down to Nomination Whist/);
   assert.match(app, /data-whist/);
