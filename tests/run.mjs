@@ -1625,7 +1625,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /Trump Career/);
   assert.match(html, /\.wh-rival/);
   assert.match(html, /\.wh-trump-box/);
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
   assert.match(sw, /js\/whist\.js/);
   assert.match(sw, /js\/whist-ui\.js/);
 });
@@ -1638,7 +1638,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
@@ -1656,7 +1656,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2160,7 +2160,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2253,7 +2253,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   assert.match(parish, /wh-trump-box/);
-  assert.match(parish, /wh-score/);
+  assert.match(parish, /wh-match-score/);
   assert.match(parish, /wh-trick/);
   assert.match(parish, /Your hand/);
   assert.match(parish, /Must follow/);
@@ -2264,7 +2264,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.wh-corner/);
   assert.match(html, /parish-board\.jpg/);
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2328,7 +2328,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2486,7 +2486,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2507,7 +2507,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openWhist[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2825,7 +2825,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3484,7 +3484,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -4165,7 +4165,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
     assert.ok(fs.existsSync(file), w.photo);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4445,7 +4445,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4703,7 +4703,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -4966,7 +4966,7 @@ await t('emblem: twenty-eight occult sigils render, and old colour-only saves ke
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -5169,7 +5169,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -5747,7 +5747,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6806,7 +6806,7 @@ await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatter
     assert.match(sw, new RegExp(asset.replace(/\./g, '\\.')));
   }
   assert.match(sw, /js\/theme\.js/);
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
 });
 
 await t('fog: a new hall starts with a small clear patch and a zoomed-in home view', () => {
@@ -6840,7 +6840,7 @@ await t('fog: a new hall starts with a small clear patch and a zoomed-in home vi
   assert.match(html, /\.scout-fog-card/);
   assert.match(html, /masking-tape/);
   assert.match(sw, /js\/fog\.js/);
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
 });
 await t('fog: walking a route lifts the mist and opens the next ring of spots', () => {
   const home = TOWN_CENTRES.halifax;
@@ -6951,7 +6951,7 @@ await t('ui: newer Yard, department, turf, and pill slips keep the taped stick-o
   assert.match(html, /html\[data-theme="uv"\] \.dept-card/);
   assert.match(html, /html\[data-theme="uv"\] \.town-chip/);
   assert.match(html, /uv-spatter-1\.png/);
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
 });
 
 await t('gear: hall tags stay short, and long survey effects never become the Polaroid badge', () => {
@@ -7124,7 +7124,7 @@ await t('settings: music volume, sound effects, and moving Polaroids persist in 
   assert.match(music, /cv:musicVolume/);
   assert.match(music, /setVolume/);
   assert.match(sw, /js\/prefs\.js/);
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
 });
 
 await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Settings holds the wireless and UV Dark', async () => {
@@ -7150,7 +7150,7 @@ await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Set
   assert.match(app, /id="setSfx"/);
   assert.match(app, /id="setPolaroids"/);
   assert.match(app, /freshStart/);
-  assert.match(sw, /cultivation-phone-72/);
+  assert.match(sw, /cultivation-phone-73/);
 
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to open the Menu and Settings');
@@ -7516,6 +7516,65 @@ await t('whist: trump career cuts, trump ties go to the leader, and led-suit ran
   assert.equal(trumpMatch.tricksWon.player, 0);
 });
 
+await t('whist: the winner of a trick always leads the next trick', () => {
+  const playerLead = whistCard('lead-p', { charm: 9, devotion: 1, menace: 1, occult: 1 }, { career: 'Locals', owner: 'player' });
+  const playerPad = whistCard('pad-p', { menace: 4, devotion: 1, charm: 1, occult: 1 }, { career: 'Civic', owner: 'player' });
+  const playerPad2 = whistCard('pad-p2', { occult: 3, devotion: 1, charm: 1, menace: 1 }, { career: 'Occult', owner: 'player' });
+  const rivalFollow = whistCard('follow-r', { charm: 4, devotion: 1, menace: 1, occult: 1 }, { career: 'Medical', owner: 'rival' });
+  const rivalPad = whistCard('pad-r', { menace: 5, devotion: 1, charm: 1, occult: 1 }, { career: 'Trades', owner: 'rival' });
+  const rivalPad2 = whistCard('pad-r2', { occult: 2, devotion: 1, charm: 1, menace: 1 }, { career: 'Clergy', owner: 'rival' });
+
+  let playerWin = createWhistMatch({
+    playerPool: [playerLead, playerPad, playerPad2],
+    rivalPool: [rivalFollow, rivalPad, rivalPad2],
+    seed: 'winner-leads-player',
+  });
+  playerWin = placeBid(playerWin, 'player', 2).match;
+  playerWin = placeBid(playerWin, 'rival', 0).match;
+  assert.equal(playerWin.leader, 'player');
+  playerWin.playerHand = [playerLead, playerPad, playerPad2];
+  playerWin.rivalHand = [rivalFollow, rivalPad, rivalPad2];
+  playerWin.trumpCareer = 'Clergy';
+  playerWin.leader = 'player';
+  playerWin.trick = { ledSuit: null, leadWho: null, leadCard: null, followCard: null, winner: null };
+  playerWin = playCard(playerWin, 'player', 'lead-p').match;
+  playerWin = playCard(playerWin, 'rival', 'follow-r').match;
+  assert.equal(playerWin.trick.winner, 'player');
+  assert.equal(playerWin.leader, 'player');
+  playerWin = clearTrick(playerWin);
+  assert.equal(playerWin.leader, 'player');
+  assert.equal(currentActor(playerWin), 'player');
+  assert.equal(playerWin.trick.leadCard, null);
+
+  const rivalLead = whistCard('lead-r', { charm: 10, devotion: 1, menace: 1, occult: 1 }, { career: 'Locals', owner: 'rival' });
+  const playerLow = whistCard('low-p', { charm: 3, devotion: 1, menace: 1, occult: 1 }, { career: 'Civic', owner: 'player' });
+  let rivalWin = createWhistMatch({
+    playerPool: [playerLow, playerPad, playerPad2],
+    rivalPool: [rivalLead, rivalPad, rivalPad2],
+    seed: 'winner-leads-rival',
+  });
+  rivalWin = placeBid(rivalWin, 'player', 0).match;
+  rivalWin = placeBid(rivalWin, 'rival', 2).match;
+  assert.equal(rivalWin.leader, 'rival');
+  rivalWin.playerHand = [playerLow, playerPad, playerPad2];
+  rivalWin.rivalHand = [rivalLead, rivalPad, rivalPad2];
+  rivalWin.trumpCareer = 'Clergy';
+  rivalWin.leader = 'rival';
+  rivalWin.trick = { ledSuit: null, leadWho: null, leadCard: null, followCard: null, winner: null };
+  rivalWin = playCard(rivalWin, 'rival', 'lead-r').match;
+  rivalWin = playCard(rivalWin, 'player', 'low-p').match;
+  assert.equal(rivalWin.trick.winner, 'rival');
+  assert.equal(rivalWin.leader, 'rival');
+  rivalWin = clearTrick(rivalWin);
+  assert.equal(rivalWin.leader, 'rival');
+  assert.equal(currentActor(rivalWin), 'rival');
+  const rivalOpens = applyAiPlay(rivalWin, 'rival');
+  assert.equal(rivalOpens.ok, true);
+  assert.equal(rivalOpens.match.trick.leadWho, 'rival');
+  assert.ok(rivalOpens.match.trick.leadCard);
+  assert.equal(currentActor(rivalOpens.match), 'player');
+});
+
 await t('whist: exact bids score 3 + bid, missed bids score tricks won', () => {
   assert.equal(scoreRound(4, 4), 7);
   assert.equal(scoreRound(0, 0), 3);
@@ -7541,7 +7600,12 @@ await t('whist: a full three-round match deals, bids, follows suit, and tallies'
       const play = applyAiPlay(match, actor);
       assert.equal(play.ok, true, 'AI play should be legal');
       match = play.match;
-      if (match.trick?.winner && match.phase === 'play') match = clearTrick(match);
+      if (match.trick?.winner && match.phase === 'play') {
+        const winner = match.trick.winner;
+        match = clearTrick(match);
+        assert.equal(match.leader, winner, 'trick winner leads the next trick');
+        assert.equal(currentActor(match), winner);
+      }
     }
     assert.equal(match.rounds.length, round);
     const row = match.rounds[round - 1];
@@ -7566,7 +7630,18 @@ await t('whist: a full three-round match deals, bids, follows suit, and tallies'
   assert.match(ui, /holds against/);
   assert.match(ui, /Next trick/);
   assert.doesNotMatch(ui, /trick is a draw|tied trick|Trick drawn/i);
-  assert.match(ui, /YOU \$\{match\.tricksWon\.player\} \/ BID/);
+  assert.match(ui, /MATCH SCORE/);
+  assert.match(ui, /YOU \$\{match\.totals\.player\} — THEM \$\{match\.totals\.rival\}/);
+  assert.match(ui, /THIS ROUND/);
+  assert.match(ui, /You: \$\{match\.tricksWon\.player\} won \(bid/);
+  assert.match(ui, /ROUND \$\{match\.round\} RESULT/);
+  assert.match(ui, /This round: /);
+  assert.match(ui, /exact bid!/);
+  assert.match(ui, /MATCH SCORE: YOU/);
+  assert.match(ui, /NEXT ROUND/);
+  assert.doesNotMatch(ui, /Match book|Round written in the book|Book: You|SCOREBOARD|TRICKS THIS ROUND/);
+  assert.doesNotMatch(ui, /\/ BID/);
+  assert.doesNotMatch(ui, /R\$\{i\}: —/);
   assert.match(ui, /fromSetup && next\?\.classList.contains\('play'\) \? 0 : y/);
   assert.match(ui, /requestAnimationFrame/);
   assert.match(html, /\.wh-rival-copy b,\.wh-rival-copy span\{display:block\}/);
@@ -7577,15 +7652,30 @@ await t('whist: a full three-round match deals, bids, follows suit, and tallies'
   assert.match(ui, /Trick taken. Read the stamp/);
   assert.match(html, /\.wh-backs\{[^}]*min-height:78px/);
   assert.match(html, /\.wh-status\{margin:0 0 10px;min-height:72px/);
-  assert.match(ui, /You —\/— · — · Them —\/— · —/);
+  assert.match(html, /\.wh-match-score/);
+  assert.match(html, /\.wh-match-score-n/);
   assert.match(html, /\.wh-live-tally\{position:relative/);
   assert.match(html, /\.wh-next-slot\{[^}]*min-height:56px/);
   assert.match(html, /\.wh-pub\{display:grid;grid-template-columns:minmax\(175px,210px\) 1fr minmax\(175px,210px\)/);
   assert.match(html, /#1d150f/);
   assert.match(ui, /Lead holds the trick unless the follower strictly beats them/);
+  assert.match(ui, /The winner leads the next trick/);
   assert.match(ui, /export const WHIST_TITLE = 'Yorkshire Nomination Whist'/);
   assert.match(ui, /wh-bid-x/);
+  assert.match(ui, /wh-bid-tape/);
+  assert.match(ui, /wh-corner is-br/);
   assert.match(html, /\.wh-card\.is-playable:hover/);
+  assert.match(html, /\.wh-hand\{[^}]*gap:6px/);
+  assert.match(html, /\.wh-hand \.wh-card\{margin-left:0\}/);
+  assert.doesNotMatch(html, /\.wh-hand \.wh-card\{margin-left:-/);
+  assert.match(html, /\.wh-bid-slip \.wh-cue\{[^}]*overflow:visible/);
+  assert.match(html, /#1f4a32/);
+  assert.match(html, /#183b28/);
+  assert.match(html, /\.wh-card\{[^}]*border-radius:8px/);
+  assert.match(html, /\.wh-bid:nth-child\(1\)\{transform:rotate\(-1\.8deg\)\}/);
+  const rules = fs.readFileSync(new URL('../js/whist.js', import.meta.url), 'utf8');
+  assert.match(rules, /next\.leader = match\.trick\.winner/);
+  assert.match(ui, /await runAi\(\)/);
   assert.doesNotMatch(ui, /<table class="wh-score"/);
   assert.match(app, /Play Nomination Whist/);
   assert.match(app, /Sit down to Nomination Whist/);

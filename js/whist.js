@@ -531,6 +531,7 @@ export function playCard(match, who, cardId) {
   next.trick.winner = winner;
   next.tricksWon[winner] += 1;
   next.tricksPlayed += 1;
+  // Whoever takes the trick always leads the next one.
   next.leader = winner;
   next.log.push({ type: 'trick', winner, ledSuit: next.trick.ledSuit });
   if (next.tricksPlayed >= next.handSize) {
@@ -542,6 +543,8 @@ export function playCard(match, who, cardId) {
 export function clearTrick(match) {
   if (!match.trick?.winner) return match;
   const next = cloneMatch(match);
+  // Keep the trick winner as leader so Trick 2..N always open with lastTrick.winner.
+  next.leader = match.trick.winner;
   next.trick = emptyTrick();
   return next;
 }
