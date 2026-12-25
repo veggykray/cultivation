@@ -4901,13 +4901,13 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
     stop();
   }
 });
-await t('emblem: twenty-eight West Yorkshire symbols render, and old colour-only saves keep contrast', async () => {
+await t('emblem: twenty-eight occult sigils render, and old colour-only saves keep contrast', async () => {
   const wanted = [
-    'White Rose', 'Emley Moor Mast', 'Stoodley Pike', 'Halifax Gibbet', 'Mill Chimney', 'Pit Winding Wheel',
-    'Swaledale Ram', 'Barghest', 'Stone Viaduct', 'Chapel Bell', "Weaver's Shuttle", 'Flat Cap', 'Standing Stone',
-    'All-Seeing Rose', 'Chapel Lantern', 'Moorland Crow', 'Canal Lock', 'Tallow Candle', 'Moth', 'Serpent',
-    'Crescent & Eye', 'Spiral Cairn', 'Crossed Keys', 'Stag Antlers', 'Bracken Fern', 'Whippet', 'Chalice',
-    'Sunburst / Eclipse',
+    'Goat Skull', 'Inverted Star', 'Hollow Hood', 'Inverted Eye', 'Black Sulfur', 'Hand of Glory',
+    'Wicker Effigy', 'Stag Skull', "Death's-Head Moth", 'Gallows Crow', 'Ritual Athame', 'Ouroboros',
+    'Hanging Noose', 'Serpent Staff', 'Black Sun', 'Bleeding Chalice', 'Split Mask', 'Skull & Scythe',
+    'Thread Spider', 'Keyhole Eye', 'Inverted Crescent', 'Cloven Hoof', 'Thorned Crown', 'Corpse Candle',
+    'Cracked Bell', 'Ritual Dolmen', 'Third-Eye Skull', 'Pierced Heart',
   ];
   assert.ok(SIGILS >= 28);
   assert.equal(SIGIL_LIBRARY.length, SIGILS);
@@ -5032,9 +5032,9 @@ await t('ui: founding emblem pickers offer black and white, swap, and persist on
       };
     })()`);
     assert.ok(founding.symbols >= 28, 'founding should offer 28+ symbols');
-    assert.ok(founding.names.includes('White Rose'));
-    assert.ok(founding.names.includes('Emley Moor Mast'));
-    assert.ok(founding.names.includes('Spiral Cairn'));
+    assert.ok(founding.names.includes('Goat Skull'));
+    assert.ok(founding.names.includes('Inverted Star'));
+    assert.ok(founding.names.includes('Cloven Hoof'));
     assert.match(founding.text, /Background/);
     assert.match(founding.text, /Foreground/);
     assert.ok(founding.bg.includes('#141210') && founding.bg.includes('#f6f1e3'));
@@ -5055,7 +5055,7 @@ await t('ui: founding emblem pickers offer black and white, swap, and persist on
         fg: preview ? getComputedStyle(preview).getPropertyValue('--emblem-fg').trim() : '',
       };
     })()`);
-    assert.equal(afterPick.name, 'Spiral Cairn');
+    assert.equal(afterPick.name, 'Cloven Hoof');
     assert.equal(afterPick.bg, '#141210');
     assert.equal(afterPick.fg, '#f6f1e3');
     await evalJs(`document.getElementById('emblemSwap')?.click()`);
@@ -5099,7 +5099,7 @@ await t('ui: founding emblem pickers offer black and white, swap, and persist on
     assert.equal(hall.hallFg, '#141210');
     assert.equal(hall.header, true);
     assert.equal(hall.edit, true);
-    assert.equal(hall.title, 'Spiral Cairn');
+    assert.equal(hall.title, 'Cloven Hoof');
     await evalJs(`(async () => {
       const cv = window.__cv;
       await cv.S.db.doc('cults/' + cv.S.uid).update({ color: '#8e2a3a', sigil: 4 });

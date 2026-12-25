@@ -17,7 +17,7 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/memdb.js` | In-memory store with the same API, used by tests and the offline demo |
 | `js/map.js` | Canvas parish survey drawn from open data (no tile server) |
 | `js/cartography.js` | Close-zoom ink symbols, ambient landmarks, and survey classification |
-| `js/art.js` | West Yorkshire cult emblems, hall badges, and tier marks |
+| `js/art.js` | Occult cult emblems, hall badges, and tier marks |
 | `js/admin.js` | Keeper's book: site review, coverage, landmark import, test rivals |
 | `js/parish.js` | Follower Parish Tricks and the old 3×3 rules kept for saves and the book |
 | `js/parish-ui.js` | Compatibility names that open Nomination Whist |

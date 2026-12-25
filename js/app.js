@@ -2788,7 +2788,7 @@ function openEmblemEditor() {
   if (!S.cult) return;
   const st = emblemDraft(S.cult);
   const draw = ({ keepScroll = false } = {}) => {
-    modal(`<h2>Edit badge</h2><p class="small mute">Pick a West Yorkshire mark, then the cloth and the ink.</p>${emblemCustomiserHTML(st, { previewSize: 72 })}<div class="row" style="margin-top:12px"><button type="button" id="badgeCancel">Leave it</button><span class="grow"></span><button type="button" class="primary" id="badgeSave">Keep this badge</button></div>`, { keepScroll });
+    modal(`<h2>Edit badge</h2><p class="small mute">Pick an occult mark, then the cloth and the ink.</p>${emblemCustomiserHTML(st, { previewSize: 72 })}<div class="row" style="margin-top:12px"><button type="button" id="badgeCancel">Leave it</button><span class="grow"></span><button type="button" class="primary" id="badgeSave">Keep this badge</button></div>`, { keepScroll });
     $('modalBody').onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (applyEmblemPick(st, b)) { draw({ keepScroll: true }); return; }
