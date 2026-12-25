@@ -21,8 +21,9 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/admin.js` | Keeper's book: site review, coverage, landmark import, test rivals |
 | `js/parish.js` | The Parish Board: 3×3 Polaroid-flip rules, Weird Spots, Conversion Chains, Parish Tricks |
 | `js/parish-ui.js` | Practice table for The Parish Board (test matches, nothing taken) |
-| `js/music.js` | Looping hall music, Parish Board track, mute toggle, and crossfade |
-| `js/sfx.js` | Rubber-stamp thud for a successful recruitment, gated by the music mute |
+| `js/music.js` | Looping hall music, Parish Board track, mute toggle, volume, and crossfade |
+| `js/sfx.js` | Rubber-stamp thud for a successful recruitment, gated by the Settings sound-effects switch |
+| `js/prefs.js` | Sound-effects mute, moving Polaroids, and whether this host can open the shared valley |
 | `assets/icons/` | App icons, plus the five woodcut stat marks: devotion, charm, menace, occult, and cash |
 | `js/dispatch.js` | Map notice helpers: happening dispatches, cycling, and jump-to-place |
 | `js/vehicles.js` | Hard Cash formatting, save migration, 60% resale, the sixteen home-yard motors, and eighteen garage motors |
@@ -85,6 +86,8 @@ Followers keep their occupation, stats, rarity, plate and backstory. They can be
 
 The 190 real spots are Parish Spots, Strongholds, or Seats of Power. Ten further real pre-1940 places stay off the map, the nearby list, town counts and rival claims until a follower in Parish Survey reaches Master of the Map. Once marked, they appear like other spots, with stranger company and a heavier haul, still under the earned-Mythic and vehicle-access rules. Seats of Power use a double-ringed crowned mark on the map. At founding you choose a starting town: Halifax, Huddersfield, Hebden Bridge & Heptonstall, Todmorden, Brighouse & Rastrick, Sowerby Bridge & Elland, Holmfirth & the Holme Valley, Kirkburton & Denby Dale, or Mirfield & Dewsbury. Other towns stay sealed until milestones open them. A town is held when you control most of its spots and its Seat of Power. Held mill towns bring Cash; held moorland towns bring Occult. Rivals push harder as you grow and can take a town back. Existing saves keep their home town, and any town where they already hold a spot.
 
+The Menu opens on launch: Vs AI, Multiplayer, and Campaign (coming soon). Returning halls get a one-tap Continue. Settings holds Daylight / UV Dark, the wireless, sound effects, moving Polaroids, and the save book. `?fresh=1` still wipes the save and starts founding at once.
+
 A development fixture, **Prepare a test Priest**, is on the Settings and Admin screens so the First Convocation can be tried at once.
 
 ## Parish Board tricks
@@ -94,7 +97,7 @@ Practice matches stay safe: no followers, contests, or the tin are touched. Pari
 A new cult begins with a chosen leader and nobody else. At founding you pick one of twelve named leaders. Each leader has a play style: mugshot heavies recruit by Menace and start with Notoriety, chapel preachers recruit cheaply and keep allegiance high, moorland occultists find odd spots and reach Mythics at Rank 2 rather than Rank 3, and the rest keep their own books, markets, or night watches. You then roll Devotion, Charm, Menace, Occult and Starting Cash one at a time. You get exactly one reroll, usable on any single rolled stat, including cash. Starting cash is a 1970s kitty between £30 and £180. You then choose a West Yorkshire cult symbol and separate background and foreground colours, including black and white. The Hall badge can be edited later. Existing saves that only stored a single colour still show a high-contrast badge. Existing saves keep every follower they already have.
 
 ## Pavement recruitment
-Going to look at a ready unclaimed spot opens a short conversation. The prospect speaks first. A small physical tell sits under what they said: hands, eyes, what they are carrying, how they stand. You answer with a line tied to Devotion, Charm, Menace or Occult, or you slip them Hard Cash when the tin can stand it (£15–£40, depending on the prospect). The chance of them joining is worked out under the hood from the speaker's stats, any cash offered, and how well the line matches the gap that tell is pointing at. The dialogue choices never show a percentage. A near miss leaves them wavering for one more beat. Failure or walking away puts the spot on a five-hour cooldown. When they join, a RECRUITED stamp slams onto their Polaroid, with a rubber-stamp thud unless the wireless is muted. The leader can recruit alone; a follower may speak instead once someone has joined. Any living follower can be renamed from their card, and the new name is kept in the save.
+Going to look at a ready unclaimed spot opens a short conversation. The prospect speaks first. A small physical tell sits under what they said: hands, eyes, what they are carrying, how they stand. You answer with a line tied to Devotion, Charm, Menace or Occult, or you slip them Hard Cash when the tin can stand it (£15–£40, depending on the prospect). The chance of them joining is worked out under the hood from the speaker's stats, any cash offered, and how well the line matches the gap that tell is pointing at. The dialogue choices never show a percentage. A near miss leaves them wavering for one more beat. Failure or walking away puts the spot on a five-hour cooldown. When they join, a RECRUITED stamp slams onto their Polaroid, with a rubber-stamp thud unless sound effects are switched off. The leader can recruit alone; a follower may speak instead once someone has joined. Any living follower can be renamed from their card, and the new name is kept in the save.
 
 ## Running
 - **Hosted:** the live build is a claude.ai artifact using its shared `db` and `user` capabilities.

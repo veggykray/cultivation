@@ -7,7 +7,7 @@ import { createMemoryDB } from './memdb.js';
 import { MapView } from './map.js';
 import { sigilSVG, tierIconSVG, SIGILS, SIGIL_LIBRARY, EMBLEM_PALETTE, cultEmblem, emblemColors, sigilName } from './art.js';
 import { portraitHTML, loadManifest } from './portraits.js';
-import { clipFor, watchLivingPlates } from './animated.js';
+import { clipFor, watchLivingPlates, restLivingPlates } from './animated.js';
 import { renderAdmin, adminClick, adminChange } from './admin.js';
 import { TURF_INTENTS, groupScore, hostilityLabel, leanStat } from './rivals.js';
 import { bindParish, openParishBoard } from './parish-ui.js';
@@ -40,9 +40,10 @@ import {
   hiddenRarity, isHiddenSpot, surveyHiddenProgress, hiddenDispatchItems,
 } from './hidden.js';
 import { wantsFreshStart, stripFreshParam, wipeLocalSave, wipeIndexedSave } from './save.js';
-import { initMusic, musicToggleHTML, syncMusicToggles } from './music.js';
-import { initTheme, themeToggleHTML, syncThemeToggles } from './theme.js';
+import { initMusic, musicToggleHTML, syncMusicToggles, setMusicVolume, getMusicVolume, isMusicMuted } from './music.js';
+import { initTheme, themeToggleHTML, syncThemeToggles, uvDarkOn, setUvDark } from './theme.js';
 import { playStampThwack } from './sfx.js';
+import { isSfxMuted, setSfxMuted, movingPolaroidsOn, setMovingPolaroids, multiplayerReady, multiplayerNotice } from './prefs.js';
 import {
   DISPATCH_FIND_ZOOM, happeningDispatchItems, currentDispatchItem,
   dispatchJumpAnchorId, nextDispatchIndex,
@@ -69,6 +70,7 @@ export const S = {
   travel: null, travelRaf: 0, fastTravel: false, turf: {}, rivalMeta: null, mapHomeFocused: false,
   lastResult: null, adminState: { sett: '' }, deptPicker: null,
   filtersOpen: false, keyOpen: false, statsOpen: false, dispatchOpen: false, dispatchIndex: 0, dispatchDismissed: new Set(),
+  enteredHall: false, menuOpen: false, settingsOpen: false, menuNote: '',
 };
 export const now = () => Date.now() + S.clockDays * E.DAY;
 export const today = () => E.worldDay(now());
@@ -98,10 +100,12 @@ export function modal(html, { keepScroll = false, wide = false } = {}) {
   if (keepScroll) requestAnimationFrame(() => { el.scrollTop = y; });
 }
 export function closeModal() { S.deptPicker = null; $('modal').classList.remove('on'); $('modal').querySelector('.inner')?.classList.remove('wide'); $('modalBody').innerHTML = ''; document.body.dataset.sceneLock = ''; applyTabScene(); }
-$('sheetBack').onclick = closeSheet; $('sheetX').onclick = closeSheet; $('modalX').onclick = () => { closeModal(); if (!S.cult && S.cultsLoaded && S.mode !== 'loading') onboarding(); };
+$('sheetBack').onclick = closeSheet; $('sheetX').onclick = closeSheet; $('modalX').onclick = () => { closeModal(); if (!S.cult && S.cultsLoaded && S.mode !== 'loading') { if (freshStart || S.enteredHall) onboarding(); else openMenu(); } };
 addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if ($('lightbox')?.classList.contains('on')) { closeLightbox(); return; }
+    if (S.settingsOpen) { closeSettings(); return; }
+    if (S.menuOpen && (S.cult || S.enteredHall || freshStart)) { closeMenu(); return; }
     if (S.statsOpen) { S.statsOpen = false; renderResources(); return; }
     if ($('modal').classList.contains('on') && S.cult) closeModal();
     else closeSheet();
@@ -212,6 +216,7 @@ function playClip(clip) {
   stopClip();
   const vid = $('lightboxVid');
   if (!vid || !clip || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!movingPolaroidsOn()) return;
   vid.onplaying = () => { vid.hidden = false; $('lightboxImg').hidden = true; };
   vid.muted = true;
   vid.src = clip;
@@ -563,8 +568,7 @@ function renderResources() {
   }
   if (pop) {
     pop.hidden = !S.statsOpen;
-    pop.innerHTML = S.statsOpen ? items.map(i => resButton(i, changed)).join('') + `<div class="stats-theme">${themeToggleHTML()}${musicToggleHTML()}</div>` : '';
-    if (S.statsOpen) { syncThemeToggles(pop); syncMusicToggles(pop); }
+    pop.innerHTML = S.statsOpen ? items.map(i => resButton(i, changed)).join('') + `<div class="stats-theme"><button type="button" id="statsSettings">Settings</button></div>` : '';
   }
 }
 function renderScoutFogBtn() {
@@ -2424,14 +2428,12 @@ function renderChron() {
   else body = settingsHTML();
   $('chronBody').innerHTML = `${sceneBanner('woods')}<h1>Chronicle</h1><div class="tabs2">${[['log', 'Chronicle'], ['ach', 'Achievements'], ['set', 'Settings']].map(([k, l]) => `<button data-ct="${k}" aria-pressed="${S.chronTab === k}">${l}</button>`).join('')}</div>${body}`;
   bindSceneFades($('chronBody'));
-  syncMusicToggles($('chronBody'));
-  syncThemeToggles($('chronBody'));
 }
 function settingsHTML() {
   const src = S.geo.meta.sources;
   return `${S.owner ? '<div class="box" style="margin-bottom:12px"><b>You keep the map.</b> Review spots, check coverage, import landmark lists, and add a test rival. <button class="primary" id="openAdmin">Open admin</button></div>' : ''}
-  <h2>Music</h2>
-  <p>${musicToggleHTML()} ${themeToggleHTML()} <span class="tiny mute">The hall wireless. It stays quiet until you tap, then loops under the map and the Parish Board. UV Dark inspects the same stained slips under a blacklight.</span></p>
+  <h2>Settings</h2>
+  <p>The wireless, the blacklight, and the book now live on the Settings page. <button type="button" id="openSettingsPage">Open Settings</button></p>
   <h2>Development tools</h2><p class="banner">For testing. They wear a DEV badge wherever they're on. A proper hosted build would leave them in the shed.</p>
   <p><button id="prepPriest">Prepare a test Priest</button> <span class="tiny mute">DEV fixture. Ordains a Priest so the First Convocation and faith directory can be tried at once.</span></p>
   <label for="clockIn">Development clock (days ahead)</label><div class="row"><input id="clockIn" type="number" min="0" max="400" step="1" value="${S.clockDays}" style="width:120px"><button id="clockGo">Wind it</button></div>
@@ -2439,7 +2441,7 @@ function settingsHTML() {
   <p class="small">The party walks and rides on the parish map. Tap a spot, a town, or a rival, and they go there along the ink line. The crosshair finds the party again.</p>
   <h2>What other cults can see</h2><p class="small">The party's place on the map is kept with your save so the walk can continue. Other cults see your name, sigil, your public lore, your chosen town, your age, rank and record. Not the followers you haven't shown.</p>
   <p class="small mute">Honest limit of this build: there is no separate server. The rules run on each player's own device against the shared store, so it suits people you trust. The followers stay hidden because the screens hide them, not because the store refuses to answer.</p>
-  <div class="row"><button id="exportMe">Copy my save (JSON)</button><button class="wine" id="deleteMe">Delete this cult</button></div>
+  <div class="row"><button type="button" id="openSettingsSave">Save and hall</button></div>
   <h2>Credits and data</h2><ul class="small">${src.map(s => `<li>${esc(s.name)}, via ${esc(s.via)}: ${esc(s.licence)}. ${esc(s.attribution)}.</li>`).join('')}<li>The map is drawn from those sets. No one else's tiles.</li><li>The plates are the 1970s Polaroids in the portrait drawer. Sigils are original to the game.</li></ul>
   <p class="tiny mute">Rules ${CONFIG.rulesVersion} · region ${esc(S.geo.meta.regionVersion)} · data built ${esc(S.geo.meta.generated)}</p>
   <p class="tiny mute">The valley plates behind the screens are original 1970s-style Yorkshire photographs made for this game.</p>`;
@@ -2447,6 +2449,8 @@ function settingsHTML() {
 $('chronBody').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.ct) { S.chronTab = b.dataset.ct; renderChron(); }
+  if (b.id === 'openSettingsPage' || b.id === 'openSettingsSave') openSettings();
+  if (b.id === 'exportMe') copyText(JSON.stringify({ cult: S.cult, members: S.members, chronicle: S.chron }, null, 1));
   if (b.id === 'openAdmin') go('admin');
   if (b.id === 'clockGo') { S.clockDays = Math.max(0, Math.min(400, +$('clockIn').value | 0)); ls.set('clockDays', S.clockDays); toast(S.clockDays ? `Dev clock: +${S.clockDays} days.` : 'Real clock restored.'); await tick(); renderAll(); }
   if (b.id === 'prepPriest') { const r = await G.prepareTestPriest(S.db, S.uid, now()); toast(r.ok ? 'A test Priest is ready. Open the Hall tab for the First Convocation.' : r.msg); if (r.ok) { go('cult'); openFaithDirectory(true); } }
@@ -2456,6 +2460,246 @@ $('chronBody').addEventListener('click', async e => {
     $('delGo').onclick = async () => { $('delGo').disabled = true; for (const m of S.members) await S.db.doc('members/' + m.id).delete(); for (const c of S.chron) await S.db.doc(`chron/${S.uid}-${c.day}`).delete(); await S.db.doc('cults/' + S.uid).delete(); closeModal(); toast('The cult has been deleted.'); };
   }
 });
+
+// ---------- menu and settings ----------
+function deskOpen(id, on) {
+  const el = $(id); if (!el) return;
+  el.hidden = !on;
+  el.classList.toggle('on', !!on);
+}
+function closeMenu() {
+  S.menuOpen = false;
+  deskOpen('menuScreen', false);
+  if (!S.settingsOpen) { document.body.dataset.sceneLock = ''; applyTabScene(); }
+}
+function closeSettings() {
+  S.settingsOpen = false;
+  deskOpen('settingsScreen', false);
+  if (!S.menuOpen) { document.body.dataset.sceneLock = ''; applyTabScene(); }
+}
+function enterHall() {
+  S.enteredHall = true;
+  S.menuNote = '';
+  closeSettings();
+  closeMenu();
+  if (!S.cult) onboarding();
+  else { go(S.tab || 'map'); maybeFocusStartSafe(); }
+}
+function maybeFocusStartSafe() {
+  try { maybeFocusStart(); } catch {}
+}
+function sharedValleyReady() {
+  return multiplayerReady({ mode: S.mode, claude: typeof window !== 'undefined' ? window.claude : null });
+}
+function menuHTML() {
+  const hall = S.cult;
+  const continueBtn = hall ? `<button type="button" class="primary" id="menuContinue">Continue</button>` : '';
+  const vsActions = hall
+    ? `<div class="row"><button type="button" class="primary" id="menuVsAi">Continue</button><button type="button" id="menuVsAiFresh">Start fresh</button></div>`
+    : `<div class="row"><button type="button" class="primary" id="menuVsAi">Keep a hall</button></div>`;
+  const multiNote = S.menuNote ? `<p class="banner" id="menuMultiNote">${esc(S.menuNote)}</p>` : '';
+  return `${sceneBanner('moor', 'The valley, about 1974')}
+    <h1>Menu</h1>
+    <p class="desk-lead">Rain on the flags. Four rival halls already out. Pick how you mean to keep yours.</p>
+    ${hall ? `<p class="banner">${esc(hall.name)} is still standing. One tap puts you back in.</p><div class="desk-actions">${continueBtn}</div>` : ''}
+    ${multiNote}
+    <div class="mode-grid">
+      <article class="mode-card" id="modeVsAi">
+        <h2>Vs AI</h2>
+        <p>Keep a hall on this device and contest the four rival AI cults already walking Calderdale and Huddersfield.</p>
+        ${vsActions}
+      </article>
+      <article class="mode-card" id="modeMulti">
+        <h2>Multiplayer</h2>
+        <p>Enter the shared valley, where other players keep their own halls on the same map.</p>
+        <div class="row"><button type="button" class="primary" id="menuMulti">Enter the valley</button></div>
+      </article>
+      <article class="mode-card is-soon" id="modeCampaign">
+        <h2>Campaign</h2>
+        <span class="soon-stamp">Coming soon</span>
+        <p>The parish clerk has the papers, but they are still in the back of a filing cabinet in Halifax. We will open that drawer shortly.</p>
+        <div class="row"><button type="button" id="menuCampaign" disabled>Coming soon</button></div>
+      </article>
+    </div>
+    <div class="desk-actions">
+      <button type="button" id="menuSettings">Settings</button>
+      ${hall || S.enteredHall ? '<button type="button" id="menuBack">Back to the hall</button>' : ''}
+    </div>`;
+}
+function settingsPageHTML() {
+  const uv = uvDarkOn();
+  const musicOff = isMusicMuted();
+  const sfxOff = isSfxMuted();
+  const polaroids = movingPolaroidsOn();
+  const vol = Math.round(getMusicVolume() * 100);
+  const src = S.geo?.meta?.sources || [];
+  return `${sceneBanner('woods', 'The wireless and the book')}
+    <h1>Settings</h1>
+    <p class="desk-lead">The wireless, the blacklight, and the book. Nothing here changes the rules.</p>
+    <div class="set-grid">
+      <article class="set-card">
+        <h2>Light</h2>
+        <p class="small mute">Daylight is the stained paper. UV Dark inspects the same slips under a blacklight.</p>
+        <button type="button" class="set-toggle" id="setDaylight" aria-pressed="${uv ? 'false' : 'true'}">Daylight</button>
+        <button type="button" class="set-toggle" id="setUv" aria-pressed="${uv ? 'true' : 'false'}" style="margin-top:8px">UV Dark</button>
+      </article>
+      <article class="set-card">
+        <h2>Wireless</h2>
+        <p class="small mute">The hall theme stays quiet until you tap, then loops under the map and the Parish Board.</p>
+        ${musicToggleHTML()}
+        <label for="setMusicVol">Music volume</label>
+        <input id="setMusicVol" type="range" min="0" max="100" step="1" value="${vol}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${vol}">
+        <button type="button" class="set-toggle" id="setSfx" aria-pressed="${sfxOff ? 'false' : 'true'}" style="margin-top:8px">${sfxOff ? 'Sound effects off' : 'Sound effects on'}</button>
+      </article>
+      <article class="set-card">
+        <h2>Polaroids</h2>
+        <p class="small mute">Some plates move when you look closer. Switch that off if the valley should stay still.</p>
+        <button type="button" class="set-toggle" id="setPolaroids" aria-pressed="${polaroids ? 'true' : 'false'}">${polaroids ? 'Moving Polaroids on' : 'Moving Polaroids off'}</button>
+      </article>
+      <article class="set-card">
+        <h2>Save and hall</h2>
+        <p class="small mute">Copy the book, bring a book back, or start a new hall. A wipe does not come back.</p>
+        <div class="row">
+          <button type="button" id="exportMe">Copy my save (JSON)</button>
+          <button type="button" id="importMe">Import a save</button>
+        </div>
+        <label for="importSaveText">Paste a copied save</label>
+        <textarea id="importSaveText" rows="4" maxlength="200000" placeholder="Paste the JSON here"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button type="button" id="settingsMenu">Return to Menu</button>
+          <button type="button" class="wine" id="wipeHall">Start a new hall</button>
+        </div>
+      </article>
+    </div>
+    ${S.owner ? '<div class="box" style="margin-bottom:12px"><b>You keep the map.</b> Review spots, check coverage, import landmark lists, and add a test rival. <button class="primary" id="openAdminFromSettings">Open admin</button></div>' : ''}
+    <h2>Credits and data</h2>
+    <ul class="small">${src.map(s => `<li>${esc(s.name)}, via ${esc(s.via)}: ${esc(s.licence)}. ${esc(s.attribution)}.</li>`).join('')}<li>The map is drawn from those sets. No one else's tiles.</li></ul>
+    <p class="tiny mute">Rules ${CONFIG.rulesVersion}${S.geo?.meta ? ` · region ${esc(S.geo.meta.regionVersion)}` : ''}</p>
+    <div class="desk-actions"><button type="button" id="settingsClose">Close Settings</button></div>`;
+}
+function paintMenu() {
+  const body = $('menuBody'); if (!body) return;
+  body.innerHTML = menuHTML();
+  bindSceneFades(body);
+}
+function paintSettings() {
+  const body = $('settingsBody'); if (!body) return;
+  body.innerHTML = settingsPageHTML();
+  bindSceneFades(body);
+  syncMusicToggles(body);
+  syncThemeToggles(body);
+  const uv = uvDarkOn();
+  $('setDaylight')?.setAttribute('aria-pressed', uv ? 'false' : 'true');
+  $('setUv')?.setAttribute('aria-pressed', uv ? 'true' : 'false');
+  $('setDaylight')?.classList.toggle('on', !uv);
+  $('setUv')?.classList.toggle('on', uv);
+}
+function openMenu() {
+  closeSheet();
+  if ($('modal')?.classList.contains('on') && !S.cult) closeModal();
+  S.menuOpen = true;
+  S.settingsOpen = false;
+  deskOpen('settingsScreen', false);
+  setScene('moor', { lock: true });
+  paintMenu();
+  deskOpen('menuScreen', true);
+}
+function openSettings() {
+  closeSheet();
+  S.settingsOpen = true;
+  setScene('woods', { lock: true });
+  paintSettings();
+  deskOpen('settingsScreen', true);
+}
+async function wipeHallAndRestart() {
+  try {
+    if (S.db && S.uid) {
+      for (const m of S.members) await S.db.doc('members/' + m.id).delete();
+      for (const c of S.chron) await S.db.doc(`chron/${S.uid}-${c.day}`).delete();
+      await S.db.doc('cults/' + S.uid).delete();
+    }
+  } catch (e) { console.warn(e); }
+  try { localStorage.removeItem('cv:demo-db'); } catch {}
+  location.reload();
+}
+async function importHallSave(raw) {
+  let data;
+  try { data = JSON.parse(raw); } catch { toast('That is not a copied save.'); return; }
+  if (!data?.cult || !S.db || !S.uid) { toast('That save has no hall in it.'); return; }
+  const cult = { ...data.cult, id: S.uid };
+  await S.db.doc('cults/' + S.uid).set(cult);
+  for (const m of data.members || []) {
+    if (!m?.id) continue;
+    await S.db.doc('members/' + m.id).set({ ...m, owner: S.uid, hallId: S.uid });
+  }
+  for (const c of data.chronicle || []) {
+    if (c?.day == null) continue;
+    await S.db.doc(`chron/${S.uid}-${c.day}`).set({ ...c, uid: S.uid });
+  }
+  toast('The book is back on the table.');
+  S.enteredHall = true;
+  closeSettings();
+  closeMenu();
+}
+function bindFrontDesk() {
+  $('menuBtn')?.addEventListener('click', () => openMenu());
+  $('settingsBtn')?.addEventListener('click', () => openSettings());
+  $('statsPop')?.addEventListener('click', e => {
+    if (e.target.closest('#statsSettings')) { S.statsOpen = false; renderResources(); openSettings(); }
+  });
+  $('menuBody')?.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'menuContinue' || b.id === 'menuBack') { enterHall(); return; }
+    if (b.id === 'menuVsAi') { S.menuNote = ''; enterHall(); return; }
+    if (b.id === 'menuVsAiFresh') {
+      modal(`<h2>Start a fresh hall?</h2><p>This wipes ${esc(S.cult?.name || 'the hall')} and the chronicle. It does not come back.</p><button class="wine" id="freshGo">Wipe it and start again</button>`);
+      $('delGo')?.remove();
+      $('freshGo').onclick = () => { closeModal(); wipeHallAndRestart(); };
+      return;
+    }
+    if (b.id === 'menuMulti') {
+      if (!sharedValleyReady()) { S.menuNote = multiplayerNotice(); paintMenu(); return; }
+      S.menuNote = '';
+      enterHall();
+      return;
+    }
+    if (b.id === 'menuSettings') { openSettings(); return; }
+  });
+  $('settingsBody')?.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'setDaylight') { setUvDark(false); paintSettings(); return; }
+    if (b.id === 'setUv') { setUvDark(true); paintSettings(); return; }
+    if (b.dataset.themeToggle) { setTimeout(paintSettings, 0); return; }
+    if (b.dataset.musicToggle) { setTimeout(paintSettings, 0); return; }
+    if (b.id === 'setSfx') { setSfxMuted(!isSfxMuted()); paintSettings(); return; }
+    if (b.id === 'setPolaroids') {
+      setMovingPolaroids(!movingPolaroidsOn());
+      if (!movingPolaroidsOn()) restLivingPlates();
+      else watchLivingPlates();
+      paintSettings();
+      return;
+    }
+    if (b.id === 'exportMe') {
+      if (!S.cult) { toast('There is no hall to copy yet.'); return; }
+      copyText(JSON.stringify({ cult: S.cult, members: S.members, chronicle: S.chron }, null, 1));
+      return;
+    }
+    if (b.id === 'importMe') { await importHallSave($('importSaveText')?.value || ''); return; }
+    if (b.id === 'settingsMenu') { closeSettings(); openMenu(); return; }
+    if (b.id === 'settingsClose') { closeSettings(); if (!S.enteredHall && !S.cult && !freshStart) openMenu(); return; }
+    if (b.id === 'openAdminFromSettings') { closeSettings(); closeMenu(); go('admin'); return; }
+    if (b.id === 'wipeHall') {
+      modal(`<h2>Start a new hall?</h2><p>This deletes the cult, the followers, and the chronicle. It does not come back.</p><button class="wine" id="wipeGo">Wipe the hall</button>`);
+      $('wipeGo').onclick = () => { closeModal(); wipeHallAndRestart(); };
+    }
+  });
+  $('settingsBody')?.addEventListener('input', e => {
+    if (e.target.id !== 'setMusicVol') return;
+    const pct = Math.max(0, Math.min(100, +e.target.value | 0));
+    setMusicVolume(pct / 100);
+    e.target.setAttribute('aria-valuenow', String(pct));
+  });
+}
 
 // ---------- onboarding ----------
 function foundingRolls(st) {
@@ -2586,7 +2830,7 @@ function onboarding() {
         b.disabled = true; b.textContent = 'Creating the cult…';
         const r = await G.createCult(S.db, S.uid, st, now());
         if (!r.ok) { toast(r.msg); b.disabled = false; return; }
-        $('modalX').hidden = false; closeModal(); toast(`${st.name} is founded. ${leader.shortName} starts alone, with ${formatCash(r.cult.attrs.resources)} in the tin.`); go('cult');
+        S.enteredHall = true; $('modalX').hidden = false; closeModal(); toast(`${st.name} is founded. ${leader.shortName} starts alone, with ${formatCash(r.cult.attrs.resources)} in the tin.`); go('cult');
       }
     };
   };
@@ -2681,7 +2925,7 @@ function maybeDigest() {
   const meta = S.rivalMeta;
   if (!meta?.digest?.length || !S.cult) return;
   if (ls.get('digestSeen') === meta.digestTick) return;
-  if ($('modal').classList.contains('on')) return;
+  if ($('modal').classList.contains('on') || S.menuOpen || S.settingsOpen) return;
   ls.set('digestSeen', meta.digestTick);
   setScene('moor', { lock: true });
   modal(`${sceneBanner('moor', 'See rival cults')}<h2>While you were away…</h2><div class="list digest-list">${meta.digest.map(d => digestLineHTML(d)).join('')}</div><p class="tiny mute">Rival actions while you were away are capped: they can take one spot and recruit one wavering follower, then they stop.</p><button class="primary" id="digestOk">See rival cults</button>`);
@@ -2695,6 +2939,7 @@ export function renderAll() {
     renderScoutFogBtn();
     maybeDigest();
     if (S.tab === 'cult') renderCult(); if (S.tab === 'yard') renderYard(); if (S.tab === 'cards') renderCards(); if (S.tab === 'rivals') renderRivals(); if (S.tab === 'chronicle') renderChron(); if (S.tab === 'admin') renderAdmin();
+    if (S.menuOpen) paintMenu();
     bindSceneFades($('main'));
     const n = S.chTo.filter(c => c.status === 'pending').length; const rb = document.querySelector('[data-tab=rivals]'); rb.lastChild.textContent = n ? `Rivals (${n})` : 'Rivals';
   });
@@ -2738,7 +2983,7 @@ async function connect() {
 }
 function subscribe() {
   const db = S.db; const onErr = e => { console.warn(e); toast('Lost connection to the shared world. Showing what was last loaded.'); };
-  db.collection('cults').onSnapshot(q => { S.cults = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); const had = !!S.cult; S.cult = S.cults[S.uid] || null; if (S.cult) { ensurePartyPos(); ensureFogNow(); } if (!q.metadata.fromCache) { const first = !S.cultsLoaded; S.cultsLoaded = true; if (!S.cult && !$('modal').classList.contains('on')) onboarding(); if (first || !had) tick(); if (S.cult && (first || !had)) syncRivalsSafe(); } renderAll(); if (S.cult && !had) maybeFocusStart(); }, onErr);
+  db.collection('cults').onSnapshot(q => { S.cults = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); const had = !!S.cult; S.cult = S.cults[S.uid] || null; if (S.cult) { ensurePartyPos(); ensureFogNow(); } if (!q.metadata.fromCache) { const first = !S.cultsLoaded; S.cultsLoaded = true; if (!S.cult && !$('modal').classList.contains('on') && (freshStart || S.enteredHall) && !S.menuOpen) onboarding(); if (first || !had) tick(); if (S.cult && (first || !had)) syncRivalsSafe(); } renderAll(); if (S.cult && !had) maybeFocusStart(); }, onErr);
   db.collection('members').where('owner', '==', S.uid).onSnapshot(q => { S.members = q.docs.map(d => d.data()); renderAll(); }, onErr);
   db.collection('anomalies').onSnapshot(q => { S.anomalies = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); renderAll(); }, onErr);
   db.collection('challenges').where('from', '==', S.uid).onSnapshot(q => { S.chFrom = q.docs.map(d => d.data()); renderAll(); }, onErr);
@@ -2779,8 +3024,11 @@ async function syncRivalsSafe() {
   syncMusicToggles();
   initTheme();
   syncThemeToggles();
-  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, ensurePartyPos, renderYard, renderCult, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages };
+  bindFrontDesk();
+  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, ensurePartyPos, renderYard, renderCult, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings };
   go(location.hash.slice(1) || 'map');
+  if (freshStart) { S.enteredHall = true; if (!S.cult && S.cultsLoaded) onboarding(); }
+  else openMenu();
   setInterval(() => { map.dirty = true; renderHeader(); }, 30000);
   setInterval(tick, 5 * 60000);
   setInterval(syncRivalsSafe, 60000);

@@ -157,7 +157,7 @@ header .grow,.mast{min-width:0}
 .sigil-grid button,.emblem-swatch{transform:none!important}
 .stand-emblem{display:inline-flex;align-items:flex-start;gap:6px}
 .pb-rival-emblem{flex:none}
-#statsBtn{flex:none;min-height:24px;height:24px;padding:0 7px;font-size:10px;box-shadow:1px 1px 0 #17140f}
+#statsBtn,#menuBtn,#settingsBtn,.hdr-btn{flex:none;min-height:24px;height:24px;padding:0 7px;font-size:10px;box-shadow:1px 1px 0 #17140f}
 #statsBtn[aria-expanded=true]{background:#17140f;color:#f1ead8}
 .music-btn{flex:none;min-height:24px;height:24px;padding:0 7px;font-size:10px;box-shadow:1px 1px 0 #17140f;background:#f6f1e3;color:#0e0c0a}
 .music-btn.off{opacity:.72;text-decoration:line-through}
@@ -199,8 +199,8 @@ nav svg{width:18px;height:18px;flex:none}
   </div>
   <div id="resBar" hidden role="region" aria-label="Your cash"></div>
   <button type="button" id="statsBtn" hidden aria-expanded="false" aria-controls="statsPop">Stats</button>
-  <button type="button" class="uv-btn" id="uvBtn" data-theme-toggle="1" aria-pressed="false" aria-label="UV Dark" title="UV Dark">UV</button>
-  <button type="button" class="music-btn" id="musicBtn" data-music-toggle="1" aria-pressed="true" aria-label="Music on">Music</button>
+  <button type="button" class="hdr-btn" id="menuBtn" aria-label="Menu">Menu</button>
+  <button type="button" class="hdr-btn" id="settingsBtn" aria-label="Settings">Settings</button>
   <span id="hBadges" class="row"></span>
 </header>
 <div id="statsPop" class="stats-pop" hidden role="dialog" aria-label="All stats"></div>
@@ -1005,15 +1005,10 @@ button.journey{text-transform:none;font-family:"Special Elite","Courier New",mon
 @media(max-width:420px){
   .mast{max-width:78px}
   .ransom .r1{font-size:12px}.ransom .r2{font-size:11px}.ransom .r4{font-size:10px}
-  #statsBtn{padding:0 4px;font-size:9px}
+  #statsBtn,#menuBtn,#settingsBtn{padding:0 4px;font-size:9px}
   #hBadges .pill{padding:1px 4px;font-size:9px}
-  header .uv-btn,header .music-btn{min-height:22px;height:22px;padding:0 5px;font-size:9px}
-  header .music-btn{display:none}
   header{gap:2px}
   #resBar{gap:2px}
-}
-@media(max-width:699px){
-  header .music-btn{display:none}
 }
 /* Photographic filthy newsprint. One crop per surface, never tiled. */
 .newsprint,header,nav,.view:not(#v-map) .wrap,.sheet,.modal .inner,.box,.card,.stand,.mini,.banner,.act,.faith-card,.stats-pop,.chips,.legend,.dispatch-card,.toast,.mapbar input,.mapbar button,.fab button,#keyBtn,.res,.cap-meter,pre,.pb-shell:not(.play),.pb-rival,.pb-toss,.pb-inspect,.pb-result,.lightbox-card,.map-attr,.veh-card,.dept-card,.town-chip,.dept-pick-row,.hall-thumb,.spot-rival,.travel-badge,.hall-kit-badge,.hall-kit-perk,.job-card,.access-badge,.talk-tell{
@@ -1509,6 +1504,9 @@ html[data-theme="uv"] .res,
 html[data-theme="uv"] .music-btn,
 html[data-theme="uv"] .uv-btn,
 html[data-theme="uv"] #statsBtn,
+html[data-theme="uv"] #menuBtn,
+html[data-theme="uv"] #settingsBtn,
+html[data-theme="uv"] .hdr-btn,
 html[data-theme="uv"] .chip,
 html[data-theme="uv"] .mapbar input,
 html[data-theme="uv"] .mapbar button,
@@ -1696,12 +1694,54 @@ html[data-theme="uv"] .wrap{color:#e7e4f4}
 html[data-theme="uv"] .pb-side{background:#16141f;background-image:var(--uv-spatter-2),var(--paper-tint-inner),var(--paper-2);background-size:cover}
 @media(max-width:420px){
   html[data-theme="uv"] .uv-btn, .uv-btn{padding:0 5px;font-size:9px}
+  #menuBtn,#settingsBtn{padding:0 5px;font-size:9px}
 }
+/* Front desk: Menu and Settings, taped slips on the same stained paper. */
+.front-desk{position:fixed;left:0;right:0;bottom:0;top:calc(52px + var(--safe-t));z-index:45;display:none;overflow-x:hidden;overflow-y:auto;padding:12px calc(12px + var(--safe-r)) calc(16px + var(--safe-b)) calc(12px + var(--safe-l));background-color:#1a1612cc;background-image:linear-gradient(#1a1612aa,#1a1612ee),var(--desk-photo);background-repeat:no-repeat;background-size:cover;-webkit-overflow-scrolling:touch}
+.front-desk.on{display:block}
+.front-desk-inner{max-width:760px;margin:0 auto;position:relative;padding:18px 14px 20px;background-color:#efe8d6;background-image:var(--paper-tint),var(--paper-1);background-repeat:no-repeat;background-size:cover;color:#0e0c0a;box-shadow:4px 8px 18px rgba(0,0,0,.5);font-weight:700}
+.front-desk h1{margin-bottom:8px}
+.front-desk .desk-lead{font-family:"IM Fell English",serif;font-size:20px;margin:0 0 12px}
+.mode-grid{display:grid;grid-template-columns:1fr;gap:14px;margin:8px 0 14px}
+@media(min-width:700px){.mode-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.mode-card,.set-card{position:relative;padding:18px 12px 14px;border:0;background-color:#e4d7b6;background-image:var(--grain),var(--paper-tint),var(--paper-1);background-repeat:repeat,no-repeat,no-repeat;background-size:auto,cover,cover;box-shadow:2px 3px 8px rgba(0,0,0,.35);overflow:visible;color:#0e0c0a}
+.mode-card:nth-child(even),.set-card:nth-child(even){background-image:var(--grain),var(--paper-tint),var(--paper-2);transform:rotate(.45deg)}
+.mode-card:nth-child(odd),.set-card:nth-child(odd){transform:rotate(-.5deg)}
+.mode-card:before,.set-card:before{content:"";position:absolute;top:-8px;left:50%;width:54px;height:16px;margin-left:-27px;background:var(--tape);box-shadow:0 1px 2px rgba(0,0,0,.25);transform:rotate(-5deg);z-index:3;pointer-events:none;
+  background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.12) 0 1px,transparent 1px 4px)}
+.mode-card h2,.set-card h2{font-size:22px;margin:0 0 6px}
+.mode-card p,.set-card p{margin:0 0 10px}
+.mode-card .row,.set-card .row{margin-top:8px}
+.mode-card.is-soon{opacity:.92}
+.mode-card .soon-stamp{display:inline-block;margin:0 0 8px;padding:3px 7px;border:2px solid #8e1a16;color:#8e1a16;background:rgba(236,220,184,.88);font-family:"Alfa Slab One","Anton",sans-serif;font-size:11px;letter-spacing:.1em;text-transform:uppercase;transform:rotate(-8deg)}
+.set-grid{display:grid;grid-template-columns:1fr;gap:14px;margin:8px 0 14px}
+@media(min-width:700px){.set-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.set-card label{display:block;margin:8px 0 4px}
+.set-card input[type=range]{width:100%}
+.set-toggle{width:100%}
+.set-toggle[aria-pressed=true]{background:#17140f;color:#f1ead8;background-image:none}
+.set-card .music-btn,.set-card .uv-btn{width:100%;min-height:44px;height:auto;padding:8px 12px;font-size:13px}
+.desk-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.desk-actions button{flex:1 1 140px}
+.front-desk .banner{margin:8px 0}
+html[data-theme="uv"] .front-desk{background-color:#0b0a12cc;background-image:linear-gradient(#0b0a12aa,#0b0a12ee),var(--desk-photo)}
+html[data-theme="uv"] .front-desk-inner,
+html[data-theme="uv"] .mode-card,
+html[data-theme="uv"] .set-card{color:#e7e4f4;background-color:#14121c}
+html[data-theme="uv"] .front-desk-inner{background-image:var(--uv-spatter-1),var(--paper-tint),var(--paper-1);background-size:cover}
+html[data-theme="uv"] .mode-card,
+html[data-theme="uv"] .set-card{background-image:var(--uv-spatter-2),var(--paper-tint-inner),var(--paper-1);background-size:cover}
+html[data-theme="uv"] .mode-card:nth-child(even),
+html[data-theme="uv"] .set-card:nth-child(even){background-image:var(--uv-spatter-3),var(--paper-tint-inner),var(--paper-2)}
+html[data-theme="uv"] .mode-card .soon-stamp{border-color:#f0a8a0;color:#f0a8a0;background:rgba(20,16,28,.72)}
+html[data-theme="uv"] .set-toggle[aria-pressed=true]{background-color:#0c0a14;color:#e8f0ff}
 </style>
 <div class="sheet-back" id="sheetBack"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="grab"></div><button class="x" id="sheetX" aria-label="Close">×</button><div id="sheetBody"></div></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="inner"><button class="x" id="modalX" aria-label="Close">×</button><div id="modalBody"></div></div></div>
 <div class="parish" id="parish" hidden role="dialog" aria-modal="true" aria-label="Parish Board"></div>
+<div class="front-desk" id="menuScreen" hidden role="dialog" aria-modal="true" aria-label="Menu"><div class="front-desk-inner" id="menuBody"></div></div>
+<div class="front-desk" id="settingsScreen" hidden role="dialog" aria-modal="true" aria-label="Settings"><div class="front-desk-inner" id="settingsBody"></div></div>
 <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Photograph">
   <button type="button" class="lightbox-x" id="lightboxX" aria-label="Close photograph">×</button>
   <figure class="lightbox-card">

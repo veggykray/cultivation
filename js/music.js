@@ -2,6 +2,7 @@
 // Tracks stay off the service-worker install cache so the first load stays light.
 
 export const MUSIC_MUTE_KEY = 'cv:musicMuted';
+export const MUSIC_VOLUME_KEY = 'cv:musicVolume';
 export const MUSIC_VOLUME = 0.4;
 export const MUSIC_FADE_OUT_MS = 1200;
 export const MUSIC_FADE_IN_MS = 2500;
@@ -45,6 +46,25 @@ export function writeMuted(muted, storage = globalThis.localStorage) {
 
 export function musicToggleLabel(muted) {
   return muted ? 'Music off' : 'Music on';
+}
+
+export function readVolume(storage = globalThis.localStorage) {
+  try {
+    const raw = storage?.getItem?.(MUSIC_VOLUME_KEY);
+    if (raw == null) return MUSIC_VOLUME;
+    const n = typeof raw === 'number' ? raw : Number(JSON.parse(raw));
+    if (!Number.isFinite(n)) return MUSIC_VOLUME;
+    return Math.max(0, Math.min(1, n));
+  } catch {
+    return MUSIC_VOLUME;
+  }
+}
+
+export function writeVolume(level, storage = globalThis.localStorage) {
+  const next = Math.max(0, Math.min(1, Number(level)));
+  const value = Number.isFinite(next) ? next : MUSIC_VOLUME;
+  try { storage?.setItem?.(MUSIC_VOLUME_KEY, JSON.stringify(value)); } catch {}
+  return value;
 }
 
 export function musicToggleHTML() {
@@ -114,7 +134,7 @@ export function createMusicPlayer(options = {}) {
   const storage = options.storage || globalThis.localStorage;
   const doc = options.document || globalThis.document;
   const win = options.window || globalThis.window || globalThis;
-  const volume = options.volume ?? MUSIC_VOLUME;
+  let volume = options.volume ?? readVolume(storage);
   const fadeOverride = options.fadeMs;
   const fadeOutMs = options.fadeOutMs ?? (fadeOverride != null ? fadeOverride : MUSIC_FADE_OUT_MS);
   const fadeInMs = options.fadeInMs ?? (fadeOverride != null ? fadeOverride : MUSIC_FADE_IN_MS);
@@ -279,6 +299,15 @@ export function createMusicPlayer(options = {}) {
     return nextId;
   }
 
+  function setVolume(next) {
+    volume = writeVolume(next, storage);
+    if (!muted) {
+      const audio = tracks[currentId()];
+      if (audio && !audio.paused && !fadeHandle) audio.volume = volume;
+    }
+    return volume;
+  }
+
   function setMuted(next) {
     muted = writeMuted(!!next, storage);
     if (muted) {
@@ -355,6 +384,7 @@ export function createMusicPlayer(options = {}) {
     unlock,
     setScene,
     setMuted,
+    setVolume,
     toggleMute,
     syncButtons,
     getState,
@@ -380,6 +410,14 @@ export function setMusicScene(scene) {
 
 export function toggleMusic() {
   return (player || initMusic()).toggleMute();
+}
+
+export function setMusicVolume(level) {
+  return (player || initMusic()).setVolume(level);
+}
+
+export function getMusicVolume() {
+  return player ? player.getState().volume : readVolume();
 }
 
 export function isMusicMuted() {
