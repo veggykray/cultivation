@@ -46,7 +46,12 @@ import {
   MUSIC_FADE_OUT_MS, MUSIC_FADE_IN_MS, MUSIC_START_FADE_MS,
   musicFadeInGain, musicFadeOutGain,
   trackIdForScene, trackSrcForScene, sceneForParishPhase, readMuted, writeMuted, createMusicPlayer,
+  MUSIC_VOLUME_KEY, readVolume, writeVolume,
 } from '../js/music.js';
+import {
+  SFX_MUTE_KEY, POLAROIDS_KEY, readSfxMuted, writeSfxMuted, readMovingPolaroids, writeMovingPolaroids,
+  multiplayerReady, multiplayerNotice,
+} from '../js/prefs.js';
 import { playStampThwack, STAMP_SFX } from '../js/sfx.js';
 import {
   canEncounterMythic, gatedRarity, approachesState, spendApproaches, weeklyUpkeepBreakdown,
@@ -1589,7 +1594,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /rivalHandSeed/);
   assert.match(html, /\.pb-rival-plate/);
   assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1600,7 +1605,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
@@ -1624,7 +1629,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2128,7 +2133,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2240,7 +2245,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
   assert.match(html, /parish button\.pb-card/);
   assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2311,7 +2316,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2449,8 +2454,9 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
   const music = fs.readFileSync(new URL('../js/music.js', import.meta.url), 'utf8');
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(html, /data-music-toggle/);
-  assert.match(html, /id="musicBtn"/);
+  assert.match(html, /id="menuBtn"/);
+  assert.match(html, /id="settingsBtn"/);
+  assert.match(app, /data-music-toggle|musicToggleHTML/);
   assert.match(html, /lang="en-GB"/);
   assert.match(app, /initMusic/);
   assert.match(app, /musicToggleHTML/);
@@ -2468,7 +2474,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2492,7 +2498,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2810,7 +2816,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3469,7 +3475,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -4061,7 +4067,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
     assert.ok(fs.existsSync(file), w.photo);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4341,7 +4347,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4599,7 +4605,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -4862,7 +4868,7 @@ await t('emblem: twenty-eight West Yorkshire symbols render, and old colour-only
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -5065,7 +5071,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -5643,7 +5649,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6666,11 +6672,12 @@ await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatter
   const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
   const map = fs.readFileSync(new URL('../js/map.js', import.meta.url), 'utf8');
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(html, /id="uvBtn"/);
-  assert.match(html, /data-theme-toggle="1"/);
+  assert.match(html, /id="menuBtn"/);
+  assert.match(html, /id="settingsBtn"/);
+  assert.match(app, /data-theme-toggle="1"|themeToggleHTML/);
   assert.match(app, /stats-theme/);
   assert.match(html, /\.stats-theme/);
-  assert.match(html, /aria-label="UV Dark"/);
+  assert.match(app, /UV Dark/);
   assert.match(html, /cv:uvDark/);
   assert.match(html, /html\[data-theme="uv"\]/);
   assert.match(html, /newsprint-uv-1\.jpg/);
@@ -6701,7 +6708,7 @@ await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatter
     assert.match(sw, new RegExp(asset.replace(/\./g, '\\.')));
   }
   assert.match(sw, /js\/theme\.js/);
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
 });
 
 await t('fog: a new hall starts with a small clear patch and a zoomed-in home view', () => {
@@ -6735,7 +6742,7 @@ await t('fog: a new hall starts with a small clear patch and a zoomed-in home vi
   assert.match(html, /\.scout-fog-card/);
   assert.match(html, /masking-tape/);
   assert.match(sw, /js\/fog\.js/);
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
 });
 await t('fog: walking a route lifts the mist and opens the next ring of spots', () => {
   const home = TOWN_CENTRES.halifax;
@@ -6846,7 +6853,7 @@ await t('ui: newer Yard, department, turf, and pill slips keep the taped stick-o
   assert.match(html, /html\[data-theme="uv"\] \.dept-card/);
   assert.match(html, /html\[data-theme="uv"\] \.town-chip/);
   assert.match(html, /uv-spatter-1\.png/);
-  assert.match(sw, /cultivation-phone-66/);
+  assert.match(sw, /cultivation-phone-67/);
 });
 
 await t('gear: hall tags stay short, and long survey effects never become the Polaroid badge', () => {
@@ -6976,6 +6983,227 @@ await t('living polaroids: every clip belongs to a real portrait, spirit or lead
     assert.ok(plates.has(file.replace(/\.mp4$/, '')), file);
   }
   assert.equal(clipFor('assets/backdrops/yorkshire-moor.jpg'), null);
+});
+
+await t('settings: music volume, sound effects, and moving Polaroids persist in localStorage', () => {
+  const store = {
+    data: {},
+    getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; },
+    setItem(k, v) { this.data[k] = String(v); },
+  };
+  assert.equal(readVolume(store), MUSIC_VOLUME);
+  assert.equal(writeVolume(0.2, store), 0.2);
+  assert.equal(store.data[MUSIC_VOLUME_KEY], '0.2');
+  assert.equal(readVolume(store), 0.2);
+  assert.equal(writeVolume(4, store), 1);
+  assert.equal(readSfxMuted(store), false);
+  writeSfxMuted(true, store);
+  assert.equal(store.data[SFX_MUTE_KEY], 'true');
+  assert.equal(readSfxMuted(store), true);
+  writeSfxMuted(false, store);
+  assert.equal(readSfxMuted(store), false);
+  assert.equal(readMovingPolaroids(store), true);
+  writeMovingPolaroids(false, store);
+  assert.equal(store.data[POLAROIDS_KEY], 'false');
+  assert.equal(readMovingPolaroids(store), false);
+  writeMovingPolaroids(true, store);
+  assert.equal(readMovingPolaroids(store), true);
+  assert.equal(multiplayerReady({ mode: 'demo' }), false);
+  assert.equal(multiplayerReady({ mode: 'shared' }), true);
+  assert.equal(multiplayerReady({ mode: 'demo', claude: { use() {} } }), true);
+  assert.match(multiplayerNotice(), /not wired for other players/);
+  const silent = playStampThwack({ muted: true });
+  assert.equal(silent.played, false);
+  const prefs = fs.readFileSync(new URL('../js/prefs.js', import.meta.url), 'utf8');
+  const sfx = fs.readFileSync(new URL('../js/sfx.js', import.meta.url), 'utf8');
+  const animated = fs.readFileSync(new URL('../js/animated.js', import.meta.url), 'utf8');
+  const music = fs.readFileSync(new URL('../js/music.js', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(prefs, /cv:sfxMuted/);
+  assert.match(prefs, /cv:movingPolaroids/);
+  assert.match(sfx, /isSfxMuted/);
+  assert.match(animated, /movingPolaroidsOn/);
+  assert.match(music, /cv:musicVolume/);
+  assert.match(music, /setVolume/);
+  assert.match(sw, /js\/prefs\.js/);
+  assert.match(sw, /cultivation-phone-67/);
+});
+
+await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Settings holds the wireless and UV Dark', async () => {
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(html, /id="menuBtn"/);
+  assert.match(html, /id="settingsBtn"/);
+  assert.match(html, /id="menuScreen"/);
+  assert.match(html, /id="settingsScreen"/);
+  assert.match(html, /\.mode-card/);
+  assert.match(html, /\.set-card/);
+  assert.match(html, /html\[data-theme="uv"\] \.mode-card/);
+  assert.doesNotMatch(html, /id="uvBtn"/);
+  assert.doesNotMatch(html, /id="musicBtn"/);
+  assert.match(app, /Coming soon/);
+  assert.match(app, /filing cabinet in Halifax/);
+  assert.match(app, /not wired for other players|multiplayerNotice/);
+  assert.match(app, /id="menuContinue"/);
+  assert.match(app, /id="menuVsAi"/);
+  assert.match(app, /id="menuMulti"/);
+  assert.match(app, /id="setMusicVol"/);
+  assert.match(app, /id="setSfx"/);
+  assert.match(app, /id="setPolaroids"/);
+  assert.match(app, /freshStart/);
+  assert.match(sw, /cultivation-phone-67/);
+
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to open the Menu and Settings');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-menu-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 50; i++) {
+      if (await evalJs(`!!document.getElementById('menuVsAi')`)) break;
+      await delay(150);
+    }
+    const menu = await evalJs(`(() => {
+      const screen = document.getElementById('menuScreen');
+      const box = screen?.getBoundingClientRect();
+      return {
+        open: screen?.classList.contains('on') && !screen.hidden,
+        vs: document.getElementById('modeVsAi')?.innerText || '',
+        multi: document.getElementById('modeMulti')?.innerText || '',
+        campaign: document.getElementById('modeCampaign')?.innerText || '',
+        settings: !!document.getElementById('menuSettings'),
+        headerMenu: !!document.getElementById('menuBtn'),
+        headerSettings: !!document.getElementById('settingsBtn'),
+        headerUv: !!document.getElementById('uvBtn'),
+        headerMusic: !!document.getElementById('musicBtn'),
+        overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+        width: box?.width || 0,
+      };
+    })()`);
+    assert.equal(menu.open, true, 'Menu should open on launch');
+    assert.match(menu.vs, /Vs AI/i);
+    assert.match(menu.multi, /Multiplayer/i);
+    assert.match(menu.campaign, /Coming soon/i);
+    assert.equal(menu.settings, true);
+    assert.equal(menu.headerMenu, true);
+    assert.equal(menu.headerSettings, true);
+    assert.equal(menu.headerUv, false);
+    assert.equal(menu.headerMusic, false);
+    assert.equal(menu.overflow, false, 'Menu should not overflow the desktop width');
+    assert.ok(menu.width > 280);
+
+    await evalJs(`document.getElementById('menuMulti')?.click()`);
+    await delay(120);
+    const multiNote = await evalJs(`document.getElementById('menuMultiNote')?.textContent || ''`);
+    assert.match(multiNote, /not wired for other players/);
+
+    await evalJs(`document.getElementById('menuSettings')?.click()`);
+    await delay(150);
+    const settings = await evalJs(`(() => {
+      const screen = document.getElementById('settingsScreen');
+      return {
+        open: screen?.classList.contains('on') && !screen.hidden,
+        daylight: !!document.getElementById('setDaylight'),
+        uv: !!document.getElementById('setUv'),
+        music: !!document.querySelector('#settingsBody [data-music-toggle]'),
+        volume: !!document.getElementById('setMusicVol'),
+        sfx: document.getElementById('setSfx')?.textContent || '',
+        polaroids: document.getElementById('setPolaroids')?.textContent || '',
+        exportBtn: !!document.getElementById('exportMe'),
+        importBtn: !!document.getElementById('importMe'),
+        wipe: !!document.getElementById('wipeHall'),
+      };
+    })()`);
+    assert.equal(settings.open, true, 'Settings should open from the Menu');
+    assert.equal(settings.daylight, true);
+    assert.equal(settings.uv, true);
+    assert.equal(settings.music, true);
+    assert.equal(settings.volume, true);
+    assert.match(settings.sfx, /Sound effects/);
+    assert.match(settings.polaroids, /Moving Polaroids/);
+    assert.equal(settings.exportBtn, true);
+    assert.equal(settings.importBtn, true);
+    assert.equal(settings.wipe, true);
+
+    await evalJs(`document.getElementById('setUv')?.click()`);
+    await delay(80);
+    assert.equal(await evalJs(`document.documentElement.getAttribute('data-theme')`), 'uv');
+    assert.equal(await evalJs(`localStorage.getItem('cv:uvDark')`), 'true');
+
+    await evalJs(`document.querySelector('#settingsBody [data-music-toggle]')?.click()`);
+    await delay(80);
+    assert.equal(await evalJs(`localStorage.getItem('cv:musicMuted')`), 'true');
+
+    await evalJs(`(() => { const el = document.getElementById('setMusicVol'); el.value = '25'; el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await delay(50);
+    assert.equal(await evalJs(`localStorage.getItem('cv:musicVolume')`), '0.25');
+
+    await evalJs(`document.getElementById('setSfx')?.click()`);
+    await delay(50);
+    assert.equal(await evalJs(`localStorage.getItem('cv:sfxMuted')`), 'true');
+
+    await evalJs(`document.getElementById('setPolaroids')?.click()`);
+    await delay(50);
+    assert.equal(await evalJs(`localStorage.getItem('cv:movingPolaroids')`), 'false');
+
+    await evalJs(`document.getElementById('settingsMenu')?.click()`);
+    await delay(80);
+    await evalJs(`document.getElementById('menuVsAi')?.click()`);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(120);
+    }
+    assert.equal(await evalJs(`!!document.getElementById('obNext')`), true, 'Vs AI should open founding when there is no hall');
+
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await evalJs(`document.getElementById('menuBtn')?.click()`);
+    await delay(150);
+    const phone = await evalJs(`(() => {
+      const cards = [...document.querySelectorAll('.mode-card')].map(el => el.getBoundingClientRect());
+      return {
+        open: document.getElementById('menuScreen')?.classList.contains('on'),
+        overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+        clipped: cards.some(r => r.right > window.innerWidth + 2 || r.left < -2),
+        settingsBtn: document.getElementById('settingsBtn')?.getBoundingClientRect().width || 0,
+        menuBtn: document.getElementById('menuBtn')?.getBoundingClientRect().width || 0,
+      };
+    })()`);
+    assert.equal(phone.open, true);
+    assert.equal(phone.overflow, false, 'Menu should not overflow a phone width');
+    assert.equal(phone.clipped, false, 'Menu cards should stay on a phone screen');
+    assert.ok(phone.settingsBtn > 20 && phone.menuBtn > 20);
+
+    ws.close();
+  } finally {
+    stop();
+  }
 });
 
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

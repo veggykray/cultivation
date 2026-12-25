@@ -1,6 +1,6 @@
 // Rubber-stamp and paper-slap cues. Built with the Web Audio API so a missing
-// file cannot stall the recruitment screen. Mute follows the hall wireless.
-import { isMusicMuted } from './music.js';
+// file cannot stall the recruitment screen. Mute follows the Settings switch.
+import { isSfxMuted } from './prefs.js';
 
 export const STAMP_SFX = {
   thudFromHz: 145,
@@ -39,7 +39,7 @@ function remember(result) {
 export function playStampThwack(options = {}) {
   const result = { played: false, muted: false, reason: '' };
   try {
-    const muted = options.muted ?? isMusicMuted();
+    const muted = options.muted ?? isSfxMuted();
     if (muted) {
       result.muted = true;
       result.reason = 'muted';
