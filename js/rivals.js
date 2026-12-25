@@ -92,10 +92,25 @@ function livingOf(members, uid) {
   return members.filter(m => m.owner === uid && m.status !== 'deceased');
 }
 
+export function rosterPower(members) {
+  return (members || []).reduce((n, m) => n + (E.power(m) || 0), 0);
+}
+
 function refreshCounts(world) {
   for (const c of Object.values(world.cults)) {
-    c.roll = livingOf(world.members, c.uid).length;
+    const living = livingOf(world.members, c.uid);
+    c.roll = living.length;
     c.anchorsHeld = world.turf.filter(t => t.holder === c.uid).length;
+    c.power = rosterPower(living);
+  }
+}
+
+function dressRivalCopy(world) {
+  for (const def of RIVAL_CULTS) {
+    const cult = world.cults[def.id];
+    if (!cult) continue;
+    if (def.motto) cult.motto = def.motto;
+    if (def.bio && !cult.bio) cult.bio = def.bio;
   }
 }
 
@@ -163,7 +178,7 @@ function makeRivalCult(def, now, used = []) {
         portrait: plate.id, portraitPath: plate.path, portraitProvider: plate.provider,
       },
       sigil: def.sigil, color: def.color, sigilBg: def.color,
-      bio: def.bio, lore: '',
+      bio: def.bio, motto: def.motto || '', lore: '',
       hq: def.hq, doctrines: [def.doctrine],
       attrs: {
         faith: def.faith, resources: def.resources, mystery: def.mystery,
@@ -213,6 +228,7 @@ function seedMissing(world, anchors, now) {
   const made = [];
   for (const def of RIVAL_CULTS) {
     if (world.cults[def.id]) {
+      if (def.motto) world.cults[def.id].motto = def.motto;
       for (const t of world.turf) if (t.holder === def.id) taken.add(t.anchorId);
       continue;
     }
@@ -740,6 +756,7 @@ export function planRivalSync(world, opts) {
   const playerUid = opts.playerUid || null;
   dropUnknownTurf(next, anchors);
   const seeded = seedMissing(next, anchors, now);
+  dressRivalCopy(next);
   reseedEmptyTurf(next, anchors, now);
   const gifted = giftHome(next, anchors, playerUid, now);
   refreshCounts(next);
