@@ -45,7 +45,7 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/fog.js` | Fog of war: a small clear home patch, walking and scouting to lift the mist, and save migration |
 | `data/hidden-spots.json` | Verified hidden churches, halls, moorland landmarks and reservoirs |
 | `js/towns.js` | Nine town zones, including Holmfirth, Kirkburton & Denby Dale, and Mirfield & Dewsbury |
-| `data/portraits.json` | 261-plate manifest (`id`, `tier`, `path`, `gender`, `vibe`, `setting`, `props`) |
+| `data/portraits.json` | 264-plate manifest (`id`, `tier`, `path`, `gender`, `vibe`, `setting`, `props`) |
 | `assets/portraits/` | The plates, `assets/portraits/<tier>/<tier>-NNN.webp` |
 | `assets/backdrops/` | Yorkshire scene plates used as screen backdrops and banners |
 | `assets/textures/` | Filthy newsprint, kraft desk, and card stock; UV Dark swaps in blacklight plates where the old stains fluoresce |
@@ -56,7 +56,7 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `tests/run.mjs` | Automated tests (`node tests/run.mjs`) |
 
 ## Portraits
-The hall draws plates from `data/portraits.json` (67 common, 56 uncommon, 49 rare, 37 epic, 31 legendary, 21 mythic). Each plate carries a gender tag (`m`, `f`, or `any` when the face is genuinely hidden), and the generated name and title follow that tag. A new face is not reused while a spare plate of that tier and gender remains: living and fallen followers, rival halls, open encounters, and recently seen prospects all count as taken. Only a genuinely exhausted pool falls back, and then to the least recently used plate. Old saves that still carry a numeric `portrait` seed are mapped onto a plate of the right tier, so nothing arrives faceless.
+The hall draws plates from `data/portraits.json` (67 common, 56 uncommon, 50 rare, 38 epic, 32 legendary, 21 mythic). Each plate carries a gender tag (`m`, `f`, or `any` when the face is genuinely hidden), and the generated name and title follow that tag. A new face is not reused while a spare plate of that tier and gender remains: living and fallen followers, rival halls, open encounters, and recently seen prospects all count as taken. Only a genuinely exhausted pool falls back, and then to the least recently used plate. Old saves that still carry a numeric `portrait` seed are mapped onto a plate of the right tier, so nothing arrives faceless.
 
 To grow past the drawer, set `CONFIG.portraitProvider` using `PORTRAIT_PROVIDER_HOOK` in `js/portraits.js`:
 

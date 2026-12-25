@@ -1,6 +1,6 @@
 // Pluggable portrait provider.
 //
-// Default: the local manifest at data/portraits.json (261 Polaroid plates today).
+// Default: the local manifest at data/portraits.json (264 Polaroid plates today).
 // Later: set CONFIG.portraitProvider to PORTRAIT_PROVIDER_HOOK.remote and fill in
 // a library URL plus an on-demand generate URL. The UI only ever asks for
 // { id, path } and never learns which provider answered.
