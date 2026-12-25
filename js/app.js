@@ -9,7 +9,7 @@ import { sigilSVG, tierIconSVG, SIGILS, SIGIL_LIBRARY, EMBLEM_PALETTE, cultEmble
 import { portraitHTML, loadManifest } from './portraits.js';
 import { clipFor, watchLivingPlates, restLivingPlates } from './animated.js';
 import { renderAdmin, adminClick, adminChange } from './admin.js';
-import { TURF_INTENTS, groupScore, hostilityLabel, leanStat } from './rivals.js';
+import { TURF_INTENTS, RIVAL_CULTS, groupScore, hostilityLabel, leanStat, rosterPower } from './rivals.js';
 import { bindWhist, openWhist, openParishBoard } from './whist-ui.js';
 import { parishTrickFor } from './parish.js';
 import { buildingSubtitle, buildingTypeLabel, spotPlace, spotSceneKey } from './cartography.js';
@@ -2210,11 +2210,26 @@ function eventPicker() {
 // ---------- rivals & battles ----------
 const myOpen = () => [...S.chFrom, ...S.chTo];
 function turfCount(uid) { return Object.values(S.turf || {}).filter(t => t.holder === uid).length; }
+function rivalDefOf(c) {
+  return RIVAL_CULTS.find(d => d.id === (c?.rivalId || c?.uid)) || null;
+}
+function standMotto(c) {
+  const motto = String(c?.motto || rivalDefOf(c)?.motto || c?.lore || '').trim();
+  return motto;
+}
+function standPower(c, mine) {
+  if (mine) return rosterPower(living());
+  if (Number.isFinite(c?.power)) return c.power;
+  const roll = Number(c?.roll);
+  return Number.isFinite(roll) ? Math.max(0, roll) * 16 : 0;
+}
 function standCard(c) {
   const mine = c.uid === S.uid;
   const holds = turfCount(c.uid) || c.anchorsHeld || 0;
   const roll = mine ? living().length : (c.roll ?? '—');
   const host = mine ? null : (c.hostility ?? 0);
+  const motto = standMotto(c);
+  const power = standPower(c, mine);
   const recentLines = [];
   for (const row of c.recent || []) {
     const text = row?.text;
@@ -2222,8 +2237,29 @@ function standCard(c) {
     recentLines.push(text);
     if (recentLines.length === 2) break;
   }
-  const recent = recentLines.map(text => `<div class="tiny mute">${esc(text)}</div>`).join('') || '<div class="tiny mute">No recent activity yet.</div>';
-  return `<article class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'uncommon', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider }, { living: true })}</div><div><div class="row" style="gap:6px">${cultEmblem(c, 28)}<b>${esc(c.name)}</b>${mine ? '<span class="pill">You</span>' : ''}</div><div class="tiny mute">${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><div class="row" style="margin-top:6px"><span class="pill">Spots ${holds}</span><span class="pill">Followers ${roll}</span><span class="pill">Notoriety ${c.notoriety || c.reputation || 0}</span></div>${host == null ? '' : `<div class="attr"><span class="small">Hostility</span><span class="bar" title="${esc(hostilityLabel(host))}"><i style="width:${Math.max(4, Math.min(100, host))}%;background:${c.color || 'var(--wine)'}"></i></span><b>${host}</b></div><div class="tiny mute host-stamp">${esc(hostilityLabel(host))}</div>`}${recent}<div class="acts">${mine ? `<button data-fort="1">Fortify</button><button data-rt="board">Standings</button><button id="standMap">Map</button>` : `<button data-scout="${esc(c.uid)}">Scout</button><button class="primary" data-qcontest="${esc(c.uid)}">Contest</button><button data-whist="${esc(c.uid)}">Nomination Whist</button><button data-showhall="${esc(c.uid)}">On the map</button>`}</div></div></article>`;
+  const recent = recentLines.map(text => `<div class="stand-recent">${esc(text)}</div>`).join('') || '<div class="stand-recent">No recent activity yet.</div>';
+  return `<article class="stand">
+    <div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'uncommon', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider }, { living: true, eager: true })}</div>
+    <div class="stand-body">
+      <div class="stand-head">
+        <div class="stand-id">
+          <div class="stand-title">${cultEmblem(c, 32)}<h2 class="stand-name">${esc(c.name)}</h2>${mine ? '<span class="stand-you">You</span>' : ''}</div>
+          <p class="stand-leader">Led by ${esc(c.leader?.name || 'someone the book will not name')}</p>
+        </div>
+        <div class="power-stamp" title="Roster strength"><span>Power</span><b>${esc(power)}</b></div>
+      </div>
+      ${motto ? `<blockquote class="stand-motto">“${esc(motto)}”</blockquote>` : ''}
+      <div class="stand-tally">
+        <span>${esc(settName(c.hq))}</span>
+        <span>Followers ${esc(roll)}</span>
+        <span>Spots ${esc(holds)}</span>
+        <span>Notoriety ${esc(c.notoriety || c.reputation || 0)}</span>
+        ${host == null ? '' : `<span class="host-stamp">${esc(hostilityLabel(host))}</span>`}
+      </div>
+      ${recent}
+      <div class="acts">${mine ? `<button data-fort="1">Fortify</button><button data-rt="board">Standings</button><button id="standMap">Map</button>` : `<button data-scout="${esc(c.uid)}">Scout</button><button class="primary" data-qcontest="${esc(c.uid)}">Contest</button><button data-whist="${esc(c.uid)}">Nomination Whist</button><button data-showhall="${esc(c.uid)}">On the map</button>`}</div>
+    </div>
+  </article>`;
 }
 function renderRivals() {
   if (!S.cult) { $('rivalsBody').innerHTML = ''; return; }
@@ -2290,7 +2326,7 @@ async function openScout(uid) {
   const lean = leanStat(members);
   const holds = rivalAnchors(uid);
   closeSheet();
-  modal(`<div class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'rare', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider }, { living: true })}</div><div><h2 style="margin:0">${esc(c.name)}</h2><div class="small mute">Kept by ${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><p>${esc(c.bio || '')}</p><div class="row"><span class="pill">Followers ${members.length}</span><span class="pill">Spots ${holds.length}</span><span class="pill">Leans ${esc(STAT_LABELS[lean.best] || lean.best)}</span><span class="pill">${esc(hostilityLabel(c.hostility || 0))}</span></div></div></div>
+  modal(`<div class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'rare', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider }, { living: true, eager: true })}</div><div class="stand-body"><div class="stand-head"><div class="stand-id"><div class="stand-title">${cultEmblem(c, 32)}<h2 class="stand-name">${esc(c.name)}</h2></div><p class="stand-leader">Led by ${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</p></div><div class="power-stamp"><span>Power</span><b>${esc(rosterPower(members))}</b></div></div>${standMotto(c) ? `<blockquote class="stand-motto">“${esc(standMotto(c))}”</blockquote>` : ''}<p>${esc(c.bio || '')}</p><div class="stand-tally"><span>Followers ${members.length}</span><span>Spots ${holds.length}</span><span>Leans ${esc(STAT_LABELS[lean.best] || lean.best)}</span><span class="host-stamp">${esc(hostilityLabel(c.hostility || 0))}</span></div></div></div>
   <h3>Where they are stood</h3><div class="list">${holds.slice(0, 8).map(({ a, d }) => `<button class="hit" data-go="${esc(a.id)}"><span class="grow"><b>${esc(a.name)}</b><br><span class="tiny mute">${esc(spotLine(a))} · ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}</span></span><span class="tiny">Contest</span></button>`).join('') || '<p class="mute">They do not hold any spots.</p>'}</div>
   <p class="tiny mute">You can see how many followers they have, not their names. Contest a spot to meet the followers defending it.</p>`);
   $('modalBody').onclick = e => { const b = e.target.closest('[data-go]'); if (!b) return; const a = anchorById(b.dataset.go); if (!a) return; closeModal(); showRivalAnchor(a); };

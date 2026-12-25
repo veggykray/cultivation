@@ -620,6 +620,7 @@ export const RIVAL_CULTS = [
   {
     id: 'ai-wardens',
     name: 'The Night-Shift Wardens',
+    motto: 'We do not knock. The ginnel already knows.',
     leaderName: 'Enoch "Meat-Hook" Bottomley',
     leaderTier: 'epic',
     leaderRole: 'Enforcer',
@@ -647,6 +648,7 @@ export const RIVAL_CULTS = [
   {
     id: 'ai-cellar',
     name: 'The Cellar Pew',
+    motto: 'The hymn is under the floor.',
     leaderName: 'Agnes "Choir-Robe" Fell',
     leaderTier: 'mythic',
     leaderRole: 'Oracle',
@@ -674,6 +676,7 @@ export const RIVAL_CULTS = [
   {
     id: 'ai-soft',
     name: 'The Soft Knock',
+    motto: 'Wipe your feet. Leave the name.',
     leaderName: 'Lillian "Last-Orders" Tetley',
     leaderTier: 'uncommon',
     leaderRole: 'Envoy',
@@ -701,6 +704,7 @@ export const RIVAL_CULTS = [
   {
     id: 'ai-sluice',
     name: 'The Sluice Committee',
+    motto: 'The cut keeps what the street drops.',
     leaderName: 'Archie "The Dredger" Lumb',
     leaderTier: 'epic',
     leaderRole: 'Artisan',
