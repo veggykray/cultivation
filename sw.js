@@ -1,6 +1,6 @@
 // Tiny app shell. Relative URLs so the same worker serves
 // https://veggykray.github.io/cultivation/ and a local /.
-const CACHE = 'cultivation-phone-66';
+const CACHE = 'cultivation-phone-67';
 const CORE = [
   './',
   './index.html',
@@ -35,6 +35,7 @@ const CORE = [
   './js/sfx.js',
   './js/dispatch.js',
   './js/vehicles.js',
+  './js/garages.js',
   './js/travel.js',
   './js/leaders.js',
   './js/weapons.js',
@@ -108,6 +109,24 @@ const CORE = [
   './assets/vehicles/rover-p6-v8.jpg',
   './assets/vehicles/daimler-hearse.jpg',
   './assets/vehicles/bedford-val-coach.jpg',
+  './assets/vehicles/triumph-bonneville.jpg',
+  './assets/vehicles/ford-capri-mk1.jpg',
+  './assets/vehicles/mini-clubman-estate.jpg',
+  './assets/vehicles/jaguar-xj6-s1.jpg',
+  './assets/vehicles/citroen-2cv-van.jpg',
+  './assets/vehicles/vw-type2-camper.jpg',
+  './assets/vehicles/morris-minor-van.jpg',
+  './assets/vehicles/bedford-tk-lorry.jpg',
+  './assets/vehicles/hillman-imp.jpg',
+  './assets/vehicles/vauxhall-victor-fe.jpg',
+  './assets/vehicles/commer-pb-icecream.jpg',
+  './assets/vehicles/austin-fx4-taxi.jpg',
+  './assets/vehicles/massey-ferguson-135.jpg',
+  './assets/vehicles/range-rover-classic.jpg',
+  './assets/vehicles/austin-j4-van.jpg',
+  './assets/vehicles/karrier-bantam-tipper.jpg',
+  './assets/vehicles/triumph-stag.jpg',
+  './assets/vehicles/leyland-national-bus.jpg',
   './assets/leaders/arthur-sutcliffe.jpg',
   './assets/leaders/brenda-crabtree.jpg',
   './assets/leaders/colin-ackroyd.jpg',
