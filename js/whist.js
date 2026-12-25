@@ -343,24 +343,17 @@ export function isTrump(card, trumpCareer) {
 }
 
 export function resolveTrick(leadCard, followCard, trumpCareer, ledSuit) {
+  // A trick is never a draw. The lead holds unless the follower strictly beats them.
   if (!leadCard) return null;
   if (!followCard) return 'leader';
   const leadTrump = isTrump(leadCard, trumpCareer);
   const followTrump = isTrump(followCard, trumpCareer);
-  if (leadTrump && !followTrump) return 'leader';
-  if (followTrump && !leadTrump) return 'follower';
   if (leadTrump && followTrump) {
-    if (followCard.rank > leadCard.rank) return 'follower';
-    return 'leader';
+    return followCard.rank > leadCard.rank ? 'follower' : 'leader';
   }
-  const followLed = followCard.suit === ledSuit;
-  const leadLed = leadCard.suit === ledSuit;
-  if (followLed && !leadLed) return 'follower';
-  if (leadLed && !followLed) return 'leader';
-  if (followLed && leadLed) {
-    if (followCard.rank > leadCard.rank) return 'follower';
-    return 'leader';
-  }
+  if (followTrump && !leadTrump) return 'follower';
+  if (leadTrump && !followTrump) return 'leader';
+  if (followCard.suit === ledSuit && followCard.rank > leadCard.rank) return 'follower';
   return 'leader';
 }
 
@@ -532,7 +525,9 @@ export function playCard(match, who, cardId) {
   }
   next.trick.followCard = card;
   const side = resolveTrick(next.trick.leadCard, next.trick.followCard, next.trumpCareer, next.trick.ledSuit);
-  const winner = side === 'leader' ? next.trick.leadWho : (next.trick.leadWho === 'player' ? 'rival' : 'player');
+  const winner = side === 'follower'
+    ? (next.trick.leadWho === 'player' ? 'rival' : 'player')
+    : next.trick.leadWho;
   next.trick.winner = winner;
   next.tricksWon[winner] += 1;
   next.tricksPlayed += 1;
