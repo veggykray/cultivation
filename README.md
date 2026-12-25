@@ -19,9 +19,11 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/cartography.js` | Close-zoom ink symbols, ambient landmarks, and survey classification |
 | `js/art.js` | West Yorkshire cult emblems, hall badges, and tier marks |
 | `js/admin.js` | Keeper's book: site review, coverage, landmark import, test rivals |
-| `js/parish.js` | The Parish Board: 3×3 Polaroid-flip rules, Weird Spots, Conversion Chains, Parish Tricks |
-| `js/parish-ui.js` | Practice table for The Parish Board (test matches, nothing taken) |
-| `js/music.js` | Looping hall music, Parish Board track, mute toggle, volume, and crossfade |
+| `js/parish.js` | Follower Parish Tricks and the old 3×3 rules kept for saves and the book |
+| `js/parish-ui.js` | Compatibility names that open Nomination Whist |
+| `js/whist.js` | Yorkshire Nomination Whist: unique Polaroids, suits, trump careers, bidding, and tricks |
+| `js/whist-ui.js` | Nomination Whist table for Practice, Hall, and rival sits (nothing taken) |
+| `js/music.js` | Looping hall music, whist-table track, mute toggle, volume, and crossfade |
 | `js/sfx.js` | Rubber-stamp thud for a successful recruitment, gated by the Settings sound-effects switch |
 | `js/prefs.js` | Sound-effects mute, moving Polaroids, and whether this host can open the shared valley |
 | `assets/icons/` | App icons, plus the five woodcut stat marks: devotion, charm, menace, occult, and cash |
@@ -36,7 +38,7 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `assets/weapons/` | Polaroid plates of the six yard weapons |
 | `assets/properties/` | Polaroid plates of the eight cult bases |
 | `assets/leaders/` | Twelve 480×640 leader portraits: eight Polaroids and four police mugshots |
-| `assets/audio/` | `main-theme.mp3` for the hall, setup, and coin toss; `parish-minigame.mp3` (“The Back-Game”) once the 3×3 board is on screen |
+| `assets/audio/` | `main-theme.mp3` for the hall and whist setup; `parish-minigame.mp3` (“The Back-Game”) once a Nomination Whist round is on the table |
 | `js/halls.js` | Living-follower count, hall identity, and the 12 → 20 → 35 → 50 capacity ladder |
 | `js/orders.js` | Departments, career ranks, promotions, and office appointments |
 | `js/faiths.js` | Thirty playable faiths, with fictional paths and bounded effects |

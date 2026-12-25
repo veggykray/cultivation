@@ -59,8 +59,9 @@ export class MapView {
   }
   makePaper() {
     const c = document.createElement('canvas');
-    c.width = Math.max(2, Math.round(this.w * this.dpr));
-    c.height = Math.max(2, Math.round(this.h2 * this.dpr));
+    const dpr = this.dpr || 1;
+    c.width = Math.max(2, Math.round((this.w || 2) * dpr));
+    c.height = Math.max(2, Math.round((this.h2 || 2) * dpr));
     const g = c.getContext('2d');
     const uv = uvMap();
     g.fillStyle = mapVellum(); g.fillRect(0, 0, c.width, c.height);
@@ -77,7 +78,7 @@ export class MapView {
       g.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 18; i++) {
         const x = ((i * 97) % 100) / 100 * c.width, y = ((i * 53) % 100) / 100 * c.height;
-        const rad = (28 + (i * 19) % 90) * this.dpr;
+        const rad = (28 + (i * 19) % 90) * dpr;
         const grd = g.createRadialGradient(x, y, 2, x, y, rad);
         grd.addColorStop(0, i % 3 ? 'rgba(210,226,255,.16)' : 'rgba(168,186,230,.12)');
         grd.addColorStop(0.55, 'rgba(120,140,210,.07)');
@@ -88,7 +89,7 @@ export class MapView {
         const n = Math.imul(i + 11, 374761393) ^ Math.imul(i * 7 + 3, 668265263);
         const x = ((n >>> 8) % 1000) / 1000 * c.width;
         const y = ((n >>> 16) % 1000) / 1000 * c.height;
-        const rad = (0.6 + ((n >>> 4) % 18) / 10) * this.dpr;
+        const rad = (0.6 + ((n >>> 4) % 18) / 10) * dpr;
         g.fillStyle = i % 4 ? 'rgba(226,236,255,.28)' : 'rgba(176,196,240,.18)';
         g.beginPath(); g.ellipse(x, y, rad * (1.1 + (i % 3) * 0.2), rad, (i % 7) * 0.4, 0, 7); g.fill();
       }
@@ -97,7 +98,7 @@ export class MapView {
       g.globalAlpha = 0.07;
       for (let i = 0; i < 14; i++) {
         const x = ((i * 97) % 100) / 100 * c.width, y = ((i * 53) % 100) / 100 * c.height;
-        const rad = (50 + (i * 17) % 110) * this.dpr;
+        const rad = (50 + (i * 17) % 110) * dpr;
         const grd = g.createRadialGradient(x, y, 4, x, y, rad);
         grd.addColorStop(0, i % 2 ? '#c4a46a33' : '#a7844a2e'); grd.addColorStop(1, '#0000');
         g.fillStyle = grd; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
