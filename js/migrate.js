@@ -153,6 +153,7 @@ export async function migrateSavedCash(db) {
     if (!mig.changed && !gear.changed && !prop.changed) continue;
     await db.doc('cults/' + (cult.uid || doc.id)).update({
       attrs: mig.cult.attrs, vehicles: mig.cult.vehicles, weapons: gear.cult.weapons, cashSchema: mig.cult.cashSchema,
+      discoveredGarages: mig.cult.discoveredGarages, garageSchema: mig.cult.garageSchema,
       properties: prop.cult.properties, activeProperty: prop.cult.activeProperty, propertiesSchema: prop.cult.propertiesSchema,
       ...(Number.isFinite(prop.cult.legacyLivingCap) ? { legacyLivingCap: prop.cult.legacyLivingCap } : {}),
       ...(prop.cult.overCapGrandfathered ? { overCapGrandfathered: true } : {}),

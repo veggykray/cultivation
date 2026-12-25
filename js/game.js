@@ -11,6 +11,7 @@ import { landmarkTier, claimDcBonus, heldLandmarkEffects } from './landmarks.js'
 import { DEPARTMENTS, departmentById, defaultCareerFields, qualifyPromotion, qualifyAppoint, careerRankIndex, careerTitle, isPriest, priestsOf, awardCareerXp, departmentUnlocked } from './orders.js';
 import { faithById, faithEffects, unalignedLabel } from './faiths.js';
 import { CASH_SCHEMA, CASH_UNIT, addCash, buyVehicle as purchaseVehicle, sellVehicle as disposeVehicle, formatCash, migrateCultCash, vehicleBonuses } from './vehicles.js';
+import { discoverGarage, migrateCultGarages } from './garages.js';
 import { buyWeapon as purchaseWeapon, sellWeapon as disposeWeapon, effectiveLeaderStats, gearPitchBonus, gearSummary, heatChronicle, migrateCultWeapons, ownedWeaponIds, speakerWithGear, weaponBonuses, weaponHeat, shownNotoriety } from './weapons.js';
 import { foundSpiritIds, makeSpiritMember, migrateCultSpirits, refreshedSpiritFields, sitOuijaPlan, spiritBonuses, spiritById, spiritNeedsRefresh } from './spirits.js';
 import { buyProperty as purchaseProperty, sellProperty as disposeProperty, setActiveProperty as chooseActiveProperty, cooledHeat, defaultPropertyFields, migrateCultProperties, propertySummary } from './properties.js';
@@ -241,7 +242,7 @@ export async function createCult(db, uid, draft, now) {
     rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: null, lastSeenDay: day,
     ...paceDefaults(day),
     challengesOff: false, blocked: [], presets: {}, world: 'yorkshire-1970s', rulesVersion: CONFIG.rulesVersion,
-    vehicles: [], weapons: [], cashSchema: CASH_SCHEMA, mapPos: null, foundSpirits: [], ouijaDay: null, oddJobs: [],
+    vehicles: [], weapons: [], cashSchema: CASH_SCHEMA, discoveredGarages: [], garageSchema: 1, mapPos: null, foundSpirits: [], ouijaDay: null, oddJobs: [],
     fogSchema: 1, fogPatches: [], fogSpots: [], fogScoutDay: null,
     ...defaultPropertyFields(),
     ...defaultHallFields(uid, { startingZone, unlockedZones: [startingZone] }),
@@ -1443,6 +1444,13 @@ export async function migrateHallSave(db, uid, now, anchors = []) {
     patch.attrs = cashMig.cult.attrs;
     patch.vehicles = cashMig.cult.vehicles;
     patch.cashSchema = cashMig.cult.cashSchema;
+    patch.discoveredGarages = cashMig.cult.discoveredGarages;
+    patch.garageSchema = cashMig.cult.garageSchema;
+  }
+  const garageMig = migrateCultGarages({ ...cult, ...patch });
+  if (garageMig.changed) {
+    patch.discoveredGarages = garageMig.cult.discoveredGarages;
+    patch.garageSchema = garageMig.cult.garageSchema;
   }
   const gearMig = migrateCultWeapons({ ...cult, ...patch });
   if (gearMig.changed) patch.weapons = gearMig.cult.weapons;
@@ -1499,7 +1507,7 @@ export async function migrateHallSave(db, uid, now, anchors = []) {
       }
     }
   }
-  if (cult.schemaVersion !== 2 || !cult.hallId || cashMig.changed || gearMig.changed || spiritMig.changed || propMig.changed || jobMig.changed || !cult.leader?.stats || paceMissing) await db.doc(`cults/${uid}`).update(patch);
+  if (cult.schemaVersion !== 2 || !cult.hallId || cashMig.changed || garageMig.changed || gearMig.changed || spiritMig.changed || propMig.changed || jobMig.changed || !cult.leader?.stats || paceMissing) await db.doc(`cults/${uid}`).update(patch);
   await db.doc(`accounts/${uid}`).set(accountDoc(uid, uid));
   for (const m of members) {
     const next = { ...defaultCareerFields(m), hallId: m.hallId || uid };
@@ -1536,6 +1544,17 @@ export async function buyHallVehicle(db, uid, vehicleId, now) {
   await db.doc(`cults/${uid}`).update({ attrs: bought.cult.attrs, vehicles: bought.cult.vehicles, cashSchema: bought.cult.cashSchema });
   await chronicle(db, uid, now, `${bought.vehicle.name} was bought for the yard at ${formatCash(bought.spent)}. The party now travels as ${travelBadge(bought.cult)}.`, 'yard');
   return { ok: true, vehicle: bought.vehicle, cash: bought.cult.attrs.resources };
+}
+
+export async function discoverHallGarage(db, uid, garageId, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const found = discoverGarage(cult, garageId);
+  if (!found.ok) return err(found.code, found.msg);
+  if (found.already) return { ok: true, already: true, garage: found.garage, discoveredGarages: found.discoveredGarages };
+  await db.doc(`cults/${uid}`).update({ discoveredGarages: found.discoveredGarages, garageSchema: found.cult.garageSchema });
+  const motors = (found.garage.vehicleIds || []).map(id => id).length;
+  await chronicle(db, uid, now, `The party found ${found.garage.name} in ${found.garage.town}. ${motors === 2 ? 'Two motors' : 'The motors'} on the forecourt can now come into the yard.`, 'garage');
+  return { ok: true, already: false, garage: found.garage, discoveredGarages: found.discoveredGarages };
 }
 
 export async function sellHallVehicle(db, uid, vehicleId, now) {
@@ -1748,7 +1767,7 @@ export async function migrateSavedCash(db) {
   for (const cult of cults) {
     const mig = migrateCultCash(cult);
     if (!mig.changed) continue;
-    await db.doc('cults/' + cult.uid).update({ attrs: mig.cult.attrs, vehicles: mig.cult.vehicles, cashSchema: mig.cult.cashSchema });
+    await db.doc('cults/' + cult.uid).update({ attrs: mig.cult.attrs, vehicles: mig.cult.vehicles, cashSchema: mig.cult.cashSchema, discoveredGarages: mig.cult.discoveredGarages, garageSchema: mig.cult.garageSchema });
     n++;
   }
   return { ok: true, migrated: n };

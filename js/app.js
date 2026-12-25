@@ -14,7 +14,8 @@ import { bindParish, openParishBoard } from './parish-ui.js';
 import { parishTrickFor } from './parish.js';
 import { buildingSubtitle, buildingTypeLabel, spotPlace, spotSceneKey } from './cartography.js';
 import { migrateSavedAnchors, migrateSavedCash } from './migrate.js';
-import { VEHICLES, fleetSummary, formatCash, ownedVehicleIds, ownsVehicle, resaleValue, vehicleById } from './vehicles.js';
+import { fleetSummary, formatCash, ownedVehicleIds, ownsVehicle, resaleValue, vehicleById, visibleVehicles } from './vehicles.js';
+import { TOWN_GARAGES, garageById, garageDiscovered, garageForVehicle, garageNote, garageSummary } from './garages.js';
 import { WEAPONS, GEAR_KINDS, effectiveLeaderStats, gearContestBonus, gearHallTag, gearSummary, heaviestWeapon, ownedWeaponIds, ownsWeapon, shownNotoriety, weaponById } from './weapons.js';
 import { SPIRIT_CAP_NOTE, livingSpirits } from './spirits.js';
 import {
@@ -388,6 +389,24 @@ function spotClearOfFog(a) {
   if (S.pos && Math.hypot(S.pos.E - a.E, S.pos.N - a.N) < 520) return true;
   return false;
 }
+function garageClearOfFog(garage) {
+  return spotClearOfFog(garage);
+}
+function playableGarages() {
+  const open = new Set(openZoneIds());
+  const have = S.cult ? bestAccessTier(S.cult) : 'long-haul';
+  return TOWN_GARAGES.map(g => {
+    const vehicleTier = S.cult ? requiredVehicleTier(g, S.cult) : 'foot';
+    return {
+      ...g,
+      sealed: S.cult ? !open.has(g.zoneId) : false,
+      vehicleTier,
+      vehicleLocked: S.cult ? !tierAllows(have, vehicleTier) : false,
+      fogged: S.cult ? !garageClearOfFog(g) : false,
+      found: garageDiscovered(S.cult, g.id),
+    };
+  });
+}
 function fogReady() {
   return !!(S.cult && Array.isArray(S.cult.fogPatches) && S.cult.fogPatches.length);
 }
@@ -644,7 +663,7 @@ function mapState() {
   const odd = new Set(currentHappenings().map(h => h.anchorId));
   const open = new Set(openZoneIds());
   const zones = TOWN_ZONES.map(z => ({ ...z, sealed: S.cult ? !open.has(z.id) : false, bounds: zoneBounds(allAnchors(), z.id), lock: S.cult ? lockReason(S.cult, z.id, { heldAnchors: heldMineAnchors() }) : '' }));
-  return { anchors: visibleAnchors().map(a => { const hold = holdOf(a.id); const row = odd.has(a.id) ? { ...a, happening: true } : { ...a }; if (hold) row.hold = hold; return row; }), hiddenAnchors: hiddenSpotsRevealed(S.cult, S.members) ? HIDDEN_SPOTS.filter(a => spotClearOfFog(a)) : [], hqs: Object.entries(hq).map(([id, h]) => ({ ...h, id })), pos: S.pos, travel: S.travel, focus: S.focus, zones, fog: cultFog(), fogOn: !!S.cult };
+  return { anchors: visibleAnchors().map(a => { const hold = holdOf(a.id); const row = odd.has(a.id) ? { ...a, happening: true } : { ...a }; if (hold) row.hold = hold; return row; }), hiddenAnchors: hiddenSpotsRevealed(S.cult, S.members) ? HIDDEN_SPOTS.filter(a => spotClearOfFog(a)) : [], garages: playableGarages().filter(g => !g.fogged), hqs: Object.entries(hq).map(([id, h]) => ({ ...h, id })), pos: S.pos, travel: S.travel, focus: S.focus, zones, fog: cultFog(), fogOn: !!S.cult };
 }
 function hqFallback() {
   const hq = sett(S.cult?.hq);
@@ -705,6 +724,25 @@ function finishTravel() {
   renderTravelBadge();
   const done = trip.onArrive;
   if (typeof done === 'function') done();
+  maybeDiscoverNearbyGarages();
+}
+async function maybeDiscoverNearbyGarages({ openCard = false } = {}) {
+  if (!S.db || !S.uid || !S.cult || !S.pos) return null;
+  let found = null;
+  for (const garage of playableGarages()) {
+    if (!arrivedAt(S.pos, garage)) continue;
+    const r = await G.discoverHallGarage(S.db, S.uid, garage.id, now());
+    if (!r.ok) continue;
+    S.cult = await G.getCult(S.db, S.uid);
+    if (!r.already) {
+      toast(`${garage.name} is on the sheet. Two motors can now come into the yard.`);
+      found = garageById(garage.id) || garage;
+    } else if (!found) found = garageById(garage.id) || garage;
+  }
+  if (openCard && found) openGarageCard(found);
+  map && (map.dirty = true);
+  if (S.tab === 'yard') renderYard();
+  return found;
 }
 async function revealWalkedFog(from, to) {
   if (!S.db || !S.uid || !S.cult) return;
@@ -812,6 +850,104 @@ function goToAnchor(a) {
   if (a.fogged) { toast('The fog still sits on that place. Walk or scout first.'); return; }
   if (a.sealed) { zoneSheet(zoneIdForAnchor(a)); return; }
   anchorSheet(a);
+}
+function goToGarage(garage) {
+  const g = playableGarages().find(x => x.id === garage.id) || garage;
+  if (g.fogged) { toast('The fog still sits on that garage. Walk or scout first.'); return; }
+  if (g.sealed) { zoneSheet(g.zoneId); return; }
+  garageSheet(g);
+}
+function garageMotorCard(v, cash) {
+  const owned = ownsVehicle(S.cult, v.id);
+  const canBuy = !owned && cash >= v.price;
+  const refund = resaleValue(v.price);
+  return `<article class="veh-card garage-motor${owned ? ' owned' : ''}">
+    <figure class="polaroid veh-polaroid photo-zoom" data-photo-src="${esc(v.photo)}" data-photo-caption="${esc(v.name)}" data-photo-meta="${esc(formatCash(v.price))}" role="button" tabindex="0" aria-label="Enlarge photograph: ${esc(v.name)}">
+      <img src="${esc(v.photo)}" alt="${esc(v.name)}" decoding="async" loading="eager">
+      <figcaption class="plab">${esc(v.name)}</figcaption>
+    </figure>
+    <div class="veh-meta">
+      <h2>${esc(v.name)}</h2>
+      <p class="veh-price">${formatCash(v.price)}</p>
+      <p class="small">${esc(v.blurb)}</p>
+      <p class="tiny mute">${v.seats} rider${v.seats === 1 ? '' : 's'} · travel ×${Number(v.speed).toFixed(2)}</p>
+      <p><span class="pill">${esc(v.effect)}</span></p>
+      ${owned ? `<p class="yard-stamp">IN THE YARD</p><button class="wine" data-sell-veh="${esc(v.id)}">Sell for ${formatCash(refund)} (60%)</button>` : `<button class="primary" data-buy-veh="${esc(v.id)}" ${canBuy ? '' : 'disabled'}>Buy (${formatCash(v.price)})</button>`}
+    </div>
+  </article>`;
+}
+function openGarageCard(garage) {
+  const g = garageById(garage.id) || garage;
+  const cash = S.cult?.attrs?.resources || 0;
+  const motors = (g.vehicleIds || []).map(id => vehicleById(id)).filter(Boolean);
+  modal(`<div class="garage-card">
+    <p class="tiny mute">Town garage · ${esc(g.town)}</p>
+    <h2>${esc(g.name)}</h2>
+    <p>${esc(g.blurb)}</p>
+    <p class="small">Two specialist motors. Buy one here, or later in The Yard. Cash in the tin: <b>${formatCash(cash)}</b>.</p>
+    <div class="yard-grid garage-grid">${motors.map(v => garageMotorCard(v, cash)).join('')}</div>
+    <p class="row" style="margin-top:12px"><button type="button" class="primary" id="garageYardBtn">The Yard → Motors</button><button type="button" id="garageCloseBtn">Leave the forecourt</button></p>
+  </div>`, { wide: true });
+  $('modalBody').onclick = async e => {
+    if (e.target.closest('#garageCloseBtn')) { closeModal(); return; }
+    if (e.target.closest('#garageYardBtn')) { closeModal(); openYardMotors(); return; }
+    const buy = e.target.closest('[data-buy-veh]');
+    if (buy && !buy.disabled) {
+      buy.disabled = true;
+      const r = await G.buyHallVehicle(S.db, S.uid, buy.dataset.buyVeh, now());
+      toast(r.ok ? `${r.vehicle.name} is in the yard.` : r.msg);
+      S.cult = await G.getCult(S.db, S.uid);
+      openGarageCard(g);
+      refreshTravelPace();
+      return;
+    }
+    const sell = e.target.closest('[data-sell-veh]');
+    if (!sell || sell.disabled) return;
+    sell.disabled = true;
+    const r = await G.sellHallVehicle(S.db, S.uid, sell.dataset.sellVeh, now());
+    toast(r.ok ? `${r.vehicle.name} went for ${formatCash(r.refund)}.` : r.msg);
+    S.cult = await G.getCult(S.db, S.uid);
+    openGarageCard(g);
+    refreshTravelPace();
+  };
+}
+function garageSheet(garage) {
+  const g = playableGarages().find(x => x.id === garage.id) || garage;
+  S.focus = g; map.dirty = true;
+  const d = S.pos ? Math.round(E.dist(S.pos, g)) : null;
+  const inRange = arrivedAt(S.pos, g);
+  const distLabel = d == null ? 'not on the map yet' : inRange ? 'the party is here' : (d < 1000 ? d + ' m' : (d / 1000).toFixed(1) + ' km') + ' off';
+  const locked = !!g.vehicleLocked;
+  const cost = S.pos && S.cult && !inRange ? journeyHours(S.pos, g, S.cult) : 0;
+  const label = S.cult ? travelActionLabel(S.cult, cost) : 'Walk';
+  const hours = S.cult ? travelNow() : null;
+  const shortHours = !!(cost > 0 && hours && !travelHoursAfford(S.cult, today(), cost));
+  const notice = locked ? tierNotice(g.vehicleTier || requiredVehicleTier(g, S.cult)) : '';
+  const found = garageDiscovered(S.cult, g.id);
+  sheet(`<div class="garage-sheet">
+    <p class="tiny mute">Town garage · ${esc(g.town)}</p>
+    <h2>${esc(g.name)}</h2>
+    <p>${esc(g.blurb)}</p>
+    <p class="small"><span class="pill">${esc(distLabel)}</span>${found ? ' <span class="pill">Found</span>' : ' <span class="pill">Motors still under the sheet</span>'}</p>
+    ${locked ? `<div class="banner vehicle-lock">${esc(notice)}</div><div class="row" style="margin:8px 0 12px"><button type="button" class="primary journey" data-yard-motors="1">Browse Motors</button><button id="centerBtn">Centre map</button></div>` : ''}
+    ${hours && !locked ? `<p class="small journey-cost">This journey: <b>${esc(label)}</b>${hours ? ` · ${formatTravelHours(hours.left)} left today` : ''}</p>` : ''}
+    ${!locked && shortHours ? `<p class="banner daylight-lock">${esc(daylightMessage(S.cult))}</p><div class="row"><button type="button" class="journey" data-yard-motors="1">The Yard → Motors</button></div>` : ''}
+    ${locked ? '' : `<div class="row">${inRange ? `<button class="primary journey" id="garageOpenBtn">${found ? 'Look at the motors' : 'Step onto the forecourt'}</button>` : `<button class="primary journey" id="walkBtn" ${shortHours ? 'disabled' : ''}>${esc(label)}</button>`}<button id="centerBtn">Centre map</button></div>`}
+  </div>`);
+  $('centerBtn') && ($('centerBtn').onclick = () => { map.centerOn(g.E, g.N, Math.max(map.view.s, 0.12)); });
+  if ($('walkBtn')) $('walkBtn').onclick = () => ($('walkBtn').disabled ? null : startTravel(g, async () => {
+    await maybeDiscoverNearbyGarages();
+    closeSheet();
+    openGarageCard(g);
+  }));
+  if ($('garageOpenBtn')) $('garageOpenBtn').onclick = async () => {
+    await maybeDiscoverNearbyGarages();
+    closeSheet();
+    openGarageCard(g);
+  };
+  $('sheetBody').onclick = e => {
+    if (e.target.closest('[data-yard-motors]')) openYardMotors();
+  };
 }
 function zoneSheet(z) {
   const zone = typeof z === 'string' ? zoneById(z) : z;
@@ -1121,11 +1257,14 @@ $('locBtn').onclick = () => { ensurePartyPos(); if (S.pos && map) map.centerOn(S
 function nearby() {
   ensurePartyPos();
   const ref = S.pos || map.toWorld(map.w / 2, map.h2 / 2);
-  const list = playableAnchors().filter(a => !a.fogged).map(a => ({ a, d: E.dist(ref, a) })).sort((x, y) => x.d - y.d).slice(0, 25);
+  const list = [
+    ...playableAnchors().filter(a => !a.fogged).map(a => ({ a, d: E.dist(ref, a), garage: false })),
+    ...playableGarages().filter(g => !g.fogged).map(g => ({ a: g, d: E.dist(ref, g), garage: true })),
+  ].sort((x, y) => x.d - y.d).slice(0, 25);
   const odd = new Set(currentHappenings().map(h => h.anchorId));
   const where = S.pos ? 'where the party is stood on the map' : 'the middle of the map';
-  sheet(`<h3>What's near</h3><p class="tiny mute">Measured from ${where}.</p><div class="list">${list.map(({ a, d }) => { const hold = holdOf(a.id); return `<button class="hit" data-anchor="${esc(a.id)}">${a.st.ready ? tierIconSVG(a.st.tier, 20) : '<span class="pill">quiet</span>'}<span class="grow"><b>${esc(a.name)}</b>${odd.has(a.id) ? ' <span class="pill">odd</span>' : ''}${hold ? ` <span class="pill">${hold.mine ? 'yours' : esc(hold.name)}</span>` : ''}<br><span class="tiny mute">${esc(spotLine(a))} · ${a.st.ready ? a.st.tier.name : 'back in ' + fmtDur(a.st.cooldownLeft)}</span></span><span class="tiny">${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}</span></button>`; }).join('') || '<p>Nothing to stand on.</p>'}</div>`);
-  $('sheetBody').onclick = e => { const b = e.target.closest('[data-anchor]'); if (!b) return; const a = playableAnchors().find(x => x.id === b.dataset.anchor); map.centerOn(a.E, a.N, Math.max(map.view.s, 0.1)); goToAnchor(a); };
+  sheet(`<h3>What's near</h3><p class="tiny mute">Measured from ${where}.</p><div class="list">${list.map(({ a, d, garage }) => { if (garage) return `<button class="hit" data-garage="${esc(a.id)}"><span class="pill">garage</span><span class="grow"><b>${esc(a.name)}</b><br><span class="tiny mute">${esc(a.town)} · town garage</span></span><span class="tiny">${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}</span></button>`; const hold = holdOf(a.id); return `<button class="hit" data-anchor="${esc(a.id)}">${a.st.ready ? tierIconSVG(a.st.tier, 20) : '<span class="pill">quiet</span>'}<span class="grow"><b>${esc(a.name)}</b>${odd.has(a.id) ? ' <span class="pill">odd</span>' : ''}${hold ? ` <span class="pill">${hold.mine ? 'yours' : esc(hold.name)}</span>` : ''}<br><span class="tiny mute">${esc(spotLine(a))} · ${a.st.ready ? a.st.tier.name : 'back in ' + fmtDur(a.st.cooldownLeft)}</span></span><span class="tiny">${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}</span></button>`; }).join('') || '<p>Nothing to stand on.</p>'}</div>`);
+  $('sheetBody').onclick = e => { const g = e.target.closest('[data-garage]'); if (g) { const garage = playableGarages().find(x => x.id === g.dataset.garage); if (!garage) return; map.centerOn(garage.E, garage.N, Math.max(map.view.s, 0.1)); goToGarage(garage); return; } const b = e.target.closest('[data-anchor]'); if (!b) return; const a = playableAnchors().find(x => x.id === b.dataset.anchor); map.centerOn(a.E, a.N, Math.max(map.view.s, 0.1)); goToAnchor(a); };
 }
 $('nearbyBtn').onclick = nearby;
 function scoutFogSheet() {
@@ -1895,11 +2034,13 @@ function renderYard() {
   ${tabs}
   <p>Dodgy motors, honest prices, and Polaroids that still smell of the flashbulb. Cash in the tin: <b>${formatCash(cash)}</b>. The party is travelling as <b>${esc(travelBadge(c))}</b>, ${travelSeats(c)} rider${travelSeats(c) === 1 ? '' : 's'}, pace ×${travelSpeed(c).toFixed(2)}. ${esc(crewLine(c))} ${esc(getawayLine(c))} A pushbike opens the valley roads. A car opens the moors. A van, Land Rover, or coach opens the whole Riding.</p>
   <div class="box yard-summary"><b>${fleet.count} of ${fleet.total} in the yard</b><p class="small" style="margin:6px 0 0">${esc(fleet.line)}</p></div>
-  <div class="yard-grid">${VEHICLES.map(v => {
+  <p class="box yard-garage-note">${esc(garageNote(c))}</p>
+  <div class="yard-grid">${visibleVehicles(c).map(v => {
     const owned = ownsVehicle(c, v.id);
     const canBuy = !owned && cash >= v.price;
     const refund = resaleValue(v.price);
-    return `<article class="veh-card${owned ? ' owned' : ''}">
+    const garage = garageForVehicle(v.id);
+    return `<article class="veh-card${owned ? ' owned' : ''}${garage ? ' garage-find' : ''}">
       <figure class="polaroid veh-polaroid photo-zoom" data-photo-src="${esc(v.photo)}" data-photo-caption="${esc(v.name)}" data-photo-meta="${esc(formatCash(v.price))}" role="button" tabindex="0" aria-label="Enlarge photograph: ${esc(v.name)}">
         <img src="${esc(v.photo)}" alt="${esc(v.name)}" decoding="async" loading="eager">
         <figcaption class="plab">${esc(v.name)}</figcaption>
@@ -1907,13 +2048,15 @@ function renderYard() {
       <div class="veh-meta">
         <h2>${esc(v.name)}</h2>
         <p class="veh-price">${formatCash(v.price)}</p>
+        ${garage ? `<p class="tiny garage-tag">${esc(garage.name)} · ${esc(garage.town)}</p>` : ''}
         <p class="small">${esc(v.blurb)}</p>
         <p class="tiny mute">${v.seats} rider${v.seats === 1 ? '' : 's'} · boot ${bootOf({ vehicles: [v.id] })} · travel ×${Number(v.speed).toFixed(2)}</p>
         <p><span class="pill access-badge" data-access-tier="${esc(vehicleTierOf(v))}">${esc(accessBadge(v))}</span> <span class="pill">${esc(v.effect)}</span></p>
         ${owned ? `<p class="yard-stamp">IN THE YARD</p><button class="wine" data-sell-veh="${esc(v.id)}">Sell for ${formatCash(refund)} (60%)</button>` : `<button class="primary" data-buy-veh="${esc(v.id)}" ${canBuy ? '' : 'disabled'}>Buy (${formatCash(v.price)})</button>`}
       </div>
     </article>`;
-  }).join('')}</div>`;
+  }).join('')}</div>
+  <p class="tiny mute yard-garage-foot">${esc(garageSummary(c).line)}</p>`;
   bindSceneFades(body);
 }
 $('yardBody')?.addEventListener('click', async e => {
@@ -2865,7 +3008,7 @@ async function syncRivalsSafe() {
   preloadBackdrops();
   setScene('moor');
   refreshSettlementList();
-  map = new MapView($('mapc'), S.geo, { state: mapState, startView: mapStartView, onAnchor: goToAnchor, onHq: goToHq, onZone: zoneSheet, onEmpty: () => {} });
+  map = new MapView($('mapc'), S.geo, { state: mapState, startView: mapStartView, onAnchor: goToAnchor, onGarage: goToGarage, onHq: goToHq, onZone: zoneSheet, onEmpty: () => {} });
   renderChips(); renderLegend();
   $('hSub').textContent = 'Loading other cults…';
   await connect();
@@ -2882,7 +3025,7 @@ async function syncRivalsSafe() {
   initTheme();
   syncThemeToggles();
   bindFrontDesk();
-  window.__cv = { S, map, anchorSheet, goToAnchor, startTravel, finishTravel, travelTo, playableAnchors, currentHappenings, openContest, openParishBoard, ensurePartyPos, renderYard, renderCult, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, openMenu, openSettings, closeMenu, closeSettings };
+  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, ensurePartyPos, renderYard, renderCult, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings };
   go(location.hash.slice(1) || 'map');
   if (freshStart) { S.enteredHall = true; if (!S.cult && S.cultsLoaded) onboarding(); }
   else openMenu();

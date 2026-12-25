@@ -182,6 +182,7 @@ export class MapView {
     const hit = this.hit(e.offsetX, e.offsetY);
     if (hit?.cluster) { this.zoomAt(e.offsetX, e.offsetY, 2.6); return; }
     if (hit?.hq) { this.h.onHq?.(hit.hq); return; }
+    if (hit?.garage) { this.h.onGarage?.(hit.garage); return; }
     if (hit?.zone) { this.h.onZone?.(hit.zone); return; }
     if (hit) this.h.onAnchor(hit.a); else this.h.onEmpty?.(this.toWorld(e.offsetX, e.offsetY));
   }
@@ -446,6 +447,7 @@ export class MapView {
       g.fillStyle = mapTone('#f4ead2','#ddd8ee'); g.font = '600 11px "IM Fell English",serif'; g.fillText(String(hq.n), 0, -5); g.restore();
       this.markers.push({ x, y: y - 26, hq });
     }
+    this.drawGarages(st, seen);
     if (st.travel?.from && st.travel?.to) {
       const [x0, y0] = this.toScreen(st.pos?.E ?? st.travel.from.E, st.pos?.N ?? st.travel.from.N);
       const [x1, y1] = this.toScreen(st.travel.to.E, st.travel.to.N);
@@ -480,6 +482,40 @@ export class MapView {
     }
     this.drawCreases();
     this.drawVignette();
+  }
+  drawGarages(st, seen) {
+    const g = this.g, s = this.view.s;
+    for (const garage of st.garages || []) {
+      if (!seen(garage.E, garage.N)) continue;
+      const [x, y] = this.toScreen(garage.E, garage.N);
+      if (x < -20 || y < 56 || x > this.w + 20 || y > this.h2 - 48) continue;
+      g.save();
+      g.translate(x, y);
+      g.beginPath();
+      g.moveTo(-11, 4); g.lineTo(-11, -5); g.lineTo(0, -12); g.lineTo(11, -5); g.lineTo(11, 4); g.closePath();
+      g.fillStyle = garage.found ? mapTone('#c4a46a','#8aa4d8') : mapTone('#d8c49a','#6d7aa0');
+      g.fill();
+      g.lineWidth = 1.6;
+      g.strokeStyle = mapInk();
+      g.stroke();
+      g.fillStyle = mapInk();
+      g.fillRect(-4.5, -1, 9, 6);
+      g.fillStyle = mapTone('#f4ead2','#ddd8ee');
+      g.fillRect(-2.2, 1.2, 4.4, 3.6);
+      g.restore();
+      if (s > 0.045) {
+        g.save();
+        g.font = '600 11px "IM Fell English",serif';
+        g.textAlign = 'center';
+        g.lineWidth = 3;
+        g.strokeStyle = mapPaper();
+        g.strokeText(garage.name, x, y + 18);
+        g.fillStyle = mapInk();
+        g.fillText(garage.name, x, y + 18);
+        g.restore();
+      }
+      this.markers.push({ x, y, garage });
+    }
   }
   shortBuildingName(a) {
     return String(a.name || '').replace(/,.*$/, '').replace(/\s+\(.*\)$/, '');
