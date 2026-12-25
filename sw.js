@@ -1,7 +1,7 @@
 // Retrigger GitHub Pages after a transient artifact-metadata race.
 // Tiny app shell. Relative URLs so the same worker serves
 // https://veggykray.github.io/cultivation/ and a local /.
-const CACHE = 'cultivation-phone-71';
+const CACHE = 'cultivation-phone-72';
 const CORE = [
   './',
   './index.html',

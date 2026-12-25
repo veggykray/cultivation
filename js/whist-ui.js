@@ -12,6 +12,8 @@ import {
 import { musicToggleHTML, sceneForParishPhase, setMusicScene, syncMusicToggles } from './music.js';
 import { themeToggleHTML, syncThemeToggles } from './theme.js';
 
+export const WHIST_TITLE = 'Yorkshire Nomination Whist';
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -42,9 +44,18 @@ function syncBoardMusic() {
 function fanVars(i, n, extra = 0) {
   const mid = (Math.max(1, n) - 1) / 2;
   const t = n <= 1 ? 0 : (i - mid);
-  const deg = (t * 9.4 + extra).toFixed(2);
-  const sink = (Math.abs(t) * 7.2).toFixed(1);
+  const spread = n >= 7 ? 5.2 : n >= 5 ? 6.4 : 8.2;
+  const deg = (t * spread + extra).toFixed(2);
+  const sink = (Math.abs(t) * (n >= 7 ? 3.4 : 5.2)).toFixed(1);
   return `--fan:${deg}deg;--sink:${sink}px;--z:${i + 1}`;
+}
+
+function topbarHTML(extra = '') {
+  return `<header class="wh-topbar">
+    <button type="button" class="wh-back" id="whBack">Back</button>
+    <div class="grow"><h1>${esc(WHIST_TITLE)}</h1>${extra}</div>
+    ${musicToggleHTML()}${themeToggleHTML()}
+  </header>`;
 }
 
 function rivalCard(c, selected) {
@@ -74,9 +85,9 @@ function cardFace(card, opts = {}) {
     opts.slapped ? 'is-slapped' : '',
   ].filter(Boolean).join(' ');
   const fan = opts.fan != null ? ` style="${opts.fan}"` : '';
-  const lockCue = '';
   const suitMark = card.suitSymbol || SUIT_SYMBOLS[card.suit] || '';
   const held = opts.button === false || locked || opts.held;
+  const trickLine = opts.trickLine ? `<span class="wh-trick-rank">${esc(cardLabel(card))}</span>` : '';
   return `<${tag}${extra} class="${cls}" data-card="${esc(card.id)}"${fan} ${held && tag === 'button' ? 'disabled' : ''} aria-label="${esc(card.name)}, ${esc(cardLabel(card))}, ${esc(card.career)}${trump ? ', trump' : ''}${locked ? ', must follow suit' : ''}${opts.winner ? ', won trick' : ''}">
     <span class="wh-corner" aria-hidden="true"><b>${esc(String(card.rank))}</b><i>${esc(suitMark)}</i><em>${esc(card.suitLabel || SUIT_LABELS[card.suit] || '')}</em></span>
     <span class="wh-polaroid">${portraitHTML(card, { eager: true, zoom: false })}</span>
@@ -84,9 +95,9 @@ function cardFace(card, opts = {}) {
       <span class="wh-name">${esc(card.standIn ? card.name : (card.short || card.name))}${card.standIn ? ' · stand-in' : ''}</span>
       <span class="wh-career">${esc(card.career)}</span>
     </span>
+    ${trickLine}
     ${trump ? '<span class="wh-trump">TRUMP</span>' : ''}
     ${opts.winner ? '<span class="wh-won-stamp">WON TRICK</span>' : ''}
-    ${lockCue}
   </${tag}>`;
 }
 
@@ -116,17 +127,15 @@ function pipsHTML(won, bid, handSize) {
 }
 
 function liveTallyHTML(match) {
-  const rival = ui.rival?.name || 'Them';
   const youBid = match.bids.player;
   const themBid = match.bids.rival;
   return `<div class="wh-live-tally" aria-label="Live trick tally">
-    <span class="wh-tape" aria-hidden="true"></span>
     <div class="wh-live-side is-you">
-      <b>YOU: ${match.tricksWon.player} / BID ${youBid == null ? '—' : youBid}</b>
+      <b>YOU ${match.tricksWon.player} / BID ${youBid == null ? '—' : youBid}</b>
       ${pipsHTML(match.tricksWon.player, youBid, match.handSize)}
     </div>
     <div class="wh-live-side is-them">
-      <b>${esc(rival).toUpperCase()}: ${match.tricksWon.rival} / BID ${themBid == null ? '—' : themBid}</b>
+      <b>THEM ${match.tricksWon.rival} / BID ${themBid == null ? '—' : themBid}</b>
       ${pipsHTML(match.tricksWon.rival, themBid, match.handSize)}
     </div>
   </div>`;
@@ -138,26 +147,37 @@ function scoreboardHTML(match) {
     const row = match.rounds.find(r => r.round === i);
     if (!row) {
       slips.push(`<div class="wh-round-slip${i === match.round ? ' is-now' : ''}">
-        <span class="wh-stamp-mini">ROUND ${i}</span>
-        <p>${i === match.round && match.trumpCareer ? esc(match.trumpCareer) : 'Still to play'}</p>
-        <p class="wh-round-line">You —/— · —</p>
-        <p class="wh-round-line">Them —/— · —</p>
+        <p class="wh-round-line"><b>R${i}</b> ${i === match.round && match.trumpCareer ? esc(match.trumpCareer) : 'Still to play'}</p>
+        <p class="wh-round-line">You —/— · — · Them —/— · —</p>
       </div>`);
     } else {
       slips.push(`<div class="wh-round-slip is-done">
-        <span class="wh-stamp-mini">ROUND ${row.round}</span>
-        <p>${esc(row.trump)}</p>
-        <p class="wh-round-line">You ${row.bids.player}/${row.tricks.player} · ${row.points.player}</p>
-        <p class="wh-round-line">Them ${row.bids.rival}/${row.tricks.rival} · ${row.points.rival}</p>
+        <p class="wh-round-line"><b>R${row.round}</b> ${esc(row.trump)}</p>
+        <p class="wh-round-line">You ${row.bids.player}/${row.tricks.player} · ${row.points.player} · Them ${row.bids.rival}/${row.tricks.rival} · ${row.points.rival}</p>
       </div>`);
     }
   }
   return `<div class="wh-score-slip">
-    <span class="wh-tape" aria-hidden="true"></span>
-    <p class="wh-slip-kicker">Scoring slip</p>
+    <p class="wh-slip-kicker">Match book</p>
     <div class="wh-score" aria-label="Three-round tally">${slips.join('')}</div>
-    <p class="wh-score-total">Book: You ${match.totals.player} · Them ${match.totals.rival}</p>
+    <p class="wh-score-total">You ${match.totals.player} · Them ${match.totals.rival}</p>
   </div>`;
+}
+
+function leftSlipHTML(match) {
+  const trump = match.trumpCareer || '—';
+  return `<aside class="wh-corner-slip is-left" aria-label="Round slip">
+    <span class="wh-tape wh-tape-tl" aria-hidden="true"></span>
+    <span class="wh-tape wh-tape-br" aria-hidden="true"></span>
+    <p class="wh-round-kicker">ROUND ${match.round} OF ${ROUNDS}</p>
+    <div class="wh-trump-box" role="status">
+      <span class="wh-stamp-mini is-trump-stamp">TRUMP</span>
+      <b>TRUMP: ${esc(trump)}</b>
+      <span class="tiny">Trump Career · hand of ${match.handSize}</span>
+    </div>
+    ${liveTallyHTML(match)}
+    ${scoreboardHTML(match)}
+  </aside>`;
 }
 
 function cardBeatLabel(card, match) {
@@ -178,51 +198,56 @@ function trickCallout(match) {
   return `${who} TOOK TRICK ${match.tricksPlayed} — ${cardBeatLabel(winCard, match)} ${verb} ${cardBeatLabel(loseCard, match)}`;
 }
 
-function bidButtons(match) {
+function bidGridHTML(match, { interactive = false } = {}) {
   const who = 'player';
-  if (match.phase !== 'bid' || match.bidTurn !== who) {
-    if (match.phase === 'bid' && match.bidTurn === 'rival') {
-      const buttons = [];
-      for (let i = 0; i <= match.handSize; i++) {
-        buttons.push(`<button type="button" class="wh-bid" data-bid="${i}" disabled aria-label="Bid ${i}"><span class="wh-bid-n">${i}</span></button>`);
-      }
-      return bidSlipHTML(`<p class="wh-cue">${esc(ui.rival?.name || 'The other hall')} is writing a bid.</p>`, buttons.join(''));
-    }
-    return '';
-  }
-  const legal = new Set(legalBids(match, who));
+  const legal = interactive ? new Set(legalBids(match, who)) : null;
   const banned = match.bids[match.firstBidder] != null && match.firstBidder !== who
     ? forbiddenBid(match.handSize, match.bids[match.firstBidder])
     : null;
   const buttons = [];
   for (let i = 0; i <= match.handSize; i++) {
-    const blocked = !legal.has(i);
+    const blocked = interactive ? !legal.has(i) : banned != null && i === banned && match.bids.player == null;
+    const called = match.bids.player === i;
+    const disabled = !interactive || blocked;
     const label = blocked ? `Can't total ${match.handSize}` : String(i);
-    buttons.push(`<button type="button" class="wh-bid${blocked ? ' is-blocked' : ''}" data-bid="${i}" ${blocked ? 'disabled' : ''} aria-label="${blocked ? `Can't total ${match.handSize}` : 'Bid ' + i}"><span class="wh-bid-n">${i}</span>${blocked ? '<span class="wh-blocked">BLOCKED</span>' : ''}</button>`);
+    buttons.push(`<button type="button" class="wh-bid${blocked ? ' is-blocked' : ''}${called ? ' is-called' : ''}" data-bid="${i}" ${disabled ? 'disabled' : ''} aria-label="${blocked ? `Can't total ${match.handSize}` : 'Bid ' + i}"><span class="wh-bid-n">${i}</span>${blocked ? '<span class="wh-bid-x" aria-hidden="true">X</span>' : ''}</button>`);
   }
-  const note = banned != null
-    ? `<p class="wh-cue">Bids cannot add up to ${match.handSize}. ${banned} is shut. Can't total ${match.handSize}.</p>`
-    : `<p class="wh-cue">Call how many tricks you mean to take. Highest bid leads the first trick.</p>`;
-  return bidSlipHTML(note, buttons.join(''));
+  return `<div class="wh-bids" role="group" aria-label="Your bid">${buttons.join('')}</div>`;
+}
+
+function bidNote(match) {
+  if (match.phase === 'bid' && match.bidTurn === 'player') {
+    const banned = match.bids[match.firstBidder] != null && match.firstBidder !== 'player'
+      ? forbiddenBid(match.handSize, match.bids[match.firstBidder])
+      : null;
+    return banned != null
+      ? `Bids cannot add up to ${match.handSize}. ${banned} is shut. Can't total ${match.handSize}.`
+      : 'Call how many tricks you mean to take. Highest bid leads the first trick.';
+  }
+  if (match.phase === 'bid' && match.bidTurn === 'rival') {
+    return `${ui.rival?.name || 'The other hall'} is writing a bid.`;
+  }
+  return `Bids stand. You called ${match.bids.player ?? '—'}, they called ${match.bids.rival ?? '—'}.`;
+}
+
+function bidButtons(match) {
+  const interactive = match.phase === 'bid' && match.bidTurn === 'player';
+  return bidSlipHTML(`<p class="wh-cue">${esc(bidNote(match))}</p>`, bidGridHTML(match, { interactive }));
 }
 
 function bidSlipHTML(note, buttons) {
-  return `<div class="wh-bid-slip">
-    <span class="wh-tape" aria-hidden="true"></span>
+  return `<aside class="wh-corner-slip is-right wh-bid-slip" aria-label="Nomination bid">
+    <span class="wh-tape wh-tape-tr" aria-hidden="true"></span>
+    <span class="wh-tape wh-tape-bl" aria-hidden="true"></span>
     <span class="wh-stamp-mini">NOMINATION</span>
-    <h2>Parish nomination slip</h2>
+    <h2>NOMINATION BID</h2>
     ${note}
-    <div class="wh-bids" role="group" aria-label="Your bid">${buttons}</div>
-  </div>`;
+    ${buttons}
+  </aside>`;
 }
 
 function heldBidSlipHTML(match) {
-  const buttons = [];
-  for (let i = 0; i <= match.handSize; i++) {
-    const mine = match.bids.player === i;
-    buttons.push(`<button type="button" class="wh-bid${mine ? ' is-called' : ''}" data-bid="${i}" disabled aria-label="Bid ${i}"><span class="wh-bid-n">${i}</span></button>`);
-  }
-  return bidSlipHTML(`<p class="wh-cue">Bids stand. You called ${match.bids.player ?? '—'}, they called ${match.bids.rival ?? '—'}.</p>`, buttons.join(''));
+  return bidButtons(match);
 }
 
 function trickHTML(match) {
@@ -235,21 +260,36 @@ function trickHTML(match) {
   const call = trickCallout(match);
   const must = match.phase === 'play' && currentActor(match) === 'player' && trick.leadCard && !trick.winner;
   return `<section class="wh-trick" aria-label="Trick table">
-    <span class="wh-tape wh-tape-left" aria-hidden="true"></span>
-    <span class="wh-tape wh-tape-right" aria-hidden="true"></span>
     <p class="wh-led">Led suit: <b>${esc(led)}</b></p>
     <span class="wh-stamp-mini is-must${must ? '' : ' is-wait'}">MUST FOLLOW</span>
     <div class="wh-trick-row">
-      <div class="wh-trick-side is-them"><p class="wh-side-lab">Them</p>${cardFace(rivalCardPlayed, { button: false, winner: trick.winner === 'rival', loser: trick.winner === 'player', slapped: !!rivalCardPlayed })}</div>
-      <div class="wh-trick-mid">${call ? `<span class="wh-winner">${esc(call)}</span>` : '<span class="wh-trick-wait">Two Polaroids, one trick</span>'}</div>
-      <div class="wh-trick-side is-you"><p class="wh-side-lab">You</p>${cardFace(playerCard, { button: false, winner: trick.winner === 'player', loser: trick.winner === 'rival', slapped: !!playerCard })}</div>
+      <div class="wh-trick-side is-them">${cardFace(rivalCardPlayed, { button: false, winner: trick.winner === 'rival', loser: trick.winner === 'player', slapped: !!rivalCardPlayed, trickLine: !!rivalCardPlayed })}</div>
+      <div class="wh-trick-side is-you">${cardFace(playerCard, { button: false, winner: trick.winner === 'player', loser: trick.winner === 'rival', slapped: !!playerCard, trickLine: !!playerCard })}</div>
     </div>
+    <p class="wh-trick-call">${call ? '' : 'Two Polaroids, one trick'}</p>
   </section>`;
+}
+
+function turnCue(match) {
+  if (match.phase === 'tally') return 'Round written in the book.';
+  if (match.phase === 'done') return resultLabel(match.winner);
+  if (match.trick?.winner) return 'Trick taken. Read the stamp.';
+  if (match.phase === 'bid') return match.bidTurn === 'player' ? 'Your bid.' : 'Their bid.';
+  if (match.phase === 'play' && currentActor(match) === 'player' && match.trick.leadCard) {
+    return `Must follow ${STAT_LABELS[match.trick.ledSuit] || match.trick.ledSuit}`;
+  }
+  if (match.phase === 'play' && currentActor(match) === 'player') return 'Your lead.';
+  if (match.phase === 'play') return 'Their Polaroid.';
+  return ui.callout || 'The table is waiting.';
 }
 
 function nextTrickHTML(match) {
   const nextReady = !!(match.trick?.winner && match.phase === 'play');
-  return `<div class="wh-next-slot"><button type="button" class="primary${nextReady ? '' : ' is-wait'}" ${nextReady ? 'id="whNextTrick"' : 'disabled aria-hidden="true" tabindex="-1"'}>Next trick</button></div>`;
+  const cue = turnCue(match);
+  return `<div class="wh-next-slot">
+    <p class="wh-callout">${esc(ui.callout || cue)}</p>
+    <button type="button" class="primary${nextReady ? '' : ' is-wait'}" ${nextReady ? 'id="whNextTrick"' : 'disabled aria-hidden="true" tabindex="-1"'}>Next trick</button>
+  </div>`;
 }
 
 function handHTML(match) {
@@ -266,8 +306,23 @@ function handHTML(match) {
   return `<div class="wh-hand" aria-label="Your Polaroids">${cards}</div>`;
 }
 
-function statusBanner(text) {
-  return `<p class="banner wh-status" role="status">${esc(text)}</p>`;
+function summaryHTML(match) {
+  if (match.phase === 'tally') {
+    const row = match.rounds[match.rounds.length - 1];
+    return `<div class="wh-summary" id="whSummary">
+      <span class="wh-tape" aria-hidden="true"></span>
+      <span class="wh-stamp-mini">ROUND ${match.round}</span>
+      <h2>Round written in the book</h2>
+      <p>You ${row?.points.player ?? 0} · Them ${row?.points.rival ?? 0}</p>
+      <p class="tiny mute">Book: You ${match.totals.player} · Them ${match.totals.rival}</p>
+      <div class="wh-summary-acts">
+        <button type="button" class="primary" id="whNext">Next round</button>
+        <button type="button" id="whBack2">Back</button>
+      </div>
+    </div>`;
+  }
+  if (match.phase === 'done') return resultHTML(match);
+  return '';
 }
 
 function renderSetup() {
@@ -275,12 +330,8 @@ function renderSetup() {
   const rival = ui.rival;
   root().innerHTML = `<div class="wh-shell setup">
     <div class="wh-table">
-      <header class="wh-topbar">
-        <button type="button" class="wh-back" id="whBack">Back</button>
-        <div class="grow"><h1>Nomination Whist</h1><p class="tiny mute">Practice match. Nothing is taken, and there is no cooldown. Nothing here writes to the book.</p></div>
-        ${musicToggleHTML()}${themeToggleHTML()}
-      </header>
-      ${statusBanner('Practice table. Nothing is taken, and the book stays shut.')}
+      ${topbarHTML('<p class="tiny mute">Practice match. Nothing is taken, and there is no cooldown. Nothing here writes to the book.</p>')}
+      <p class="banner wh-status" role="status">Practice table. Nothing is taken, and the book stays shut.</p>
       <section class="wh-slip">
         <span class="wh-tape" aria-hidden="true"></span>
         <h2>Choose a rival hall</h2>
@@ -300,56 +351,44 @@ function renderSetup() {
 
 function renderMatch() {
   const m = ui.match;
-  const trump = m.trumpCareer || '—';
-  const phaseLine = m.phase === 'bid'
-    ? (m.bidTurn === 'player' ? 'Your bid.' : 'Their bid.')
-    : m.phase === 'play'
-      ? (m.trick?.winner ? 'Trick taken. Read the stamp.' : currentActor(m) === 'player' ? 'Your lead or follow.' : 'Their Polaroid.')
-      : m.phase === 'tally' ? 'Round written in the book.'
-        : resultLabel(m.winner);
   const followLine = m.phase === 'play' && currentActor(m) === 'player' && m.trick.leadCard
     ? `Must follow ${STAT_LABELS[m.trick.ledSuit] || m.trick.ledSuit}`
-    : `Round ${m.round} of ${ROUNDS}. ${phaseLine}`;
+    : `Round ${m.round} of ${ROUNDS}. ${turnCue(m)}`;
   root().innerHTML = `<div class="wh-shell play">
-    <div class="wh-table">
-      <header class="wh-topbar">
-        <button type="button" class="wh-back" id="whBack">Back</button>
-        <div class="grow"><h1>Nomination Whist</h1><p class="tiny mute">Round ${m.round} of ${ROUNDS} · ${esc(phaseLine)}</p></div>
-        ${musicToggleHTML()}${themeToggleHTML()}
-      </header>
-      ${statusBanner(followLine)}
-      <div class="wh-trump-banner" role="status">
-        <span class="wh-tape" aria-hidden="true"></span>
-        <span class="wh-stamp-mini">ROUND ${m.round}</span>
-        Trump Career: <b>${esc(trump)}</b> · Hand of ${m.handSize}
-        <span class="wh-stamp-mini is-trump-stamp">TRUMP</span>
-      </div>
-      ${liveTallyHTML(m)}
-      ${scoreboardHTML(m)}
-      ${rivalHandHTML(m)}
-      <p class="wh-note tiny mute">${m.phase === 'bid'
-        ? `You see your Polaroids and the round's trump. ${m.firstBidder === 'player' ? 'You bid first this round.' : `${esc(ui.rival?.name || 'They')} bid first this round.`}`
-        : 'Lead holds the trick unless the follower strictly beats them.'}</p>
-      ${trickHTML(m)}
-      <p class="wh-callout">${esc(ui.callout || 'The table is waiting.')}</p>
-      ${nextTrickHTML(m)}
+    ${topbarHTML()}
+    <p class="wh-sr-status" role="status">${esc(followLine)}</p>
+    <div class="wh-pub">
+      ${leftSlipHTML(m)}
+      <section class="wh-baize" aria-label="Pub baize">
+        <span class="wh-tape wh-tape-baize-tl" aria-hidden="true"></span>
+        <span class="wh-tape wh-tape-baize-tr" aria-hidden="true"></span>
+        <span class="wh-tape wh-tape-baize-bl" aria-hidden="true"></span>
+        <span class="wh-tape wh-tape-baize-br" aria-hidden="true"></span>
+        ${rivalHandHTML(m)}
+        <div class="wh-arena">
+          ${trickHTML(m)}
+          ${nextTrickHTML(m)}
+          ${summaryHTML(m)}
+        </div>
+        <p class="wh-hand-label">Your hand</p>
+        ${handHTML(m)}
+        <p class="wh-note">${m.phase === 'bid'
+          ? `You see your Polaroids and the round's trump. ${m.firstBidder === 'player' ? 'You bid first this round.' : `${esc(ui.rival?.name || 'They')} bid first this round.`}`
+          : 'Lead holds the trick unless the follower strictly beats them.'}</p>
+      </section>
       ${bidButtons(m) || heldBidSlipHTML(m)}
-      ${m.phase === 'play' && currentActor(m) === 'player' && m.trick.leadCard && !m.trick.winner ? `<p class="wh-cue">Must follow ${esc(STAT_LABELS[m.trick.ledSuit] || m.trick.ledSuit)}</p>` : `<p class="wh-cue is-hold">${m.trick?.winner ? 'Read the stamp, then take the next trick.' : 'Lead holds if the follower does not strictly beat them.'}</p>`}
-      <h2 class="wh-hand-label">Your hand</h2>
-      ${handHTML(m)}
-      ${m.phase === 'done' ? resultHTML(m) : `<div class="wh-go"><button type="button" class="primary${m.phase === 'tally' ? '' : ' is-wait'}" ${m.phase === 'tally' ? 'id="whNext"' : 'disabled aria-hidden="true" tabindex="-1"'}>Deal round ${Math.min(ROUNDS, m.round + 1)}</button></div>`}
     </div>
   </div>`;
 }
 
 function resultHTML(m) {
-  return `<div class="wh-result" id="whResult">
+  return `<div class="wh-result wh-summary" id="whResult">
     <span class="wh-tape" aria-hidden="true"></span>
     <span class="wh-stamp-mini">${esc(resultLabel(m.winner)).toUpperCase()}</span>
     <h2>${esc(resultLabel(m.winner))} · ${m.totals.player}–${m.totals.rival}</h2>
     <p class="tiny mute">Practice match. No follower changed cults.</p>
-    <div class="row" style="margin-top:10px">
-      <button type="button" class="primary grow" id="whAgain">Play again</button>
+    <div class="wh-summary-acts">
+      <button type="button" class="primary" id="whAgain">Play again</button>
       <button type="button" id="whBack2">Back</button>
     </div>
   </div>`;
@@ -420,9 +459,9 @@ async function openWhist(rivalUid) {
   const el = root();
   el.hidden = false;
   el.classList.add('on');
-  el.setAttribute('aria-label', 'Nomination Whist');
+  el.setAttribute('aria-label', WHIST_TITLE);
   syncBoardMusic();
-  el.innerHTML = `<div class="wh-shell"><div class="wh-table"><header class="wh-topbar"><button type="button" class="wh-back" id="whBack">Back</button><div class="grow"><p class="mute">Setting the table…</p></div>${musicToggleHTML()}${themeToggleHTML()}</header></div></div>`;
+  el.innerHTML = `<div class="wh-shell setup"><div class="wh-table">${topbarHTML('<p class="mute">Setting the table…</p>')}</div></div>`;
   try { await G.syncRivals(ctx.S.db, ctx.S.uid, ctx.liveAnchors(), ctx.now()); } catch { /* halls already on the books will do */ }
   await prepareTable(rivalUid);
   paint();
