@@ -2313,6 +2313,15 @@
     "props": "dark duffle coat, folded Ordnance Survey map, brass plumb-bob on a cord"
   },
   {
+    "id": "rare-050",
+    "tier": "rare",
+    "path": "assets/portraits/rare/rare-050.webp",
+    "gender": "m",
+    "vibe": "weary Yorkshire family doctor in his 50s with round wire spectacles, unblinking bedside stare",
+    "setting": "dim 1970s GP surgery with dark wood panelling, medicine jars and frosted glass behind, harsh direct flash",
+    "props": "tweed jacket, stethoscope round his neck, leather doctor's bag"
+  },
+  {
     "id": "epic-036",
     "tier": "epic",
     "path": "assets/portraits/epic/epic-036.webp",
@@ -2331,6 +2340,15 @@
     "props": "dark overcoat, horn-rimmed glasses, old cracked leather parish register"
   },
   {
+    "id": "epic-038",
+    "tier": "epic",
+    "path": "assets/portraits/epic/epic-038.webp",
+    "gender": "m",
+    "vibe": "gaunt middle-aged Anglican vicar with receding hair and sunken eyes, deadpan gaze",
+    "setting": "damp limestone parish church vestry with St Mary's Church sign and old wooden shelves behind, stark flash",
+    "props": "black cassock, clerical dog collar, heavy silver cross on a cord"
+  },
+  {
     "id": "legendary-031",
     "tier": "legendary",
     "path": "assets/portraits/legendary/legendary-031.webp",
@@ -2338,6 +2356,15 @@
     "vibe": "elderly matriarch wrapped in a heavy shawl, deadpan uncanny stare through thick spectacles",
     "setting": "rain-streaked terraced parlour with stopped mantle clocks and damp peeling wallpaper, stark flash",
     "props": "dark patterned shawl, four stopped wooden clocks"
+  },
+  {
+    "id": "legendary-032",
+    "tier": "legendary",
+    "path": "assets/portraits/legendary/legendary-032.webp",
+    "gender": "m",
+    "vibe": "intense Caribbean-British Vodou priest in his late 40s with white chalk marks under his eyes, steady unsettling gaze",
+    "setting": "narrow damp brick cellar at night with chalk ritual marks and a single lit candle on a ledge behind, harsh flash",
+    "props": "battered black top hat, dark suit coat, bone bead necklace"
   },
   {
     "id": "mythic-021",
