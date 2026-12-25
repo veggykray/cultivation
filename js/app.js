@@ -10,7 +10,7 @@ import { portraitHTML, loadManifest } from './portraits.js';
 import { clipFor, watchLivingPlates, restLivingPlates } from './animated.js';
 import { renderAdmin, adminClick, adminChange } from './admin.js';
 import { TURF_INTENTS, groupScore, hostilityLabel, leanStat } from './rivals.js';
-import { bindParish, openParishBoard } from './parish-ui.js';
+import { bindWhist, openWhist, openParishBoard } from './whist-ui.js';
 import { parishTrickFor } from './parish.js';
 import { buildingSubtitle, buildingTypeLabel, spotPlace, spotSceneKey } from './cartography.js';
 import { migrateSavedAnchors, migrateSavedCash } from './migrate.js';
@@ -1838,6 +1838,8 @@ function renderCult() {
       ${hallCapHTML(c, living())}
       <p class="tiny mute">${faith ? esc(faith.name) : esc(priests.length ? 'Independent' : unalignedLabel())}${priests.length ? ` · Priest: ${esc(priests[0].name)}` : ''}</p>
       ${nextHall ? `<p class="small"><button id="expandHall" ${c.attrs.resources < nextHall.cost ? 'disabled' : ''}>Expand the hall to ${nextHall.to} (${formatCash(nextHall.cost)})</button></p>` : ''}
+      <p class="small"><button type="button" class="primary wh-hallbtn" data-whist="1">Play Nomination Whist</button></p>
+      <p class="tiny mute">Three rounds of Yorkshire Nomination Whist. Practice only: nothing is taken.</p>
       <div class="tiny">Rank ${rank} · ${c.xp} XP${nextXp ? ` · ${nextXp - c.xp} to rank ${rank + 1}` : ''}</div><div class="bar"><i style="width:${nextXp ? Math.min(100, (c.xp - CONFIG.rankXp[rank]) / (nextXp - CONFIG.rankXp[rank]) * 100) : 100}%"></i></div>
     </div>
   </div>
@@ -1896,6 +1898,7 @@ $('cultBody').addEventListener('click', async e => {
   }
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.id === 'expandHall') { const r = await G.expandHall(S.db, S.uid, now()); toast(r.ok ? `The hall now holds ${r.next.to}.` : r.msg); return; }
+  if (b.dataset.whist) { openWhist(); return; }
   if (b.id === 'layLowWords' || b.id === 'layLowErrand') {
     b.disabled = true;
     const r = await G.layLow(S.db, S.uid, b.id === 'layLowErrand' ? 'errand' : 'words', now());
@@ -2220,7 +2223,7 @@ function standCard(c) {
     if (recentLines.length === 2) break;
   }
   const recent = recentLines.map(text => `<div class="tiny mute">${esc(text)}</div>`).join('') || '<div class="tiny mute">No recent activity yet.</div>';
-  return `<article class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'uncommon', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider }, { living: true })}</div><div><div class="row" style="gap:6px">${cultEmblem(c, 28)}<b>${esc(c.name)}</b>${mine ? '<span class="pill">You</span>' : ''}</div><div class="tiny mute">${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><div class="row" style="margin-top:6px"><span class="pill">Spots ${holds}</span><span class="pill">Followers ${roll}</span><span class="pill">Notoriety ${c.notoriety || c.reputation || 0}</span></div>${host == null ? '' : `<div class="attr"><span class="small">Hostility</span><span class="bar" title="${esc(hostilityLabel(host))}"><i style="width:${Math.max(4, Math.min(100, host))}%;background:${c.color || 'var(--wine)'}"></i></span><b>${host}</b></div><div class="tiny mute host-stamp">${esc(hostilityLabel(host))}</div>`}${recent}<div class="acts">${mine ? `<button data-fort="1">Fortify</button><button data-rt="board">Standings</button><button id="standMap">Map</button>` : `<button data-scout="${esc(c.uid)}">Scout</button><button class="primary" data-qcontest="${esc(c.uid)}">Contest</button><button data-showhall="${esc(c.uid)}">On the map</button>`}</div></div></article>`;
+  return `<article class="stand"><div class="leader-mini">${portraitHTML({ name: c.leader?.name, rarity: c.leader?.rarity || 'uncommon', portrait: c.leader?.portrait, portraitPath: c.leader?.portraitPath, portraitProvider: c.leader?.portraitProvider }, { living: true })}</div><div><div class="row" style="gap:6px">${cultEmblem(c, 28)}<b>${esc(c.name)}</b>${mine ? '<span class="pill">You</span>' : ''}</div><div class="tiny mute">${esc(c.leader?.name || '')} · ${esc(settName(c.hq))}</div><div class="row" style="margin-top:6px"><span class="pill">Spots ${holds}</span><span class="pill">Followers ${roll}</span><span class="pill">Notoriety ${c.notoriety || c.reputation || 0}</span></div>${host == null ? '' : `<div class="attr"><span class="small">Hostility</span><span class="bar" title="${esc(hostilityLabel(host))}"><i style="width:${Math.max(4, Math.min(100, host))}%;background:${c.color || 'var(--wine)'}"></i></span><b>${host}</b></div><div class="tiny mute host-stamp">${esc(hostilityLabel(host))}</div>`}${recent}<div class="acts">${mine ? `<button data-fort="1">Fortify</button><button data-rt="board">Standings</button><button id="standMap">Map</button>` : `<button data-scout="${esc(c.uid)}">Scout</button><button class="primary" data-qcontest="${esc(c.uid)}">Contest</button><button data-whist="${esc(c.uid)}">Nomination Whist</button><button data-showhall="${esc(c.uid)}">On the map</button>`}</div></div></article>`;
 }
 function renderRivals() {
   if (!S.cult) { $('rivalsBody').innerHTML = ''; return; }
@@ -2234,13 +2237,14 @@ function renderRivals() {
     <h3>You sent</h3>${out.map(c => `<div class="row"><span class="grow">To ${esc(cultName(c.to))} · ${c.ranked ? 'ranked, up to ' + c.stake : 'practice'} · goes cold in ${fmtDur(c.expiresAt - now())}</span><button data-cancel="${c.id}">Withdraw</button></div>`).join('') || '<p class="mute">No challenges sent.</p>'}`;
   else if (S.rivalsTab === 'history') body = `<div class="list">${hist.map(c => { const R = c.result; const won = R?.winner === S.uid, lost = R?.loser === S.uid; return `<div class="row"><span class="grow"><b>${esc(cultName(c.from === S.uid ? c.to : c.from))}</b> · ${c.ranked ? 'ranked' : 'practice'}<br><span class="tiny mute">${new Date(c.createdAt).toLocaleString('en-GB')} · ${c.status}${R ? ` · ${won ? 'you won' : lost ? 'you lost' : 'draw'} (${R.tier})${R.transfers.length ? ` · ${R.transfers.length} changed cults` : ''}` : ''}</span></span>${R ? `<button data-battle="${c.id}">The result</button>` : ''}</div>`; }).join('') || '<p class="mute">No past battles yet.</p>'}</div>`;
   else { const all = Object.values(S.cults); const by = S.lbSort || 'anchorsHeld'; const lbLabels = { anchorsHeld: 'spots', roll: 'followers', notoriety: 'notoriety', rating: 'rating' }; body = `<div class="tabs2">${[['anchorsHeld', 'spots'], ['roll', 'followers'], ['notoriety', 'notoriety'], ['rating', 'rating']].map(([k, l]) => `<button data-lb="${k}" aria-pressed="${by === k}">${l}</button>`).join('')}</div><div class="scroll"><table><thead><tr><th>#</th><th>Cult</th><th>Town</th><th>${esc(lbLabels[by] || by)}</th></tr></thead><tbody>${all.sort((a, b) => ((b.uid === S.uid ? turfCount(b.uid) : b[by]) || 0) - ((a.uid === S.uid ? turfCount(a.uid) : a[by]) || 0)).map((c, i) => `<tr><td>${i + 1}</td><td><span class="stand-emblem">${cultEmblem(c, 22)}${esc(c.name)}${c.uid === S.uid ? ' (you)' : ''}</span></td><td>${esc(settName(c.hq))}</td><td>${c.uid === S.uid && by === 'anchorsHeld' ? turfCount(c.uid) : (by === 'roll' && c.uid === S.uid ? living().length : (c[by] || 0))}</td></tr>`).join('')}</tbody></table></div><p class="tiny mute">The town is the one the cult declared. It is never a player's real location.</p>`; }
-  $('rivalsBody').innerHTML = `${sceneBanner('alley')}<button type="button" class="primary pb-playbtn" data-parish="1">Play Parish Board</button><p class="tiny mute" style="margin:-6px 0 12px">Practice match. No cooldown, and no follower changes cults.</p><h1>Rival Cults</h1><p class="small mute">Four rival cults are already active across the valley. They recruit followers, race you to landmarks, and will challenge any spot you leave undefended. They can't wipe out your followers while you're away.</p><div class="tabs2">${[['standings', 'Rival Cults'], ['inbox', `Challenges${inbox.length ? ' (' + inbox.length + ')' : ''}`], ['history', 'Past Battles'], ['board', 'Standings']].map(([k, l]) => `<button data-rt="${k}" aria-pressed="${S.rivalsTab === k}">${l}</button>`).join('')}</div>${body}`;
+  $('rivalsBody').innerHTML = `${sceneBanner('alley')}<button type="button" class="primary pb-playbtn wh-playbtn" data-parish="1">Play Nomination Whist</button><p class="tiny mute" style="margin:-6px 0 12px">Practice match. No cooldown, and no follower changes cults.</p><h1>Rival Cults</h1><p class="small mute">Four rival cults are already active across the valley. They recruit followers, race you to landmarks, and will challenge any spot you leave undefended. They can't wipe out your followers while you're away.</p><div class="tabs2">${[['standings', 'Rival Cults'], ['inbox', `Challenges${inbox.length ? ' (' + inbox.length + ')' : ''}`], ['history', 'Past Battles'], ['board', 'Standings']].map(([k, l]) => `<button data-rt="${k}" aria-pressed="${S.rivalsTab === k}">${l}</button>`).join('')}</div>${body}`;
   bindSceneFades($('rivalsBody'));
   const sm = $('standMap'); if (sm) sm.onclick = () => go('map');
 }
 $('rivalsBody').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.parish) { openParishBoard(); return; }
+  if (d.parish) { openWhist(); return; }
+  if (d.whist) { openWhist(d.whist); return; }
   if (d.rt) { S.rivalsTab = d.rt; renderRivals(); }
   else if (d.lb) { S.lbSort = d.lb; renderRivals(); }
   else if (d.profile) rivalProfile(d.profile);
@@ -2316,9 +2320,12 @@ async function openContest(anchor, intent) {
       <p class="small crew-limits">${esc(crewLine(S.cult))} Raids and contests need a seat for everyone sent.</p>
       <p class="small">Send up to ${seatCap}. Seats on this motor: ${seatsFor(S.cult)}. Contests take at most 6. Your contest score so far: <b>${previewTotal}</b>${gearBonus ? ` (gear ${gearBonus > 0 ? '+' : ''}${gearBonus})` : ''}. A small random swing still applies.</p>
       ${elig.length ? `<div class="grid2">${elig.slice(0, 12).map(m => cardHTML(m, { sel: sel.includes(m.id) })).join('')}</div>` : '<p class="banner">Nobody among the active followers can stand.</p>'}
-      <div class="box" style="margin-top:12px"><button class="primary" id="contestGo" ${sel.length ? '' : 'disabled'}>Send ${sel.length || ''} </button> <span class="tiny mute">${sel.length} of ${seatCap} selected.</span></div>`, { keepScroll: drawn });
+      <div class="box" style="margin-top:12px"><button class="primary" id="contestGo" ${sel.length ? '' : 'disabled'}>Send ${sel.length || ''} </button> <span class="tiny mute">${sel.length} of ${seatCap} selected.</span></div>
+      <p class="small" style="margin-top:10px"><button type="button" id="contestWhist">Sit down to Nomination Whist</button></p>
+      <p class="tiny mute">A practice table against ${esc(cult.name)}. Nothing is taken.</p>`, { keepScroll: drawn });
     drawn = true;
     $('modalBody').onclick = async e => {
+      if (e.target.closest('#contestWhist')) { closeModal(); openWhist(cult.uid); return; }
       const intentBtn = e.target.closest('[data-intent]');
       if (intentBtn) { chosen = intentBtn.dataset.intent; draw(); return; }
       const card = e.target.closest('[data-mid]');
@@ -2545,7 +2552,7 @@ function settingsPageHTML() {
       </article>
       <article class="set-card">
         <h2>Wireless</h2>
-        <p class="small mute">The hall theme stays quiet until you tap, then loops under the map and the Parish Board.</p>
+        <p class="small mute">The hall theme stays quiet until you tap, then loops under the map and Nomination Whist.</p>
         ${musicToggleHTML()}
         <label for="setMusicVol">Music volume</label>
         <input id="setMusicVol" type="range" min="0" max="100" step="1" value="${vol}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${vol}">
@@ -3019,13 +3026,13 @@ async function syncRivalsSafe() {
   subscribe();
   syncRivalsSafe();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  bindParish({ S, toast, now, liveAnchors: liveAnchorRecords });
+  bindWhist({ S, toast, now, liveAnchors: liveAnchorRecords });
   initMusic();
   syncMusicToggles();
   initTheme();
   syncThemeToggles();
   bindFrontDesk();
-  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, ensurePartyPos, renderYard, renderCult, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings };
+  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, openWhist, ensurePartyPos, renderYard, renderCult, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings };
   go(location.hash.slice(1) || 'map');
   if (freshStart) { S.enteredHall = true; if (!S.cult && S.cultsLoaded) onboarding(); }
   else openMenu();
