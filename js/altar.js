@@ -5,7 +5,7 @@ import { rng } from './engine.js';
 
 export const BOARD_SIZE = 4;
 export const DECK_SIZE = 10;
-export const HAND_SIZE = 4;
+export const HAND_SIZE = 10;
 export const TURNS_EACH = 8;
 export const TITLE = 'Siege the Altar';
 
@@ -265,6 +265,22 @@ export function scoreAltar(match) {
     total.rival += sq.pressure.rival;
   }
   return { squares, control, total, net: total.player - total.rival };
+}
+
+export function trayShown(square, owner) {
+  if (!square || square.owner === 'tied' || square.owner !== owner) {
+    return { value: 0, lit: false, tied: !square || square.owner === 'tied' };
+  }
+  return { value: square.pressure[owner] || 0, lit: true, tied: false };
+}
+
+export function trayTooltip(square) {
+  if (!square) return '';
+  const you = square.pressure?.player ?? 0;
+  const them = square.pressure?.rival ?? 0;
+  const tag = square.owner === 'player' ? 'Yours' : square.owner === 'rival' ? 'Theirs' : 'Tied';
+  const label = square.label ? square.label[0] + square.label.slice(1).toLowerCase() : square.stat;
+  return `${label}: You ${you} – Them ${them} (${tag})`;
 }
 
 export function previewFeeds(card, row, col) {
