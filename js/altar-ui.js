@@ -1,6 +1,8 @@
 // Siege the Altar — pub baize table. Nothing here writes to the book.
 import { STAT_KEYS, STAT_LABELS } from './config.js';
 import { portraitHTML } from './portraits.js';
+import { clipFor } from './animated.js';
+import { movingPolaroidsOn } from './prefs.js';
 import {
   TITLE, ALTAR_SQUARES, TURNS_EACH, createMatch, placeCard, resolveTarget, skipMove,
   applyAiTurn, scoreAltar, previewFeeds, targetPrompt,
@@ -102,9 +104,10 @@ function badges(card) {
 
 function edgeBadges(card) {
   const stats = shownStats(card);
-  return EDGE.map(e =>
-    `<span class="al-n ${e.cls}" title="${esc(STAT_LABELS[e.key])}" aria-label="${esc(STAT_LABELS[e.key])} ${stats[e.key]}"><span class="al-n-ico">${STAT_ICONS[e.key]}</span><i>${stats[e.key]}</i></span>`
+  const bits = EDGE.map(e =>
+    `<span class="al-n" title="${esc(STAT_LABELS[e.key])}" aria-label="${esc(STAT_LABELS[e.key])} ${stats[e.key]}"><span class="al-n-ico">${STAT_ICONS[e.key]}</span><i>${stats[e.key]}</i></span>`
   ).join('');
+  return `<span class="al-stats">${bits}</span>`;
 }
 
 function dieSVG(value) {
@@ -419,7 +422,7 @@ function mobileScoreStripHTML(score) {
     const sq = score.squares.find(s => s.stat === slot.stat);
     const you = trayShown(sq, 'player');
     const them = trayShown(sq, 'rival');
-    return `<span class="al-mscore" title="${esc(trayTooltip(sq))}"><i>${esc(slot.label[0])}</i><b class="${you.lit ? 'is-lit' : ''}">${you.value}</b><em>–</em><b class="${them.lit ? 'is-lit' : ''}">${them.value}</b></span>`;
+    return `<span class="al-mscore" data-stat="${esc(slot.stat)}" title="${esc(trayTooltip(sq))}"><i>${esc(slot.label[0])}</i><b class="${you.lit ? 'is-lit' : ''}">${you.value}</b><em>–</em><b class="${them.lit ? 'is-lit' : ''}">${them.value}</b></span>`;
   }).join('');
   return `<div class="al-mobile-scores" aria-label="Altar scores">${bits}</div>`;
 }
@@ -537,7 +540,7 @@ function rulesHTML() {
           <h3>How pressure works</h3>
           <p>Each centre square counts its matching stat from:</p>
           <ul>
-            <li>the card placed directly on that centre square,</li>
+            <li>the card placed directly on that centre square (<b>counts double</b>),</li>
             <li>any card touching it straight up, down, left, or right, and</li>
             <li>its matching outer corner square (top-left feeds Devotion, top-right feeds Charm, bottom-left feeds Menace, bottom-right feeds Occult).</li>
           </ul>
@@ -637,6 +640,70 @@ function showPop(card, anchor) {
   placePop(anchor);
 }
 
+function showTrayPop(square, anchor) {
+  if (!square || ui?.zoomUid || rulesAreOpen()) return;
+  ensureLayers();
+  const lines = trayTooltip(square).split('\n').map(line => `<p>${esc(line)}</p>`).join('');
+  popEl.innerHTML = `<div class="al-pop-tray">${lines}</div>`;
+  popEl.hidden = false;
+  placePop(anchor);
+}
+
+function clipAllowed() {
+  if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  try { return movingPolaroidsOn(); } catch { return true; }
+}
+
+function stopPolaroidClip(scope) {
+  const vid = scope?.querySelector?.('video.al-clip');
+  if (!vid) return;
+  vid.pause();
+  vid.removeAttribute('src');
+  vid.load();
+  vid.remove();
+}
+
+function playPolaroidClip(scope) {
+  if (!scope || !clipAllowed()) return;
+  const windowEl = scope.querySelector('.al-window');
+  const img = windowEl?.querySelector('img');
+  const clip = clipFor(img?.getAttribute('src') || '');
+  if (!windowEl || !img || !clip) return;
+  if (windowEl.querySelector('video.al-clip')) return;
+  const vid = document.createElement('video');
+  vid.className = 'al-clip';
+  vid.muted = true;
+  vid.defaultMuted = true;
+  vid.loop = true;
+  vid.playsInline = true;
+  vid.autoplay = true;
+  vid.setAttribute('muted', '');
+  vid.setAttribute('playsinline', '');
+  vid.setAttribute('loop', '');
+  vid.setAttribute('autoplay', '');
+  vid.setAttribute('aria-hidden', 'true');
+  vid.onplaying = () => { vid.classList.add('on'); };
+  vid.onerror = () => { stopPolaroidClip(scope); };
+  vid.src = clip;
+  img.after(vid);
+  vid.play().catch(() => {});
+}
+
+function playClickedClips() {
+  if (!ui) return;
+  const uids = new Set();
+  if (ui.clipUid) uids.add(ui.clipUid);
+  if (ui.zoomUid) uids.add(ui.zoomUid);
+  if (ui.selected && ui.match) {
+    const card = ui.match.playerHand.find(c => c.id === ui.selected);
+    if (card) uids.add(card.uid);
+  }
+  for (const uid of uids) {
+    root()?.querySelectorAll(`[data-card-uid="${uid}"]`).forEach(playPolaroidClip);
+    zoomEl?.querySelectorAll(`[data-card-uid="${uid}"]`).forEach(playPolaroidClip);
+  }
+}
+
 function hidePop() {
   if (popEl) popEl.hidden = true;
 }
@@ -664,6 +731,8 @@ function openZoom(card) {
   ui.zoomUid = card.uid;
   zoomEl.innerHTML = zoomHTML(card);
   zoomEl.hidden = false;
+  ui.clipUid = card.uid;
+  playClickedClips();
 }
 
 function closeZoom() {
@@ -688,6 +757,7 @@ function paint() {
     if (card) openZoom(card);
     else closeZoom();
   }
+  playClickedClips();
 }
 
 function closeAltar() {
@@ -754,6 +824,7 @@ async function openAltar(rivalUid) {
     threadPick: null,
     phase: 'play',
     zoomUid: null,
+    clipUid: null,
     diceOpen: false,
   };
   const el = root();
@@ -781,6 +852,7 @@ async function startNew() {
   ui.busy = false;
   ui.threadPick = null;
   ui.zoomUid = null;
+  ui.clipUid = null;
   closeZoom();
   closeRules();
   hidePop();
@@ -851,6 +923,7 @@ async function onSquare(row, col) {
   }
   const seated = cardAt(match, row, col);
   if (seated) {
+    ui.clipUid = seated.uid;
     openZoom(seated);
     return;
   }
@@ -886,13 +959,16 @@ async function onAltarClick(e) {
   if (zoomBtn) {
     e.preventDefault();
     e.stopPropagation();
-    openZoom(findCard(zoomBtn.dataset.zoom));
+    const zoomed = findCard(zoomBtn.dataset.zoom);
+    ui.clipUid = zoomed?.uid || null;
+    openZoom(zoomed);
     return;
   }
   const handBtn = e.target.closest('[data-hand]');
   if (handBtn && ui.match?.phase === 'play' && ui.match.turn === 'player' && !ui.busy) {
     ui.selected = handBtn.dataset.hand;
     ui.inspect = ui.match.playerHand.find(c => c.id === ui.selected) || null;
+    ui.clipUid = ui.inspect?.uid || null;
     ui.prompt = 'Click an empty square. Hover to preview pressure.';
     paint();
     return;
@@ -906,6 +982,12 @@ async function onAltarClick(e) {
 
 function onAltarOver(e) {
   if (!ui?.match) return;
+  const tray = e.target.closest('[data-tray-slot], .al-mscore');
+  if (tray) {
+    const stat = tray.dataset.stat || TRAY_SLOTS.find(s => s.label[0] === tray.querySelector('i')?.textContent)?.stat;
+    const sq = scoreAltar(ui.match).squares.find(s => s.stat === (tray.dataset.stat || stat));
+    if (sq) showTrayPop(sq, tray);
+  }
   const cardEl = e.target.closest('[data-card-uid]');
   if (cardEl) {
     const card = findCard(cardEl.dataset.cardUid);
@@ -923,8 +1005,8 @@ function onAltarOver(e) {
 function onAltarOut(e) {
   if (!ui) return;
   const next = e.relatedTarget;
-  if (!(next && next.closest?.('[data-card-uid]'))) hidePop();
-  if (next && root()?.contains(next) && (next.closest?.('[data-sq]') || next.closest?.('[data-hand]'))) return;
+  if (!(next && (next.closest?.('[data-card-uid]') || next.closest?.('[data-tray-slot]') || next.closest?.('.al-mscore')))) hidePop();
+  if (next && root()?.contains(next) && (next.closest?.('[data-sq]') || next.closest?.('[data-hand]') || next.closest?.('[data-tray-slot]'))) return;
   if (ui.preview) {
     ui.preview = null;
     paintPreview();
@@ -948,13 +1030,16 @@ function onKey(e) {
   }
   if (e.key === 'i' || e.key === 'I') {
     const card = selectedCard(ui.match) || findCard(ui.inspect?.uid);
-    if (card) { openZoom(card); e.preventDefault(); }
+    if (card) { ui.clipUid = card.uid; openZoom(card); e.preventDefault(); }
   }
 }
 
 function onZoomClick(e) {
   if (!zoomEl || zoomEl.hidden) return;
-  if (e.target.closest('[data-zoom-close]') || e.target === zoomEl || e.target.closest('.al-zoom-back')) closeZoom();
+  if (e.target.closest('[data-zoom-close]') || e.target === zoomEl || e.target.closest('.al-zoom-back')) {
+    closeZoom();
+    playClickedClips();
+  }
 }
 
 function onRulesClick(e) {
