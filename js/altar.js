@@ -124,13 +124,15 @@ function rollDie(rand) {
 }
 
 export function rollOpening(rand) {
+  const rolls = [];
   let player = 0;
   let ai = 0;
   do {
     player = rollDie(rand);
     ai = rollDie(rand);
+    rolls.push({ player, ai, tied: player === ai });
   } while (player === ai);
-  return { player, ai, winner: player > ai ? 'player' : 'ai' };
+  return { player, ai, winner: player > ai ? 'player' : 'ai', rolls };
 }
 
 export function firstRollLine(firstRoll, rivalName = 'The rival') {

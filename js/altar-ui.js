@@ -3,6 +3,7 @@ import { STAT_KEYS, STAT_LABELS } from './config.js';
 import { portraitHTML } from './portraits.js';
 import { clipFor } from './animated.js';
 import { movingPolaroidsOn } from './prefs.js';
+import { playDiceClatter } from './sfx.js';
 import {
   TITLE, ALTAR_SQUARES, TURNS_EACH, createMatch, placeCard, resolveTarget, skipMove,
   applyAiTurn, scoreAltar, previewFeeds, targetPrompt,
@@ -48,11 +49,121 @@ let zoomEl = null;
 let rulesEl = null;
 let rulesReturnFocus = null;
 let diceTimer = null;
+let diceTick = null;
+let diceRun = 0;
+let diceWaitResolve = null;
 
 function clearDiceTimer() {
+  diceRun += 1;
   if (diceTimer) {
     clearTimeout(diceTimer);
     diceTimer = null;
+  }
+  if (diceTick) {
+    clearInterval(diceTick);
+    diceTick = null;
+  }
+  if (diceWaitResolve) {
+    const resolve = diceWaitResolve;
+    diceWaitResolve = null;
+    resolve(false);
+  }
+}
+
+function paintDieFace(side, value, settled) {
+  const el = root()?.querySelector(`.al-dice-side[data-die="${side}"]`);
+  if (!el) return;
+  const n = Math.max(1, Math.min(6, Number(value) || 1));
+  const svg = el.querySelector('.al-die');
+  if (svg) svg.outerHTML = dieSVG(n);
+  const num = el.querySelector('b');
+  if (num) num.textContent = settled ? String(n) : '·';
+}
+
+function setDiceCopy(result, hint, tumbling) {
+  const box = root()?.querySelector('#alDice');
+  if (!box) return;
+  box.classList.toggle('is-tumbling', !!tumbling);
+  const resultEl = box.querySelector('.al-dice-result');
+  const hintEl = box.querySelector('.al-dice-hint');
+  if (resultEl) resultEl.textContent = result;
+  if (hintEl) hintEl.textContent = hint;
+}
+
+function waitDice(ms, run) {
+  return new Promise(resolve => {
+    diceWaitResolve = resolve;
+    diceTimer = setTimeout(() => {
+      diceTimer = null;
+      diceWaitResolve = null;
+      resolve(run === diceRun);
+    }, ms);
+  });
+}
+
+async function tumbleDice(finalFace, run) {
+  playDiceClatter();
+  if (reduced()) {
+    ui.diceFace = { ...finalFace };
+    paintDieFace('player', finalFace.player, true);
+    paintDieFace('ai', finalFace.ai, true);
+    return run === diceRun;
+  }
+  const started = Date.now();
+  const duration = 980;
+  diceTick = setInterval(() => {
+    if (run !== diceRun || !ui?.diceOpen) return;
+    const player = 1 + Math.floor(Math.random() * 6);
+    const ai = 1 + Math.floor(Math.random() * 6);
+    ui.diceFace = { player, ai };
+    paintDieFace('player', player, false);
+    paintDieFace('ai', ai, false);
+  }, 70);
+  while (Date.now() - started < duration) {
+    if (run !== diceRun || ui?.diceSkip) break;
+    const alive = await waitDice(40, run);
+    if (!alive) break;
+  }
+  if (diceTick) {
+    clearInterval(diceTick);
+    diceTick = null;
+  }
+  if (run !== diceRun || !ui) return false;
+  ui.diceFace = { player: finalFace.player, ai: finalFace.ai };
+  paintDieFace('player', finalFace.player, true);
+  paintDieFace('ai', finalFace.ai, true);
+  return true;
+}
+
+async function startDiceSequence() {
+  if (!ui?.match?.firstRoll) return;
+  const run = diceRun;
+  ui.diceSkip = false;
+  ui.diceSettled = false;
+  const rolls = diceRolls(ui.match);
+  for (let i = 0; i < rolls.length; i++) {
+    if (run !== diceRun || !ui?.diceOpen) return;
+    const roll = rolls[i];
+    ui.diceSettled = false;
+    setDiceCopy('The dice are tumbling…', 'Click to skip the tumble.', true);
+    const ok = await tumbleDice(roll, run);
+    if (!ok || run !== diceRun || !ui) return;
+    ui.diceSettled = true;
+    if (roll.tied || roll.player === roll.ai) {
+      setDiceCopy('TIED — ROLL AGAIN', 'ROLL AGAIN', false);
+      const pause = ui.diceSkip ? 280 : 620;
+      ui.diceSkip = false;
+      const alive = await waitDice(pause, run);
+      if (!alive) return;
+      continue;
+    }
+    setDiceCopy(firstRollLine(ui.match.firstRoll, rivalLabel()), 'Click to set the dice aside.', false);
+    const hold = ui.diceSkip ? 180 : 780;
+    ui.diceSkip = false;
+    const alive = await waitDice(hold, run);
+    if (!alive) return;
+    await settleOpening();
+    return;
   }
 }
 
@@ -105,7 +216,7 @@ function badges(card) {
 function edgeBadges(card) {
   const stats = shownStats(card);
   const bits = EDGE.map(e =>
-    `<span class="al-n" title="${esc(STAT_LABELS[e.key])}" aria-label="${esc(STAT_LABELS[e.key])} ${stats[e.key]}"><span class="al-n-ico">${STAT_ICONS[e.key]}</span><i>${stats[e.key]}</i></span>`
+    `<span class="al-n" data-stat="${e.key}" title="${esc(STAT_LABELS[e.key])}" aria-label="${esc(STAT_LABELS[e.key])} ${stats[e.key]}"><span class="al-n-ico">${STAT_ICONS[e.key]}</span><i>${stats[e.key]}</i></span>`
   ).join('');
   return `<span class="al-stats">${bits}</span>`;
 }
@@ -184,7 +295,9 @@ function turnPrompt(match) {
 }
 
 function feedHTML(match) {
-  const lines = (match.log || []).filter(l => l && l.text).slice(-6);
+  let lines = (match.log || []).filter(l => l && l.text);
+  if (ui?.diceOpen) lines = lines.filter(l => !/YOU ROLLED/.test(l.text));
+  lines = lines.slice(-6);
   if (!lines.length) lines.push({ text: 'The altar is chalked. Capture the four centre squares.' });
   return `<ol class="al-feed">${lines.map(l => `<li>${esc(l.text)}</li>`).join('')}</ol>`;
 }
@@ -197,29 +310,44 @@ function playSlipHTML(match) {
   </aside>`;
 }
 
+function diceRolls(match) {
+  const roll = match?.firstRoll;
+  if (!roll) return [];
+  if (Array.isArray(roll.rolls) && roll.rolls.length) return roll.rolls;
+  return [{ player: roll.player, ai: roll.ai, tied: false }];
+}
+
 function diceOverlayHTML(match) {
   if (!ui?.diceOpen || !match?.firstRoll) return '';
-  const roll = match.firstRoll;
-  const line = firstRollLine(roll, rivalLabel());
-  return `<div class="al-dice" id="alDice" role="dialog" aria-modal="true" aria-label="Opening dice roll">
+  const face = ui.diceFace || { player: 1, ai: 2 };
+  const settled = !!ui.diceSettled;
+  const tied = settled && face.player === face.ai;
+  const line = settled
+    ? (tied ? 'TIED — ROLL AGAIN' : firstRollLine(match.firstRoll, rivalLabel()))
+    : 'The dice are tumbling…';
+  const hint = settled
+    ? (tied ? 'ROLL AGAIN' : 'Click to set the dice aside.')
+    : 'Click to skip the tumble.';
+  const tumble = settled ? '' : ' is-tumbling';
+  return `<div class="al-dice${tumble}" id="alDice" role="dialog" aria-modal="true" aria-label="Opening dice roll">
     <div class="al-dice-card">
       <span class="wh-tape wh-tape-tl" aria-hidden="true"></span>
       <span class="wh-tape wh-tape-br" aria-hidden="true"></span>
       <p class="al-dice-kicker">WHO GOES FIRST</p>
       <div class="al-dice-pair">
-        <div class="al-dice-side">
+        <div class="al-dice-side" data-die="player">
           <p>YOU</p>
-          ${dieSVG(roll.player)}
-          <b>${roll.player}</b>
+          ${dieSVG(face.player)}
+          <b>${settled ? face.player : '·'}</b>
         </div>
-        <div class="al-dice-side">
+        <div class="al-dice-side" data-die="ai">
           <p>${esc(rivalLabel()).toUpperCase()}</p>
-          ${dieSVG(roll.ai)}
-          <b>${roll.ai}</b>
+          ${dieSVG(face.ai)}
+          <b>${settled ? face.ai : '·'}</b>
         </div>
       </div>
       <p class="al-dice-result">${esc(line)}</p>
-      <p class="al-dice-hint">Click to set the dice aside.</p>
+      <p class="al-dice-hint">${esc(hint)}</p>
     </div>
   </div>`;
 }
@@ -336,7 +464,7 @@ function squareHTML(match, row, col, score) {
   const own = sq ? (sq.owner === 'player' ? ' is-yours' : sq.owner === 'rival' ? ' is-theirs' : ' is-tied') : '';
   const cls = [
     'al-sq',
-    altar ? 'is-altar' : '',
+    altar ? `is-altar is-${altar.stat}` : '',
     own,
     legal ? 'is-legal' : '',
     preview ? 'is-hover' : '',
@@ -349,12 +477,16 @@ function squareHTML(match, row, col, score) {
   const stamp = sq && empty
     ? `<span class="al-altar-lab">${esc(altar.label)}</span>`
     : '';
+  const tag = altar
+    ? `<span class="al-altar-tag" data-stat="${esc(altar.stat)}" aria-hidden="true">${STAT_ICONS[altar.stat]}</span>`
+    : '';
   const badge = preview
     ? `<span class="al-preview">${preview.feeds.map(f => `+${f.amount} ${esc(f.label)}`).join(' · ')}</span>`
     : (fed && ui.preview ? `<span class="al-preview is-fed">${ui.preview.feeds.filter(f => f.row === row && f.col === col).map(f => `+${f.amount} ${esc(f.label)}`).join(' · ')}</span>` : '');
   const clickable = empty || targetable || !!card;
-  return `<button type="button" class="${cls}" data-sq="${row},${col}" data-row="${row}" data-col="${col}" ${clickable ? '' : 'disabled'}>
+  return `<button type="button" class="${cls}" data-sq="${row},${col}" data-row="${row}" data-col="${col}"${altar ? ` data-stat="${esc(altar.stat)}"` : ''} ${clickable ? '' : 'disabled'}>
     ${stamp}
+    ${tag}
     ${card ? cardFace(card) : ''}
     ${badge}
   </button>`;
@@ -511,7 +643,7 @@ function ensureLayers() {
 
 function rulesLegendHTML() {
   return `<ul class="al-rules-legend">${STAT_KEYS.map(key =>
-    `<li><span class="al-rules-ico" aria-hidden="true">${STAT_ICONS[key]}</span><b>${esc(STAT_LABELS[key])}</b></li>`
+    `<li data-stat="${esc(key)}"><span class="al-rules-ico" aria-hidden="true">${STAT_ICONS[key]}</span><b>${esc(STAT_LABELS[key])}</b></li>`
   ).join('')}</ul>`;
 }
 
@@ -796,15 +928,23 @@ function armDice() {
   if (!ui) return;
   ui.diceOpen = true;
   ui.busy = true;
-  const wait = reduced() ? 700 : 1400;
-  diceTimer = setTimeout(() => {
-    diceTimer = null;
-    settleOpening();
-  }, wait);
+  ui.diceSettled = false;
+  ui.diceSkip = false;
+  ui.diceFace = { player: 1, ai: 2 };
 }
 
 async function dismissDice() {
   if (!ui?.diceOpen) return;
+  playDiceClatter();
+  if (!ui.diceSettled) {
+    ui.diceSkip = true;
+    return;
+  }
+  const face = ui.diceFace;
+  if (face && face.player === face.ai) {
+    ui.diceSkip = true;
+    return;
+  }
   clearDiceTimer();
   await settleOpening();
 }
@@ -826,17 +966,21 @@ async function openAltar(rivalUid) {
     zoomUid: null,
     clipUid: null,
     diceOpen: false,
+    diceSettled: false,
+    diceSkip: false,
+    diceFace: null,
   };
   const el = root();
   el.hidden = false;
   el.classList.add('on');
   el.setAttribute('aria-label', ALTAR_TITLE);
   ui.match = createMatch({ seed: ui.seed, rivalName: rivalLabel() });
-  ui.flash = firstRollLine(ui.match.firstRoll, rivalLabel());
+  ui.flash = 'The dice decide who goes first.';
   ui.prompt = 'The dice decide who goes first.';
   ensureLayers();
   armDice();
   paint();
+  startDiceSequence();
 }
 
 async function startNew() {
@@ -847,7 +991,7 @@ async function startNew() {
   ui.selected = null;
   ui.inspect = null;
   ui.preview = null;
-  ui.flash = firstRollLine(ui.match.firstRoll, rivalLabel());
+  ui.flash = 'The dice decide who goes first.';
   ui.prompt = 'The dice decide who goes first.';
   ui.busy = false;
   ui.threadPick = null;
@@ -858,6 +1002,7 @@ async function startNew() {
   hidePop();
   armDice();
   paint();
+  startDiceSequence();
 }
 
 async function runAi() {

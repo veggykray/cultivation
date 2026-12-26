@@ -66,7 +66,7 @@ import {
   SFX_MUTE_KEY, POLAROIDS_KEY, readSfxMuted, writeSfxMuted, readMovingPolaroids, writeMovingPolaroids,
   multiplayerReady, multiplayerNotice,
 } from '../js/prefs.js';
-import { playStampThwack, STAMP_SFX } from '../js/sfx.js';
+import { playStampThwack, playDiceClatter, STAMP_SFX } from '../js/sfx.js';
 import {
   canEncounterMythic, gatedRarity, approachesState, spendApproaches, weeklyUpkeepBreakdown,
   applyUpkeepWeeks, advanceUpkeepDay, notorietyBand, bribeMultiplier, raidChanceFor, resolveRaidDay,
@@ -7127,7 +7127,11 @@ await t('settings: music volume, sound effects, and moving Polaroids persist in 
   assert.match(multiplayerNotice(), /not wired for other players/);
   const silent = playStampThwack({ muted: true });
   assert.equal(silent.played, false);
+  const diceSilent = playDiceClatter({ muted: true });
+  assert.equal(diceSilent.played, false);
+  assert.equal(diceSilent.muted, true);
   const prefs = fs.readFileSync(new URL('../js/prefs.js', import.meta.url), 'utf8');
+  assert.match(fs.readFileSync(new URL('../js/sfx.js', import.meta.url), 'utf8'), /playDiceClatter/);
   const sfx = fs.readFileSync(new URL('../js/sfx.js', import.meta.url), 'utf8');
   const animated = fs.readFileSync(new URL('../js/animated.js', import.meta.url), 'utf8');
   const music = fs.readFileSync(new URL('../js/music.js', import.meta.url), 'utf8');
@@ -8191,6 +8195,11 @@ await t('altar: opening dice decide who goes first and stay deterministic from t
   assert.ok(a.firstRoll.player >= 1 && a.firstRoll.player <= 6);
   assert.ok(a.firstRoll.ai >= 1 && a.firstRoll.ai <= 6);
   assert.notEqual(a.firstRoll.player, a.firstRoll.ai);
+  assert.ok(Array.isArray(a.firstRoll.rolls) && a.firstRoll.rolls.length >= 1);
+  assert.equal(a.firstRoll.rolls.at(-1).player, a.firstRoll.player);
+  assert.equal(a.firstRoll.rolls.at(-1).ai, a.firstRoll.ai);
+  assert.equal(a.firstRoll.rolls.at(-1).tied, false);
+  assert.ok(a.firstRoll.rolls.slice(0, -1).every(r => r.tied && r.player === r.ai));
   assert.ok(a.firstRoll.winner === 'player' || a.firstRoll.winner === 'ai');
   assert.equal(a.turn, a.firstRoll.winner === 'ai' ? 'rival' : 'player');
   assert.match(firstRollLine(a.firstRoll, 'The Soft Knock'), /YOU ROLLED/);
@@ -8303,6 +8312,15 @@ await t('altar: launch wiring, pool-cloth UI, cache bump, and whist rules stay o
   assert.match(ui, /WHO GOES FIRST/);
   assert.match(ui, /LATEST PLAY/);
   assert.match(ui, /firstRollLine/);
+  assert.match(ui, /playDiceClatter/);
+  assert.match(ui, /ROLL AGAIN/);
+  assert.match(ui, /al-altar-tag/);
+  assert.match(html, /#d8a238/);
+  assert.match(html, /#c85a6a/);
+  assert.match(html, /#c95c2b/);
+  assert.match(html, /#8e6cc8/);
+  assert.match(html, /al-die-tumble-l/);
+  assert.match(html, /\.al-sq\.is-altar\.is-filled \.al-card/);
   assert.match(html, /\.al-n-ico/);
   assert.match(html, /#efe2c4/);
   assert.match(html, /#9fb2be/);
