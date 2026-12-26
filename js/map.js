@@ -407,7 +407,6 @@ export class MapView {
     this.drawRails();
     this.drawWater();
     this.drawGrid();
-    this.drawOpenZones(st.zones || []);
     g.textAlign = 'center'; g.textBaseline = 'middle'; const placed = [];
     this.markers = []; this.anim = !!st.travel;
     const fogOn = !!st.fogOn;
@@ -759,17 +758,6 @@ export class MapView {
       g.fill();
     } else {
       for (const z of open) this.paintFogMass(g, z, 0.48);
-    }
-  }
-  drawOpenZones(zones) {
-    const g = this.g;
-    for (const z of zones) {
-      if (!z.bounds || z.sealed) continue;
-      const [x0, y0] = this.toScreen(z.bounds.minE, z.bounds.maxN);
-      const [x1, y1] = this.toScreen(z.bounds.maxE, z.bounds.minN);
-      g.save();
-      g.strokeStyle = mapTone('#6a543855','#8aa4d855'); g.lineWidth = 1; g.setLineDash([3, 5]); g.strokeRect(x0, y0, x1 - x0, y1 - y0); g.setLineDash([]);
-      g.restore();
     }
   }
   drawSealedFog(zones) {
