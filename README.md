@@ -22,7 +22,9 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/parish.js` | Follower Parish Tricks and the old 3×3 rules kept for saves and the book |
 | `js/parish-ui.js` | Compatibility names that open Nomination Whist |
 | `js/whist.js` | Yorkshire Nomination Whist: unique Polaroids, suits, trump careers, bidding, and tricks |
-| `js/whist-ui.js` | Nomination Whist table for Practice, Hall, and rival sits (nothing taken) |
+| `js/whist-ui.js` | Nomination Whist table kept for older tests and the drawer |
+| `js/altar.js` | Siege the Altar: 4×4 stat-pressure engine, 20 special-move Polaroids, and the rival AI |
+| `js/altar-ui.js` | Siege the Altar table on the dirty green pub pool cloth |
 | `js/music.js` | Looping hall music, whist-table track, mute toggle, volume, and crossfade |
 | `js/sfx.js` | Rubber-stamp thud for a successful recruitment, gated by the Settings sound-effects switch |
 | `js/prefs.js` | Sound-effects mute, moving Polaroids, and whether this host can open the shared valley |
@@ -120,6 +122,9 @@ Going to look at a ready unclaimed spot opens a short conversation. The prospect
 
 ## On a phone
 Open the page over https (or add it to the home screen). The whole game is played on the West Yorkshire map. The party starts on foot at the hall, then walks or rides to a tapped spot along a dashed ink line. The crosshair finds the party again. Asset URLs are relative, so the same build works at `/` and at `https://veggykray.github.io/cultivation/`.
+
+## Siege the Altar
+On the Hall and Rivals tabs, **Play Siege the Altar** opens a practice 4×4 Polaroid match on the pub pool cloth. Each side shuffles a 10-card deck from the 20 cultist special-move cards, draws four, and plays eight turns. The centre 2×2 is the altar: Devotion, Charm, Menace, and Occult. A card feeds its own centre, every orthogonally touching centre, and a corner feeds that quadrant. After 16 cards, whoever holds more centre squares wins; total pressure breaks a tie. Practice matches take nothing.
 
 ## The Parish Board
 On the Rivals tab, **Play Parish Board** opens a practice 3×3 Polaroid match against any AI hall. Your real followers fill the hand (stand-ins pad a short roster). Starting followers lean on different edges: Devotion, Charm, Menace, Occult, or a diagonal pair. Top is Devotion, right Charm, bottom Menace, left Occult. One square is a Weird Spot with +2 to one edge. Two or more flips from a single laying start a Conversion Chain. Practice matches take nothing and ignore contest cooldowns. On a wide screen the table sits as your hand, the board, and the rival hand; on a phone the rival sits above the board and your Polaroids sit below. Hover a hand card to select it, then hover an empty square to place.
