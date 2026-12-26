@@ -4,7 +4,7 @@ import { portraitHTML } from './portraits.js';
 import {
   TITLE, ALTAR_SQUARES, TURNS_EACH, createMatch, placeCard, resolveTarget, skipMove,
   applyAiTurn, scoreAltar, previewFeeds, targetPrompt,
-  cardAt, resultLabel, trayShown, trayTooltip,
+  cardAt, resultLabel, trayShown, trayTooltip, firstRollLine,
 } from './altar.js';
 import { musicToggleHTML, sceneForParishPhase, setMusicScene, syncMusicToggles } from './music.js';
 import { themeToggleHTML, syncThemeToggles, uvDarkOn } from './theme.js';
@@ -17,16 +17,40 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const EDGE = [
-  { key: 'devotion', cls: 'al-top', letter: 'D' },
-  { key: 'occult', cls: 'al-left', letter: 'O' },
-  { key: 'charm', cls: 'al-right', letter: 'C' },
-  { key: 'menace', cls: 'al-bot', letter: 'M' },
+  { key: 'devotion', cls: 'al-top' },
+  { key: 'occult', cls: 'al-left' },
+  { key: 'charm', cls: 'al-right' },
+  { key: 'menace', cls: 'al-bot' },
 ];
+
+const STAT_ICONS = {
+  devotion: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c1.8 3.2 1.2 5.2-.2 6.6 2.6-.4 4.7 1.6 4.7 4.3 0 3.3-2.5 5.6-5.5 5.6S5.5 16.2 5.5 12.9c0-2.4 1.5-4.2 3.4-4.8C7.6 6.6 8.4 4.4 12 2zm0 16.8c1.5 0 2.7-1.1 2.7-2.6 0-1.3-.8-2.2-2-2.6.5 1.1.2 2.1-.7 2.8-.9-.7-1.2-1.8-.6-2.9-1.3.4-2.1 1.4-2.1 2.7 0 1.5 1.2 2.6 2.7 2.6z"/></svg>',
+  charm: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21s-7.2-4.4-9.3-8.3C1.2 9.8 2.6 6.5 6 6.2c1.8-.2 3.3.7 4 2.1.7-1.4 2.2-2.3 4-2.1 3.4.3 4.8 3.6 3.3 6.5C19.2 16.6 12 21 12 21z"/></svg>',
+  menace: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14.8 3.2 20.8 9l-1.5 1.5-1.3-1.3-7.6 7.6 1.4 1.4-1.5 1.5-1.4-1.4-2.2 2.2-1.5-1.5 2.2-2.2-1.4-1.4 1.5-1.5 1.4 1.4 7.6-7.6-1.3-1.3z"/></svg>',
+  occult: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14.6 3.2A8.8 8.8 0 1 0 20.8 16 7.1 7.1 0 0 1 14.6 3.2z"/></svg>',
+};
+
+const DIE_PIPS = {
+  1: [[50, 50]],
+  2: [[30, 30], [70, 70]],
+  3: [[30, 30], [50, 50], [70, 70]],
+  4: [[30, 30], [70, 30], [30, 70], [70, 70]],
+  5: [[30, 30], [70, 30], [50, 50], [30, 70], [70, 70]],
+  6: [[30, 28], [70, 28], [30, 50], [70, 50], [30, 72], [70, 72]],
+};
 
 let ctx = null;
 let ui = null;
 let popEl = null;
 let zoomEl = null;
+let diceTimer = null;
+
+function clearDiceTimer() {
+  if (diceTimer) {
+    clearTimeout(diceTimer);
+    diceTimer = null;
+  }
+}
 
 function root() { return $('parish'); }
 
@@ -71,8 +95,26 @@ function badges(card) {
 function edgeBadges(card) {
   const stats = shownStats(card);
   return EDGE.map(e =>
-    `<span class="al-n ${e.cls}" title="${esc(STAT_LABELS[e.key])}" aria-label="${esc(STAT_LABELS[e.key])} ${stats[e.key]}"><b>${e.letter}</b><i>${stats[e.key]}</i></span>`
+    `<span class="al-n ${e.cls}" title="${esc(STAT_LABELS[e.key])}" aria-label="${esc(STAT_LABELS[e.key])} ${stats[e.key]}"><span class="al-n-ico">${STAT_ICONS[e.key]}</span><i>${stats[e.key]}</i></span>`
   ).join('');
+}
+
+function dieSVG(value) {
+  const n = Math.max(1, Math.min(6, Number(value) || 1));
+  const pips = DIE_PIPS[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7.2" fill="#2a2118"/>`).join('');
+  return `<svg class="al-die" viewBox="0 0 100 100" role="img" aria-label="Die showing ${n}">
+    <rect x="6" y="6" width="88" height="88" rx="14" fill="#efe2c0" stroke="#8a7350" stroke-width="3"/>
+    <rect x="11" y="11" width="78" height="78" rx="11" fill="#f6edd4" stroke="#cbb892" stroke-width="1.4"/>
+    ${pips}
+  </svg>`;
+}
+
+function rivalLabel() {
+  return ui?.rival?.name || 'The rival';
+}
+
+function playReadout(match) {
+  return ui?.flash || match?.lastPlay || match?.flash || 'The four centre squares are the altar.';
 }
 
 function polaroidFace(card, opts = {}) {
@@ -121,17 +163,54 @@ function selectedCard(match) {
 }
 
 function turnPrompt(match) {
+  if (ui?.diceOpen) return 'The dice decide who goes first.';
   if (match.phase === 'done') return resultLabel(match.winner);
   if (match.phase === 'target') return match.flash || targetPrompt(cardAt(match, match.pending.row, match.pending.col));
   if (ui.busy) return ui.flash || 'They are laying a Polaroid.';
+  if (match.turn === 'rival') return `${rivalLabel()} takes this turn.`;
   if (!ui.selected) return 'Pick a card, then an empty square.';
   return 'Click an empty square. Hover to preview pressure.';
 }
 
 function feedHTML(match) {
-  const lines = (match.log || []).slice(-3);
-  while (lines.length < 3) lines.unshift({ text: '—' });
+  const lines = (match.log || []).filter(l => l && l.text).slice(-6);
+  if (!lines.length) lines.push({ text: 'The altar is chalked. Capture the four centre squares.' });
   return `<ol class="al-feed">${lines.map(l => `<li>${esc(l.text)}</li>`).join('')}</ol>`;
+}
+
+function playSlipHTML(match) {
+  return `<aside class="al-play-slip" aria-live="polite" aria-label="Latest play">
+    <span class="wh-tape" aria-hidden="true"></span>
+    <p class="al-play-kicker">LATEST PLAY</p>
+    <p class="al-play-text">${esc(playReadout(match))}</p>
+  </aside>`;
+}
+
+function diceOverlayHTML(match) {
+  if (!ui?.diceOpen || !match?.firstRoll) return '';
+  const roll = match.firstRoll;
+  const line = firstRollLine(roll, rivalLabel());
+  return `<div class="al-dice" id="alDice" role="dialog" aria-modal="true" aria-label="Opening dice roll">
+    <div class="al-dice-card">
+      <span class="wh-tape wh-tape-tl" aria-hidden="true"></span>
+      <span class="wh-tape wh-tape-br" aria-hidden="true"></span>
+      <p class="al-dice-kicker">WHO GOES FIRST</p>
+      <div class="al-dice-pair">
+        <div class="al-dice-side">
+          <p>YOU</p>
+          ${dieSVG(roll.player)}
+          <b>${roll.player}</b>
+        </div>
+        <div class="al-dice-side">
+          <p>${esc(rivalLabel()).toUpperCase()}</p>
+          ${dieSVG(roll.ai)}
+          <b>${roll.ai}</b>
+        </div>
+      </div>
+      <p class="al-dice-result">${esc(line)}</p>
+      <p class="al-dice-hint">Click to set the dice aside.</p>
+    </div>
+  </div>`;
 }
 
 function leftSlipHTML(match, score) {
@@ -149,17 +228,12 @@ function leftSlipHTML(match, score) {
       <p class="al-control-p">Pressure ${score.total.player} – ${score.total.rival}</p>
     </div>
     <p class="al-turn-note">${esc(ui.prompt || turnPrompt(match))}</p>
-    <p class="al-flash" id="alFlash">${esc(ui.flash || match.flash || 'The four centre squares are the altar.')}</p>
+    <p class="al-flash" id="alFlash">${esc(playReadout(match))}</p>
     ${skip}
   </aside>`;
 }
 
-const TRAY_ICONS = {
-  devotion: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c1.8 3.2 1.2 5.2-.2 6.6 2.6-.4 4.7 1.6 4.7 4.3 0 3.3-2.5 5.6-5.5 5.6S5.5 16.2 5.5 12.9c0-2.4 1.5-4.2 3.4-4.8C7.6 6.6 8.4 4.4 12 2zm0 16.8c1.5 0 2.7-1.1 2.7-2.6 0-1.3-.8-2.2-2-2.6.5 1.1.2 2.1-.7 2.8-.9-.7-1.2-1.8-.6-2.9-1.3.4-2.1 1.4-2.1 2.7 0 1.5 1.2 2.6 2.7 2.6z"/></svg>',
-  charm: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21s-7.2-4.4-9.3-8.3C1.2 9.8 2.6 6.5 6 6.2c1.8-.2 3.3.7 4 2.1.7-1.4 2.2-2.3 4-2.1 3.4.3 4.8 3.6 3.3 6.5C19.2 16.6 12 21 12 21z"/></svg>',
-  menace: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14.8 3.2 20.8 9l-1.5 1.5-1.3-1.3-7.6 7.6 1.4 1.4-1.5 1.5-1.4-1.4-2.2 2.2-1.5-1.5 2.2-2.2-1.4-1.4 1.5-1.5 1.4 1.4 7.6-7.6-1.3-1.3z"/></svg>',
-  occult: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14.6 3.2A8.8 8.8 0 1 0 20.8 16 7.1 7.1 0 0 1 14.6 3.2z"/></svg>',
-};
+const TRAY_ICONS = STAT_ICONS;
 
 const TRAY_SLOTS = [
   { stat: 'devotion', label: 'Devotion' },
@@ -356,6 +430,8 @@ function mobileStripHTML(match, score) {
     </div>
     ${mobileScoreStripHTML(score)}
     <p class="al-turn-note">${esc(ui.prompt || turnPrompt(match))}</p>
+    <p class="al-mobile-play">${esc(playReadout(match))}</p>
+    ${feedHTML(match)}
     ${skip}
   </div>`;
 }
@@ -377,6 +453,8 @@ function renderMatch() {
         <div class="al-board-wrap">
           ${targetBannerHTML(match)}
           ${boardHTML(match, score)}
+          ${playSlipHTML(match)}
+          ${diceOverlayHTML(match)}
         </div>
         ${resultHTML(match)}
       </section>
@@ -502,6 +580,7 @@ function paint() {
   if (!ui) return;
   hidePop();
   renderMatch();
+  root()?.querySelectorAll('.al-feed').forEach(feed => { feed.scrollTop = feed.scrollHeight; });
   syncBoardMusic();
   syncMusicToggles(root());
   syncThemeToggles(root());
@@ -514,6 +593,7 @@ function paint() {
 }
 
 function closeAltar() {
+  clearDiceTimer();
   ui = null;
   hidePop();
   closeZoom();
@@ -530,7 +610,38 @@ function pickRival(rivalUid) {
   return halls.find(c => c.uid === rivalUid) || halls.find(c => c.uid === 'ai-soft') || halls[0] || { uid: 'stand-in-hall', name: 'A stand-in hall' };
 }
 
+async function settleOpening() {
+  if (!ui?.match) return;
+  ui.diceOpen = false;
+  ui.busy = false;
+  ui.flash = firstRollLine(ui.match.firstRoll, rivalLabel());
+  ui.prompt = ui.match.turn === 'rival'
+    ? `${rivalLabel()} won the roll and lays first.`
+    : 'You won the roll. Pick a card, then an empty square.';
+  paint();
+  if (ui.match.turn === 'rival' && ui.match.phase !== 'done') await runAi();
+}
+
+function armDice() {
+  clearDiceTimer();
+  if (!ui) return;
+  ui.diceOpen = true;
+  ui.busy = true;
+  const wait = reduced() ? 700 : 1400;
+  diceTimer = setTimeout(() => {
+    diceTimer = null;
+    settleOpening();
+  }, wait);
+}
+
+async function dismissDice() {
+  if (!ui?.diceOpen) return;
+  clearDiceTimer();
+  await settleOpening();
+}
+
 async function openAltar(rivalUid) {
+  clearDiceTimer();
   ui = {
     seed: String(Date.now()),
     rival: pickRival(rivalUid),
@@ -544,36 +655,41 @@ async function openAltar(rivalUid) {
     threadPick: null,
     phase: 'play',
     zoomUid: null,
+    diceOpen: false,
   };
   const el = root();
   el.hidden = false;
   el.classList.add('on');
   el.setAttribute('aria-label', ALTAR_TITLE);
-  ui.match = createMatch({ seed: ui.seed });
-  ui.flash = 'The altar is chalked. Capture the four centre squares.';
+  ui.match = createMatch({ seed: ui.seed, rivalName: rivalLabel() });
+  ui.flash = firstRollLine(ui.match.firstRoll, rivalLabel());
+  ui.prompt = 'The dice decide who goes first.';
   ensureLayers();
+  armDice();
   paint();
 }
 
 async function startNew() {
   if (!ui) return;
+  clearDiceTimer();
   ui.seed = String(Date.now());
-  ui.match = createMatch({ seed: ui.seed });
+  ui.match = createMatch({ seed: ui.seed, rivalName: rivalLabel() });
   ui.selected = null;
   ui.inspect = null;
   ui.preview = null;
-  ui.flash = 'A fresh altar is chalked.';
-  ui.prompt = '';
+  ui.flash = firstRollLine(ui.match.firstRoll, rivalLabel());
+  ui.prompt = 'The dice decide who goes first.';
   ui.busy = false;
   ui.threadPick = null;
   ui.zoomUid = null;
   closeZoom();
   hidePop();
+  armDice();
   paint();
 }
 
 async function runAi() {
-  if (!ui?.match || ui.busy) return;
+  if (!ui?.match || ui.busy || ui.diceOpen) return;
   if (ui.match.phase === 'done' || ui.match.turn !== 'rival') return;
   ui.busy = true;
   ui.prompt = `${ui.rival?.name || 'They'} study the cloth.`;
@@ -583,7 +699,7 @@ async function runAi() {
   const played = applyAiTurn(ui.match, 'rival');
   if (played.ok) {
     ui.match = played.match;
-    ui.flash = ui.match.flash;
+    ui.flash = ui.match.lastPlay || ui.match.flash;
     ui.prompt = ui.match.phase === 'done' ? resultLabel(ui.match.winner) : 'Your turn.';
   }
   ui.busy = false;
@@ -597,7 +713,7 @@ async function afterPlayer(res) {
     return;
   }
   ui.match = res.match;
-  ui.flash = ui.match.flash;
+  ui.flash = ui.match.lastPlay || ui.match.flash;
   ui.preview = null;
   if (res.needsTarget) {
     ui.selected = null;
@@ -613,7 +729,7 @@ async function afterPlayer(res) {
 }
 
 async function onSquare(row, col) {
-  if (!ui?.match || ui.busy) return;
+  if (!ui?.match || ui.busy || ui.diceOpen) return;
   const match = ui.match;
   if (match.phase === 'target') {
     if (!isTargetSquare(match, row, col)) return;
@@ -657,6 +773,8 @@ function setPreview(row, col) {
 
 async function onAltarClick(e) {
   if (!ui) return;
+  if (e.target.closest('#alDice')) { await dismissDice(); return; }
+  if (ui.diceOpen) return;
   if (e.target.closest('#alBack, #alBack2')) { closeAltar(); return; }
   if (e.target.closest('#alNew, #alAgain')) { await startNew(); return; }
   if (e.target.closest('#alSkip, #alSkipM, #alSkipBanner') && ui.match?.phase === 'target') {
@@ -722,6 +840,7 @@ function onAltarContext(e) {
 function onKey(e) {
   if (!ui) return;
   if (e.key === 'Escape') {
+    if (ui.diceOpen) { dismissDice(); e.preventDefault(); return; }
     if (ui.zoomUid) { closeZoom(); e.preventDefault(); }
     return;
   }
