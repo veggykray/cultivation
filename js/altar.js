@@ -124,13 +124,15 @@ function rollDie(rand) {
 }
 
 export function rollOpening(rand) {
+  const rolls = [];
   let player = 0;
   let ai = 0;
   do {
     player = rollDie(rand);
     ai = rollDie(rand);
+    rolls.push({ player, ai, tied: player === ai });
   } while (player === ai);
-  return { player, ai, winner: player > ai ? 'player' : 'ai' };
+  return { player, ai, winner: player > ai ? 'player' : 'ai', rolls };
 }
 
 export function firstRollLine(firstRoll, rivalName = 'The rival') {
@@ -323,9 +325,14 @@ export function feedsFrom(row, col) {
   return ALTAR_SQUARES.filter(altar => contributorsFor(altar).some(c => c.row === row && c.col === col));
 }
 
+function sitsOnAltar(card, altar) {
+  return !!card && card.row === altar.row && card.col === altar.col;
+}
+
 function contributionOf(card, altar) {
   if (!card) return 0;
   let n = effectiveStat(card, altar.stat);
+  if (sitsOnAltar(card, altar)) n *= 2;
   if (card.hymnSwell) n *= 2;
   if (card.sweetTalk && altar.stat === 'charm' && feedsFrom(card.row, card.col).some(a => a.stat === 'charm')) n += 1;
   return n;
@@ -340,7 +347,10 @@ export function scoreAltar(match) {
       if (!card) continue;
       const amount = contributionOf(card, altar);
       pressure[card.owner] += amount;
-      parts.push({ row: cell.row, col: cell.col, kind: cell.kind, owner: card.owner, amount, name: card.name });
+      parts.push({
+        row: cell.row, col: cell.col, kind: cell.kind, owner: card.owner, amount, name: card.name,
+        doubled: cell.kind === 'on',
+      });
     }
     let owner = 'tied';
     if (pressure.player > pressure.rival) owner = 'player';
@@ -370,7 +380,12 @@ export function trayTooltip(square) {
   const them = square.pressure?.rival ?? 0;
   const tag = square.owner === 'player' ? 'Yours' : square.owner === 'rival' ? 'Theirs' : 'Tied';
   const label = square.label ? square.label[0] + square.label.slice(1).toLowerCase() : square.stat;
-  return `${label}: You ${you} – Them ${them} (${tag})`;
+  const lines = [`${label}: You ${you} – Them ${them} (${tag})`];
+  for (const part of square.parts || []) {
+    const mark = part.kind === 'on' || part.doubled ? ' (centre ×2)' : '';
+    lines.push(`${part.name}${mark}: +${part.amount}`);
+  }
+  return lines.join('\n');
 }
 
 export function previewFeeds(card, row, col) {

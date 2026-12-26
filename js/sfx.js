@@ -100,3 +100,75 @@ export function playStampThwack(options = {}) {
     return remember(result);
   }
 }
+
+function rememberDice(result) {
+  try {
+    if (typeof window !== 'undefined') window.__cvLastDiceSfx = result;
+  } catch {}
+  return result;
+}
+
+function woodenKnock(ac, t0, freq, gainValue, dur) {
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(freq, t0);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq * 0.45), t0 + dur);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(gainValue, t0 + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain).connect(ac.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.02);
+}
+
+export function playDiceClatter(options = {}) {
+  const result = { played: false, muted: false, reason: '' };
+  try {
+    const muted = options.muted ?? isSfxMuted();
+    if (muted) {
+      result.muted = true;
+      result.reason = 'muted';
+      return rememberDice(result);
+    }
+    const ac = getAudioContext();
+    if (!ac) {
+      result.reason = 'unavailable';
+      return rememberDice(result);
+    }
+    if (ac.state === 'suspended') {
+      try { ac.resume(); } catch {}
+    }
+    if (ac.state === 'suspended') {
+      result.reason = 'autoplay';
+      return rememberDice(result);
+    }
+    const t0 = ac.currentTime || 0;
+    const noise = ac.createBufferSource();
+    noise.buffer = noiseBuffer(ac, 0.95);
+    const filter = ac.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1400, t0);
+    filter.frequency.exponentialRampToValueAtTime(700, t0 + 0.9);
+    filter.Q.value = 0.85;
+    const noiseGain = ac.createGain();
+    noiseGain.gain.setValueAtTime(0.0001, t0);
+    noiseGain.gain.exponentialRampToValueAtTime(0.22, t0 + 0.03);
+    noiseGain.gain.exponentialRampToValueAtTime(0.08, t0 + 0.55);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.92);
+    noise.connect(filter).connect(noiseGain).connect(ac.destination);
+    noise.start(t0);
+    noise.stop(t0 + 0.95);
+
+    const knocks = [0.04, 0.16, 0.29, 0.43, 0.58, 0.74, 0.9];
+    knocks.forEach((at, i) => {
+      woodenKnock(ac, t0 + at, 168 - i * 8, i === knocks.length - 1 ? 0.34 : 0.2, i === knocks.length - 1 ? 0.12 : 0.07);
+    });
+
+    result.played = true;
+    return rememberDice(result);
+  } catch {
+    result.reason = 'error';
+    return rememberDice(result);
+  }
+}

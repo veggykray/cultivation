@@ -1,6 +1,9 @@
 // Siege the Altar — pub baize table. Nothing here writes to the book.
 import { STAT_KEYS, STAT_LABELS } from './config.js';
 import { portraitHTML } from './portraits.js';
+import { clipFor } from './animated.js';
+import { movingPolaroidsOn } from './prefs.js';
+import { playDiceClatter } from './sfx.js';
 import {
   TITLE, ALTAR_SQUARES, TURNS_EACH, createMatch, placeCard, resolveTarget, skipMove,
   applyAiTurn, scoreAltar, previewFeeds, targetPrompt,
@@ -46,11 +49,121 @@ let zoomEl = null;
 let rulesEl = null;
 let rulesReturnFocus = null;
 let diceTimer = null;
+let diceTick = null;
+let diceRun = 0;
+let diceWaitResolve = null;
 
 function clearDiceTimer() {
+  diceRun += 1;
   if (diceTimer) {
     clearTimeout(diceTimer);
     diceTimer = null;
+  }
+  if (diceTick) {
+    clearInterval(diceTick);
+    diceTick = null;
+  }
+  if (diceWaitResolve) {
+    const resolve = diceWaitResolve;
+    diceWaitResolve = null;
+    resolve(false);
+  }
+}
+
+function paintDieFace(side, value, settled) {
+  const el = root()?.querySelector(`.al-dice-side[data-die="${side}"]`);
+  if (!el) return;
+  const n = Math.max(1, Math.min(6, Number(value) || 1));
+  const svg = el.querySelector('.al-die');
+  if (svg) svg.outerHTML = dieSVG(n);
+  const num = el.querySelector('b');
+  if (num) num.textContent = settled ? String(n) : '·';
+}
+
+function setDiceCopy(result, hint, tumbling) {
+  const box = root()?.querySelector('#alDice');
+  if (!box) return;
+  box.classList.toggle('is-tumbling', !!tumbling);
+  const resultEl = box.querySelector('.al-dice-result');
+  const hintEl = box.querySelector('.al-dice-hint');
+  if (resultEl) resultEl.textContent = result;
+  if (hintEl) hintEl.textContent = hint;
+}
+
+function waitDice(ms, run) {
+  return new Promise(resolve => {
+    diceWaitResolve = resolve;
+    diceTimer = setTimeout(() => {
+      diceTimer = null;
+      diceWaitResolve = null;
+      resolve(run === diceRun);
+    }, ms);
+  });
+}
+
+async function tumbleDice(finalFace, run) {
+  playDiceClatter();
+  if (reduced()) {
+    ui.diceFace = { ...finalFace };
+    paintDieFace('player', finalFace.player, true);
+    paintDieFace('ai', finalFace.ai, true);
+    return run === diceRun;
+  }
+  const started = Date.now();
+  const duration = 980;
+  diceTick = setInterval(() => {
+    if (run !== diceRun || !ui?.diceOpen) return;
+    const player = 1 + Math.floor(Math.random() * 6);
+    const ai = 1 + Math.floor(Math.random() * 6);
+    ui.diceFace = { player, ai };
+    paintDieFace('player', player, false);
+    paintDieFace('ai', ai, false);
+  }, 70);
+  while (Date.now() - started < duration) {
+    if (run !== diceRun || ui?.diceSkip) break;
+    const alive = await waitDice(40, run);
+    if (!alive) break;
+  }
+  if (diceTick) {
+    clearInterval(diceTick);
+    diceTick = null;
+  }
+  if (run !== diceRun || !ui) return false;
+  ui.diceFace = { player: finalFace.player, ai: finalFace.ai };
+  paintDieFace('player', finalFace.player, true);
+  paintDieFace('ai', finalFace.ai, true);
+  return true;
+}
+
+async function startDiceSequence() {
+  if (!ui?.match?.firstRoll) return;
+  const run = diceRun;
+  ui.diceSkip = false;
+  ui.diceSettled = false;
+  const rolls = diceRolls(ui.match);
+  for (let i = 0; i < rolls.length; i++) {
+    if (run !== diceRun || !ui?.diceOpen) return;
+    const roll = rolls[i];
+    ui.diceSettled = false;
+    setDiceCopy('The dice are tumbling…', 'Click to skip the tumble.', true);
+    const ok = await tumbleDice(roll, run);
+    if (!ok || run !== diceRun || !ui) return;
+    ui.diceSettled = true;
+    if (roll.tied || roll.player === roll.ai) {
+      setDiceCopy('TIED — ROLL AGAIN', 'ROLL AGAIN', false);
+      const pause = ui.diceSkip ? 280 : 620;
+      ui.diceSkip = false;
+      const alive = await waitDice(pause, run);
+      if (!alive) return;
+      continue;
+    }
+    setDiceCopy(firstRollLine(ui.match.firstRoll, rivalLabel()), 'Click to set the dice aside.', false);
+    const hold = ui.diceSkip ? 180 : 780;
+    ui.diceSkip = false;
+    const alive = await waitDice(hold, run);
+    if (!alive) return;
+    await settleOpening();
+    return;
   }
 }
 
@@ -102,9 +215,10 @@ function badges(card) {
 
 function edgeBadges(card) {
   const stats = shownStats(card);
-  return EDGE.map(e =>
-    `<span class="al-n ${e.cls}" title="${esc(STAT_LABELS[e.key])}" aria-label="${esc(STAT_LABELS[e.key])} ${stats[e.key]}"><span class="al-n-ico">${STAT_ICONS[e.key]}</span><i>${stats[e.key]}</i></span>`
+  const bits = EDGE.map(e =>
+    `<span class="al-n" data-stat="${e.key}" title="${esc(STAT_LABELS[e.key])}" aria-label="${esc(STAT_LABELS[e.key])} ${stats[e.key]}"><span class="al-n-ico">${STAT_ICONS[e.key]}</span><i>${stats[e.key]}</i></span>`
   ).join('');
+  return `<span class="al-stats">${bits}</span>`;
 }
 
 function dieSVG(value) {
@@ -181,7 +295,9 @@ function turnPrompt(match) {
 }
 
 function feedHTML(match) {
-  const lines = (match.log || []).filter(l => l && l.text).slice(-6);
+  let lines = (match.log || []).filter(l => l && l.text);
+  if (ui?.diceOpen) lines = lines.filter(l => !/YOU ROLLED/.test(l.text));
+  lines = lines.slice(-6);
   if (!lines.length) lines.push({ text: 'The altar is chalked. Capture the four centre squares.' });
   return `<ol class="al-feed">${lines.map(l => `<li>${esc(l.text)}</li>`).join('')}</ol>`;
 }
@@ -194,29 +310,44 @@ function playSlipHTML(match) {
   </aside>`;
 }
 
+function diceRolls(match) {
+  const roll = match?.firstRoll;
+  if (!roll) return [];
+  if (Array.isArray(roll.rolls) && roll.rolls.length) return roll.rolls;
+  return [{ player: roll.player, ai: roll.ai, tied: false }];
+}
+
 function diceOverlayHTML(match) {
   if (!ui?.diceOpen || !match?.firstRoll) return '';
-  const roll = match.firstRoll;
-  const line = firstRollLine(roll, rivalLabel());
-  return `<div class="al-dice" id="alDice" role="dialog" aria-modal="true" aria-label="Opening dice roll">
+  const face = ui.diceFace || { player: 1, ai: 2 };
+  const settled = !!ui.diceSettled;
+  const tied = settled && face.player === face.ai;
+  const line = settled
+    ? (tied ? 'TIED — ROLL AGAIN' : firstRollLine(match.firstRoll, rivalLabel()))
+    : 'The dice are tumbling…';
+  const hint = settled
+    ? (tied ? 'ROLL AGAIN' : 'Click to set the dice aside.')
+    : 'Click to skip the tumble.';
+  const tumble = settled ? '' : ' is-tumbling';
+  return `<div class="al-dice${tumble}" id="alDice" role="dialog" aria-modal="true" aria-label="Opening dice roll">
     <div class="al-dice-card">
       <span class="wh-tape wh-tape-tl" aria-hidden="true"></span>
       <span class="wh-tape wh-tape-br" aria-hidden="true"></span>
       <p class="al-dice-kicker">WHO GOES FIRST</p>
       <div class="al-dice-pair">
-        <div class="al-dice-side">
+        <div class="al-dice-side" data-die="player">
           <p>YOU</p>
-          ${dieSVG(roll.player)}
-          <b>${roll.player}</b>
+          ${dieSVG(face.player)}
+          <b>${settled ? face.player : '·'}</b>
         </div>
-        <div class="al-dice-side">
+        <div class="al-dice-side" data-die="ai">
           <p>${esc(rivalLabel()).toUpperCase()}</p>
-          ${dieSVG(roll.ai)}
-          <b>${roll.ai}</b>
+          ${dieSVG(face.ai)}
+          <b>${settled ? face.ai : '·'}</b>
         </div>
       </div>
       <p class="al-dice-result">${esc(line)}</p>
-      <p class="al-dice-hint">Click to set the dice aside.</p>
+      <p class="al-dice-hint">${esc(hint)}</p>
     </div>
   </div>`;
 }
@@ -333,7 +464,7 @@ function squareHTML(match, row, col, score) {
   const own = sq ? (sq.owner === 'player' ? ' is-yours' : sq.owner === 'rival' ? ' is-theirs' : ' is-tied') : '';
   const cls = [
     'al-sq',
-    altar ? 'is-altar' : '',
+    altar ? `is-altar is-${altar.stat}` : '',
     own,
     legal ? 'is-legal' : '',
     preview ? 'is-hover' : '',
@@ -346,12 +477,16 @@ function squareHTML(match, row, col, score) {
   const stamp = sq && empty
     ? `<span class="al-altar-lab">${esc(altar.label)}</span>`
     : '';
+  const tag = altar
+    ? `<span class="al-altar-tag" data-stat="${esc(altar.stat)}" aria-hidden="true">${STAT_ICONS[altar.stat]}</span>`
+    : '';
   const badge = preview
     ? `<span class="al-preview">${preview.feeds.map(f => `+${f.amount} ${esc(f.label)}`).join(' · ')}</span>`
     : (fed && ui.preview ? `<span class="al-preview is-fed">${ui.preview.feeds.filter(f => f.row === row && f.col === col).map(f => `+${f.amount} ${esc(f.label)}`).join(' · ')}</span>` : '');
   const clickable = empty || targetable || !!card;
-  return `<button type="button" class="${cls}" data-sq="${row},${col}" data-row="${row}" data-col="${col}" ${clickable ? '' : 'disabled'}>
+  return `<button type="button" class="${cls}" data-sq="${row},${col}" data-row="${row}" data-col="${col}"${altar ? ` data-stat="${esc(altar.stat)}"` : ''} ${clickable ? '' : 'disabled'}>
     ${stamp}
+    ${tag}
     ${card ? cardFace(card) : ''}
     ${badge}
   </button>`;
@@ -419,7 +554,7 @@ function mobileScoreStripHTML(score) {
     const sq = score.squares.find(s => s.stat === slot.stat);
     const you = trayShown(sq, 'player');
     const them = trayShown(sq, 'rival');
-    return `<span class="al-mscore" title="${esc(trayTooltip(sq))}"><i>${esc(slot.label[0])}</i><b class="${you.lit ? 'is-lit' : ''}">${you.value}</b><em>–</em><b class="${them.lit ? 'is-lit' : ''}">${them.value}</b></span>`;
+    return `<span class="al-mscore" data-stat="${esc(slot.stat)}" title="${esc(trayTooltip(sq))}"><i>${esc(slot.label[0])}</i><b class="${you.lit ? 'is-lit' : ''}">${you.value}</b><em>–</em><b class="${them.lit ? 'is-lit' : ''}">${them.value}</b></span>`;
   }).join('');
   return `<div class="al-mobile-scores" aria-label="Altar scores">${bits}</div>`;
 }
@@ -508,7 +643,7 @@ function ensureLayers() {
 
 function rulesLegendHTML() {
   return `<ul class="al-rules-legend">${STAT_KEYS.map(key =>
-    `<li><span class="al-rules-ico" aria-hidden="true">${STAT_ICONS[key]}</span><b>${esc(STAT_LABELS[key])}</b></li>`
+    `<li data-stat="${esc(key)}"><span class="al-rules-ico" aria-hidden="true">${STAT_ICONS[key]}</span><b>${esc(STAT_LABELS[key])}</b></li>`
   ).join('')}</ul>`;
 }
 
@@ -537,7 +672,7 @@ function rulesHTML() {
           <h3>How pressure works</h3>
           <p>Each centre square counts its matching stat from:</p>
           <ul>
-            <li>the card placed directly on that centre square,</li>
+            <li>the card placed directly on that centre square (<b>counts double</b>),</li>
             <li>any card touching it straight up, down, left, or right, and</li>
             <li>its matching outer corner square (top-left feeds Devotion, top-right feeds Charm, bottom-left feeds Menace, bottom-right feeds Occult).</li>
           </ul>
@@ -637,6 +772,70 @@ function showPop(card, anchor) {
   placePop(anchor);
 }
 
+function showTrayPop(square, anchor) {
+  if (!square || ui?.zoomUid || rulesAreOpen()) return;
+  ensureLayers();
+  const lines = trayTooltip(square).split('\n').map(line => `<p>${esc(line)}</p>`).join('');
+  popEl.innerHTML = `<div class="al-pop-tray">${lines}</div>`;
+  popEl.hidden = false;
+  placePop(anchor);
+}
+
+function clipAllowed() {
+  if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  try { return movingPolaroidsOn(); } catch { return true; }
+}
+
+function stopPolaroidClip(scope) {
+  const vid = scope?.querySelector?.('video.al-clip');
+  if (!vid) return;
+  vid.pause();
+  vid.removeAttribute('src');
+  vid.load();
+  vid.remove();
+}
+
+function playPolaroidClip(scope) {
+  if (!scope || !clipAllowed()) return;
+  const windowEl = scope.querySelector('.al-window');
+  const img = windowEl?.querySelector('img');
+  const clip = clipFor(img?.getAttribute('src') || '');
+  if (!windowEl || !img || !clip) return;
+  if (windowEl.querySelector('video.al-clip')) return;
+  const vid = document.createElement('video');
+  vid.className = 'al-clip';
+  vid.muted = true;
+  vid.defaultMuted = true;
+  vid.loop = true;
+  vid.playsInline = true;
+  vid.autoplay = true;
+  vid.setAttribute('muted', '');
+  vid.setAttribute('playsinline', '');
+  vid.setAttribute('loop', '');
+  vid.setAttribute('autoplay', '');
+  vid.setAttribute('aria-hidden', 'true');
+  vid.onplaying = () => { vid.classList.add('on'); };
+  vid.onerror = () => { stopPolaroidClip(scope); };
+  vid.src = clip;
+  img.after(vid);
+  vid.play().catch(() => {});
+}
+
+function playClickedClips() {
+  if (!ui) return;
+  const uids = new Set();
+  if (ui.clipUid) uids.add(ui.clipUid);
+  if (ui.zoomUid) uids.add(ui.zoomUid);
+  if (ui.selected && ui.match) {
+    const card = ui.match.playerHand.find(c => c.id === ui.selected);
+    if (card) uids.add(card.uid);
+  }
+  for (const uid of uids) {
+    root()?.querySelectorAll(`[data-card-uid="${uid}"]`).forEach(playPolaroidClip);
+    zoomEl?.querySelectorAll(`[data-card-uid="${uid}"]`).forEach(playPolaroidClip);
+  }
+}
+
 function hidePop() {
   if (popEl) popEl.hidden = true;
 }
@@ -664,6 +863,8 @@ function openZoom(card) {
   ui.zoomUid = card.uid;
   zoomEl.innerHTML = zoomHTML(card);
   zoomEl.hidden = false;
+  ui.clipUid = card.uid;
+  playClickedClips();
 }
 
 function closeZoom() {
@@ -688,6 +889,7 @@ function paint() {
     if (card) openZoom(card);
     else closeZoom();
   }
+  playClickedClips();
 }
 
 function closeAltar() {
@@ -726,15 +928,23 @@ function armDice() {
   if (!ui) return;
   ui.diceOpen = true;
   ui.busy = true;
-  const wait = reduced() ? 700 : 1400;
-  diceTimer = setTimeout(() => {
-    diceTimer = null;
-    settleOpening();
-  }, wait);
+  ui.diceSettled = false;
+  ui.diceSkip = false;
+  ui.diceFace = { player: 1, ai: 2 };
 }
 
 async function dismissDice() {
   if (!ui?.diceOpen) return;
+  playDiceClatter();
+  if (!ui.diceSettled) {
+    ui.diceSkip = true;
+    return;
+  }
+  const face = ui.diceFace;
+  if (face && face.player === face.ai) {
+    ui.diceSkip = true;
+    return;
+  }
   clearDiceTimer();
   await settleOpening();
 }
@@ -754,18 +964,23 @@ async function openAltar(rivalUid) {
     threadPick: null,
     phase: 'play',
     zoomUid: null,
+    clipUid: null,
     diceOpen: false,
+    diceSettled: false,
+    diceSkip: false,
+    diceFace: null,
   };
   const el = root();
   el.hidden = false;
   el.classList.add('on');
   el.setAttribute('aria-label', ALTAR_TITLE);
   ui.match = createMatch({ seed: ui.seed, rivalName: rivalLabel() });
-  ui.flash = firstRollLine(ui.match.firstRoll, rivalLabel());
+  ui.flash = 'The dice decide who goes first.';
   ui.prompt = 'The dice decide who goes first.';
   ensureLayers();
   armDice();
   paint();
+  startDiceSequence();
 }
 
 async function startNew() {
@@ -776,16 +991,18 @@ async function startNew() {
   ui.selected = null;
   ui.inspect = null;
   ui.preview = null;
-  ui.flash = firstRollLine(ui.match.firstRoll, rivalLabel());
+  ui.flash = 'The dice decide who goes first.';
   ui.prompt = 'The dice decide who goes first.';
   ui.busy = false;
   ui.threadPick = null;
   ui.zoomUid = null;
+  ui.clipUid = null;
   closeZoom();
   closeRules();
   hidePop();
   armDice();
   paint();
+  startDiceSequence();
 }
 
 async function runAi() {
@@ -851,6 +1068,7 @@ async function onSquare(row, col) {
   }
   const seated = cardAt(match, row, col);
   if (seated) {
+    ui.clipUid = seated.uid;
     openZoom(seated);
     return;
   }
@@ -886,13 +1104,16 @@ async function onAltarClick(e) {
   if (zoomBtn) {
     e.preventDefault();
     e.stopPropagation();
-    openZoom(findCard(zoomBtn.dataset.zoom));
+    const zoomed = findCard(zoomBtn.dataset.zoom);
+    ui.clipUid = zoomed?.uid || null;
+    openZoom(zoomed);
     return;
   }
   const handBtn = e.target.closest('[data-hand]');
   if (handBtn && ui.match?.phase === 'play' && ui.match.turn === 'player' && !ui.busy) {
     ui.selected = handBtn.dataset.hand;
     ui.inspect = ui.match.playerHand.find(c => c.id === ui.selected) || null;
+    ui.clipUid = ui.inspect?.uid || null;
     ui.prompt = 'Click an empty square. Hover to preview pressure.';
     paint();
     return;
@@ -906,6 +1127,12 @@ async function onAltarClick(e) {
 
 function onAltarOver(e) {
   if (!ui?.match) return;
+  const tray = e.target.closest('[data-tray-slot], .al-mscore');
+  if (tray) {
+    const stat = tray.dataset.stat || TRAY_SLOTS.find(s => s.label[0] === tray.querySelector('i')?.textContent)?.stat;
+    const sq = scoreAltar(ui.match).squares.find(s => s.stat === (tray.dataset.stat || stat));
+    if (sq) showTrayPop(sq, tray);
+  }
   const cardEl = e.target.closest('[data-card-uid]');
   if (cardEl) {
     const card = findCard(cardEl.dataset.cardUid);
@@ -923,8 +1150,8 @@ function onAltarOver(e) {
 function onAltarOut(e) {
   if (!ui) return;
   const next = e.relatedTarget;
-  if (!(next && next.closest?.('[data-card-uid]'))) hidePop();
-  if (next && root()?.contains(next) && (next.closest?.('[data-sq]') || next.closest?.('[data-hand]'))) return;
+  if (!(next && (next.closest?.('[data-card-uid]') || next.closest?.('[data-tray-slot]') || next.closest?.('.al-mscore')))) hidePop();
+  if (next && root()?.contains(next) && (next.closest?.('[data-sq]') || next.closest?.('[data-hand]') || next.closest?.('[data-tray-slot]'))) return;
   if (ui.preview) {
     ui.preview = null;
     paintPreview();
@@ -948,13 +1175,16 @@ function onKey(e) {
   }
   if (e.key === 'i' || e.key === 'I') {
     const card = selectedCard(ui.match) || findCard(ui.inspect?.uid);
-    if (card) { openZoom(card); e.preventDefault(); }
+    if (card) { ui.clipUid = card.uid; openZoom(card); e.preventDefault(); }
   }
 }
 
 function onZoomClick(e) {
   if (!zoomEl || zoomEl.hidden) return;
-  if (e.target.closest('[data-zoom-close]') || e.target === zoomEl || e.target.closest('.al-zoom-back')) closeZoom();
+  if (e.target.closest('[data-zoom-close]') || e.target === zoomEl || e.target.closest('.al-zoom-back')) {
+    closeZoom();
+    playClickedClips();
+  }
 }
 
 function onRulesClick(e) {
