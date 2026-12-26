@@ -16,8 +16,17 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+const EDGE = [
+  { key: 'devotion', cls: 'al-top', letter: 'D' },
+  { key: 'occult', cls: 'al-left', letter: 'O' },
+  { key: 'charm', cls: 'al-right', letter: 'C' },
+  { key: 'menace', cls: 'al-bot', letter: 'M' },
+];
+
 let ctx = null;
 let ui = null;
+let popEl = null;
+let zoomEl = null;
 
 function root() { return $('parish'); }
 
@@ -46,11 +55,8 @@ function topbarHTML() {
   </header>`;
 }
 
-function statPips(card, compact = false) {
-  const stats = card.silenced ? { devotion: 0, charm: 0, menace: 0, occult: 0 } : card.stats;
-  return `<span class="al-stats${compact ? ' is-mini' : ''}">${STAT_KEYS.map(k =>
-    `<i class="al-stat is-${k}" title="${esc(STAT_LABELS[k])}"><b>${esc(k[0].toUpperCase())}</b>${stats[k]}</i>`
-  ).join('')}</span>`;
+function shownStats(card) {
+  return card.silenced ? { devotion: 0, charm: 0, menace: 0, occult: 0 } : card.stats;
 }
 
 function badges(card) {
@@ -62,66 +68,48 @@ function badges(card) {
   return bits.length ? `<span class="al-badges">${bits.join('')}</span>` : '';
 }
 
-function miniCard(card) {
-  const peak = STAT_KEYS.reduce((best, k) => (card.stats[k] > card.stats[best] ? k : best), STAT_KEYS[0]);
-  const shown = card.silenced ? 0 : card.stats[peak];
-  return `<div class="al-mini hall-${card.owner}">
-    <span class="al-mini-ribbon">${card.owner === 'player' ? 'YOU' : 'THEM'}</span>
-    <span class="wh-polaroid">${portraitHTML(card, { eager: true, zoom: false })}</span>
-    <span class="al-mini-name">${esc(card.name)}</span>
-    <span class="al-mini-stat">${shown} ${esc(STAT_LABELS[peak])}</span>
+function edgeBadges(card) {
+  const stats = shownStats(card);
+  return EDGE.map(e =>
+    `<span class="al-n ${e.cls}" title="${esc(STAT_LABELS[e.key])}" aria-label="${esc(STAT_LABELS[e.key])} ${stats[e.key]}"><b>${e.letter}</b>${stats[e.key]}</span>`
+  ).join('');
+}
+
+function polaroidFace(card) {
+  return `<span class="al-polaroid">
+    <span class="al-window">${portraitHTML(card, { eager: true, zoom: false })}</span>
+    <span class="al-chin">
+      <span class="al-nm">${esc(card.name)}</span>
+      <span class="al-move">${esc(card.move.name)}</span>
+    </span>
     ${badges(card)}
-  </div>`;
+  </span>`;
 }
 
-function handCard(card, selected) {
-  return `<button type="button" class="al-hand-card${selected ? ' is-selected' : ''}" data-hand="${esc(card.id)}" aria-pressed="${selected}">
-    <span class="wh-polaroid">${portraitHTML(card, { eager: true, zoom: false })}</span>
-    <span class="al-hand-name">${esc(card.name)}</span>
-    ${statPips(card)}
-    <span class="al-hand-move"><b>${esc(card.move.name)}</b> ${esc(card.move.text)}</span>
-  </button>`;
+function cardFace(card, opts = {}) {
+  const selected = !!opts.selected;
+  const hand = !!opts.hand;
+  const tag = hand ? 'button' : 'div';
+  const extra = hand ? ` type="button" data-hand="${esc(card.id)}" aria-pressed="${selected}"` : '';
+  return `<${tag} class="al-card hall-${card.owner}${selected ? ' is-selected' : ''}${hand ? ' is-hand' : ' is-board'}" data-card-uid="${esc(card.uid)}"${extra} aria-label="${esc(card.name)}, ${esc(card.move.name)}">
+    ${edgeBadges(card)}
+    ${polaroidFace(card)}
+    ${hand ? `<span class="al-zoom-btn" data-zoom="${esc(card.uid)}" role="button" tabindex="0" aria-label="Enlarge ${esc(card.name)}">+</span>` : ''}
+  </${tag}>`;
 }
 
-function inspectCard(card) {
-  if (!card) {
-    return `<div class="al-inspect is-empty">
-      <p class="wh-slip-kicker">CARD INSPECTOR</p>
-      <p class="al-inspect-empty">Hover or pick a Polaroid. The slip stays put.</p>
-    </div>`;
+function findCard(uid) {
+  if (!ui?.match || !uid) return null;
+  const match = ui.match;
+  const fromHand = match.playerHand.find(c => c.uid === uid || c.id === uid);
+  if (fromHand) return fromHand;
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 4; col++) {
+      const card = cardAt(match, row, col);
+      if (card && (card.uid === uid || card.id === uid)) return card;
+    }
   }
-  return `<div class="al-inspect">
-    <p class="wh-slip-kicker">CARD INSPECTOR</p>
-    <div class="al-inspect-row">
-      <span class="wh-polaroid">${portraitHTML(card, { eager: true, zoom: false })}</span>
-      <div>
-        <b>${esc(card.name)}</b>
-        <span class="tiny">${esc(card.person || '')}</span>
-        ${statPips(card)}
-      </div>
-    </div>
-    <p class="al-inspect-move"><b>${esc(card.move.name)}</b> — ${esc(card.move.text)}</p>
-    <p class="al-inspect-stats">Devotion ${card.stats.devotion} · Charm ${card.stats.charm} · Menace ${card.stats.menace} · Occult ${card.stats.occult}</p>
-  </div>`;
-}
-
-function leftSlipHTML(match, score) {
-  const turnNo = Math.min(TURNS_EACH, (match.turnsTaken.player || 0) + (match.phase === 'done' ? 0 : match.turn === 'player' ? 1 : 0));
-  const shownTurn = match.phase === 'done' ? TURNS_EACH : Math.max(1, match.turnsTaken.player + (match.turn === 'player' ? 1 : 0));
-  const inspect = ui.inspect || selectedCard(match);
-  return `<aside class="wh-corner-slip is-left al-slip" aria-label="Altar slip">
-    <span class="wh-tape wh-tape-tl" aria-hidden="true"></span>
-    <span class="wh-tape wh-tape-br" aria-hidden="true"></span>
-    <p class="wh-round-kicker">TURN ${shownTurn} OF ${TURNS_EACH}</p>
-    <div class="al-control">
-      <p class="wh-slip-kicker">ALTAR CONTROL</p>
-      <p class="al-control-n">YOU ${score.control.player} — THEM ${score.control.rival}</p>
-      <p class="al-control-p">Pressure ${score.total.player} – ${score.total.rival}</p>
-    </div>
-    ${inspectCard(inspect)}
-    <p class="al-turn-note">${esc(ui.prompt || turnPrompt(match))}</p>
-    <span hidden>${turnNo}</span>
-  </aside>`;
+  return match.rivalHand.find(c => c.uid === uid) || null;
 }
 
 function selectedCard(match) {
@@ -150,6 +138,33 @@ function revealedHTML(match) {
   return `<div class="al-reveal">${cards.map(c => `<span class="al-reveal-card">${esc(c.name)} · ${esc(c.move.name)}</span>`).join('')}</div>`;
 }
 
+function leftSlipHTML(match, score) {
+  const shownTurn = match.phase === 'done' ? TURNS_EACH : Math.max(1, match.turnsTaken.player + (match.turn === 'player' ? 1 : 0));
+  const skip = match.phase === 'target'
+    ? `<button type="button" id="alSkip" class="al-skip">Skip Move</button>`
+    : `<button type="button" id="alSkip" class="al-skip is-wait" disabled>Skip Move</button>`;
+  return `<aside class="wh-corner-slip is-left al-slip" aria-label="Altar slip">
+    <span class="wh-tape wh-tape-tl" aria-hidden="true"></span>
+    <span class="wh-tape wh-tape-br" aria-hidden="true"></span>
+    <p class="wh-round-kicker">TURN ${shownTurn} OF ${TURNS_EACH}</p>
+    <div class="al-control">
+      <p class="wh-slip-kicker">ALTAR CONTROL</p>
+      <p class="al-control-n">YOU ${score.control.player} — THEM ${score.control.rival}</p>
+      <p class="al-control-p">Pressure ${score.total.player} – ${score.total.rival}</p>
+    </div>
+    <p class="al-turn-note">${esc(ui.prompt || turnPrompt(match))}</p>
+    <p class="al-flash" id="alFlash">${esc(ui.flash || match.flash || 'The four centre squares are the altar.')}</p>
+    ${skip}
+  </aside>`;
+}
+
+function handHTML(match) {
+  return `<div class="al-hand-block">
+    <p class="wh-hand-label">Your hand · Deck: ${deckCount(match, 'player')} left</p>
+    <div class="al-hand">${match.playerHand.map(c => cardFace(c, { hand: true, selected: ui.selected === c.id })).join('')}</div>
+  </div>`;
+}
+
 function rightSlipHTML(match) {
   return `<aside class="wh-corner-slip is-right al-slip" aria-label="Rival slip">
     <span class="wh-tape wh-tape-tr" aria-hidden="true"></span>
@@ -158,6 +173,11 @@ function rightSlipHTML(match) {
     <p class="al-rival-name">${esc(ui.rival?.name || 'A rival hall')}</p>
     <p class="al-deck">Deck: ${deckCount(match, 'rival')} left</p>
     ${revealedHTML(match)}
+    <div class="al-edge-key">
+      <p class="wh-slip-kicker">EDGE STAT KEY</p>
+      <p class="al-edge-line">Top: Devotion · Right: Charm · Bottom: Menace · Left: Occult</p>
+      <p class="al-edge-arrows">↑ Devotion · → Charm · ↓ Menace · ← Occult</p>
+    </div>
     <p class="wh-slip-kicker">LIVE MOVE FEED</p>
     ${feedHTML(match)}
     <p class="al-how"><b>HOW TO PLAY</b> Capture the 4 centre stat squares. Cards feed touching centres + corners feed their quadrant.</p>
@@ -183,19 +203,20 @@ function squareHTML(match, row, col, score) {
     preview ? 'is-hover' : '',
     fed ? 'is-fed' : '',
     targetable ? 'is-target' : '',
-    card ? `hall-${card.owner}` : 'is-empty',
+    card ? `hall-${card.owner} is-filled` : 'is-empty',
   ].filter(Boolean).join(' ');
-  const stamp = sq
+  const stamp = sq && empty
     ? `<span class="al-altar-lab">${esc(altar.label)}</span>
-       <span class="al-press">YOU ${sq.pressure.player} — THEM ${sq.pressure.rival}</span>
+       <span class="al-press">YOU ${sq.pressure.player} – THEM ${sq.pressure.rival}</span>
        <span class="al-own">${sq.owner === 'player' ? 'YOURS' : sq.owner === 'rival' ? 'THEIRS' : 'TIED'}</span>`
-    : '';
+    : (sq ? `<span class="al-own">${sq.owner === 'player' ? 'YOURS' : sq.owner === 'rival' ? 'THEIRS' : 'TIED'}</span>` : '');
   const badge = preview
     ? `<span class="al-preview">${preview.feeds.map(f => `+${f.amount} ${esc(f.label)}`).join(' · ')}</span>`
     : (fed && ui.preview ? `<span class="al-preview is-fed">${ui.preview.feeds.filter(f => f.row === row && f.col === col).map(f => `+${f.amount} ${esc(f.label)}`).join(' · ')}</span>` : '');
-  return `<button type="button" class="${cls}" data-sq="${row},${col}" ${empty || targetable ? '' : 'disabled'}>
+  const clickable = empty || targetable || !!card;
+  return `<button type="button" class="${cls}" data-sq="${row},${col}" data-row="${row}" data-col="${col}" ${clickable ? '' : 'disabled'}>
     ${stamp}
-    ${card ? miniCard(card) : '<span class="al-empty-mark">·</span>'}
+    ${card ? cardFace(card) : ''}
     ${badge}
   </button>`;
 }
@@ -234,35 +255,138 @@ function resultHTML(match) {
   </div>`;
 }
 
+function mobileStripHTML(match, score) {
+  const shownTurn = match.phase === 'done' ? TURNS_EACH : Math.max(1, match.turnsTaken.player + (match.turn === 'player' ? 1 : 0));
+  const skip = match.phase === 'target'
+    ? `<button type="button" id="alSkipM" class="al-skip">Skip Move</button>`
+    : '';
+  return `<div class="al-mobile-strip">
+    <p class="wh-round-kicker">TURN ${shownTurn}/${TURNS_EACH}</p>
+    <div class="al-control">
+      <p class="wh-slip-kicker">ALTAR CONTROL</p>
+      <p class="al-control-n">YOU ${score.control.player} — THEM ${score.control.rival}</p>
+    </div>
+    <p class="al-turn-note">${esc(ui.prompt || turnPrompt(match))}</p>
+    ${skip}
+  </div>`;
+}
+
 function renderMatch() {
   const match = ui.match;
   const score = scoreAltar(match);
-  const skip = match.phase === 'target'
-    ? `<button type="button" id="alSkip" class="al-skip">Skip Move</button>`
-    : `<button type="button" id="alSkip" class="al-skip is-wait" disabled>Skip Move</button>`;
   root().innerHTML = `<div class="wh-shell play al-shell">
     ${topbarHTML()}
     <p class="wh-sr-status" role="status">${esc(ui.prompt || turnPrompt(match))}</p>
+    ${mobileStripHTML(match, score)}
     <div class="wh-pub al-pub">
-      ${leftSlipHTML(match, score)}
+      <div class="al-left-col">
+        ${leftSlipHTML(match, score)}
+        ${handHTML(match)}
+      </div>
       <section class="wh-baize al-baize" aria-label="Pub baize">
-        <span class="wh-tape wh-tape-baize-tl" aria-hidden="true"></span>
-        <span class="wh-tape wh-tape-baize-tr" aria-hidden="true"></span>
-        <span class="wh-tape wh-tape-baize-bl" aria-hidden="true"></span>
-        <span class="wh-tape wh-tape-baize-br" aria-hidden="true"></span>
-        <p class="al-flash" id="alFlash">${esc(ui.flash || match.flash || 'The four centre squares are the altar.')}</p>
-        ${boardHTML(match, score)}
-        <div class="al-prompt-row">
-          <p class="al-prompt">${esc(ui.prompt || turnPrompt(match))}</p>
-          ${skip}
+        <div class="al-board-wrap">
+          ${boardHTML(match, score)}
         </div>
-        <p class="wh-hand-label">Your hand · Deck: ${deckCount(match, 'player')} left</p>
-        <div class="al-hand">${match.playerHand.map(c => handCard(c, ui.selected === c.id)).join('')}</div>
         ${resultHTML(match)}
       </section>
       ${rightSlipHTML(match)}
     </div>
+    <div class="al-mobile-hand">
+      <p class="wh-hand-label">Your hand · Deck: ${deckCount(match, 'player')} left</p>
+      <div class="al-hand">${match.playerHand.map(c => cardFace(c, { hand: true, selected: ui.selected === c.id })).join('')}</div>
+    </div>
   </div>`;
+}
+
+function ensureLayers() {
+  if (!popEl) {
+    popEl = document.createElement('div');
+    popEl.className = 'al-pop';
+    popEl.hidden = true;
+    popEl.setAttribute('role', 'tooltip');
+    document.body.appendChild(popEl);
+  }
+  if (!zoomEl) {
+    zoomEl = document.createElement('div');
+    zoomEl.className = 'al-zoom';
+    zoomEl.hidden = true;
+    zoomEl.setAttribute('role', 'dialog');
+    zoomEl.setAttribute('aria-modal', 'true');
+    zoomEl.setAttribute('aria-label', 'Enlarged Polaroid');
+    document.body.appendChild(zoomEl);
+  }
+}
+
+function popHTML(card) {
+  const stats = shownStats(card);
+  return `<div class="al-pop-card">
+    <span class="al-window">${portraitHTML(card, { eager: true, zoom: false })}</span>
+    <div class="al-pop-copy">
+      <b>${esc(card.name)}</b>
+      <span class="tiny">${esc(card.person || '')}</span>
+      <p class="al-pop-stats">Devotion ${stats.devotion} · Charm ${stats.charm} · Menace ${stats.menace} · Occult ${stats.occult}</p>
+      <p class="al-pop-move"><b>${esc(card.move.name)}</b> — ${esc(card.move.text)}</p>
+    </div>
+  </div>`;
+}
+
+function placePop(anchor) {
+  if (!popEl || !anchor) return;
+  const r = anchor.getBoundingClientRect();
+  const pw = popEl.offsetWidth || 280;
+  const ph = popEl.offsetHeight || 180;
+  let left = r.right + 10;
+  let top = r.top;
+  if (left + pw > window.innerWidth - 8) left = r.left - pw - 10;
+  if (left < 8) left = 8;
+  if (top + ph > window.innerHeight - 8) top = window.innerHeight - ph - 8;
+  if (top < 8) top = 8;
+  popEl.style.left = `${Math.round(left)}px`;
+  popEl.style.top = `${Math.round(top)}px`;
+}
+
+function showPop(card, anchor) {
+  if (!card || ui?.zoomUid) return;
+  ensureLayers();
+  popEl.innerHTML = popHTML(card);
+  popEl.hidden = false;
+  placePop(anchor);
+}
+
+function hidePop() {
+  if (popEl) popEl.hidden = true;
+}
+
+function zoomHTML(card) {
+  const stats = shownStats(card);
+  return `<div class="al-zoom-back" data-zoom-close="1"></div>
+    <div class="al-zoom-panel">
+      ${cardFace(card)}
+      <div class="al-zoom-copy">
+        <b>${esc(card.name)}</b>
+        <span>${esc(card.person || '')}</span>
+        <p>Devotion ${stats.devotion} · Charm ${stats.charm} · Menace ${stats.menace} · Occult ${stats.occult}</p>
+        <p class="al-zoom-move"><b>${esc(card.move.name)}</b></p>
+        <p>${esc(card.move.text)}</p>
+        <p class="tiny">Click anywhere or press Esc to close.</p>
+      </div>
+    </div>`;
+}
+
+function openZoom(card) {
+  if (!card) return;
+  ensureLayers();
+  hidePop();
+  ui.zoomUid = card.uid;
+  zoomEl.innerHTML = zoomHTML(card);
+  zoomEl.hidden = false;
+}
+
+function closeZoom() {
+  if (!zoomEl) return;
+  zoomEl.hidden = true;
+  zoomEl.innerHTML = '';
+  if (ui) ui.zoomUid = null;
 }
 
 function paint() {
@@ -272,10 +396,17 @@ function paint() {
   syncMusicToggles(root());
   syncThemeToggles(root());
   syncUvClass();
+  if (ui.zoomUid) {
+    const card = findCard(ui.zoomUid);
+    if (card) openZoom(card);
+    else closeZoom();
+  }
 }
 
 function closeAltar() {
   ui = null;
+  hidePop();
+  closeZoom();
   const el = root();
   if (!el) return;
   el.hidden = true;
@@ -302,6 +433,7 @@ async function openAltar(rivalUid) {
     busy: false,
     threadPick: null,
     phase: 'play',
+    zoomUid: null,
   };
   const el = root();
   el.hidden = false;
@@ -309,6 +441,7 @@ async function openAltar(rivalUid) {
   el.setAttribute('aria-label', ALTAR_TITLE);
   ui.match = createMatch({ seed: ui.seed });
   ui.flash = 'The altar is chalked. Capture the four centre squares.';
+  ensureLayers();
   paint();
 }
 
@@ -323,6 +456,9 @@ async function startNew() {
   ui.prompt = '';
   ui.busy = false;
   ui.threadPick = null;
+  ui.zoomUid = null;
+  closeZoom();
+  hidePop();
   paint();
 }
 
@@ -385,8 +521,12 @@ async function onSquare(row, col) {
     await afterPlayer(resolveTarget(match, 'player', { row, col }));
     return;
   }
+  const seated = cardAt(match, row, col);
+  if (seated) {
+    openZoom(seated);
+    return;
+  }
   if (match.phase !== 'play' || match.turn !== 'player' || !ui.selected) return;
-  if (cardAt(match, row, col)) return;
   await afterPlayer(placeCard(match, 'player', ui.selected, row, col));
 }
 
@@ -407,8 +547,15 @@ async function onAltarClick(e) {
   if (!ui) return;
   if (e.target.closest('#alBack, #alBack2')) { closeAltar(); return; }
   if (e.target.closest('#alNew, #alAgain')) { await startNew(); return; }
-  if (e.target.closest('#alSkip') && ui.match?.phase === 'target') {
+  if (e.target.closest('#alSkip, #alSkipM') && ui.match?.phase === 'target') {
     await afterPlayer(skipMove(ui.match, 'player'));
+    return;
+  }
+  const zoomBtn = e.target.closest('[data-zoom]');
+  if (zoomBtn) {
+    e.preventDefault();
+    e.stopPropagation();
+    openZoom(findCard(zoomBtn.dataset.zoom));
     return;
   }
   const handBtn = e.target.closest('[data-hand]');
@@ -428,15 +575,10 @@ async function onAltarClick(e) {
 
 function onAltarOver(e) {
   if (!ui?.match) return;
-  const handBtn = e.target.closest('[data-hand]');
-  if (handBtn) {
-    const card = ui.match.playerHand.find(c => c.id === handBtn.dataset.hand);
-    if (card && ui.inspect !== card) {
-      ui.inspect = card;
-      const slip = root()?.querySelector('.al-inspect');
-      if (slip) slip.outerHTML = inspectCard(card);
-    }
-    return;
+  const cardEl = e.target.closest('[data-card-uid]');
+  if (cardEl) {
+    const card = findCard(cardEl.dataset.cardUid);
+    if (card) showPop(card, cardEl);
   }
   const sq = e.target.closest('[data-sq]');
   if (!sq) return;
@@ -450,11 +592,36 @@ function onAltarOver(e) {
 function onAltarOut(e) {
   if (!ui) return;
   const next = e.relatedTarget;
+  if (!(next && next.closest?.('[data-card-uid]'))) hidePop();
   if (next && root()?.contains(next) && (next.closest?.('[data-sq]') || next.closest?.('[data-hand]'))) return;
   if (ui.preview) {
     ui.preview = null;
     paintPreview();
   }
+}
+
+function onAltarContext(e) {
+  const cardEl = e.target.closest('[data-card-uid]');
+  if (!cardEl || !ui) return;
+  e.preventDefault();
+  openZoom(findCard(cardEl.dataset.cardUid));
+}
+
+function onKey(e) {
+  if (!ui) return;
+  if (e.key === 'Escape') {
+    if (ui.zoomUid) { closeZoom(); e.preventDefault(); }
+    return;
+  }
+  if (e.key === 'i' || e.key === 'I') {
+    const card = selectedCard(ui.match) || findCard(ui.inspect?.uid);
+    if (card) { openZoom(card); e.preventDefault(); }
+  }
+}
+
+function onZoomClick(e) {
+  if (!zoomEl || zoomEl.hidden) return;
+  if (e.target.closest('[data-zoom-close]') || e.target === zoomEl || e.target.closest('.al-zoom-back')) closeZoom();
 }
 
 function paintPreview() {
@@ -472,6 +639,9 @@ export function bindAltar(options) {
   el.addEventListener('click', onAltarClick);
   el.addEventListener('mouseover', onAltarOver);
   el.addEventListener('mouseout', onAltarOut);
+  el.addEventListener('contextmenu', onAltarContext);
+  document.addEventListener('keydown', onKey);
+  document.addEventListener('click', onZoomClick);
 }
 
 export function bindParish(options) { return bindAltar(options); }
