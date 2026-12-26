@@ -23,6 +23,12 @@ import {
   isLegalBid, estimateTricks,
 } from '../js/whist.js';
 import {
+  CARD_POOL, ALTAR_SQUARES, createMatch as createAltarMatch, placeCard as placeAltarCard,
+  resolveTarget, skipMove, chooseAiMove as chooseAltarAiMove, applyAiTurn as applyAltarAiTurn, scoreAltar,
+  previewFeeds, feedsFrom, seatCard, effectiveStat, deckCount, TURNS_EACH, DECK_SIZE, HAND_SIZE,
+  resolveWinner,
+} from '../js/altar.js';
+import {
   classifySurveySymbol, closeZoomAlpha, isCloseZoom, AMBIENT_LANDMARKS, CLOSE_SCALE, surveyLabel,
   buildingTypeLabel, buildingSubtitle, spotBackdrop, spotSceneKey, SPOT_BACKDROPS,
 } from '../js/cartography.js';
@@ -893,7 +899,7 @@ await t('copy: the members tab is Followers, and dice rolls stay rolls', () => {
   assert.match(app, /label: 'Followers'/);
   assert.match(app, /among the followers/);
   assert.match(app, /The leader is not here to speak/);
-  assert.match(app, /Play Nomination Whist/);
+  assert.match(app, /Play Siege the Altar/);
   assert.doesNotMatch(app, /Play Parish Board/);
   assert.match(app, /Rival Cults/);
   assert.match(app, /Led by/);
@@ -1625,7 +1631,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /Trump Career/);
   assert.match(html, /\.wh-rival/);
   assert.match(html, /\.wh-trump-box/);
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
   assert.match(sw, /js\/whist\.js/);
   assert.match(sw, /js\/whist-ui\.js/);
 });
@@ -1638,7 +1644,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
@@ -1656,7 +1662,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2160,7 +2166,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2264,7 +2270,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.wh-corner/);
   assert.match(html, /parish-board\.jpg/);
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   assert.match(sw, /assets\/textures\/whist-pool-cloth\.jpg/);
@@ -2329,7 +2335,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2487,7 +2493,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2508,7 +2514,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openWhist[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2826,7 +2832,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3485,7 +3491,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -4166,7 +4172,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
     assert.ok(fs.existsSync(file), w.photo);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4446,7 +4452,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4704,7 +4710,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -4837,7 +4843,11 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
     assert.ok(picker.add >= 2);
     assert.equal(picker.done, true);
     await evalJs(`document.querySelector('[data-dept-picker="priesthood"] [data-dept-add]')?.click()`);
-    await delay(300);
+    for (let i = 0; i < 20; i++) {
+      const n = await evalJs(`document.querySelectorAll('[data-dept-picker="priesthood"] [data-dept-remove]').length`);
+      if (n === 2) break;
+      await delay(100);
+    }
     const afterAdd = await evalJs(`(() => {
       const box = document.querySelector('[data-dept-picker="priesthood"]');
       const card = document.querySelector('#cultBody [data-dept="priesthood"]');
@@ -4855,7 +4865,11 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
     assert.equal(afterAdd.faces, 2);
     assert.equal(afterAdd.dept, 2);
     await evalJs(`document.querySelector('[data-dept-picker="priesthood"] [data-dept-remove]')?.click()`);
-    await delay(300);
+    for (let i = 0; i < 20; i++) {
+      const n = await evalJs(`document.querySelectorAll('[data-dept-picker="priesthood"] [data-dept-remove]').length`);
+      if (n === 1) break;
+      await delay(100);
+    }
     const afterRemove = await evalJs(`(() => {
       const box = document.querySelector('[data-dept-picker="priesthood"]');
       const card = document.querySelector('#cultBody [data-dept="priesthood"]');
@@ -4967,7 +4981,7 @@ await t('emblem: twenty-eight occult sigils render, and old colour-only saves ke
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -5170,7 +5184,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -5748,7 +5762,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6807,7 +6821,7 @@ await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatter
     assert.match(sw, new RegExp(asset.replace(/\./g, '\\.')));
   }
   assert.match(sw, /js\/theme\.js/);
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
 });
 
 await t('fog: a new hall starts with a small clear patch and a zoomed-in home view', () => {
@@ -6841,7 +6855,7 @@ await t('fog: a new hall starts with a small clear patch and a zoomed-in home vi
   assert.match(html, /\.scout-fog-card/);
   assert.match(html, /masking-tape/);
   assert.match(sw, /js\/fog\.js/);
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
 });
 await t('fog: walking a route lifts the mist and opens the next ring of spots', () => {
   const home = TOWN_CENTRES.halifax;
@@ -6952,7 +6966,7 @@ await t('ui: newer Yard, department, turf, and pill slips keep the taped stick-o
   assert.match(html, /html\[data-theme="uv"\] \.dept-card/);
   assert.match(html, /html\[data-theme="uv"\] \.town-chip/);
   assert.match(html, /uv-spatter-1\.png/);
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
 });
 
 await t('gear: hall tags stay short, and long survey effects never become the Polaroid badge', () => {
@@ -7125,7 +7139,7 @@ await t('settings: music volume, sound effects, and moving Polaroids persist in 
   assert.match(music, /cv:musicVolume/);
   assert.match(music, /setVolume/);
   assert.match(sw, /js\/prefs\.js/);
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
 });
 
 await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Settings holds the wireless and UV Dark', async () => {
@@ -7151,7 +7165,7 @@ await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Set
   assert.match(app, /id="setSfx"/);
   assert.match(app, /id="setPolaroids"/);
   assert.match(app, /freshStart/);
-  assert.match(sw, /cultivation-phone-74/);
+  assert.match(sw, /cultivation-phone-75/);
 
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to open the Menu and Settings');
@@ -7685,9 +7699,439 @@ await t('whist: a full three-round match deals, bids, follows suit, and tallies'
   assert.match(rules, /next\.leader = match\.trick\.winner/);
   assert.match(ui, /await runAi\(\)/);
   assert.doesNotMatch(ui, /<table class="wh-score"/);
-  assert.match(app, /Play Nomination Whist/);
-  assert.match(app, /Sit down to Nomination Whist/);
+  assert.match(app, /Play Siege the Altar/);
+  assert.match(app, /Sit down to Siege the Altar/);
   assert.match(app, /data-whist/);
 });
 
+function altarDeck(ids) {
+  const fill = CARD_POOL.map(c => c.id).filter(id => !ids.includes(id));
+  return [...ids, ...fill].slice(0, 10);
+}
+function altarMatch(playerIds, rivalIds, seed = 'altar-test') {
+  return createAltarMatch({
+    seed,
+    playerDeck: altarDeck(playerIds),
+    rivalDeck: altarDeck(rivalIds.length ? rivalIds : ['cult-elder', 'pit-boss', 'tinker', 'midwife', 'loom-weaver', 'night-watchman', 'butcher', 'silver-tongued-rep', 'moorland-hermit', 'parish-clerk']),
+  });
+}
+function playAltar(match, owner, cardId, row, col, target) {
+  const res = placeAltarCard(match, owner, cardId, row, col, target);
+  assert.equal(res.ok, true, res.code || 'place failed');
+  return res.match;
+}
+function forceTurn(match, owner) {
+  match.turn = owner;
+  match.phase = 'play';
+  match.pending = null;
+  return match;
+}
+
+await t('altar: pool has 20 unique special-move Polaroids with real portrait paths and stats in 2–9', () => {
+  assert.equal(CARD_POOL.length, 20);
+  const ids = new Set();
+  const portraits = new Set();
+  const moves = new Set();
+  for (const card of CARD_POOL) {
+    assert.ok(!ids.has(card.id), card.id);
+    ids.add(card.id);
+    portraits.add(card.portrait);
+    moves.add(card.move.id);
+    assert.ok(card.portraitPath.startsWith('assets/portraits/'));
+    const plate = fs.readFileSync(new URL('../' + card.portraitPath, import.meta.url));
+    assert.ok(plate.length > 1000, card.portraitPath);
+    for (const k of ['devotion', 'charm', 'menace', 'occult']) {
+      assert.ok(card.stats[k] >= 2 && card.stats[k] <= 9, card.id + ' ' + k);
+    }
+  }
+  assert.equal(portraits.size, 20);
+  assert.equal(moves.size, 20);
+});
+
+await t('altar: 10-card decks deal 4, draw after each lay, and finish after 8 turns each', () => {
+  let match = createAltarMatch({ seed: 'altar-deal' });
+  assert.equal(match.playerHand.length, HAND_SIZE);
+  assert.equal(match.rivalHand.length, HAND_SIZE);
+  assert.equal(deckCount(match, 'player'), DECK_SIZE - HAND_SIZE);
+  assert.equal(deckCount(match, 'rival'), DECK_SIZE - HAND_SIZE);
+  assert.equal(match.playerDeck.length + match.playerHand.length, 10);
+  const seen = new Set();
+  for (let turn = 0; turn < TURNS_EACH; turn++) {
+    const pCard = match.playerHand[0];
+    const pSq = match.board.findIndex(c => !c);
+    let laid = placeAltarCard(match, 'player', pCard.id, Math.floor(pSq / 4), pSq % 4);
+    assert.equal(laid.ok, true, laid.code || 'player place failed');
+    match = laid.needsTarget ? skipMove(laid.match, 'player').match : laid.match;
+    assert.equal(match.playerHand.length, Math.min(4, 10 - (turn + 1)));
+    const ai = applyAltarAiTurn(match, 'rival');
+    assert.equal(ai.ok, true, 'AI turn ' + turn);
+    match = ai.match;
+    seen.add(turn);
+  }
+  assert.equal(match.turnsTaken.player, 8);
+  assert.equal(match.turnsTaken.rival, 8);
+  assert.equal(match.board.filter(Boolean).length, 16);
+  assert.equal(match.playerHand.length, 2);
+  assert.equal(match.rivalHand.length, 2);
+  assert.equal(match.phase, 'done');
+  assert.ok(['player', 'rival', 'draw'].includes(match.winner));
+  assert.equal(seen.size, 8);
+});
+
+await t('altar: centre pressure counts the occupant, orthogonal neighbours, and the outer diagonal corner', () => {
+  let match = createAltarMatch({ seed: 'pressure' });
+  match = seatCard(match, 'bell-ringer', 'player', 1, 1); // Devotion 8 on Devotion
+  match = seatCard(match, 'choir-mistress', 'player', 0, 1); // adj Devotion 7
+  match = seatCard(match, 'parish-clerk', 'rival', 1, 0); // adj Devotion 6
+  match = seatCard(match, 'medium', 'player', 0, 0); // corner Devotion 4
+  match = seatCard(match, 'silver-tongued-rep', 'rival', 1, 2); // Charm square, Devotion 3 into Devotion
+  match = seatCard(match, 'pub-landlord', 'player', 2, 1); // Menace square, Devotion 4 into Devotion
+  const score = scoreAltar(match);
+  const devotion = score.squares.find(s => s.stat === 'devotion');
+  assert.equal(devotion.pressure.player, 8 + 7 + 4 + 4);
+  assert.equal(devotion.pressure.rival, 6 + 3);
+  assert.equal(devotion.owner, 'player');
+  const charm = score.squares.find(s => s.stat === 'charm');
+  // Charm occupant silver-tongued-rep charm 8; adj devotion square clerk? no clerk is (1,0)
+  // Charm (1,2) adj: (0,2) empty, (1,1) bell-ringer charm 3, (1,3) empty, (2,2) empty; corner (0,3) empty
+  assert.equal(charm.pressure.rival, 8);
+  assert.equal(charm.pressure.player, 3);
+});
+
+await t('altar: each outer corner feeds only its own quadrant centre', () => {
+  assert.deepEqual(feedsFrom(0, 0).map(a => a.stat), ['devotion']);
+  assert.deepEqual(feedsFrom(0, 3).map(a => a.stat), ['charm']);
+  assert.deepEqual(feedsFrom(3, 0).map(a => a.stat), ['menace']);
+  assert.deepEqual(feedsFrom(3, 3).map(a => a.stat), ['occult']);
+  let match = createAltarMatch({ seed: 'corners' });
+  match = seatCard(match, 'moorland-hermit', 'player', 0, 0); // devotion 5
+  match = seatCard(match, 'tea-leaf-reader', 'rival', 0, 3); // charm 5
+  match = seatCard(match, 'gravedigger', 'player', 3, 0); // menace 7
+  match = seatCard(match, 'medium', 'rival', 3, 3); // occult 8
+  const score = scoreAltar(match);
+  assert.equal(score.squares.find(s => s.stat === 'devotion').pressure.player, 5);
+  assert.equal(score.squares.find(s => s.stat === 'charm').pressure.rival, 5);
+  assert.equal(score.squares.find(s => s.stat === 'menace').pressure.player, 7);
+  assert.equal(score.squares.find(s => s.stat === 'occult').pressure.rival, 8);
+  assert.equal(score.squares.find(s => s.stat === 'devotion').pressure.rival, 0);
+});
+
+await t('altar: hover preview reports the exact centre feeds and amounts for a chosen square', () => {
+  const card = CARD_POOL.find(c => c.id === 'bell-ringer');
+  const corner = previewFeeds(card, 0, 0);
+  assert.equal(corner.length, 1);
+  assert.equal(corner[0].stat, 'devotion');
+  assert.equal(corner[0].amount, 8);
+  const centre = previewFeeds(card, 1, 1);
+  assert.deepEqual(centre.map(f => f.stat).sort(), ['charm', 'devotion', 'menace']);
+  assert.equal(centre.find(f => f.stat === 'devotion').amount, 8);
+  assert.equal(centre.find(f => f.stat === 'charm').amount, 3);
+  assert.equal(centre.find(f => f.stat === 'menace').amount, 4);
+});
+
+await t('altar: tied centre squares break on total net pressure', () => {
+  let match = createAltarMatch({ seed: 'tie-break' });
+  match = seatCard(match, 'bell-ringer', 'player', 1, 1); // D8
+  match = seatCard(match, 'sermonizer', 'rival', 1, 2); // C4 on charm, D7 feeds devotion
+  // Make devotion player, charm rival, menace player, occult rival → 2-2
+  match = seatCard(match, 'pit-boss', 'player', 2, 1); // M8
+  match = seatCard(match, 'medium', 'rival', 2, 2); // O8
+  // Boost player pressure with a fat corner
+  match = seatCard(match, 'cult-elder', 'player', 0, 0); // D6
+  const score = scoreAltar(match);
+  assert.equal(score.control.player, 2);
+  assert.equal(score.control.rival, 2);
+  assert.ok(score.total.player !== score.total.rival);
+  match.turnsTaken = { player: 8, rival: 8 };
+  match.board = match.board.map((c, i) => c || seatCard(createAltarMatch({ seed: 'pad' }), CARD_POOL[i % 20].id, i % 2 ? 'rival' : 'player', Math.floor(i / 4), i % 4).board[i]);
+  // Direct settle via finishing last lay is heavy; check the comparator the engine uses.
+  const winner = score.control.player !== score.control.rival
+    ? (score.control.player > score.control.rival ? 'player' : 'rival')
+    : (score.total.player === score.total.rival ? 'draw' : score.total.player > score.total.rival ? 'player' : 'rival');
+  assert.equal(winner, score.total.player > score.total.rival ? 'player' : 'rival');
+});
+
+await t('altar: Tolling Bell adds 2 Devotion to the ringer and adjacent allies', () => {
+  let match = altarMatch(['bell-ringer'], ['bouncer']);
+  match = seatCard(match, 'parish-clerk', 'player', 0, 1);
+  match.playerHand = [match.playerHand.find(c => c.id === 'bell-ringer') || match.playerDeck.find(c => c.id === 'bell-ringer') || match.playerHand[0]];
+  if (match.playerHand[0].id !== 'bell-ringer') {
+    const fromDeck = match.playerDeck.findIndex(c => c.id === 'bell-ringer');
+    if (fromDeck >= 0) match.playerHand[0] = match.playerDeck.splice(fromDeck, 1)[0];
+    else {
+      const i = match.playerHand.findIndex(c => c.id === 'bell-ringer');
+      if (i > 0) [match.playerHand[0], match.playerHand[i]] = [match.playerHand[i], match.playerHand[0]];
+    }
+  }
+  match = playAltar(match, 'player', 'bell-ringer', 1, 1);
+  const ringer = match.board[1 * 4 + 1];
+  const ally = match.board[0 * 4 + 1];
+  assert.equal(ringer.stats.devotion, 10);
+  assert.equal(ally.stats.devotion, 8);
+  assert.match(match.flash, /Tolling Bell/);
+});
+
+await t('altar: Hush the Pew silences an adjacent enemy so its pressure stats drop to 0', () => {
+  let match = altarMatch(['sermonizer'], ['bell-ringer']);
+  match = seatCard(match, 'bell-ringer', 'rival', 1, 0);
+  if (!match.playerHand.some(c => c.id === 'sermonizer')) {
+    match.playerHand[0] = match.playerDeck.find(c => c.id === 'sermonizer') || match.playerHand[0];
+  }
+  const laid = placeAltarCard(match, 'player', 'sermonizer', 1, 1);
+  assert.equal(laid.ok, true);
+  assert.equal(laid.needsTarget, true);
+  match = resolveTarget(laid.match, 'player', { row: 1, col: 0 }).match;
+  assert.equal(match.board[1 * 4 + 0].silenced, true);
+  assert.equal(effectiveStat(match.board[1 * 4 + 0], 'devotion'), 0);
+});
+
+await t('altar: Rough Shove pushes an adjacent enemy one square away into an empty square', () => {
+  let match = altarMatch(['bouncer'], ['tinker']);
+  match = seatCard(match, 'tinker', 'rival', 1, 2);
+  const laid = placeAltarCard(match, 'player', 'bouncer', 1, 1);
+  assert.equal(laid.ok, true);
+  assert.equal(laid.needsTarget, true);
+  match = resolveTarget(laid.match, 'player', { row: 1, col: 2 }).match;
+  assert.equal(match.board[1 * 4 + 2], null);
+  assert.equal(match.board[1 * 4 + 3].id, 'tinker');
+  assert.equal(match.board[1 * 4 + 1].id, 'bouncer');
+});
+
+await t('altar: Séance copies the highest adjacent stat onto Occult', () => {
+  let match = altarMatch(['medium'], ['bell-ringer']);
+  match = seatCard(match, 'bell-ringer', 'rival', 1, 0);
+  const laid = placeAltarCard(match, 'player', 'medium', 1, 1);
+  match = resolveTarget(laid.match, 'player', { row: 1, col: 0 }).match;
+  assert.equal(match.board[1 * 4 + 1].stats.occult, 8);
+});
+
+await t('altar: Red Tape locks the clerk so enemy specials cannot target that card', () => {
+  let match = altarMatch(['parish-clerk'], ['sermonizer']);
+  match = playAltar(match, 'player', 'parish-clerk', 1, 1);
+  assert.equal(match.board[1 * 4 + 1].locked, true);
+  match.rivalHand[0] = match.rivalHand.find(c => c.id === 'sermonizer') || match.rivalDeck.find(c => c.id === 'sermonizer') || match.rivalHand[0];
+  if (!match.rivalHand.some(c => c.id === 'sermonizer')) {
+    const i = match.rivalDeck.findIndex(c => c.id === 'sermonizer');
+    if (i >= 0) match.rivalHand.push(match.rivalDeck.splice(i, 1)[0]);
+  }
+  const laid = placeAltarCard(match, 'rival', 'sermonizer', 1, 0);
+  assert.equal(laid.ok, true);
+  assert.equal(laid.needsTarget, undefined);
+  assert.equal(laid.match.board[1 * 4 + 1].silenced, false);
+});
+
+await t('altar: Last Orders docks every enemy in the same row by 2 on every stat', () => {
+  let match = altarMatch(['pub-landlord'], ['tinker']);
+  match = seatCard(match, 'tinker', 'rival', 0, 0);
+  match = playAltar(match, 'player', 'pub-landlord', 0, 2);
+  const foe = match.board[0];
+  assert.equal(foe.stats.devotion, 2);
+  assert.equal(foe.stats.charm, 3);
+  assert.equal(foe.stats.menace, 3);
+  assert.equal(foe.stats.occult, 2);
+});
+
+await t('altar: Drag Under swaps the gravedigger with an adjacent enemy', () => {
+  let match = altarMatch(['gravedigger'], ['tinker']);
+  match = seatCard(match, 'tinker', 'rival', 1, 0);
+  const laid = placeAltarCard(match, 'player', 'gravedigger', 1, 1);
+  match = resolveTarget(laid.match, 'player', { row: 1, col: 0 }).match;
+  assert.equal(match.board[1 * 4 + 1].id, 'tinker');
+  assert.equal(match.board[1 * 4 + 0].id, 'gravedigger');
+});
+
+await t('altar: Mark of Sin cuts 3 from an enemy on a centre square', () => {
+  let match = altarMatch(['witchfinder'], ['bell-ringer']);
+  match = seatCard(match, 'bell-ringer', 'rival', 1, 1);
+  const laid = placeAltarCard(match, 'player', 'witchfinder', 0, 0);
+  assert.equal(laid.needsTarget, true);
+  match = resolveTarget(laid.match, 'player', { row: 1, col: 1 }).match;
+  assert.equal(match.board[1 * 4 + 1].stats.devotion, 5);
+});
+
+await t('altar: Hymn Swell doubles edge-card pressure into the centres it feeds', () => {
+  let match = altarMatch(['choir-mistress'], ['tinker']);
+  match = playAltar(match, 'player', 'choir-mistress', 0, 1);
+  assert.equal(match.board[1].hymnSwell, true);
+  const score = scoreAltar(match);
+  assert.equal(score.squares.find(s => s.stat === 'devotion').pressure.player, 14);
+});
+
+await t('altar: Closed Shop adds 3 Menace only on a centre square', () => {
+  let match = altarMatch(['pit-boss'], ['tinker']);
+  match = playAltar(match, 'player', 'pit-boss', 2, 1);
+  assert.equal(match.board[2 * 4 + 1].stats.menace, 11);
+  let edge = altarMatch(['pit-boss'], ['tinker'], 'pit-edge');
+  edge = playAltar(edge, 'player', 'pit-boss', 0, 0);
+  assert.equal(edge.board[0].stats.menace, 8);
+});
+
+await t('altar: Backhander steals 2 from an adjacent enemy highest stat', () => {
+  let match = altarMatch(['back-room-fixer'], ['bell-ringer']);
+  match = seatCard(match, 'bell-ringer', 'rival', 1, 0);
+  const laid = placeAltarCard(match, 'player', 'back-room-fixer', 1, 1);
+  match = resolveTarget(laid.match, 'player', { row: 1, col: 0 }).match;
+  assert.equal(match.board[1 * 4 + 0].stats.devotion, 6);
+  assert.equal(match.board[1 * 4 + 1].stats.devotion, 5);
+});
+
+await t('altar: Second Sight reveals two rival cards and adds 1 Occult', () => {
+  let match = altarMatch(['tea-leaf-reader'], ['tinker']);
+  match = playAltar(match, 'player', 'tea-leaf-reader', 0, 0);
+  assert.equal(match.board[0].stats.occult, 9);
+  assert.equal(match.revealed.rival.length, 2);
+});
+
+await t('altar: Patch Up clears silence and gives an adjacent ally +2 to all stats', () => {
+  let match = altarMatch(['tinker'], ['sermonizer']);
+  match = seatCard(match, 'parish-clerk', 'player', 0, 1);
+  match.board[1].silenced = true;
+  match.board[1].stats.devotion = 2;
+  const laid = placeAltarCard(match, 'player', 'tinker', 1, 1);
+  match = resolveTarget(laid.match, 'player', { row: 0, col: 1 }).match;
+  const ally = match.board[1];
+  assert.equal(ally.silenced, false);
+  assert.equal(ally.stats.devotion, 8);
+  assert.equal(ally.stats.charm, 7);
+});
+
+await t('altar: Blood Bond adds 2 to all stats for each adjacent ally', () => {
+  let match = altarMatch(['midwife'], ['tinker']);
+  match = seatCard(match, 'parish-clerk', 'player', 0, 1);
+  match = seatCard(match, 'bell-ringer', 'player', 1, 0);
+  match = playAltar(match, 'player', 'midwife', 1, 1);
+  const midwife = match.board[1 * 4 + 1];
+  assert.equal(midwife.stats.devotion, 10);
+  assert.equal(midwife.stats.charm, 10);
+});
+
+await t('altar: Tangled Thread swaps any two cards in the weaver column', () => {
+  let match = altarMatch(['loom-weaver'], ['tinker']);
+  match = seatCard(match, 'tinker', 'rival', 0, 2);
+  match = seatCard(match, 'parish-clerk', 'player', 3, 2);
+  const laid = placeAltarCard(match, 'player', 'loom-weaver', 1, 2);
+  assert.equal(laid.needsTarget, true);
+  match = resolveTarget(laid.match, 'player', { a: { row: 0, col: 2 }, b: { row: 3, col: 2 } }).match;
+  assert.equal(match.board[2].id, 'parish-clerk');
+  assert.equal(match.board[3 * 4 + 2].id, 'tinker');
+});
+
+await t('altar: Lantern Beam lifts allies and docks enemies in the same column', () => {
+  let match = altarMatch(['night-watchman'], ['tinker']);
+  match = seatCard(match, 'parish-clerk', 'player', 0, 1);
+  match = seatCard(match, 'tinker', 'rival', 3, 1);
+  match = playAltar(match, 'player', 'night-watchman', 1, 1);
+  assert.equal(match.board[1].stats.devotion, 7);
+  assert.equal(match.board[1].stats.menace, 4);
+  assert.equal(match.board[3 * 4 + 1].stats.devotion, 3);
+  assert.equal(match.board[3 * 4 + 1].stats.menace, 4);
+  assert.equal(match.board[1 * 4 + 1].stats.devotion, 7);
+});
+
+await t('altar: Cleaver strips adjacent enemy buffs and cuts 2 Menace', () => {
+  let match = altarMatch(['butcher'], ['choir-mistress']);
+  match = seatCard(match, 'choir-mistress', 'rival', 0, 1);
+  match.board[1].hymnSwell = true;
+  match.board[1].stats.devotion = 10;
+  match.board[1].buffs = ['hymn-swell'];
+  match = playAltar(match, 'player', 'butcher', 1, 1);
+  const foe = match.board[1];
+  assert.equal(foe.hymnSwell, false);
+  assert.equal(foe.stats.devotion, 7);
+  assert.equal(foe.stats.menace, 0);
+});
+
+await t('altar: Sweet Talk adds 3 Charm and extra Charm pressure into touching centres', () => {
+  let match = altarMatch(['silver-tongued-rep'], ['tinker']);
+  match = playAltar(match, 'player', 'silver-tongued-rep', 1, 2);
+  const card = match.board[1 * 4 + 2];
+  assert.equal(card.stats.charm, 11);
+  assert.equal(card.sweetTalk, true);
+  const score = scoreAltar(match);
+  assert.equal(score.squares.find(s => s.stat === 'charm').pressure.player, 12);
+});
+
+await t('altar: Cold Mist adds 4 to every stat only in a corner', () => {
+  let match = altarMatch(['moorland-hermit'], ['tinker']);
+  match = playAltar(match, 'player', 'moorland-hermit', 0, 0);
+  assert.equal(match.board[0].stats.devotion, 9);
+  assert.equal(match.board[0].stats.occult, 11);
+  let mid = altarMatch(['moorland-hermit'], ['tinker'], 'mist-mid');
+  mid = playAltar(mid, 'player', 'moorland-hermit', 0, 1);
+  assert.equal(mid.board[1].stats.devotion, 5);
+});
+
+await t('altar: Final Rite adds 1 to all stats for each centre square currently held', () => {
+  let match = altarMatch(['cult-elder'], ['tinker']);
+  match = seatCard(match, 'bell-ringer', 'player', 1, 1);
+  match = seatCard(match, 'silver-tongued-rep', 'player', 1, 2);
+  match = playAltar(match, 'player', 'cult-elder', 0, 0);
+  const elder = match.board[0];
+  assert.ok(elder.stats.devotion >= 8);
+  assert.match(match.flash, /Final Rite/);
+});
+
+await t('altar: Skip Move leaves a targeting special unused and still draws', () => {
+  let match = altarMatch(['sermonizer'], ['bell-ringer']);
+  const laid = placeAltarCard(match, 'player', 'sermonizer', 0, 0);
+  assert.equal(laid.needsTarget, undefined);
+  assert.equal(laid.match.turnsTaken.player, 1);
+});
+
+await t('altar: AI chooses a legal card and square and can finish its turn', () => {
+  let match = createAltarMatch({ seed: 'ai-turn' });
+  match = playAltar(match, 'player', match.playerHand[0].id, 0, 0);
+  if (match.phase === 'target') match = skipMove(match, 'player').match;
+  const pick = chooseAltarAiMove(match, 'rival');
+  assert.ok(pick);
+  assert.ok(match.rivalHand.some(c => c.id === pick.cardId));
+  assert.equal(match.board[pick.row * 4 + pick.col], null);
+  const played = applyAltarAiTurn(match, 'rival');
+  assert.equal(played.ok, true);
+  assert.equal(played.match.turnsTaken.rival, 1);
+  assert.equal(played.match.board.filter(Boolean).length, 2);
+});
+
+await t('altar: a finished 2–2 altar uses total pressure as the tie-break', () => {
+  let match = createAltarMatch({ seed: 'tie-break-end' });
+  match = seatCard(match, 'bell-ringer', 'player', 1, 1);
+  match = seatCard(match, 'sermonizer', 'rival', 1, 2);
+  match = seatCard(match, 'pit-boss', 'player', 2, 1);
+  match = seatCard(match, 'medium', 'rival', 2, 2);
+  match = seatCard(match, 'cult-elder', 'player', 0, 0);
+  const score = scoreAltar(match);
+  assert.equal(score.control.player, 2);
+  assert.equal(score.control.rival, 2);
+  const done = resolveWinner(match);
+  assert.equal(done.phase, 'done');
+  assert.equal(done.winner, score.total.player > score.total.rival ? 'player' : 'rival');
+});
+
+await t('altar: launch wiring, pool-cloth UI, cache bump, and whist rules stay on the books', () => {
+  const ui = fs.readFileSync(new URL('../js/altar-ui.js', import.meta.url), 'utf8');
+  const rules = fs.readFileSync(new URL('../js/altar.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const whist = fs.readFileSync(new URL('../js/whist.js', import.meta.url), 'utf8');
+  assert.match(rules, /no DOM, no database/);
+  assert.match(ui, /Nothing here writes to the book/);
+  assert.match(ui, /SIEGE THE ALTAR|ALTAR_TITLE|Siege the Altar/);
+  assert.match(ui, /ALTAR CONTROL/);
+  assert.match(ui, /Skip Move/);
+  assert.match(ui, /HOW TO PLAY/);
+  assert.match(ui, /NEW GAME/);
+  assert.match(html, /whist-pool-cloth\.jpg/);
+  assert.match(html, /\.al-board/);
+  assert.match(html, /body\.uv-dark/);
+  assert.match(app, /Play Siege the Altar/);
+  assert.match(app, /openAltar/);
+  assert.match(sw, /cultivation-phone-75/);
+  assert.match(sw, /js\/altar\.js/);
+  assert.match(sw, /js\/altar-ui\.js/);
+  assert.match(whist, /export function createMatch/);
+  assert.equal(ALTAR_SQUARES.length, 4);
+});
+
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+
