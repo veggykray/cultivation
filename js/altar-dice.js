@@ -1,5 +1,5 @@
 // Siege the Altar — 3D weathered pub dice on the green baize.
-// Canvas software renderer: bevelled cubes, recessed pips, felt shadows.
+// Solid opaque cubes: front faces only, recessed pips, felt shadows.
 
 const FACE_NORMALS = {
   1: [0, 1, 0],
@@ -28,8 +28,23 @@ const PIPS = {
   6: [[-0.42, -0.46], [0.42, -0.46], [-0.42, 0], [0.42, 0], [-0.42, 0.46], [0.42, 0.46]],
 };
 
-const LIGHT = normalize([-0.42, 0.86, 0.28]);
-const VIEW = normalize([0.18, 0.78, 0.92]);
+const EDGES = [
+  { a: [-1, 1, -1], b: [1, 1, -1], faces: [1, 5] },
+  { a: [1, 1, -1], b: [1, 1, 1], faces: [1, 3] },
+  { a: [1, 1, 1], b: [-1, 1, 1], faces: [1, 2] },
+  { a: [-1, 1, 1], b: [-1, 1, -1], faces: [1, 4] },
+  { a: [-1, -1, -1], b: [1, -1, -1], faces: [6, 5] },
+  { a: [1, -1, -1], b: [1, -1, 1], faces: [6, 3] },
+  { a: [1, -1, 1], b: [-1, -1, 1], faces: [6, 2] },
+  { a: [-1, -1, 1], b: [-1, -1, -1], faces: [6, 4] },
+  { a: [-1, -1, 1], b: [-1, 1, 1], faces: [2, 4] },
+  { a: [1, -1, 1], b: [1, 1, 1], faces: [2, 3] },
+  { a: [1, -1, -1], b: [1, 1, -1], faces: [5, 3] },
+  { a: [-1, -1, -1], b: [-1, 1, -1], faces: [5, 4] },
+];
+
+const LIGHT = normalize([-0.38, 0.88, 0.3]);
+const VIEW = normalize([0.16, 0.72, 0.9]);
 
 function normalize(v) {
   const n = Math.hypot(v[0], v[1], v[2]) || 1;
@@ -52,14 +67,6 @@ function rotZ(p, a) {
 }
 function rotate(p, rx, ry, rz) {
   return rotZ(rotY(rotX(p, rx), ry), rz);
-}
-
-function shade(hex, amount) {
-  const n = parseInt(hex.slice(1), 16);
-  const r = Math.max(0, Math.min(255, ((n >> 16) & 255) + amount));
-  const g = Math.max(0, Math.min(255, ((n >> 8) & 255) + amount));
-  const b = Math.max(0, Math.min(255, (n & 255) + amount));
-  return `rgb(${r | 0},${g | 0},${b | 0})`;
 }
 
 function mix(a, b, t) {
@@ -108,10 +115,6 @@ function makeDie(kind, face) {
     size: 74,
     bounces: 0,
     settled: true,
-    body: ivory ? '#e8d7b0' : '#4d6472',
-    edge: ivory ? '#c4ae84' : '#2c3d48',
-    pip: ivory ? '#2a2118' : '#efe2c4',
-    pipDeep: ivory ? '#120e0a' : '#d8c49a',
     yaw: ivory ? -0.28 : 0.34,
   };
 }
@@ -121,41 +124,78 @@ function project(p, die, view) {
   const lift = die.z * 0.92;
   const sx = view.cx + die.x + (world[0] + world[2] * 0.16) * die.size * 0.5;
   const sy = view.cy + die.y - lift - (world[1] * 0.34 - world[2] * 0.58) * die.size * 0.5;
-  return { x: sx, y: sy, z: world[1] * 0.7 + world[2] * 0.3, w: world };
+  return { x: sx, y: sy, z: world[1] * 0.62 + world[2] * 0.48, w: world };
 }
 
-function faceCorners(face, inset) {
+function faceCorners(face) {
   const n = FACE_NORMALS[face];
   const { u, v } = FACE_AXES[face];
-  const h = 1 - inset;
-  const o = [n[0] * h, n[1] * h, n[2] * h];
-  const uu = [u[0] * h, u[1] * h, u[2] * h];
-  const vv = [v[0] * h, v[1] * h, v[2] * h];
   return [
-    [o[0] - uu[0] - vv[0], o[1] - uu[1] - vv[1], o[2] - uu[2] - vv[2]],
-    [o[0] + uu[0] - vv[0], o[1] + uu[1] - vv[1], o[2] + uu[2] - vv[2]],
-    [o[0] + uu[0] + vv[0], o[1] + uu[1] + vv[1], o[2] + uu[2] + vv[2]],
-    [o[0] - uu[0] + vv[0], o[1] - uu[1] + vv[1], o[2] - uu[2] + vv[2]],
+    [n[0] - u[0] - v[0], n[1] - u[1] - v[1], n[2] - u[2] - v[2]],
+    [n[0] + u[0] - v[0], n[1] + u[1] - v[1], n[2] + u[2] - v[2]],
+    [n[0] + u[0] + v[0], n[1] + u[1] + v[1], n[2] + u[2] + v[2]],
+    [n[0] - u[0] + v[0], n[1] - u[1] + v[1], n[2] - u[2] + v[2]],
   ];
+}
+
+function signedArea(pts) {
+  let area = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const q = pts[(i + 1) % pts.length];
+    area += p.x * q.y - q.x * p.y;
+  }
+  return area / 2;
+}
+
+function faceTone(die, normal) {
+  const lit = Math.max(0, dot(normal, LIGHT));
+  if (die.kind === 'player') {
+    if (lit > 0.7) return '#f3ead3';
+    if (lit > 0.36) return '#dfd1b0';
+    return '#bfb08e';
+  }
+  if (lit > 0.7) return '#3c546b';
+  if (lit > 0.36) return '#2a3d50';
+  return '#1b2937';
+}
+
+function roundedPoly(ctx, pts, radius) {
+  const n = pts.length;
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const prev = pts[(i + n - 1) % n];
+    const curr = pts[i];
+    const next = pts[(i + 1) % n];
+    const d1 = Math.hypot(curr.x - prev.x, curr.y - prev.y) || 1;
+    const d2 = Math.hypot(next.x - curr.x, next.y - curr.y) || 1;
+    const r = Math.min(radius, d1 * 0.28, d2 * 0.28);
+    const p1 = { x: curr.x + (prev.x - curr.x) / d1 * r, y: curr.y + (prev.y - curr.y) / d1 * r };
+    const p2 = { x: curr.x + (next.x - curr.x) / d2 * r, y: curr.y + (next.y - curr.y) / d2 * r };
+    if (i === 0) ctx.moveTo(p1.x, p1.y);
+    else ctx.lineTo(p1.x, p1.y);
+    ctx.quadraticCurveTo(curr.x, curr.y, p2.x, p2.y);
+  }
+  ctx.closePath();
 }
 
 function drawShadow(ctx, die, view) {
   const height = Math.max(0, die.z);
-  const spread = 1 + height * 0.045;
-  const alpha = Math.max(0.12, 0.46 - height * 0.012);
-  const blur = 8 + height * 0.55;
+  const spread = 1 + height * 0.055;
+  const alpha = Math.max(0.16, 0.58 - height * 0.014);
+  const blur = 10 + height * 0.7;
   ctx.save();
-  ctx.translate(view.cx + die.x + 7 + height * 0.08, view.cy + die.y + 16);
-  ctx.scale(spread, 0.38 * spread);
-  const g = ctx.createRadialGradient(0, 0, 4, 0, 0, die.size * 0.62);
-  g.addColorStop(0, `rgba(8,16,10,${alpha})`);
-  g.addColorStop(0.55, `rgba(8,16,10,${alpha * 0.45})`);
-  g.addColorStop(1, 'rgba(8,16,10,0)');
+  ctx.translate(view.cx + die.x + 4 + height * 0.06, view.cy + die.y + 18);
+  ctx.scale(spread, 0.34 * spread);
+  const g = ctx.createRadialGradient(0, 0, 2, 0, 0, die.size * 0.7);
+  g.addColorStop(0, `rgba(6,14,9,${alpha})`);
+  g.addColorStop(0.45, `rgba(6,14,9,${alpha * 0.55})`);
+  g.addColorStop(1, 'rgba(6,14,9,0)');
   ctx.fillStyle = g;
-  ctx.shadowColor = `rgba(6,12,8,${alpha})`;
+  ctx.shadowColor = `rgba(4,10,6,${Math.min(0.7, alpha + 0.08)})`;
   ctx.shadowBlur = blur;
   ctx.beginPath();
-  ctx.arc(0, 0, die.size * 0.58, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, die.size * 0.62, die.size * 0.62, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -163,113 +203,86 @@ function drawShadow(ctx, die, view) {
 function drawPip(ctx, die, face, uv, view) {
   const n = FACE_NORMALS[face];
   const { u, v } = FACE_AXES[face];
-  const inset = 0.08;
-  const h = 1 - inset;
   const p = [
-    n[0] * h + u[0] * uv[0] * 0.72 + v[0] * uv[1] * 0.72,
-    n[1] * h + u[1] * uv[0] * 0.72 + v[1] * uv[1] * 0.72,
-    n[2] * h + u[2] * uv[0] * 0.72 + v[2] * uv[1] * 0.72,
+    n[0] + u[0] * uv[0] * 0.7 + v[0] * uv[1] * 0.7,
+    n[1] + u[1] * uv[0] * 0.7 + v[1] * uv[1] * 0.7,
+    n[2] + u[2] * uv[0] * 0.7 + v[2] * uv[1] * 0.7,
   ];
   const c = project(p, die, view);
   const nx = rotate(n, die.rx, die.ry, die.rz);
-  if (dot(nx, VIEW) < 0.08) return;
-  const r = die.size * 0.055 * (0.72 + Math.max(0, nx[1]) * 0.35);
-  ctx.save();
+  const r = die.size * 0.058 * (0.78 + Math.max(0, nx[1]) * 0.28);
+  const ivory = die.kind === 'player';
   ctx.beginPath();
-  ctx.ellipse(c.x, c.y, r, r * (0.62 + Math.abs(nx[1]) * 0.38), Math.atan2(nx[0], nx[2] + 0.001) * 0.15, 0, Math.PI * 2);
-  ctx.fillStyle = die.pipDeep;
+  ctx.ellipse(c.x, c.y + r * 0.08, r * 1.08, r * 0.92, 0, 0, Math.PI * 2);
+  ctx.fillStyle = ivory ? '#1a140f' : '#1a242c';
   ctx.fill();
   ctx.beginPath();
-  ctx.ellipse(c.x + r * 0.12, c.y + r * 0.16, r * 0.72, r * 0.58, 0, 0, Math.PI * 2);
-  ctx.fillStyle = die.pip;
+  ctx.ellipse(c.x, c.y, r, r * 0.86, 0, 0, Math.PI * 2);
+  ctx.fillStyle = ivory ? '#221b14' : '#ebe1c6';
   ctx.fill();
   ctx.beginPath();
-  ctx.ellipse(c.x - r * 0.22, c.y - r * 0.24, r * 0.28, r * 0.2, 0, 0, Math.PI * 2);
-  ctx.fillStyle = die.kind === 'player' ? 'rgba(255,244,214,.28)' : 'rgba(255,248,230,.22)';
+  ctx.ellipse(c.x - r * 0.22, c.y - r * 0.24, r * 0.28, r * 0.18, 0, 0, Math.PI * 2);
+  ctx.fillStyle = ivory ? 'rgba(255,236,200,.22)' : 'rgba(255,250,236,.38)';
   ctx.fill();
-  ctx.restore();
 }
 
-function drawFace(ctx, die, face, view) {
-  const n = rotate(FACE_NORMALS[face], die.rx, die.ry, die.rz);
-  if (dot(n, VIEW) < 0.02) return null;
-  const corners = faceCorners(face, 0.1).map(p => project(p, die, view));
-  const light = 0.34 + Math.max(0, dot(n, LIGHT)) * 0.66;
-  const spec = Math.pow(Math.max(0, dot(n, normalize([LIGHT[0], LIGHT[1], LIGHT[2] + 0.4]))), 10);
-  ctx.beginPath();
-  ctx.moveTo(corners[0].x, corners[0].y);
-  for (let i = 1; i < corners.length; i++) ctx.lineTo(corners[i].x, corners[i].y);
-  ctx.closePath();
-  const fill = shade(die.body, Math.round((light - 0.55) * 70));
-  ctx.fillStyle = fill;
-  ctx.fill();
-  ctx.save();
-  ctx.clip();
-  ctx.globalAlpha = 0.1;
-  ctx.fillStyle = die.kind === 'player' ? '#6a5430' : '#1a2830';
-  for (let i = 0; i < 18; i++) {
-    const gx = corners[0].x + ((i * 37) % 90) / 90 * (corners[2].x - corners[0].x);
-    const gy = corners[0].y + ((i * 53) % 80) / 80 * (corners[2].y - corners[0].y);
-    ctx.fillRect(gx, gy, 1.2, 1.2);
+function collectFrontFaces(die, view) {
+  const faces = [];
+  for (let face = 1; face <= 6; face++) {
+    const normal = rotate(FACE_NORMALS[face], die.rx, die.ry, die.rz);
+    if (dot(normal, VIEW) <= 0.04) continue;
+    const corners = faceCorners(face).map(p => project(p, die, view));
+    if (Math.abs(signedArea(corners)) < 8) continue;
+    faces.push({
+      face,
+      normal,
+      corners,
+      depth: corners.reduce((sum, p) => sum + p.z, 0) / corners.length,
+    });
   }
-  ctx.restore();
-  ctx.strokeStyle = shade(die.edge, Math.round((light - 0.5) * 40));
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
-  if (spec > 0.08) {
-    ctx.save();
-    ctx.globalAlpha = spec * 0.28;
-    ctx.fillStyle = '#fff8e4';
-    ctx.beginPath();
-    ctx.ellipse(
-      mix(corners[0].x, corners[2].x, 0.38),
-      mix(corners[0].y, corners[2].y, 0.32),
-      die.size * 0.16,
-      die.size * 0.08,
-      -0.5,
-      0,
-      Math.PI * 2,
-    );
-    ctx.fill();
-    ctx.restore();
-  }
-  return { face, depth: corners.reduce((s, p) => s + p.z, 0) / 4, light };
+  faces.sort((a, b) => b.depth - a.depth);
+  return faces.slice(0, 3).sort((a, b) => a.depth - b.depth);
 }
 
-function drawBevels(ctx, die, view) {
-  const edges = [
-    [[-1, -1, -1], [1, -1, -1]], [[-1, -1, 1], [1, -1, 1]],
-    [[-1, 1, -1], [1, 1, -1]], [[-1, 1, 1], [1, 1, 1]],
-    [[-1, -1, -1], [-1, 1, -1]], [[1, -1, -1], [1, 1, -1]],
-    [[-1, -1, 1], [-1, 1, 1]], [[1, -1, 1], [1, 1, 1]],
-    [[-1, -1, -1], [-1, -1, 1]], [[1, -1, -1], [1, -1, 1]],
-    [[-1, 1, -1], [-1, 1, 1]], [[1, 1, -1], [1, 1, 1]],
-  ];
-  ctx.strokeStyle = shade(die.edge, -18);
-  ctx.lineWidth = 2.1;
+function drawVisibleBevels(ctx, die, view, visible) {
+  const shown = new Set(visible.map(item => item.face));
+  ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  for (const [a, b] of edges) {
-    const pa = project(a, die, view);
-    const pb = project(b, die, view);
+  for (const edge of EDGES) {
+    if (!edge.faces.some(face => shown.has(face))) continue;
+    const pa = project(edge.a, die, view);
+    const pb = project(edge.b, die, view);
     ctx.beginPath();
     ctx.moveTo(pa.x, pa.y);
     ctx.lineTo(pb.x, pb.y);
+    ctx.strokeStyle = die.kind === 'player' ? 'rgba(255,246,220,.55)' : 'rgba(186,210,224,.38)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(pa.x, pa.y + 0.6);
+    ctx.lineTo(pb.x, pb.y + 0.6);
+    ctx.strokeStyle = die.kind === 'player' ? 'rgba(120,98,62,.28)' : 'rgba(8,14,20,.35)';
+    ctx.lineWidth = 1.1;
     ctx.stroke();
   }
 }
 
 function drawDie(ctx, die, view) {
   drawShadow(ctx, die, view);
-  const faces = [];
-  for (let face = 1; face <= 6; face++) {
-    const drawn = drawFace(ctx, die, face, view);
-    if (drawn) faces.push(drawn);
-  }
-  drawBevels(ctx, die, view);
-  faces.sort((a, b) => a.depth - b.depth);
+  const faces = collectFrontFaces(die, view);
+  const radius = die.size * 0.07;
   for (const item of faces) {
+    roundedPoly(ctx, item.corners, radius);
+    ctx.fillStyle = faceTone(die, item.normal);
+    ctx.fill();
+    ctx.save();
+    roundedPoly(ctx, item.corners, radius);
+    ctx.clip();
+    ctx.globalAlpha = 1;
     for (const uv of PIPS[item.face]) drawPip(ctx, die, item.face, uv, view);
+    ctx.restore();
   }
+  drawVisibleBevels(ctx, die, view, faces);
 }
 
 function resizeCanvas(canvas) {
