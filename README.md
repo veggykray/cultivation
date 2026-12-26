@@ -25,6 +25,8 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/whist-ui.js` | Nomination Whist table kept for older tests and the drawer |
 | `js/altar.js` | Siege the Altar: 4×4 stat-pressure engine, 20 special-move Polaroids, and the rival AI |
 | `js/altar-ui.js` | Siege the Altar table on the dirty green pub pool cloth |
+| `js/altar-dice.js` | Three.js bevelled pub dice on the green baize, with the winner choosing who goes first |
+| `js/vendor/three.module.min.js` | Vendored Three.js r170, loaded locally with no CDN |
 | `js/music.js` | Looping hall music, whist-table track, mute toggle, volume, and crossfade |
 | `js/sfx.js` | Rubber-stamp thud for a successful recruitment, gated by the Settings sound-effects switch |
 | `js/prefs.js` | Sound-effects mute, moving Polaroids, and whether this host can open the shared valley |
@@ -40,7 +42,7 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `assets/weapons/` | Polaroid plates of the six yard weapons |
 | `assets/properties/` | Polaroid plates of the eight cult bases |
 | `assets/leaders/` | Twelve 480×640 leader portraits: eight Polaroids and four police mugshots |
-| `assets/audio/` | `main-theme.mp3` for the hall and whist setup; `parish-minigame.mp3` (“The Back-Game”) once a Nomination Whist round is on the table |
+| `assets/audio/` | `main-theme.mp3` for the hall and whist setup; `parish-minigame.mp3` (“The Back-Game”) once a Nomination Whist round is on the table; `dice-roll.mp3` for the Siege the Altar opening dice |
 | `js/halls.js` | Living-follower count, hall identity, and the 12 → 20 → 35 → 50 capacity ladder |
 | `js/orders.js` | Departments, career ranks, promotions, and office appointments |
 | `js/faiths.js` | Thirty playable faiths, with fictional paths and bounded effects |
