@@ -43,6 +43,8 @@ let ctx = null;
 let ui = null;
 let popEl = null;
 let zoomEl = null;
+let rulesEl = null;
+let rulesReturnFocus = null;
 let diceTimer = null;
 
 function clearDiceTimer() {
@@ -71,10 +73,16 @@ function syncUvClass() {
   document.body.classList.toggle('uv-dark', uvDarkOn());
 }
 
+function rulesAreOpen() {
+  return !!(rulesEl && !rulesEl.hidden);
+}
+
 function topbarHTML() {
+  const open = rulesAreOpen();
   return `<header class="wh-topbar al-topbar">
     <button type="button" class="wh-back" id="alBack">Back</button>
     <div class="grow"><h1>${esc(ALTAR_TITLE)}</h1></div>
+    <button type="button" class="al-rules-btn" id="alRules" aria-haspopup="dialog" aria-expanded="${open ? 'true' : 'false'}" aria-controls="alRulesModal">RULES</button>
     ${musicToggleHTML()}${themeToggleHTML()}
   </header>`;
 }
@@ -307,7 +315,6 @@ function rightSlipHTML(match) {
     <span class="wh-tape wh-tape-bl" aria-hidden="true"></span>
     <p class="wh-slip-kicker">LIVE MOVE FEED</p>
     ${feedHTML(match)}
-    <p class="al-how"><b>HOW TO PLAY</b> Capture the 4 centre stat squares. Cards feed touching centres + corners feed their quadrant.</p>
     <button type="button" class="primary" id="alNew">NEW GAME</button>
   </aside>`;
 }
@@ -488,6 +495,96 @@ function ensureLayers() {
     zoomEl.setAttribute('aria-label', 'Enlarged Polaroid');
     document.body.appendChild(zoomEl);
   }
+  if (!rulesEl) {
+    rulesEl = document.createElement('div');
+    rulesEl.className = 'al-rules';
+    rulesEl.hidden = true;
+    rulesEl.setAttribute('role', 'dialog');
+    rulesEl.setAttribute('aria-modal', 'true');
+    rulesEl.setAttribute('aria-labelledby', 'alRulesTitle');
+    document.body.appendChild(rulesEl);
+  }
+}
+
+function rulesLegendHTML() {
+  return `<ul class="al-rules-legend">${STAT_KEYS.map(key =>
+    `<li><span class="al-rules-ico" aria-hidden="true">${STAT_ICONS[key]}</span><b>${esc(STAT_LABELS[key])}</b></li>`
+  ).join('')}</ul>`;
+}
+
+function rulesHTML() {
+  return `<div class="al-rules-back" data-rules-close="1"></div>
+    <article class="al-rules-sheet" id="alRulesModal">
+      <span class="wh-tape wh-tape-tl" aria-hidden="true"></span>
+      <span class="wh-tape wh-tape-tr" aria-hidden="true"></span>
+      <span class="al-rules-staple al-rules-staple-l" aria-hidden="true"></span>
+      <span class="al-rules-staple al-rules-staple-r" aria-hidden="true"></span>
+      <header class="al-rules-head">
+        <p class="al-rules-kicker">West Yorkshire pub pamphlet</p>
+        <h2 id="alRulesTitle">RULES</h2>
+        <button type="button" class="al-rules-close" id="alRulesClose" data-rules-close="1">CLOSE</button>
+      </header>
+      <div class="al-rules-body">
+        <section>
+          <h3>Aim of the game</h3>
+          <p>Hold more of the 4 centre Altar squares (<b>Devotion</b>, <b>Charm</b>, <b>Menace</b>, <b>Occult</b>) than your rival after 8 turns each (16 cards placed). Ties go to whoever has the higher total pressure across all 4 squares.</p>
+        </section>
+        <section>
+          <h3>The 4 symbols</h3>
+          ${rulesLegendHTML()}
+        </section>
+        <section>
+          <h3>How pressure works</h3>
+          <p>Each centre square counts its matching stat from:</p>
+          <ul>
+            <li>the card placed directly on that centre square,</li>
+            <li>any card touching it straight up, down, left, or right, and</li>
+            <li>its matching outer corner square (top-left feeds Devotion, top-right feeds Charm, bottom-left feeds Menace, bottom-right feeds Occult).</li>
+          </ul>
+          <p>Whoever has the higher total holds that square — their score lights up in their 4×1 oak tray while the other player shows <b>0</b>.</p>
+        </section>
+        <section>
+          <h3>Special moves</h3>
+          <p>Every card has a special move that fires automatically when you lay it down. Hover any card to read its special before you play. If a special needs a target, valid cards glow gold — click one (or press <b>SKIP</b>).</p>
+        </section>
+        <section>
+          <h3>Hands &amp; first turn</h3>
+          <p>Pub dice decide who goes first. All 10 of your cards are in your left-hand stack (aged cream); your rival's cards are slate-blue.</p>
+        </section>
+      </div>
+      <footer class="al-rules-foot">
+        <button type="button" class="al-rules-gotit" id="alRulesGotIt" data-rules-close="1">GOT IT</button>
+      </footer>
+    </article>`;
+}
+
+function syncRulesButton() {
+  const btn = root()?.querySelector('#alRules');
+  if (btn) btn.setAttribute('aria-expanded', rulesAreOpen() ? 'true' : 'false');
+}
+
+function openRules() {
+  ensureLayers();
+  hidePop();
+  closeZoom();
+  rulesReturnFocus = document.activeElement;
+  rulesEl.innerHTML = rulesHTML();
+  rulesEl.hidden = false;
+  syncRulesButton();
+  rulesEl.querySelector('#alRulesGotIt')?.focus({ preventScroll: true });
+}
+
+function closeRules() {
+  if (!rulesEl || rulesEl.hidden) {
+    syncRulesButton();
+    return;
+  }
+  rulesEl.hidden = true;
+  rulesEl.innerHTML = '';
+  syncRulesButton();
+  const back = rulesReturnFocus && document.contains(rulesReturnFocus) ? rulesReturnFocus : root()?.querySelector('#alRules');
+  rulesReturnFocus = null;
+  back?.focus?.({ preventScroll: true });
 }
 
 function popHTML(card) {
@@ -533,7 +630,7 @@ function placePop(anchor) {
 }
 
 function showPop(card, anchor) {
-  if (!card || ui?.zoomUid) return;
+  if (!card || ui?.zoomUid || rulesAreOpen()) return;
   ensureLayers();
   popEl.innerHTML = popHTML(card);
   popEl.hidden = false;
@@ -585,6 +682,7 @@ function paint() {
   syncMusicToggles(root());
   syncThemeToggles(root());
   syncUvClass();
+  syncRulesButton();
   if (ui.zoomUid) {
     const card = findCard(ui.zoomUid);
     if (card) openZoom(card);
@@ -597,6 +695,7 @@ function closeAltar() {
   ui = null;
   hidePop();
   closeZoom();
+  closeRules();
   const el = root();
   if (!el) return;
   el.hidden = true;
@@ -683,6 +782,7 @@ async function startNew() {
   ui.threadPick = null;
   ui.zoomUid = null;
   closeZoom();
+  closeRules();
   hidePop();
   armDice();
   paint();
@@ -773,6 +873,7 @@ function setPreview(row, col) {
 
 async function onAltarClick(e) {
   if (!ui) return;
+  if (e.target.closest('#alRules')) { openRules(); return; }
   if (e.target.closest('#alDice')) { await dismissDice(); return; }
   if (ui.diceOpen) return;
   if (e.target.closest('#alBack, #alBack2')) { closeAltar(); return; }
@@ -840,6 +941,7 @@ function onAltarContext(e) {
 function onKey(e) {
   if (!ui) return;
   if (e.key === 'Escape') {
+    if (rulesAreOpen()) { closeRules(); e.preventDefault(); return; }
     if (ui.diceOpen) { dismissDice(); e.preventDefault(); return; }
     if (ui.zoomUid) { closeZoom(); e.preventDefault(); }
     return;
@@ -853,6 +955,11 @@ function onKey(e) {
 function onZoomClick(e) {
   if (!zoomEl || zoomEl.hidden) return;
   if (e.target.closest('[data-zoom-close]') || e.target === zoomEl || e.target.closest('.al-zoom-back')) closeZoom();
+}
+
+function onRulesClick(e) {
+  if (!rulesEl || rulesEl.hidden) return;
+  if (e.target.closest('[data-rules-close]')) closeRules();
 }
 
 function paintPreview() {
@@ -875,6 +982,7 @@ export function bindAltar(options) {
   el.addEventListener('contextmenu', onAltarContext);
   document.addEventListener('keydown', onKey);
   document.addEventListener('click', onZoomClick);
+  document.addEventListener('click', onRulesClick);
 }
 
 export function bindParish(options) { return bindAltar(options); }
