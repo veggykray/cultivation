@@ -36,7 +36,7 @@ export const CARD_POOL = [
   cardDef('loom-weaver', 'Loom Weaver', 'Sylvia Haigh', { devotion: 5, charm: 4, menace: 4, occult: 6 }, 'tangled-thread', 'Tangled Thread', 'Swap any two cards in the same column.', 'epic-036', 'epic', 'assets/portraits/epic/epic-036.webp'),
   cardDef('night-watchman', 'Night Watchman', 'Norman Clegg', { devotion: 6, charm: 3, menace: 6, occult: 4 }, 'lantern-beam', 'Lantern Beam', 'All cards in this column: allies +1 Devotion and +1 Menace, enemies −1.', 'uncommon-009', 'uncommon', 'assets/portraits/uncommon/uncommon-009.webp'),
   cardDef('butcher', 'The Butcher', 'Geoff Battye', { devotion: 2, charm: 3, menace: 9, occult: 4 }, 'cleaver', 'Cleaver', 'Strip special-move buffs from adjacent enemies and inflict −2 Menace on them.', 'epic-015', 'epic', 'assets/portraits/epic/epic-015.webp'),
-  cardDef('silver-tongued-rep', 'Silver-Tongued Rep', 'Pauline Sykes', { devotion: 3, charm: 8, menace: 3, occult: 5 }, 'sweet-talk', 'Sweet Talk', 'This card gains +3 Charm and flips +1 Charm pressure into every touching centre square.', 'uncommon-033', 'uncommon', 'assets/portraits/uncommon/uncommon-033.webp'),
+  cardDef('silver-tongued-rep', 'Silver-Tongued Rep', 'Pauline Sykes', { devotion: 3, charm: 8, menace: 3, occult: 5 }, 'sweet-talk', 'Sweet Talk', 'Gain +3 Charm, plus +1 extra point to the Charm centre square if placed on or next to it.', 'uncommon-033', 'uncommon', 'assets/portraits/uncommon/uncommon-033.webp'),
   cardDef('moorland-hermit', 'Moorland Hermit', 'Walter Illingworth', { devotion: 5, charm: 2, menace: 4, occult: 7 }, 'cold-mist', 'Cold Mist', 'If placed in a corner square, gain +4 to all four stats.', 'rare-049', 'rare', 'assets/portraits/rare/rare-049.webp'),
   cardDef('cult-elder', 'Cult Elder', 'Edna Hirst', { devotion: 6, charm: 5, menace: 5, occult: 7 }, 'final-rite', 'Final Rite', 'Gain +1 to all stats for every centre square you currently control.', 'legendary-032', 'legendary', 'assets/portraits/legendary/legendary-032.webp'),
 ];
@@ -615,7 +615,7 @@ function applyAutoMove(match, placed) {
     bump(placed, 'charm', 3);
     placed.sweetTalk = true;
     placed.buffs.push('sweet-talk');
-    logMove(match, owner, `${placed.name} played Sweet Talk: +3 Charm, and +1 Charm pressure into touching centres.`);
+    logMove(match, owner, `${placed.name} played Sweet Talk: +3 Charm, and +1 extra point to the Charm centre square when touching it.`);
     return;
   }
   if (id === 'cold-mist') {
