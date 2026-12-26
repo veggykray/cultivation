@@ -8156,7 +8156,9 @@ await t('altar: launch wiring, pool-cloth UI, cache bump, and whist rules stay o
   assert.match(html, /altar-board-4x4\.jpg/);
   assert.match(html, /\.al-board/);
   assert.match(html, /body\.uv-dark/);
-  assert.match(html, /\.al-sq\.is-filled \.al-card[\s\S]*width:92%;height:92%/);
+  assert.match(html, /\.al-sq\.is-filled \.al-card[\s\S]*width:96%;height:96%/);
+  assert.match(html, /\.al-sq\[data-row="0"\]\[data-col="3"\]\{left:71\.53%;top:9\.20%;width:16\.67%;height:19\.27%\}/);
+  assert.match(html, /\.al-sq\[data-row="3"\]\[data-col="3"\]\{left:71\.53%;top:71\.70%;width:16\.67%;height:17\.53%\}/);
   assert.match(html, /altar-score-tray-4x1\.jpg/);
   assert.match(html, /\.al-top\{top:2px;left:50%/);
   assert.match(html, /\.al-zoom-btn\{position:absolute;right:2px;top:2px/);
