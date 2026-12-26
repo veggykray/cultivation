@@ -4,7 +4,7 @@ import { portraitHTML } from './portraits.js';
 import {
   TITLE, ALTAR_SQUARES, TURNS_EACH, createMatch, placeCard, resolveTarget, skipMove,
   applyAiTurn, scoreAltar, previewFeeds, targetPrompt,
-  cardAt, deckCount, resultLabel,
+  cardAt, resultLabel, trayShown, trayTooltip,
 } from './altar.js';
 import { musicToggleHTML, sceneForParishPhase, setMusicScene, syncMusicToggles } from './music.js';
 import { themeToggleHTML, syncThemeToggles, uvDarkOn } from './theme.js';
@@ -85,7 +85,6 @@ function polaroidFace(card, opts = {}) {
     </span>
     <span class="al-chin">
       <span class="al-nm">${esc(card.name)}</span>
-      <span class="al-move">${esc(card.move.name)}</span>
     </span>
     ${badges(card)}
   </span>`;
@@ -96,7 +95,8 @@ function cardFace(card, opts = {}) {
   const hand = !!opts.hand;
   const tag = hand ? 'button' : 'div';
   const extra = hand ? ` type="button" data-hand="${esc(card.id)}" aria-pressed="${selected}"` : '';
-  return `<${tag} class="al-card hall-${card.owner}${selected ? ' is-selected' : ''}${hand ? ' is-hand' : ' is-board'}" data-card-uid="${esc(card.uid)}"${extra} aria-label="${esc(card.name)}, ${esc(card.move.name)}">
+  const zi = hand ? ` style="--i:${Number(opts.index) || 0};z-index:${selected ? 30 : (Number(opts.index) || 0) + 1}"` : '';
+  return `<${tag} class="al-card hall-${card.owner}${selected ? ' is-selected' : ''}${hand ? ' is-hand' : ' is-board'}" data-card-uid="${esc(card.uid)}"${extra}${zi} aria-label="${esc(card.name)}, ${esc(card.move.name)}">
     ${polaroidFace(card, opts)}
   </${tag}>`;
 }
@@ -161,10 +161,46 @@ function leftSlipHTML(match, score) {
   </aside>`;
 }
 
+const TRAY_ICONS = {
+  devotion: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c1.8 3.2 1.2 5.2-.2 6.6 2.6-.4 4.7 1.6 4.7 4.3 0 3.3-2.5 5.6-5.5 5.6S5.5 16.2 5.5 12.9c0-2.4 1.5-4.2 3.4-4.8C7.6 6.6 8.4 4.4 12 2zm0 16.8c1.5 0 2.7-1.1 2.7-2.6 0-1.3-.8-2.2-2-2.6.5 1.1.2 2.1-.7 2.8-.9-.7-1.2-1.8-.6-2.9-1.3.4-2.1 1.4-2.1 2.7 0 1.5 1.2 2.6 2.7 2.6z"/></svg>',
+  charm: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21s-7.2-4.4-9.3-8.3C1.2 9.8 2.6 6.5 6 6.2c1.8-.2 3.3.7 4 2.1.7-1.4 2.2-2.3 4-2.1 3.4.3 4.8 3.6 3.3 6.5C19.2 16.6 12 21 12 21z"/></svg>',
+  menace: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14.8 3.2 20.8 9l-1.5 1.5-1.3-1.3-7.6 7.6 1.4 1.4-1.5 1.5-1.4-1.4-2.2 2.2-1.5-1.5 2.2-2.2-1.4-1.4 1.5-1.5 1.4 1.4 7.6-7.6-1.3-1.3z"/></svg>',
+  occult: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14.6 3.2A8.8 8.8 0 1 0 20.8 16 7.1 7.1 0 0 1 14.6 3.2z"/></svg>',
+};
+
+const TRAY_SLOTS = [
+  { stat: 'devotion', label: 'Devotion' },
+  { stat: 'charm', label: 'Charm' },
+  { stat: 'menace', label: 'Menace' },
+  { stat: 'occult', label: 'Occult' },
+];
+
+function trayHTML(match, score, owner) {
+  const title = owner === 'player' ? 'YOU' : (ui.rival?.name || 'RIVAL');
+  const slots = TRAY_SLOTS.map((slot, i) => {
+    const sq = score.squares.find(s => s.stat === slot.stat);
+    const shown = trayShown(sq, owner);
+    const cls = ['al-tray-slot', shown.lit ? 'is-lit' : 'is-dim', shown.tied ? 'is-tied' : ''].filter(Boolean).join(' ');
+    return `<div class="${cls}" data-tray-slot="${i}" data-stat="${slot.stat}" title="${esc(trayTooltip(sq))}">
+      <span class="al-tray-ico">${TRAY_ICONS[slot.stat]}</span>
+      <span class="al-tray-lab">${esc(slot.label)}</span>
+      <b class="al-tray-n">${shown.value}</b>
+    </div>`;
+  }).join('');
+  return `<div class="al-tray-block is-${owner}">
+    <p class="al-tray-slip">${esc(title)}</p>
+    <div class="al-tray" aria-label="${esc(title)} score tray">${slots}</div>
+  </div>`;
+}
+
+function handCardsHTML(match) {
+  return match.playerHand.map((c, i) => cardFace(c, { hand: true, selected: ui.selected === c.id, index: i })).join('');
+}
+
 function handHTML(match) {
   return `<div class="al-hand-block">
-    <p class="wh-hand-label">Your hand · Deck: ${deckCount(match, 'player')} left</p>
-    <div class="al-hand">${match.playerHand.map(c => cardFace(c, { hand: true, selected: ui.selected === c.id })).join('')}</div>
+    <p class="wh-hand-label">Your hand · ${match.playerHand.length} cards</p>
+    <div class="al-hand">${handCardsHTML(match)}</div>
   </div>`;
 }
 
@@ -174,13 +210,7 @@ function rightSlipHTML(match) {
     <span class="wh-tape wh-tape-bl" aria-hidden="true"></span>
     <p class="wh-slip-kicker">RIVAL CULT</p>
     <p class="al-rival-name">${esc(ui.rival?.name || 'A rival hall')}</p>
-    <p class="al-deck">Deck: ${deckCount(match, 'rival')} left</p>
     ${revealedHTML(match)}
-    <div class="al-edge-key">
-      <p class="wh-slip-kicker">EDGE STAT KEY</p>
-      <p class="al-edge-line">Top: Devotion · Right: Charm · Bottom: Menace · Left: Occult</p>
-      <p class="al-edge-arrows">↑ Devotion · → Charm · ↓ Menace · ← Occult</p>
-    </div>
     <p class="wh-slip-kicker">LIVE MOVE FEED</p>
     ${feedHTML(match)}
     <p class="al-how"><b>HOW TO PLAY</b> Capture the 4 centre stat squares. Cards feed touching centres + corners feed their quadrant.</p>
@@ -209,10 +239,8 @@ function squareHTML(match, row, col, score) {
     card ? `hall-${card.owner} is-filled` : 'is-empty',
   ].filter(Boolean).join(' ');
   const stamp = sq && empty
-    ? `<span class="al-altar-lab">${esc(altar.label)}</span>
-       <span class="al-press">YOU ${sq.pressure.player} – THEM ${sq.pressure.rival}</span>
-       <span class="al-own">${sq.owner === 'player' ? 'YOURS' : sq.owner === 'rival' ? 'THEIRS' : 'TIED'}</span>`
-    : (sq ? `<span class="al-own">${sq.owner === 'player' ? 'YOURS' : sq.owner === 'rival' ? 'THEIRS' : 'TIED'}</span>` : '');
+    ? `<span class="al-altar-lab">${esc(altar.label)}</span>`
+    : '';
   const badge = preview
     ? `<span class="al-preview">${preview.feeds.map(f => `+${f.amount} ${esc(f.label)}`).join(' · ')}</span>`
     : (fed && ui.preview ? `<span class="al-preview is-fed">${ui.preview.feeds.filter(f => f.row === row && f.col === col).map(f => `+${f.amount} ${esc(f.label)}`).join(' · ')}</span>` : '');
@@ -258,6 +286,16 @@ function resultHTML(match) {
   </div>`;
 }
 
+function mobileScoreStripHTML(score) {
+  const bits = TRAY_SLOTS.map(slot => {
+    const sq = score.squares.find(s => s.stat === slot.stat);
+    const you = trayShown(sq, 'player');
+    const them = trayShown(sq, 'rival');
+    return `<span class="al-mscore" title="${esc(trayTooltip(sq))}"><i>${esc(slot.label[0])}</i><b class="${you.lit ? 'is-lit' : ''}">${you.value}</b><em>–</em><b class="${them.lit ? 'is-lit' : ''}">${them.value}</b></span>`;
+  }).join('');
+  return `<div class="al-mobile-scores" aria-label="Altar scores">${bits}</div>`;
+}
+
 function mobileStripHTML(match, score) {
   const shownTurn = match.phase === 'done' ? TURNS_EACH : Math.max(1, match.turnsTaken.player + (match.turn === 'player' ? 1 : 0));
   const skip = match.phase === 'target'
@@ -269,6 +307,7 @@ function mobileStripHTML(match, score) {
       <p class="wh-slip-kicker">ALTAR CONTROL</p>
       <p class="al-control-n">YOU ${score.control.player} — THEM ${score.control.rival}</p>
     </div>
+    ${mobileScoreStripHTML(score)}
     <p class="al-turn-note">${esc(ui.prompt || turnPrompt(match))}</p>
     ${skip}
   </div>`;
@@ -284,7 +323,7 @@ function renderMatch() {
     <div class="wh-pub al-pub">
       <div class="al-left-col">
         ${leftSlipHTML(match, score)}
-        ${handHTML(match)}
+        ${trayHTML(match, score, 'player')}
       </div>
       <section class="wh-baize al-baize" aria-label="Pub baize">
         <div class="al-board-wrap">
@@ -292,11 +331,17 @@ function renderMatch() {
         </div>
         ${resultHTML(match)}
       </section>
-      ${rightSlipHTML(match)}
+      <div class="al-right-col">
+        ${trayHTML(match, score, 'rival')}
+        ${rightSlipHTML(match)}
+      </div>
+    </div>
+    <div class="al-hand-stage">
+      ${handHTML(match)}
     </div>
     <div class="al-mobile-hand">
-      <p class="wh-hand-label">Your hand · Deck: ${deckCount(match, 'player')} left</p>
-      <div class="al-hand">${match.playerHand.map(c => cardFace(c, { hand: true, selected: ui.selected === c.id })).join('')}</div>
+      <p class="wh-hand-label">Your hand · ${match.playerHand.length} cards</p>
+      <div class="al-hand">${handCardsHTML(match)}</div>
     </div>
   </div>`;
 }
