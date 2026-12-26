@@ -8257,7 +8257,7 @@ await t('altar: launch wiring, pool-cloth UI, cache bump, and whist rules stay o
   assert.match(ui, /firstRollLine/);
   assert.match(html, /\.al-n-ico/);
   assert.match(html, /#efe2c4/);
-  assert.match(html, /#b8c6ce/);
+  assert.match(html, /#9fb2be/);
   assert.match(html, /\.al-dice/);
   assert.match(html, /\.al-play-slip/);
   assert.doesNotMatch(html, /\.al-n\.al-top\{border-color:#f0d27a\}/);

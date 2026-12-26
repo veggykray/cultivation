@@ -156,8 +156,9 @@ function describeSquare(row, col) {
   return `square ${row + 1},${col + 1}`;
 }
 
-function ownerWord(owner) {
-  return owner === 'player' ? 'You' : 'They';
+function ownerWord(owner, match) {
+  if (owner === 'player') return 'You';
+  return match?.rivalName || 'They';
 }
 
 function findByUid(match, uid) {
@@ -173,7 +174,7 @@ function snapshotScore(match) {
   return scoreAltar(match);
 }
 
-function altarShiftLines(before, after) {
+function altarShiftLines(before, after, match) {
   const lines = [];
   for (const sq of after.squares) {
     const prev = before.squares.find(s => s.stat === sq.stat);
@@ -181,7 +182,7 @@ function altarShiftLines(before, after) {
     if (sq.owner === 'player') {
       lines.push(`You took ${sq.label} (${sq.pressure.player}–${sq.pressure.rival}).`);
     } else if (sq.owner === 'rival') {
-      lines.push(`They took ${sq.label} (${sq.pressure.rival}–${sq.pressure.player}).`);
+      lines.push(`${match?.rivalName || 'They'} took ${sq.label} (${sq.pressure.rival}–${sq.pressure.player}).`);
     } else {
       lines.push(`${sq.label} is tied (${sq.pressure.player}–${sq.pressure.rival}).`);
     }
@@ -190,9 +191,9 @@ function altarShiftLines(before, after) {
 }
 
 function recordPlay(match, owner, card, row, col, before, detail) {
-  const bits = [`${ownerWord(owner)} laid ${card.name} on ${describeSquare(row, col)}.`];
+  const bits = [`${ownerWord(owner, match)} laid ${card.name} on ${describeSquare(row, col)}.`];
   if (detail) bits.push(detail);
-  bits.push(...altarShiftLines(before, snapshotScore(match)));
+  bits.push(...altarShiftLines(before, snapshotScore(match), match));
   const text = bits.join(' ');
   match.lastPlay = text;
   match.flash = text;
@@ -216,7 +217,7 @@ export function seatCard(match, cardId, owner, row, col) {
   return next;
 }
 
-export function createMatch({ seed = 'altar', playerDeck, rivalDeck } = {}) {
+export function createMatch({ seed = 'altar', playerDeck, rivalDeck, rivalName = 'The rival' } = {}) {
   const rand = rng(seed);
   let pSrc;
   let rSrc;
@@ -254,9 +255,10 @@ export function createMatch({ seed = 'altar', playerDeck, rivalDeck } = {}) {
     drawOne(match, 'rival');
   }
   match.log.push({ who: 'table', text: 'The altar is chalked. Capture the four centre squares.' });
-  match.log.push({ who: 'table', text: firstRollLine(firstRoll) });
-  match.flash = firstRollLine(firstRoll);
-  match.lastPlay = firstRollLine(firstRoll);
+  match.rivalName = rivalName;
+  match.log.push({ who: 'table', text: firstRollLine(firstRoll, rivalName) });
+  match.flash = firstRollLine(firstRoll, rivalName);
+  match.lastPlay = firstRollLine(firstRoll, rivalName);
   return match;
 }
 
@@ -478,12 +480,12 @@ function applyAutoMove(match, placed) {
   if (id === 'tolling-bell') {
     bump(placed, 'devotion', 2);
     for (const ally of adjacentCards(match, row, col, c => c.owner === owner)) bump(ally, 'devotion', 2);
-    logMove(match, owner, `${placed.name}: Tolling Bell. +2 Devotion to this card and adjacent allies.`);
+    logMove(match, owner, `${placed.name} played Tolling Bell: +2 Devotion to this card and adjacent allies.`);
     return;
   }
   if (id === 'red-tape') {
     placed.locked = true;
-    logMove(match, owner, `${placed.name}: Red Tape. This square is locked.`);
+    logMove(match, owner, `${placed.name} played Red Tape: this square is locked.`);
     return;
   }
   if (id === 'last-orders') {
@@ -491,14 +493,14 @@ function applyAutoMove(match, placed) {
       const card = cardAt(match, row, c);
       if (card && card.owner !== owner && enemyCanAffect(card)) bumpAll(card, -2);
     }
-    logMove(match, owner, `${placed.name}: Last Orders. Enemy cards in this row lose 2 from every stat.`);
+    logMove(match, owner, `${placed.name} played Last Orders: enemy cards in this row lose 2 from every stat.`);
     return;
   }
   if (id === 'hymn-swell') {
     if (isOuterEdge(row, col)) {
       placed.hymnSwell = true;
       placed.buffs.push('hymn-swell');
-      logMove(match, owner, `${placed.name}: Hymn Swell. Pressure from this edge card is doubled.`);
+      logMove(match, owner, `${placed.name} played Hymn Swell: pressure from this edge card is doubled.`);
     } else {
       logMove(match, owner, `${placed.name}: Hymn Swell stays quiet off the outer edge.`);
     }
@@ -508,7 +510,7 @@ function applyAutoMove(match, placed) {
     if (isCentre(row, col)) {
       bump(placed, 'menace', 3);
       placed.buffs.push('closed-shop');
-      logMove(match, owner, `${placed.name}: Closed Shop. +3 Menace on the altar.`);
+      logMove(match, owner, `${placed.name} played Closed Shop: +3 Menace on the altar.`);
     } else {
       logMove(match, owner, `${placed.name}: Closed Shop needs a centre square.`);
     }
@@ -520,13 +522,13 @@ function applyAutoMove(match, placed) {
     const hand = handOf(match, foe);
     const seen = hand.slice(0, 2).map(c => c.uid);
     match.revealed[foe] = [...new Set([...(match.revealed[foe] || []), ...seen])];
-    logMove(match, owner, `${placed.name}: Second Sight. ${seen.length} rival card${seen.length === 1 ? '' : 's'} turned face-up. +1 Occult.`);
+    logMove(match, owner, `${placed.name} played Second Sight: ${seen.length} rival card${seen.length === 1 ? '' : 's'} turned face-up, and this card gains +1 Occult.`);
     return;
   }
   if (id === 'blood-bond') {
     const n = adjacentCards(match, row, col, c => c.owner === owner).length;
     if (n) bumpAll(placed, 2 * n);
-    logMove(match, owner, `${placed.name}: Blood Bond. +${2 * n} to all stats from ${n} adjacent ${n === 1 ? 'ally' : 'allies'}.`);
+    logMove(match, owner, `${placed.name} played Blood Bond: +${2 * n} to all stats from ${n} adjacent ${n === 1 ? 'ally' : 'allies'}.`);
     return;
   }
   if (id === 'lantern-beam') {
@@ -541,7 +543,7 @@ function applyAutoMove(match, placed) {
         bump(card, 'menace', -1);
       }
     }
-    logMove(match, owner, `${placed.name}: Lantern Beam. This column shifts Devotion and Menace.`);
+    logMove(match, owner, `${placed.name} played Lantern Beam: allies in this column gain 1 Devotion and 1 Menace, enemies lose 1.`);
     return;
   }
   if (id === 'cleaver') {
@@ -598,14 +600,14 @@ function applyAutoMove(match, placed) {
     bump(placed, 'charm', 3);
     placed.sweetTalk = true;
     placed.buffs.push('sweet-talk');
-    logMove(match, owner, `${placed.name}: Sweet Talk. +3 Charm, and +1 Charm pressure into touching centres.`);
+    logMove(match, owner, `${placed.name} played Sweet Talk: +3 Charm, and +1 Charm pressure into touching centres.`);
     return;
   }
   if (id === 'cold-mist') {
     if (isCorner(row, col)) {
       bumpAll(placed, 4);
       placed.buffs.push('cold-mist');
-      logMove(match, owner, `${placed.name}: Cold Mist. +4 to all stats in the corner.`);
+      logMove(match, owner, `${placed.name} played Cold Mist: +4 to all stats in the corner.`);
     } else {
       logMove(match, owner, `${placed.name}: Cold Mist only gathers in a corner.`);
     }
@@ -614,7 +616,7 @@ function applyAutoMove(match, placed) {
   if (id === 'final-rite') {
     const held = scoreAltar(match).control[owner];
     if (held) bumpAll(placed, held);
-    logMove(match, owner, `${placed.name}: Final Rite. +${held} to all stats for ${held} centre square${held === 1 ? '' : 's'} held.`);
+    logMove(match, owner, `${placed.name} played Final Rite: +${held} to all stats for ${held} centre square${held === 1 ? '' : 's'} held.`);
     return;
   }
 }
@@ -630,7 +632,7 @@ function applyTargetMove(match, placed, target) {
     const enemy = cardAt(match, target.row, target.col);
     if (!enemy || enemy.owner === owner || !enemyCanAffect(enemy)) return { ok: false, code: 'target' };
     enemy.silenced = true;
-    logMove(match, owner, `${placed.name}: Hush the Pew. ${enemy.name} is silenced.`);
+    logMove(match, owner, `${placed.name} played Hush the Pew: ${enemy.name} is silenced.`);
     return { ok: true };
   }
   if (id === 'rough-shove') {
@@ -640,7 +642,7 @@ function applyTargetMove(match, placed, target) {
     if (!dest || cardAt(match, dest.row, dest.col)) return { ok: false, code: 'target' };
     setCard(match, enemy.row, enemy.col, null);
     setCard(match, dest.row, dest.col, enemy);
-    logMove(match, owner, `${placed.name}: Rough Shove. ${enemy.name} is pushed back.`);
+    logMove(match, owner, `${placed.name} played Rough Shove: ${enemy.name} is pushed back.`);
     return { ok: true };
   }
   if (id === 'seance') {
@@ -649,7 +651,7 @@ function applyTargetMove(match, placed, target) {
     const key = highestStatKey(src);
     const value = effectiveStat(src, key);
     placed.stats.occult = value;
-    logMove(match, owner, `${placed.name}: Séance. Occult copies ${value} from ${src.name}.`);
+    logMove(match, owner, `${placed.name} played Séance: Occult copies ${value} from ${src.name}.`);
     return { ok: true };
   }
   if (id === 'drag-under') {
@@ -661,7 +663,7 @@ function applyTargetMove(match, placed, target) {
     const ec = enemy.col;
     setCard(match, pr, pc, enemy);
     setCard(match, er, ec, placed);
-    logMove(match, owner, `${placed.name}: Drag Under. ${placed.name} swaps with ${enemy.name}.`);
+    logMove(match, owner, `${placed.name} played Drag Under: ${placed.name} swaps places with ${enemy.name}.`);
     return { ok: true };
   }
   if (id === 'mark-of-sin') {
@@ -669,7 +671,7 @@ function applyTargetMove(match, placed, target) {
     const altar = altarAt(target.row, target.col);
     if (!enemy || !altar || enemy.owner === owner || !enemyCanAffect(enemy)) return { ok: false, code: 'target' };
     bump(enemy, altar.stat, -3);
-    logMove(match, owner, `${placed.name}: Mark of Sin. ${enemy.name} loses 3 ${STAT_LABELS[altar.stat]}.`);
+    logMove(match, owner, `${placed.name} played Mark of Sin: ${enemy.name} loses 3 ${STAT_LABELS[altar.stat]}.`);
     return { ok: true };
   }
   if (id === 'backhander') {
@@ -679,7 +681,7 @@ function applyTargetMove(match, placed, target) {
     const stolen = Math.min(2, effectiveStat(enemy, key));
     bump(enemy, key, -stolen);
     bump(placed, key, stolen);
-    logMove(match, owner, `${placed.name}: Backhander. Steals ${stolen} ${STAT_LABELS[key]} from ${enemy.name}.`);
+    logMove(match, owner, `${placed.name} played Backhander: steals ${stolen} ${STAT_LABELS[key]} from ${enemy.name}.`);
     return { ok: true };
   }
   if (id === 'patch-up') {
@@ -719,7 +721,7 @@ function applyTargetMove(match, placed, target) {
     if ((a.owner !== owner && a.locked) || (b.owner !== owner && b.locked)) return { ok: false, code: 'locked' };
     setCard(match, aPos.row, aPos.col, b);
     setCard(match, bPos.row, bPos.col, a);
-    logMove(match, owner, `${placed.name}: Tangled Thread. ${a.name} swaps with ${b.name}.`);
+    logMove(match, owner, `${placed.name} played Tangled Thread: ${a.name} swaps with ${b.name}.`);
     return { ok: true };
   }
   return { ok: false, code: 'move' };
@@ -794,7 +796,7 @@ export function placeCard(match, owner, cardId, row, col, target = null) {
     if (target == null) {
       next.phase = 'target';
       next.pending = { owner, uid: card.uid, row, col, moveId: card.move.id, targets, before };
-      const laid = `${ownerWord(owner)} laid ${card.name} on ${describeSquare(row, col)}. ${targetPrompt(card)}`;
+      const laid = `${ownerWord(owner, next)} laid ${card.name} on ${describeSquare(row, col)}. ${targetPrompt(card)}`;
       next.flash = laid;
       next.lastPlay = laid;
       next.log.push({ who: owner, text: laid });

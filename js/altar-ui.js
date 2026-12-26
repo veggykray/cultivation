@@ -580,6 +580,7 @@ function paint() {
   if (!ui) return;
   hidePop();
   renderMatch();
+  root()?.querySelectorAll('.al-feed').forEach(feed => { feed.scrollTop = feed.scrollHeight; });
   syncBoardMusic();
   syncMusicToggles(root());
   syncThemeToggles(root());
@@ -660,7 +661,7 @@ async function openAltar(rivalUid) {
   el.hidden = false;
   el.classList.add('on');
   el.setAttribute('aria-label', ALTAR_TITLE);
-  ui.match = createMatch({ seed: ui.seed });
+  ui.match = createMatch({ seed: ui.seed, rivalName: rivalLabel() });
   ui.flash = firstRollLine(ui.match.firstRoll, rivalLabel());
   ui.prompt = 'The dice decide who goes first.';
   ensureLayers();
@@ -672,7 +673,7 @@ async function startNew() {
   if (!ui) return;
   clearDiceTimer();
   ui.seed = String(Date.now());
-  ui.match = createMatch({ seed: ui.seed });
+  ui.match = createMatch({ seed: ui.seed, rivalName: rivalLabel() });
   ui.selected = null;
   ui.inspect = null;
   ui.preview = null;
