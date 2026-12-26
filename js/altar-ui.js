@@ -3,12 +3,13 @@ import { STAT_KEYS, STAT_LABELS } from './config.js';
 import { portraitHTML } from './portraits.js';
 import { clipFor } from './animated.js';
 import { movingPolaroidsOn } from './prefs.js';
-import { playDiceClatter, playDiceImpact, unlockAudio } from './sfx.js';
+import { playDiceRollMp3, unlockAudio } from './sfx.js';
 import { createDiceStage, destroyDiceStage, rollStage, settleStage, showReady } from './altar-dice.js';
 import {
   TITLE, ALTAR_SQUARES, TURNS_EACH, createMatch, placeCard, resolveTarget, skipMove,
   applyAiTurn, scoreAltar, previewFeeds, targetPrompt,
   cardAt, resultLabel, trayShown, trayTooltip, firstRollLine,
+  chooseOpening, aiOpeningChoice,
 } from './altar.js';
 import { musicToggleHTML, sceneForParishPhase, setMusicScene, syncMusicToggles } from './music.js';
 import { themeToggleHTML, syncThemeToggles, uvDarkOn } from './theme.js';
@@ -64,8 +65,10 @@ function clearDiceTimer() {
 }
 
 function diceSlipLine(face, winner) {
-  const lead = winner === 'player' ? 'YOU LEAD' : 'THEY LEAD';
-  return `YOU: ${face.player} · THEM: ${face.ai} — ${lead}`;
+  if (face.player === face.ai) return `TIE (${face.player}–${face.ai}) — ROLL AGAIN`;
+  if (winner === 'player') return `YOU: ${face.player} · THEM: ${face.ai} — YOU WON THE ROLL`;
+  const choice = ui?.diceAiChoice === 'player' ? 'THEY LET YOU GO FIRST' : 'THEY CHOOSE TO GO FIRST';
+  return `YOU: ${face.player} · THEM: ${face.ai} — ${choice}`;
 }
 
 function setDiceCopy(result, hint, tumbling) {
@@ -77,13 +80,20 @@ function setDiceCopy(result, hint, tumbling) {
   const hintEl = box.querySelector('.al-dice-hint');
   const slip = box.querySelector('.al-dice-slip');
   const btn = box.querySelector('#alRollDice');
+  const again = box.querySelector('#alRollAgain');
+  const choice = box.querySelector('.al-dice-choice');
+  const begin = box.querySelector('#alBeginMatch');
   if (resultEl) resultEl.textContent = result;
   if (hintEl) hintEl.textContent = hint;
   if (slip) {
     slip.hidden = !result;
     slip.textContent = result;
   }
-  if (btn) btn.hidden = !ui?.diceReady;
+  const tied = !!(ui?.diceSettled && ui?.diceFace && ui.diceFace.player === ui.diceFace.ai);
+  if (btn) btn.hidden = !(ui?.diceReady && !tied);
+  if (again) again.hidden = !(ui?.diceReady && tied);
+  if (choice) choice.hidden = !ui?.diceChoose;
+  if (begin) begin.hidden = !ui?.diceBegin;
 }
 
 function mountDiceStage() {
@@ -115,13 +125,10 @@ async function tumbleDice(finalFace, run) {
   if (!diceStage) mountDiceStage();
   if (reduced()) {
     settleStage(diceStage, finalFace);
-    playDiceImpact({ intensity: 0.7 });
     return run === diceRun;
   }
-  playDiceClatter();
   const ok = await rollStage(diceStage, finalFace, {
     reduced: false,
-    onBounce: hit => playDiceImpact({ intensity: hit.intensity }),
   });
   if (run !== diceRun || !ui) return false;
   if (ui.diceSkip) settleStage(diceStage, finalFace);
@@ -139,24 +146,44 @@ async function startDiceSequence() {
   ui.diceSettled = false;
   ui.diceReady = false;
   ui.diceRolling = true;
+  ui.diceChoose = false;
+  ui.diceBegin = false;
   setDiceCopy('', 'The dice are tumbling across the baize.', true);
   const ok = await tumbleDice(roll, run);
   if (!ok || run !== diceRun || !ui) return;
   ui.diceSettled = true;
   ui.diceRolling = false;
+  ui.diceChoose = false;
+  ui.diceBegin = false;
   if (roll.tied || roll.player === roll.ai) {
     ui.diceRollIndex = index + 1;
     ui.diceReady = true;
-    setDiceCopy('TIE — ROLL AGAIN', 'Click ROLL DICE to re-roll.', false);
+    setDiceCopy(`TIE (${roll.player}–${roll.ai}) — ROLL AGAIN`, 'Click ROLL AGAIN to re-roll.', false);
     return;
   }
   const winner = roll.player > roll.ai ? 'player' : 'ai';
-  setDiceCopy(diceSlipLine(roll, winner), 'Click to start Turn 1.', false);
-  const hold = ui.diceSkip ? 180 : 1100;
-  ui.diceSkip = false;
-  const alive = await waitDice(hold, run);
-  if (!alive) return;
-  await settleOpening();
+  if (winner === 'player') {
+    ui.diceChoose = true;
+    setDiceCopy(diceSlipLine(roll, winner), 'Choose who takes the opening lay.', false);
+    paintDiceActions();
+    return;
+  }
+  ui.diceAiChoice = aiOpeningChoice(ui.match) || 'rival';
+  ui.diceBegin = true;
+  setDiceCopy(diceSlipLine(roll, winner), 'Click BEGIN MATCH when you are ready.', false);
+  paintDiceActions();
+}
+
+function paintDiceActions() {
+  const box = root()?.querySelector('#alDice');
+  if (!box || !ui) return;
+  setDiceCopy(
+    ui.diceSettled && ui.diceFace
+      ? diceSlipLine(ui.diceFace, ui.diceFace.player > ui.diceFace.ai ? 'player' : 'ai')
+      : '',
+    ui.diceChoose ? 'Choose who takes the opening lay.' : ui.diceBegin ? 'Click BEGIN MATCH when you are ready.' : '',
+    false,
+  );
 }
 
 function root() { return $('parish'); }
@@ -265,7 +292,7 @@ function selectedCard(match) {
 }
 
 function turnPrompt(match) {
-  if (ui?.diceOpen) return 'The dice decide who goes first.';
+  if (ui?.diceOpen) return 'The winner of the dice chooses who goes first.';
   if (match.phase === 'done') return resultLabel(match.winner);
   if (match.phase === 'target') return match.flash || targetPrompt(cardAt(match, match.pending.row, match.pending.col));
   if (ui.busy) return ui.flash || 'They are laying a Polaroid.';
@@ -305,15 +332,25 @@ function diceOverlayHTML(match) {
   const tied = settled && face.player === face.ai;
   const winner = face.player > face.ai ? 'player' : 'ai';
   const line = ready
-    ? (settled && tied ? 'TIE — ROLL AGAIN' : '')
-    : (settled ? (tied ? 'TIE — ROLL AGAIN' : diceSlipLine(face, winner)) : '');
+    ? (settled && tied ? `TIE (${face.player}–${face.ai}) — ROLL AGAIN` : '')
+    : (settled ? (tied ? `TIE (${face.player}–${face.ai}) — ROLL AGAIN` : diceSlipLine(face, winner)) : '');
   const hint = ready
-    ? (settled && tied ? 'Click ROLL DICE to re-roll.' : 'Click ROLL DICE.')
-    : (settled ? (tied ? 'Click ROLL DICE to re-roll.' : 'Click to start Turn 1.') : 'The dice are tumbling across the baize.');
+    ? (settled && tied ? 'Click ROLL AGAIN to re-roll.' : 'Click ROLL DICE.')
+    : (settled
+      ? (tied ? 'Click ROLL AGAIN to re-roll.' : (ui.diceChoose ? 'Choose who takes the opening lay.' : 'Click BEGIN MATCH when you are ready.'))
+      : 'The dice are tumbling across the baize.');
+  const showRoll = ready && !(settled && tied);
+  const showAgain = ready && settled && tied;
   return `<div class="al-dice${ready ? ' is-ready' : ''}${ui.diceRolling ? ' is-tumbling' : ''}" id="alDice" role="dialog" aria-label="Opening dice roll">
     <canvas class="al-dice-canvas" id="alDiceCanvas" aria-hidden="true"></canvas>
-    <button type="button" class="al-roll-btn" id="alRollDice"${ready ? '' : ' hidden'}>ROLL DICE</button>
+    <button type="button" class="al-roll-btn" id="alRollDice"${showRoll ? '' : ' hidden'}>ROLL DICE</button>
+    <button type="button" class="al-roll-btn" id="alRollAgain"${showAgain ? '' : ' hidden'}>ROLL AGAIN</button>
     <p class="al-dice-slip"${line ? '' : ' hidden'}>${esc(line)}</p>
+    <div class="al-dice-choice"${ui.diceChoose ? '' : ' hidden'}>
+      <button type="button" class="al-roll-btn al-choice-btn" id="alGoFirst">GO FIRST</button>
+      <button type="button" class="al-roll-btn al-choice-btn" id="alGoSecond">GO SECOND</button>
+    </div>
+    <button type="button" class="al-roll-btn" id="alBeginMatch"${ui.diceBegin ? '' : ' hidden'}>BEGIN MATCH</button>
     <p class="al-dice-result" hidden>${esc(line)}</p>
     <p class="al-dice-hint">${esc(hint)}</p>
   </div>`;
@@ -651,7 +688,7 @@ function rulesHTML() {
         </section>
         <section>
           <h3>Hands &amp; first turn</h3>
-          <p>Pub dice decide who goes first. All 10 of your cards are in your left-hand stack (aged cream); your rival's cards are slate-blue.</p>
+          <p>Pub dice decide the opening. The winner chooses who goes first. All 10 of your cards are in your left-hand stack (aged cream); your rival's cards are slate-blue.</p>
         </section>
       </div>
       <footer class="al-rules-foot">
@@ -878,14 +915,19 @@ function pickRival(rivalUid) {
   return halls.find(c => c.uid === rivalUid) || halls.find(c => c.uid === 'ai-soft') || halls[0] || { uid: 'stand-in-hall', name: 'A stand-in hall' };
 }
 
-async function settleOpening() {
+async function settleOpening(firstSide) {
   if (!ui?.match) return;
+  const chosen = chooseOpening(ui.match, firstSide || ui.diceAiChoice || (ui.match.firstRoll?.winner === 'ai' ? 'rival' : 'player'));
+  if (!chosen.ok) return;
+  ui.match = chosen.match;
   ui.diceOpen = false;
+  ui.diceChoose = false;
+  ui.diceBegin = false;
   ui.busy = false;
   ui.flash = firstRollLine(ui.match.firstRoll, rivalLabel());
   ui.prompt = ui.match.turn === 'rival'
-    ? `${rivalLabel()} won the roll and lays first.`
-    : 'You won the roll. Pick a card, then an empty square.';
+    ? `${rivalLabel()} lays first.`
+    : 'You lay first. Pick a card, then an empty square.';
   paint();
   if (ui.match.turn === 'rival' && ui.match.phase !== 'done') await runAi();
 }
@@ -901,6 +943,9 @@ function armDice() {
   ui.diceSkip = false;
   ui.diceRollIndex = 0;
   ui.diceFace = { player: 1, ai: 2 };
+  ui.diceChoose = false;
+  ui.diceBegin = false;
+  ui.diceAiChoice = null;
 }
 
 function unlockDiceAudio() {
@@ -916,16 +961,11 @@ async function beginDiceRoll() {
 
 async function dismissDice() {
   if (!ui?.diceOpen) return;
-  if (ui.diceReady) return;
+  if (ui.diceReady || ui.diceChoose || ui.diceBegin) return;
   if (!ui.diceSettled) {
     ui.diceSkip = true;
     if (diceStage && ui.diceFace) settleStage(diceStage, ui.diceFace);
-    return;
   }
-  const face = ui.diceFace;
-  if (face && face.player === face.ai) return;
-  clearDiceTimer();
-  await settleOpening();
 }
 
 async function openAltar(rivalUid) {
@@ -951,14 +991,17 @@ async function openAltar(rivalUid) {
     diceSkip: false,
     diceRollIndex: 0,
     diceFace: null,
+    diceChoose: false,
+    diceBegin: false,
+    diceAiChoice: null,
   };
   const el = root();
   el.hidden = false;
   el.classList.add('on');
   el.setAttribute('aria-label', ALTAR_TITLE);
   ui.match = createMatch({ seed: ui.seed, rivalName: rivalLabel() });
-  ui.flash = 'The dice decide who goes first.';
-  ui.prompt = 'The dice decide who goes first.';
+  ui.flash = 'The winner of the dice chooses who goes first.';
+  ui.prompt = 'The winner of the dice chooses who goes first.';
   ensureLayers();
   armDice();
   paint();
@@ -972,8 +1015,8 @@ async function startNew() {
   ui.selected = null;
   ui.inspect = null;
   ui.preview = null;
-  ui.flash = 'The dice decide who goes first.';
-  ui.prompt = 'The dice decide who goes first.';
+  ui.flash = 'The winner of the dice chooses who goes first.';
+  ui.prompt = 'The winner of the dice chooses who goes first.';
   ui.busy = false;
   ui.threadPick = null;
   ui.zoomUid = null;
@@ -1072,9 +1115,22 @@ function setPreview(row, col) {
 async function onAltarClick(e) {
   if (!ui) return;
   if (e.target.closest('#alRules')) { openRules(); return; }
-  if (e.target.closest('#alRollDice')) {
+  if (e.target.closest('#alRollDice, #alRollAgain')) {
+    playDiceRollMp3();
     unlockDiceAudio();
     await beginDiceRoll();
+    return;
+  }
+  if (e.target.closest('#alGoFirst')) {
+    await settleOpening('player');
+    return;
+  }
+  if (e.target.closest('#alGoSecond')) {
+    await settleOpening('rival');
+    return;
+  }
+  if (e.target.closest('#alBeginMatch')) {
+    await settleOpening(ui.diceAiChoice || 'rival');
     return;
   }
   if (e.target.closest('#alDice')) {

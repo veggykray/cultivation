@@ -138,10 +138,48 @@ export function rollOpening(rand) {
 export function firstRollLine(firstRoll, rivalName = 'The rival') {
   if (!firstRoll) return '';
   const them = rivalName || 'The rival';
-  if (firstRoll.winner === 'player') {
-    return `YOU ROLLED ${firstRoll.player} · ${String(them).toUpperCase()} ROLLED ${firstRoll.ai} — YOU GO FIRST`;
+  const rolled = `YOU ROLLED ${firstRoll.player} · ${String(them).toUpperCase()} ROLLED ${firstRoll.ai}`;
+  if (!firstRoll.goesFirst) {
+    if (firstRoll.winner === 'player') return `${rolled} — YOU WON THE ROLL`;
+    if (firstRoll.winner === 'ai') return `${rolled} — THEY WON THE ROLL`;
+    return rolled;
   }
-  return `YOU ROLLED ${firstRoll.player} · ${String(them).toUpperCase()} ROLLED ${firstRoll.ai} — ${String(them).toUpperCase()} GOES FIRST`;
+  if (firstRoll.goesFirst === 'player') {
+    return firstRoll.winner === 'player'
+      ? `${rolled} — YOU GO FIRST`
+      : `${rolled} — THEY LET YOU GO FIRST`;
+  }
+  return firstRoll.winner === 'ai'
+    ? `${rolled} — THEY GO FIRST`
+    : `${rolled} — YOU GO SECOND`;
+}
+
+export function aiOpeningChoice(match) {
+  const roll = match?.firstRoll;
+  if (!roll || roll.winner !== 'ai') return null;
+  // Strategic: take the opening lay and occupy a centre square first.
+  return 'rival';
+}
+
+export function chooseOpening(match, first) {
+  const next = cloneMatch(match);
+  if (!next || next.phase !== 'opening' || !next.firstRoll || next.firstRoll.player === next.firstRoll.ai) {
+    return { ok: false, code: 'opening', match };
+  }
+  const firstSide = first === 'rival' || first === 'ai' ? 'rival' : first === 'player' ? 'player' : null;
+  if (!firstSide) return { ok: false, code: 'choice', match };
+  next.turn = firstSide;
+  next.phase = 'play';
+  next.firstRoll = {
+    ...next.firstRoll,
+    goesFirst: firstSide,
+    chooser: next.firstRoll.winner === 'ai' ? 'ai' : 'player',
+  };
+  const line = firstRollLine(next.firstRoll, next.rivalName);
+  next.log.push({ who: 'table', text: line });
+  next.flash = line;
+  next.lastPlay = line;
+  return { ok: true, match: next };
 }
 
 function describeSquare(row, col) {
@@ -240,9 +278,9 @@ export function createMatch({ seed = 'altar', playerDeck, rivalDeck, rivalName =
     playerHand: [],
     rivalHand: [],
     firstRoll,
-    turn: firstRoll.winner === 'ai' ? 'rival' : 'player',
+    turn: null,
     turnsTaken: { player: 0, rival: 0 },
-    phase: 'play',
+    phase: 'opening',
     pending: null,
     log: [],
     flash: '',
@@ -258,9 +296,8 @@ export function createMatch({ seed = 'altar', playerDeck, rivalDeck, rivalName =
   }
   match.log.push({ who: 'table', text: 'The altar is chalked. Capture the four centre squares.' });
   match.rivalName = rivalName;
-  match.log.push({ who: 'table', text: firstRollLine(firstRoll, rivalName) });
-  match.flash = firstRollLine(firstRoll, rivalName);
-  match.lastPlay = firstRollLine(firstRoll, rivalName);
+  match.flash = 'The dice decide who goes first.';
+  match.lastPlay = '';
   return match;
 }
 
@@ -401,7 +438,7 @@ export function previewFeeds(card, row, col) {
 }
 
 export function legalSquares(match) {
-  if (!match || match.phase === 'done') return [];
+  if (!match || match.phase === 'done' || match.phase === 'opening') return [];
   const out = [];
   for (let row = 0; row < BOARD_SIZE; row++) {
     for (let col = 0; col < BOARD_SIZE; col++) {
@@ -792,6 +829,7 @@ function takeFromHand(match, owner, cardId) {
 export function placeCard(match, owner, cardId, row, col, target = null) {
   const next = cloneMatch(match);
   if (next.phase === 'done') return { ok: false, code: 'done', match };
+  if (next.phase === 'opening') return { ok: false, code: 'opening', match };
   if (next.phase === 'target') return { ok: false, code: 'target', match };
   if (next.turn !== owner) return { ok: false, code: 'turn', match };
   if (!inBounds(row, col) || cardAt(next, row, col)) return { ok: false, code: 'square', match };

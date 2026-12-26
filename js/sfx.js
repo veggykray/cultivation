@@ -185,6 +185,38 @@ function feltThud(ac, t0, intensity) {
   body.stop(t0 + 0.11);
 }
 
+let diceRollAudio = null;
+
+export function playDiceRollMp3(options = {}) {
+  const result = { played: false, muted: false, reason: '', src: 'assets/audio/dice-roll.mp3', volume: 0.9 };
+  try {
+    const muted = options.muted ?? isSfxMuted();
+    if (muted) {
+      result.muted = true;
+      result.reason = 'muted';
+      return rememberDice(result);
+    }
+    const Ctor = globalThis.Audio;
+    if (typeof Ctor !== 'function') {
+      result.reason = 'unavailable';
+      return rememberDice(result);
+    }
+    if (!diceRollAudio) diceRollAudio = new Ctor('assets/audio/dice-roll.mp3');
+    diceRollAudio.volume = 0.9;
+    diceRollAudio.currentTime = 0;
+    const play = diceRollAudio.play();
+    if (play && typeof play.catch === 'function') play.catch(() => {});
+    result.played = true;
+    try {
+      if (typeof window !== 'undefined') window.__cvDiceRollAudio = diceRollAudio;
+    } catch {}
+    return rememberDice(result);
+  } catch {
+    result.reason = 'error';
+    return rememberDice(result);
+  }
+}
+
 export function playDiceImpact(options = {}) {
   const result = { played: false, muted: false, reason: '' };
   try {
