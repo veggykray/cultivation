@@ -71,13 +71,18 @@ function badges(card) {
 function edgeBadges(card) {
   const stats = shownStats(card);
   return EDGE.map(e =>
-    `<span class="al-n ${e.cls}" title="${esc(STAT_LABELS[e.key])}" aria-label="${esc(STAT_LABELS[e.key])} ${stats[e.key]}"><b>${e.letter}</b>${stats[e.key]}</span>`
+    `<span class="al-n ${e.cls}" title="${esc(STAT_LABELS[e.key])}" aria-label="${esc(STAT_LABELS[e.key])} ${stats[e.key]}"><b>${e.letter}</b><i>${stats[e.key]}</i></span>`
   ).join('');
 }
 
-function polaroidFace(card) {
+function polaroidFace(card, opts = {}) {
+  const hand = !!opts.hand;
   return `<span class="al-polaroid">
-    <span class="al-window">${portraitHTML(card, { eager: true, zoom: false })}</span>
+    <span class="al-window">
+      ${portraitHTML(card, { eager: true, zoom: false })}
+      ${edgeBadges(card)}
+      ${hand ? `<span class="al-zoom-btn" data-zoom="${esc(card.uid)}" role="button" tabindex="0" aria-label="Enlarge ${esc(card.name)}">+</span>` : ''}
+    </span>
     <span class="al-chin">
       <span class="al-nm">${esc(card.name)}</span>
       <span class="al-move">${esc(card.move.name)}</span>
@@ -92,9 +97,7 @@ function cardFace(card, opts = {}) {
   const tag = hand ? 'button' : 'div';
   const extra = hand ? ` type="button" data-hand="${esc(card.id)}" aria-pressed="${selected}"` : '';
   return `<${tag} class="al-card hall-${card.owner}${selected ? ' is-selected' : ''}${hand ? ' is-hand' : ' is-board'}" data-card-uid="${esc(card.uid)}"${extra} aria-label="${esc(card.name)}, ${esc(card.move.name)}">
-    ${edgeBadges(card)}
-    ${polaroidFace(card)}
-    ${hand ? `<span class="al-zoom-btn" data-zoom="${esc(card.uid)}" role="button" tabindex="0" aria-label="Enlarge ${esc(card.name)}">+</span>` : ''}
+    ${polaroidFace(card, opts)}
   </${tag}>`;
 }
 
