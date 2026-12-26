@@ -25,7 +25,8 @@ const PIPS = {
   6: [[-0.46, -0.52], [0.46, -0.52], [-0.46, 0], [0.46, 0], [-0.46, 0.52], [0.46, 0.52]],
 };
 
-const DIE_SIZE = 0.78;
+const DIE_SCALE = 0.625;
+const DIE_SIZE = 0.78 * DIE_SCALE;
 const REST_Y = DIE_SIZE * 0.5;
 const ROLL_MS = 2100;
 
@@ -368,13 +369,13 @@ export function showReady(stage, faces = { player: 1, ai: 2 }) {
 function bounceHeight(t) {
   const peaks = [
     { at: 0.00, h: 0.00 },
-    { at: 0.10, h: 1.18 },
+    { at: 0.10, h: 1.18 * DIE_SCALE },
     { at: 0.24, h: 0.00 },
-    { at: 0.34, h: 0.72 },
+    { at: 0.34, h: 0.72 * DIE_SCALE },
     { at: 0.46, h: 0.00 },
-    { at: 0.55, h: 0.40 },
+    { at: 0.55, h: 0.40 * DIE_SCALE },
     { at: 0.64, h: 0.00 },
-    { at: 0.72, h: 0.18 },
+    { at: 0.72, h: 0.18 * DIE_SCALE },
     { at: 0.80, h: 0.00 },
     { at: 1.00, h: 0.00 },
   ];
