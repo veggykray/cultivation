@@ -3,7 +3,8 @@ import { STAT_KEYS, STAT_LABELS } from './config.js';
 import { portraitHTML } from './portraits.js';
 import { clipFor } from './animated.js';
 import { movingPolaroidsOn } from './prefs.js';
-import { playDiceClatter } from './sfx.js';
+import { playDiceClatter, playDiceImpact, unlockAudio } from './sfx.js';
+import { createDiceStage, destroyDiceStage, rollStage, settleStage, showReady } from './altar-dice.js';
 import {
   TITLE, ALTAR_SQUARES, TURNS_EACH, createMatch, placeCard, resolveTarget, skipMove,
   applyAiTurn, scoreAltar, previewFeeds, targetPrompt,
@@ -20,10 +21,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const EDGE = [
-  { key: 'devotion', cls: 'al-top' },
-  { key: 'occult', cls: 'al-left' },
-  { key: 'charm', cls: 'al-right' },
-  { key: 'menace', cls: 'al-bot' },
+  { key: 'devotion', cls: 'al-tl' },
+  { key: 'charm', cls: 'al-tr' },
+  { key: 'menace', cls: 'al-bl' },
+  { key: 'occult', cls: 'al-br' },
 ];
 
 const STAT_ICONS = {
@@ -31,15 +32,6 @@ const STAT_ICONS = {
   charm: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21s-7.2-4.4-9.3-8.3C1.2 9.8 2.6 6.5 6 6.2c1.8-.2 3.3.7 4 2.1.7-1.4 2.2-2.3 4-2.1 3.4.3 4.8 3.6 3.3 6.5C19.2 16.6 12 21 12 21z"/></svg>',
   menace: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14.8 3.2 20.8 9l-1.5 1.5-1.3-1.3-7.6 7.6 1.4 1.4-1.5 1.5-1.4-1.4-2.2 2.2-1.5-1.5 2.2-2.2-1.4-1.4 1.5-1.5 1.4 1.4 7.6-7.6-1.3-1.3z"/></svg>',
   occult: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14.6 3.2A8.8 8.8 0 1 0 20.8 16 7.1 7.1 0 0 1 14.6 3.2z"/></svg>',
-};
-
-const DIE_PIPS = {
-  1: [[50, 50]],
-  2: [[30, 30], [70, 70]],
-  3: [[30, 30], [50, 50], [70, 70]],
-  4: [[30, 30], [70, 30], [30, 70], [70, 70]],
-  5: [[30, 30], [70, 30], [50, 50], [30, 70], [70, 70]],
-  6: [[30, 28], [70, 28], [30, 50], [70, 50], [30, 72], [70, 72]],
 };
 
 let ctx = null;
@@ -52,6 +44,7 @@ let diceTimer = null;
 let diceTick = null;
 let diceRun = 0;
 let diceWaitResolve = null;
+let diceStage = null;
 
 function clearDiceTimer() {
   diceRun += 1;
@@ -70,24 +63,40 @@ function clearDiceTimer() {
   }
 }
 
-function paintDieFace(side, value, settled) {
-  const el = root()?.querySelector(`.al-dice-side[data-die="${side}"]`);
-  if (!el) return;
-  const n = Math.max(1, Math.min(6, Number(value) || 1));
-  const svg = el.querySelector('.al-die');
-  if (svg) svg.outerHTML = dieSVG(n);
-  const num = el.querySelector('b');
-  if (num) num.textContent = settled ? String(n) : '·';
+function diceSlipLine(face, winner) {
+  const lead = winner === 'player' ? 'YOU LEAD' : 'THEY LEAD';
+  return `YOU: ${face.player} · THEM: ${face.ai} — ${lead}`;
 }
 
 function setDiceCopy(result, hint, tumbling) {
   const box = root()?.querySelector('#alDice');
   if (!box) return;
   box.classList.toggle('is-tumbling', !!tumbling);
+  box.classList.toggle('is-ready', !!ui?.diceReady);
   const resultEl = box.querySelector('.al-dice-result');
   const hintEl = box.querySelector('.al-dice-hint');
+  const slip = box.querySelector('.al-dice-slip');
+  const btn = box.querySelector('#alRollDice');
   if (resultEl) resultEl.textContent = result;
   if (hintEl) hintEl.textContent = hint;
+  if (slip) {
+    slip.hidden = !result;
+    slip.textContent = result;
+  }
+  if (btn) btn.hidden = !ui?.diceReady;
+}
+
+function mountDiceStage() {
+  const canvas = root()?.querySelector('#alDiceCanvas');
+  if (!canvas) {
+    destroyDiceStage(diceStage);
+    diceStage = null;
+    return;
+  }
+  destroyDiceStage(diceStage);
+  diceStage = createDiceStage(canvas);
+  const face = ui?.diceFace || { player: 1, ai: 2 };
+  if (ui?.diceSettled || ui?.diceReady) showReady(diceStage, face);
 }
 
 function waitDice(ms, run) {
@@ -102,69 +111,52 @@ function waitDice(ms, run) {
 }
 
 async function tumbleDice(finalFace, run) {
-  playDiceClatter();
+  ui.diceFace = { player: finalFace.player, ai: finalFace.ai };
+  if (!diceStage) mountDiceStage();
   if (reduced()) {
-    ui.diceFace = { ...finalFace };
-    paintDieFace('player', finalFace.player, true);
-    paintDieFace('ai', finalFace.ai, true);
+    settleStage(diceStage, finalFace);
+    playDiceImpact({ intensity: 0.7 });
     return run === diceRun;
   }
-  const started = Date.now();
-  const duration = 980;
-  diceTick = setInterval(() => {
-    if (run !== diceRun || !ui?.diceOpen) return;
-    const player = 1 + Math.floor(Math.random() * 6);
-    const ai = 1 + Math.floor(Math.random() * 6);
-    ui.diceFace = { player, ai };
-    paintDieFace('player', player, false);
-    paintDieFace('ai', ai, false);
-  }, 70);
-  while (Date.now() - started < duration) {
-    if (run !== diceRun || ui?.diceSkip) break;
-    const alive = await waitDice(40, run);
-    if (!alive) break;
-  }
-  if (diceTick) {
-    clearInterval(diceTick);
-    diceTick = null;
-  }
+  playDiceClatter();
+  const ok = await rollStage(diceStage, finalFace, {
+    reduced: false,
+    onBounce: hit => playDiceImpact({ intensity: hit.intensity }),
+  });
   if (run !== diceRun || !ui) return false;
-  ui.diceFace = { player: finalFace.player, ai: finalFace.ai };
-  paintDieFace('player', finalFace.player, true);
-  paintDieFace('ai', finalFace.ai, true);
-  return true;
+  if (ui.diceSkip) settleStage(diceStage, finalFace);
+  return ok || ui.diceSkip;
 }
 
 async function startDiceSequence() {
   if (!ui?.match?.firstRoll) return;
   const run = diceRun;
+  const rolls = diceRolls(ui.match);
+  const index = Math.max(0, Number(ui.diceRollIndex) || 0);
+  const roll = rolls[index];
+  if (!roll) return;
   ui.diceSkip = false;
   ui.diceSettled = false;
-  const rolls = diceRolls(ui.match);
-  for (let i = 0; i < rolls.length; i++) {
-    if (run !== diceRun || !ui?.diceOpen) return;
-    const roll = rolls[i];
-    ui.diceSettled = false;
-    setDiceCopy('The dice are tumbling…', 'Click to skip the tumble.', true);
-    const ok = await tumbleDice(roll, run);
-    if (!ok || run !== diceRun || !ui) return;
-    ui.diceSettled = true;
-    if (roll.tied || roll.player === roll.ai) {
-      setDiceCopy('TIED — ROLL AGAIN', 'ROLL AGAIN', false);
-      const pause = ui.diceSkip ? 280 : 620;
-      ui.diceSkip = false;
-      const alive = await waitDice(pause, run);
-      if (!alive) return;
-      continue;
-    }
-    setDiceCopy(firstRollLine(ui.match.firstRoll, rivalLabel()), 'Click to set the dice aside.', false);
-    const hold = ui.diceSkip ? 180 : 780;
-    ui.diceSkip = false;
-    const alive = await waitDice(hold, run);
-    if (!alive) return;
-    await settleOpening();
+  ui.diceReady = false;
+  ui.diceRolling = true;
+  setDiceCopy('', 'The dice are tumbling across the baize.', true);
+  const ok = await tumbleDice(roll, run);
+  if (!ok || run !== diceRun || !ui) return;
+  ui.diceSettled = true;
+  ui.diceRolling = false;
+  if (roll.tied || roll.player === roll.ai) {
+    ui.diceRollIndex = index + 1;
+    ui.diceReady = true;
+    setDiceCopy('TIE — ROLL AGAIN', 'Click ROLL DICE to re-roll.', false);
     return;
   }
+  const winner = roll.player > roll.ai ? 'player' : 'ai';
+  setDiceCopy(diceSlipLine(roll, winner), 'Click to start Turn 1.', false);
+  const hold = ui.diceSkip ? 180 : 1100;
+  ui.diceSkip = false;
+  const alive = await waitDice(hold, run);
+  if (!alive) return;
+  await settleOpening();
 }
 
 function root() { return $('parish'); }
@@ -216,19 +208,9 @@ function badges(card) {
 function edgeBadges(card) {
   const stats = shownStats(card);
   const bits = EDGE.map(e =>
-    `<span class="al-n" data-stat="${e.key}" title="${esc(STAT_LABELS[e.key])}" aria-label="${esc(STAT_LABELS[e.key])} ${stats[e.key]}"><span class="al-n-ico">${STAT_ICONS[e.key]}</span><i>${stats[e.key]}</i></span>`
+    `<span class="al-n ${e.cls}" data-stat="${e.key}" title="${esc(STAT_LABELS[e.key])}" aria-label="${esc(STAT_LABELS[e.key])} ${stats[e.key]}"><span class="al-n-ico">${STAT_ICONS[e.key]}</span><i>${stats[e.key]}</i></span>`
   ).join('');
   return `<span class="al-stats">${bits}</span>`;
-}
-
-function dieSVG(value) {
-  const n = Math.max(1, Math.min(6, Number(value) || 1));
-  const pips = DIE_PIPS[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7.2" fill="#2a2118"/>`).join('');
-  return `<svg class="al-die" viewBox="0 0 100 100" role="img" aria-label="Die showing ${n}">
-    <rect x="6" y="6" width="88" height="88" rx="14" fill="#efe2c0" stroke="#8a7350" stroke-width="3"/>
-    <rect x="11" y="11" width="78" height="78" rx="11" fill="#f6edd4" stroke="#cbb892" stroke-width="1.4"/>
-    ${pips}
-  </svg>`;
 }
 
 function rivalLabel() {
@@ -239,13 +221,11 @@ function playReadout(match) {
   return ui?.flash || match?.lastPlay || match?.flash || 'The four centre squares are the altar.';
 }
 
-function polaroidFace(card, opts = {}) {
-  const hand = !!opts.hand;
+function polaroidFace(card) {
   return `<span class="al-polaroid">
     <span class="al-window">
       ${portraitHTML(card, { eager: true, zoom: false })}
       ${edgeBadges(card)}
-      ${hand ? `<span class="al-zoom-btn" data-zoom="${esc(card.uid)}" role="button" tabindex="0" aria-label="Enlarge ${esc(card.name)}">+</span>` : ''}
     </span>
     <span class="al-chin">
       <span class="al-nm">${esc(card.name)}</span>
@@ -319,36 +299,23 @@ function diceRolls(match) {
 
 function diceOverlayHTML(match) {
   if (!ui?.diceOpen || !match?.firstRoll) return '';
-  const face = ui.diceFace || { player: 1, ai: 2 };
+  const ready = !!ui.diceReady;
   const settled = !!ui.diceSettled;
+  const face = ui.diceFace || { player: 1, ai: 2 };
   const tied = settled && face.player === face.ai;
-  const line = settled
-    ? (tied ? 'TIED — ROLL AGAIN' : firstRollLine(match.firstRoll, rivalLabel()))
-    : 'The dice are tumbling…';
-  const hint = settled
-    ? (tied ? 'ROLL AGAIN' : 'Click to set the dice aside.')
-    : 'Click to skip the tumble.';
-  const tumble = settled ? '' : ' is-tumbling';
-  return `<div class="al-dice${tumble}" id="alDice" role="dialog" aria-modal="true" aria-label="Opening dice roll">
-    <div class="al-dice-card">
-      <span class="wh-tape wh-tape-tl" aria-hidden="true"></span>
-      <span class="wh-tape wh-tape-br" aria-hidden="true"></span>
-      <p class="al-dice-kicker">WHO GOES FIRST</p>
-      <div class="al-dice-pair">
-        <div class="al-dice-side" data-die="player">
-          <p>YOU</p>
-          ${dieSVG(face.player)}
-          <b>${settled ? face.player : '·'}</b>
-        </div>
-        <div class="al-dice-side" data-die="ai">
-          <p>${esc(rivalLabel()).toUpperCase()}</p>
-          ${dieSVG(face.ai)}
-          <b>${settled ? face.ai : '·'}</b>
-        </div>
-      </div>
-      <p class="al-dice-result">${esc(line)}</p>
-      <p class="al-dice-hint">${esc(hint)}</p>
-    </div>
+  const winner = face.player > face.ai ? 'player' : 'ai';
+  const line = ready
+    ? (settled && tied ? 'TIE — ROLL AGAIN' : '')
+    : (settled ? (tied ? 'TIE — ROLL AGAIN' : diceSlipLine(face, winner)) : '');
+  const hint = ready
+    ? (settled && tied ? 'Click ROLL DICE to re-roll.' : 'Click ROLL DICE.')
+    : (settled ? (tied ? 'Click ROLL DICE to re-roll.' : 'Click to start Turn 1.') : 'The dice are tumbling across the baize.');
+  return `<div class="al-dice${ready ? ' is-ready' : ''}${ui.diceRolling ? ' is-tumbling' : ''}" id="alDice" role="dialog" aria-label="Opening dice roll">
+    <canvas class="al-dice-canvas" id="alDiceCanvas" aria-hidden="true"></canvas>
+    <button type="button" class="al-roll-btn" id="alRollDice"${ready ? '' : ' hidden'}>ROLL DICE</button>
+    <p class="al-dice-slip"${line ? '' : ' hidden'}>${esc(line)}</p>
+    <p class="al-dice-result" hidden>${esc(line)}</p>
+    <p class="al-dice-hint">${esc(hint)}</p>
   </div>`;
 }
 
@@ -591,13 +558,13 @@ function renderMatch() {
         ${leftSlipHTML(match, score)}
         ${trayHTML(match, score, 'player')}
       </div>
-      <section class="wh-baize al-baize" aria-label="Pub baize">
-        <div class="al-board-wrap">
+      <section class="wh-baize al-baize${ui.diceOpen ? ' is-dice' : ''}" aria-label="Pub baize">
+        <div class="al-board-wrap${ui.diceOpen ? ' is-dice' : ''}">
           ${targetBannerHTML(match)}
           ${boardHTML(match, score)}
           ${playSlipHTML(match)}
-          ${diceOverlayHTML(match)}
         </div>
+        ${diceOverlayHTML(match)}
         ${resultHTML(match)}
       </section>
       <div class="al-right-col">
@@ -770,6 +737,7 @@ function showPop(card, anchor) {
   popEl.innerHTML = popHTML(card);
   popEl.hidden = false;
   placePop(anchor);
+  playPolaroidClip(popEl);
 }
 
 function showTrayPop(square, anchor) {
@@ -821,19 +789,11 @@ function playPolaroidClip(scope) {
   vid.play().catch(() => {});
 }
 
-function playClickedClips() {
+function playAllClips() {
   if (!ui) return;
-  const uids = new Set();
-  if (ui.clipUid) uids.add(ui.clipUid);
-  if (ui.zoomUid) uids.add(ui.zoomUid);
-  if (ui.selected && ui.match) {
-    const card = ui.match.playerHand.find(c => c.id === ui.selected);
-    if (card) uids.add(card.uid);
-  }
-  for (const uid of uids) {
-    root()?.querySelectorAll(`[data-card-uid="${uid}"]`).forEach(playPolaroidClip);
-    zoomEl?.querySelectorAll(`[data-card-uid="${uid}"]`).forEach(playPolaroidClip);
-  }
+  root()?.querySelectorAll('[data-card-uid]').forEach(playPolaroidClip);
+  zoomEl?.querySelectorAll('[data-card-uid]').forEach(playPolaroidClip);
+  if (popEl && !popEl.hidden) playPolaroidClip(popEl);
 }
 
 function hidePop() {
@@ -864,7 +824,7 @@ function openZoom(card) {
   zoomEl.innerHTML = zoomHTML(card);
   zoomEl.hidden = false;
   ui.clipUid = card.uid;
-  playClickedClips();
+  playAllClips();
 }
 
 function closeZoom() {
@@ -884,16 +844,23 @@ function paint() {
   syncThemeToggles(root());
   syncUvClass();
   syncRulesButton();
+  if (ui.diceOpen) mountDiceStage();
+  else {
+    destroyDiceStage(diceStage);
+    diceStage = null;
+  }
   if (ui.zoomUid) {
     const card = findCard(ui.zoomUid);
     if (card) openZoom(card);
     else closeZoom();
   }
-  playClickedClips();
+  playAllClips();
 }
 
 function closeAltar() {
   clearDiceTimer();
+  destroyDiceStage(diceStage);
+  diceStage = null;
   ui = null;
   hidePop();
   closeZoom();
@@ -928,23 +895,35 @@ function armDice() {
   if (!ui) return;
   ui.diceOpen = true;
   ui.busy = true;
+  ui.diceReady = true;
+  ui.diceRolling = false;
   ui.diceSettled = false;
   ui.diceSkip = false;
+  ui.diceRollIndex = 0;
   ui.diceFace = { player: 1, ai: 2 };
+}
+
+function unlockDiceAudio() {
+  unlockAudio();
+}
+
+async function beginDiceRoll() {
+  if (!ui?.diceOpen || ui.diceRolling || !ui.diceReady) return;
+  ui.diceReady = false;
+  ui.diceSkip = false;
+  startDiceSequence();
 }
 
 async function dismissDice() {
   if (!ui?.diceOpen) return;
-  playDiceClatter();
+  if (ui.diceReady) return;
   if (!ui.diceSettled) {
     ui.diceSkip = true;
+    if (diceStage && ui.diceFace) settleStage(diceStage, ui.diceFace);
     return;
   }
   const face = ui.diceFace;
-  if (face && face.player === face.ai) {
-    ui.diceSkip = true;
-    return;
-  }
+  if (face && face.player === face.ai) return;
   clearDiceTimer();
   await settleOpening();
 }
@@ -966,8 +945,11 @@ async function openAltar(rivalUid) {
     zoomUid: null,
     clipUid: null,
     diceOpen: false,
+    diceReady: false,
+    diceRolling: false,
     diceSettled: false,
     diceSkip: false,
+    diceRollIndex: 0,
     diceFace: null,
   };
   const el = root();
@@ -980,7 +962,6 @@ async function openAltar(rivalUid) {
   ensureLayers();
   armDice();
   paint();
-  startDiceSequence();
 }
 
 async function startNew() {
@@ -1002,7 +983,6 @@ async function startNew() {
   hidePop();
   armDice();
   paint();
-  startDiceSequence();
 }
 
 async function runAi() {
@@ -1092,21 +1072,21 @@ function setPreview(row, col) {
 async function onAltarClick(e) {
   if (!ui) return;
   if (e.target.closest('#alRules')) { openRules(); return; }
-  if (e.target.closest('#alDice')) { await dismissDice(); return; }
+  if (e.target.closest('#alRollDice')) {
+    unlockDiceAudio();
+    await beginDiceRoll();
+    return;
+  }
+  if (e.target.closest('#alDice')) {
+    unlockDiceAudio();
+    await dismissDice();
+    return;
+  }
   if (ui.diceOpen) return;
   if (e.target.closest('#alBack, #alBack2')) { closeAltar(); return; }
   if (e.target.closest('#alNew, #alAgain')) { await startNew(); return; }
   if (e.target.closest('#alSkip, #alSkipM, #alSkipBanner') && ui.match?.phase === 'target') {
     await afterPlayer(skipMove(ui.match, 'player'));
-    return;
-  }
-  const zoomBtn = e.target.closest('[data-zoom]');
-  if (zoomBtn) {
-    e.preventDefault();
-    e.stopPropagation();
-    const zoomed = findCard(zoomBtn.dataset.zoom);
-    ui.clipUid = zoomed?.uid || null;
-    openZoom(zoomed);
     return;
   }
   const handBtn = e.target.closest('[data-hand]');
@@ -1183,7 +1163,7 @@ function onZoomClick(e) {
   if (!zoomEl || zoomEl.hidden) return;
   if (e.target.closest('[data-zoom-close]') || e.target === zoomEl || e.target.closest('.al-zoom-back')) {
     closeZoom();
-    playClickedClips();
+    playAllClips();
   }
 }
 
@@ -1198,6 +1178,7 @@ function paintPreview() {
   const board = root()?.querySelector('.al-board');
   if (!board) { paint(); return; }
   board.outerHTML = boardHTML(ui.match, score);
+  playAllClips();
 }
 
 export function bindAltar(options) {

@@ -108,6 +108,110 @@ function rememberDice(result) {
   return result;
 }
 
+export function unlockAudio() {
+  const ac = getAudioContext();
+  if (!ac) return null;
+  if (ac.state === 'suspended') {
+    try { ac.resume(); } catch {}
+  }
+  try {
+    const buf = ac.createBuffer(1, 1, ac.sampleRate || 22050);
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    src.connect(ac.destination);
+    src.start(0);
+  } catch {}
+  try {
+    if (typeof window !== 'undefined') window.__cvAudioUnlocked = ac.state;
+  } catch {}
+  return ac;
+}
+
+function boneClack(ac, t0, intensity) {
+  const gainValue = 0.22 + intensity * 0.28;
+  const click = ac.createOscillator();
+  const clickGain = ac.createGain();
+  click.type = 'square';
+  click.frequency.setValueAtTime(1680 + intensity * 420, t0);
+  click.frequency.exponentialRampToValueAtTime(740, t0 + 0.028);
+  clickGain.gain.setValueAtTime(0.0001, t0);
+  clickGain.gain.exponentialRampToValueAtTime(gainValue, t0 + 0.003);
+  clickGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.045);
+  const clickFilter = ac.createBiquadFilter();
+  clickFilter.type = 'bandpass';
+  clickFilter.frequency.value = 2100;
+  clickFilter.Q.value = 1.4;
+  click.connect(clickFilter).connect(clickGain).connect(ac.destination);
+  click.start(t0);
+  click.stop(t0 + 0.05);
+
+  const knock = ac.createOscillator();
+  const knockGain = ac.createGain();
+  knock.type = 'triangle';
+  knock.frequency.setValueAtTime(196 + intensity * 40, t0);
+  knock.frequency.exponentialRampToValueAtTime(78, t0 + 0.07);
+  knockGain.gain.setValueAtTime(0.0001, t0);
+  knockGain.gain.exponentialRampToValueAtTime(0.2 + intensity * 0.16, t0 + 0.006);
+  knockGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+  knock.connect(knockGain).connect(ac.destination);
+  knock.start(t0);
+  knock.stop(t0 + 0.1);
+}
+
+function feltThud(ac, t0, intensity) {
+  const noise = ac.createBufferSource();
+  noise.buffer = noiseBuffer(ac, 0.08);
+  const filter = ac.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 420 + intensity * 180;
+  const gain = ac.createGain();
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(0.28 + intensity * 0.22, t0 + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+  noise.connect(filter).connect(gain).connect(ac.destination);
+  noise.start(t0);
+  noise.stop(t0 + 0.09);
+
+  const body = ac.createOscillator();
+  const bodyGain = ac.createGain();
+  body.type = 'sine';
+  body.frequency.setValueAtTime(92, t0);
+  body.frequency.exponentialRampToValueAtTime(46, t0 + 0.08);
+  bodyGain.gain.setValueAtTime(0.0001, t0);
+  bodyGain.gain.exponentialRampToValueAtTime(0.2 + intensity * 0.12, t0 + 0.01);
+  bodyGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.1);
+  body.connect(bodyGain).connect(ac.destination);
+  body.start(t0);
+  body.stop(t0 + 0.11);
+}
+
+export function playDiceImpact(options = {}) {
+  const result = { played: false, muted: false, reason: '' };
+  try {
+    const muted = options.muted ?? isSfxMuted();
+    if (muted) {
+      result.muted = true;
+      result.reason = 'muted';
+      return rememberDice(result);
+    }
+    const ac = unlockAudio();
+    if (!ac) {
+      result.reason = 'unavailable';
+      return rememberDice(result);
+    }
+    const intensity = Math.max(0.25, Math.min(1, Number(options.intensity) || 0.7));
+    const t0 = (ac.currentTime || 0) + (Number(options.delay) || 0);
+    boneClack(ac, t0, intensity);
+    feltThud(ac, t0 + 0.012, intensity);
+    result.played = true;
+    result.intensity = intensity;
+    return rememberDice(result);
+  } catch {
+    result.reason = 'error';
+    return rememberDice(result);
+  }
+}
+
 function woodenKnock(ac, t0, freq, gainValue, dur) {
   const osc = ac.createOscillator();
   const gain = ac.createGain();
@@ -131,39 +235,19 @@ export function playDiceClatter(options = {}) {
       result.reason = 'muted';
       return rememberDice(result);
     }
-    const ac = getAudioContext();
+    const ac = unlockAudio();
     if (!ac) {
       result.reason = 'unavailable';
       return rememberDice(result);
     }
-    if (ac.state === 'suspended') {
-      try { ac.resume(); } catch {}
-    }
-    if (ac.state === 'suspended') {
-      result.reason = 'autoplay';
-      return rememberDice(result);
-    }
     const t0 = ac.currentTime || 0;
-    const noise = ac.createBufferSource();
-    noise.buffer = noiseBuffer(ac, 0.95);
-    const filter = ac.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1400, t0);
-    filter.frequency.exponentialRampToValueAtTime(700, t0 + 0.9);
-    filter.Q.value = 0.85;
-    const noiseGain = ac.createGain();
-    noiseGain.gain.setValueAtTime(0.0001, t0);
-    noiseGain.gain.exponentialRampToValueAtTime(0.22, t0 + 0.03);
-    noiseGain.gain.exponentialRampToValueAtTime(0.08, t0 + 0.55);
-    noiseGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.92);
-    noise.connect(filter).connect(noiseGain).connect(ac.destination);
-    noise.start(t0);
-    noise.stop(t0 + 0.95);
-
-    const knocks = [0.04, 0.16, 0.29, 0.43, 0.58, 0.74, 0.9];
-    knocks.forEach((at, i) => {
-      woodenKnock(ac, t0 + at, 168 - i * 8, i === knocks.length - 1 ? 0.34 : 0.2, i === knocks.length - 1 ? 0.12 : 0.07);
+    const impacts = options.impacts || [0.02, 0.11, 0.19, 0.28, 0.37, 0.48, 0.6, 0.74];
+    impacts.forEach((at, i) => {
+      const intensity = Math.max(0.32, 1 - i * 0.08);
+      boneClack(ac, t0 + at, intensity);
+      feltThud(ac, t0 + at + 0.012, intensity);
     });
+    woodenKnock(ac, t0 + 0.04, 168, 0.16, 0.07);
 
     result.played = true;
     return rememberDice(result);
