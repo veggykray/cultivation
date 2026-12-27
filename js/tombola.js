@@ -52,6 +52,28 @@ export function activeTombolaEvents(now, { openZones = null } = {}) {
   return pool.map(v => ({ ...v, window, price: ticketPrice(v.id, window), kind: 'tombola' }));
 }
 
+export function cloakroomTicketNumber(venueId, window, ticketNo) {
+  const r = rng(`tombola-stub:${venueId}:${window}:${ticketNo}`);
+  return r.int(101, 989);
+}
+
+export function tombolaMechanicalSummary(prize) {
+  if (!prize) return '';
+  if (prize.kind === 'cash') return `+${formatCash(prize.cash)} added to the tin`;
+  if (prize.kind === 'gear' && prize.gearId === ALTAR_BURN_GEAR_ID) {
+    return 'Single-use Siege the Altar match — burns an enemy move';
+  }
+  if (prize.kind === 'gear') {
+    const gear = weaponById(prize.gearId);
+    const boost = gear?.occult ? 'Occult' : (gear?.effect || 'the hall');
+    return `Added to your gear (Yard) — boosts ${boost}`;
+  }
+  if (prize.kind === 'boost' && prize.stat === 'devotion') return `Leader Devotion +${prize.amount || 1}`;
+  if (prize.kind === 'boost' && prize.stat === 'allegiance') return `Follower +${prize.amount || 1} Allegiance`;
+  if (prize.kind === 'booby') return 'Worth nothing — the steward looks pleased';
+  return prize.line || prize.name || '';
+}
+
 export function drawTombolaPrize(venueId, window, ticketNo, ownedWeapons = []) {
   const r = rng(`tombola-draw:${venueId}:${window}:${ticketNo}`);
   const roll = r();
@@ -76,6 +98,8 @@ export function resolveTombolaDraw(cult, venue, { now, ticketNo = 1, members = [
   const cash = Math.round(cult.attrs?.resources || 0);
   if (cash < price) return { ok: false, code: 'tin', msg: `A ticket is ${formatCash(price)}. The tin is short.` };
   const prize = drawTombolaPrize(venue.id, window, ticketNo, cult.weapons || []);
+  const ticketNumber = cloakroomTicketNumber(venue.id, window, ticketNo);
+  const summary = tombolaMechanicalSummary(prize);
   const next = {
     ...cult,
     attrs: { ...(cult.attrs || {}), resources: addCash(cash, -price) },
@@ -83,7 +107,7 @@ export function resolveTombolaDraw(cult, venue, { now, ticketNo = 1, members = [
     tombolaDay: worldDay(now),
     tombolaDraws: (cult.tombolaDraws || 0) + 1,
   };
-  const result = { ok: true, price, prize, venue, window, cash: next.attrs.resources, memberPatch: null };
+  const result = { ok: true, price, prize, venue, window, cash: next.attrs.resources, memberPatch: null, ticketNo, ticketNumber, summary, booby: prize.kind === 'booby' };
   if (prize.kind === 'cash') {
     next.attrs.resources = addCash(next.attrs.resources, prize.cash);
     result.cash = next.attrs.resources;
@@ -103,6 +127,6 @@ export function resolveTombolaDraw(cult, venue, { now, ticketNo = 1, members = [
     if (target) result.memberPatch = { id: target.id, allegiance: Math.min(10, (target.allegiance ?? 7) + (prize.amount || 1)) };
   }
   result.cult = next;
-  result.msg = `${prize.name}. ${prize.line}`;
+  result.msg = `${prize.name}. ${summary}. ${prize.line}`;
   return result;
 }

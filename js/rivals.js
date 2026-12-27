@@ -19,18 +19,21 @@ export const TURF_INTENTS = {
     id: 'flip',
     label: 'Take this spot',
     hint: 'Uses Menace and Devotion. Win to take this spot from the rival cult.',
+    rules: 'Mostly Menace (50%) & Devotion (25%) vs their defenders\' home-turf edge. Win to flip the spot (decisive win also nicks up to £50). Winning adds Heat; losing to an aggressive rival risks £25 if you don\'t slip away.',
     weights: { devotion: 0.25, charm: 0.1, menace: 0.5, occult: 0.15 },
   },
   nick: {
     id: 'nick',
     label: 'Nick cash',
     hint: 'Uses Charm, with some Menace. The rival keeps the spot, but you take Cash.',
+    rules: 'Mostly Charm (45%) & Menace (25%). They keep the spot; win to take £50 (narrow), £75 (solid), or £100 (decisive). Same Heat/getaway rules.',
     weights: { devotion: 0.15, charm: 0.45, menace: 0.25, occult: 0.15 },
   },
   poach: {
     id: 'poach',
     label: 'Recruit a follower',
     hint: 'Uses Charm and Occult. Win to bring one of their followers over to your cult.',
+    rules: 'Mostly Charm (45%) & Occult (25%). Win to poach one of their defenders (or weakest-Devotion follower) on solid/decisive, or 50/50 on narrow (falls back to £25 if nobody can be poached).',
     weights: { devotion: 0.2, charm: 0.45, menace: 0.1, occult: 0.25 },
   },
 };

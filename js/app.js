@@ -24,14 +24,14 @@ import {
   tierAllows, isMoorlandAnchor, moorlandRarity, tierNotice, accessBadge, vehicleTierOf, MOOR_HAUL_NOTE, formatTravelHours,
   daylightMessage, TOWN_CENTRES,
 } from './travel.js';
-import { occupancy, nextHallTier, isAwayOnJob } from './halls.js';
+import { occupancy, nextHallTier, isAwayOnJob, canAdmit } from './halls.js';
 import { PROPERTIES, activeProperty, ownedPropertyIds, ownsProperty, propertyById, propertySummary } from './properties.js';
 import * as P from './pace.js';
 import { TOWN_ZONES, zoneById, zoneIdForAnchor, zoneBounds, unlockedZonesOf, lockReason, startingZoneOf, startingTownZones } from './towns.js';
 import { campaignChapters, campaignBoss, isCampaignSave, EXPULSION_NOTICE, LISTER_MILL_DIRECTORATE, CAMPAIGN_START_ZONE, currentCampaignChapter, campaignPapersHTML, expulsionAddress } from './campaign.js';
 import { heatOf, heatBand, heatMeterHTML, inspectionDue, inspectorById, HEAT_BRIBE_COST } from './heat.js';
 import { activeTombolaEvents, venueById } from './tombola.js';
-import { SEANCE_SITES, seanceSiteById, seanceSiteForAnchor, seanceUnlocked } from './seance.js';
+import { SEANCE_SITES, seanceSiteById, seanceSiteForAnchor, seanceUnlocked, seanceMechanicalSummary } from './seance.js';
 import { landmarkTier, landmarkLabel, landmarkPerk, heldLandmarkEffects, claimDcBonus } from './landmarks.js';
 import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked, departmentById } from './orders.js';
 import { FAITHS, FAITH_GROUPS, faithById, faithEffects, faithSigilSVG, faithSignature, unalignedLabel } from './faiths.js';
@@ -760,31 +760,104 @@ async function openHeatInspectionModal() {
     else b.disabled = false;
   };
 }
+function tombolaPolaroidHTML() {
+  return `<figure class="tombola-polaroid">
+    <img src="assets/bowling-club-tombola.jpg" alt="Three flat-capped regulars in the bowling club back room, with dimpled mugs of bitter, a jar of pickled eggs, and the wire tombola drum" width="1280" height="720" decoding="async">
+    <figcaption>Back room · flat bitter, bent tickets</figcaption>
+  </figure>`;
+}
+function tombolaPrizeHTML(result) {
+  const prize = result?.prize || {};
+  const booby = prize.kind === 'booby' || result?.booby;
+  const stamp = booby ? 'BOOBY PRIZE' : 'YOU WON';
+  const ticket = result?.ticketNumber || result?.ticketNo || '—';
+  return `<div class="prize-slip${booby ? ' is-booby' : ''}" id="tombolaPrizeSlip">
+    <div class="prize-stamp">${stamp}</div>
+    <div class="prize-stub">NO. ${esc(String(ticket))}</div>
+    <h3 class="prize-name">${esc(String(prize.name || 'Unknown prize').toUpperCase())}</h3>
+    <p class="prize-summary">${esc(result?.summary || '')}</p>
+    <p class="prize-flavour">${esc(prize.line || result?.msg || '')}</p>
+  </div>`;
+}
 function openTombolaEvent(ev) {
   const venue = venueById(ev?.id) || ev;
   if (!venue) return;
   if (S.cult && !spotClearOfFog(venue)) { toast('The fog still sits on that club. Walk or scout first.'); return; }
   const price = ev.price || 10;
   modal(`<div class="tombola-modal" id="tombolaModal">
-    <p class="tiny mute">Working men's club tombola</p>
+    <p class="tiny mute">Bowling club tombola · ${esc(venue.town || 'the back room')}</p>
     <h2>${esc(venue.name)}</h2>
-    <p class="small">A stained drum, a cloakroom ticket, and a steward who has seen worse prizes than yours.</p>
-    <p>Ticket: <b>${formatCash(price)}</b></p>
-    <div class="tombola-drum" aria-hidden="true">DRUM</div>
-    <button type="button" class="primary" id="tombolaBuy">Buy a ticket</button>
-    <p class="tiny mute" id="tombolaResult"></p>
-  </div>`);
+    ${tombolaPolaroidHTML()}
+    <div class="tombola-draw" id="tombolaDraw">
+      <div class="cloak-ticket" id="tombolaTicket" aria-live="polite">
+        <span class="cloak-kicker">Cloakroom raffle</span>
+        <b class="cloak-price">${esc(formatCash(price))}</b>
+        <span class="cloak-no" id="tombolaTicketNo">FOLDED TICKET</span>
+      </div>
+      <p class="tiny tombola-note">On the trestle table: cash, rare gear, follower boosts, or a jar of pickled eggs.</p>
+      <button type="button" class="primary tombola-buy" id="tombolaBuy">BUY A TICKET</button>
+    </div>
+    <div id="tombolaPrize" hidden></div>
+    <p class="tiny mute" id="tombolaResult" hidden></p>
+  </div>`, { wide: true });
   $('tombolaBuy')?.addEventListener('click', async () => {
     const btn = $('tombolaBuy');
-    if (btn) btn.disabled = true;
+    const ticket = $('tombolaTicket');
+    const ticketNo = $('tombolaTicketNo');
+    if (btn) { btn.disabled = true; btn.textContent = 'DRAWING…'; }
+    ticket?.classList.add('is-rattling');
+    const flash = [245, 618, 412, 173, 806];
+    flash.forEach((n, i) => setTimeout(() => { if (ticketNo) ticketNo.textContent = `TICKET ${n}`; }, 70 * i));
+    await new Promise(resolve => setTimeout(resolve, 520));
     const r = await G.drawPubTombola(S.db, S.uid, venue.id, now());
+    ticket?.classList.remove('is-rattling');
     const out = $('tombolaResult');
-    if (out) out.textContent = r.ok ? r.msg : r.msg;
-    toast(r.ok ? r.msg : r.msg);
+    const prizeBox = $('tombolaPrize');
+    if (!r.ok) {
+      if (ticketNo) ticketNo.textContent = 'FOLDED TICKET';
+      if (out) { out.hidden = false; out.textContent = r.msg; }
+      toast(r.msg);
+      if (btn) { btn.disabled = false; btn.textContent = 'BUY A TICKET'; }
+      return;
+    }
+    if (ticketNo) ticketNo.textContent = `TICKET ${r.ticketNumber}`;
+    if (prizeBox) { prizeBox.hidden = false; prizeBox.innerHTML = tombolaPrizeHTML(r); }
+    if (out) { out.hidden = true; out.textContent = r.msg; }
+    toast(`${r.prize?.kind === 'booby' ? 'BOOBY PRIZE' : 'YOU WON'}: ${r.prize?.name || ''} — ${r.summary || r.msg}`);
+    playStampThwack();
     S.cult = await G.getCult(S.db, S.uid);
     await refreshHallMembers();
     renderHeader();
+    if (btn) { btn.disabled = false; btn.textContent = 'BUY ANOTHER TICKET'; }
   });
+}
+function seanceSitterCard(m) {
+  const plate = m.id === 'leader'
+    ? portraitHTML(leaderPortraitMember(S.cult?.leader) || { name: m.name, rarity: S.cult?.leader?.rarity || 'rare' }, { zoom: false, eager: true, living: true })
+    : portraitHTML(m, { zoom: false, eager: true, living: true });
+  return `<button type="button" class="seance-card" data-seance-member="${esc(m.id)}">
+    <span class="seance-card-plate">${plate}</span>
+    <span class="seance-card-copy">
+      <b>${esc(m.name)}</b>
+      <span class="tiny">Occult ${m.stats?.occult || 0}</span>
+      <span class="seance-run">RUN SEANCE</span>
+    </span>
+  </button>`;
+}
+function seanceResultHTML(result) {
+  if (!result?.ok) {
+    return `<div class="seance-slip is-botch" id="seanceSlip"><div class="prize-stamp">SEANCE STALLED</div><p class="prize-summary">${esc(result?.msg || 'The sitting did not start.')}</p></div>`;
+  }
+  const ok = !!result.success;
+  const roll = result.roll || {};
+  const summary = seanceMechanicalSummary(result);
+  return `<div class="seance-slip${ok ? '' : ' is-botch'}" id="seanceSlip">
+    <div class="prize-stamp">${ok ? 'THE DARK ANSWERED' : 'SEANCE BOTCHED'}</div>
+    <p class="seance-roll">Occult check ${esc(String(roll.total ?? '—'))} vs ${esc(String(roll.dc ?? 10))} · dice ${(roll.dice || []).join('+') || '—'} + Occult ${esc(String(roll.occult ?? 0))}</p>
+    <h3 class="prize-name">${esc(result.member?.name || 'The sitting')}</h3>
+    <p class="prize-summary">${esc(summary)}</p>
+    <p class="prize-flavour">${esc(result.reward?.line || result.msg || '')}</p>
+  </div>`;
 }
 async function openSeanceSite(site) {
   const row = seanceSiteById(site?.id) || site;
@@ -800,23 +873,38 @@ async function openSeanceSite(site) {
     <h2>${esc(row.name)}</h2>
     <p class="small">${esc(row.note)}</p>
     ${unlocked ? `<p>Hold Seance is open. Pick a follower for an Occult check.</p>
-      <div class="list">${pool.map(m => `<button type="button" class="hit" data-seance-member="${esc(m.id)}"><span class="grow"><b>${esc(m.name)}</b><br><span class="tiny mute">Occult ${m.stats?.occult || 0}</span></span></button>`).join('')}</div>`
+      <div class="seance-sitters">${pool.map(seanceSitterCard).join('')}</div>`
       : '<p class="banner">Uncover this landmark on the sheet before a seance can be held.</p>'}
-    <p class="tiny mute" id="seanceResult"></p>
-  </div>`);
-  $('modalBody').onclick = async e => {
-    const b = e.target.closest('[data-seance-member]');
-    if (!b) return;
-    b.disabled = true;
-    const r = await G.holdLandmarkSeance(S.db, S.uid, row.id, b.dataset.seanceMember, now());
-    const out = $('seanceResult');
-    if (out) out.textContent = r.ok ? r.msg : r.msg;
-    toast(r.ok ? r.msg : r.msg);
-    S.cult = await G.getCult(S.db, S.uid);
-    await refreshHallMembers();
-    renderHeader();
-    if (r.ok && !r.success) maybeShowHeatInspection();
+    <div id="seanceResult"></div>
+  </div>`, { wide: true });
+  const runSitting = async memberId => {
+    const root = $('seanceModal');
+    if (!root || root.dataset.busy === '1') return;
+    if (!memberId) { toast('Pick a follower to sit the seance.'); return; }
+    root.dataset.busy = '1';
+    root.querySelectorAll('[data-seance-member]').forEach(btn => { btn.disabled = true; });
+    root.querySelector(`[data-seance-member="${CSS.escape(memberId)}"]`)?.classList.add('is-sitting');
+    try {
+      const r = await G.holdLandmarkSeance(S.db, S.uid, row.id, memberId, now());
+      const out = $('seanceResult');
+      if (out) out.innerHTML = seanceResultHTML(r);
+      toast(r.ok ? `${r.success ? 'THE DARK ANSWERED' : 'SEANCE BOTCHED'}: ${seanceMechanicalSummary(r)}` : r.msg);
+      if (r.ok) playStampThwack();
+      S.cult = await G.getCult(S.db, S.uid);
+      await refreshHallMembers();
+      renderHeader();
+    } catch (err) {
+      toast(err?.message || 'The sitting failed.');
+      root.dataset.busy = '';
+      root.querySelectorAll('[data-seance-member]').forEach(btn => { btn.disabled = false; });
+    }
   };
+  $('seanceModal')?.querySelectorAll('[data-seance-member]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.preventDefault();
+      runSitting(btn.getAttribute('data-seance-member'));
+    });
+  });
 }
 function mapState() {
   const hq = {};
@@ -1156,6 +1244,65 @@ function zoneSheet(z) {
   const ctrl = S.cult ? townControl(zone.id, { anchors: allAnchors(), turf, uid: S.uid }) : null;
   sheet(`<h2>${esc(zone.name)}</h2><p>${esc(zone.blurb || '')}</p><p class="banner">${esc(reason)}</p>${ctrl ? `<p class="small town-status">${esc(townStatusLine(ctrl))}</p>` : ''}<p class="small mute">Sealed towns stay on the map so you can see what is still to come. They open when the milestone is met. A town is held with most of its spots and its Seat of Power.</p>`);
 }
+function contestIntentOf(el) {
+  const btn = el?.closest?.('[data-contest], [data-intent]');
+  if (!btn) return null;
+  return TURF_INTENTS[btn.dataset.contest || btn.dataset.intent] || null;
+}
+function ensureContestTip() {
+  let tip = $('contestTip');
+  if (tip) return tip;
+  tip = document.createElement('div');
+  tip.id = 'contestTip';
+  tip.className = 'contest-tip';
+  tip.setAttribute('role', 'tooltip');
+  tip.hidden = true;
+  document.body.appendChild(tip);
+  return tip;
+}
+function hideContestTip() {
+  const tip = $('contestTip');
+  if (tip) tip.hidden = true;
+}
+function showContestTip(btn) {
+  const spec = contestIntentOf(btn);
+  if (!spec?.rules) { hideContestTip(); return; }
+  const tip = ensureContestTip();
+  tip.textContent = spec.rules;
+  tip.hidden = false;
+  const box = btn.getBoundingClientRect();
+  const width = Math.min(280, window.innerWidth - 16);
+  tip.style.width = `${width}px`;
+  const height = tip.offsetHeight || 88;
+  let left = Math.min(window.innerWidth - width - 8, Math.max(8, box.left));
+  let top = box.top - height - 10;
+  if (top < 8) top = Math.min(window.innerHeight - height - 8, box.bottom + 10);
+  tip.style.left = `${left}px`;
+  tip.style.top = `${top}px`;
+}
+function bindContestTips() {
+  const btnOf = e => e.target.closest?.('[data-contest], [data-intent]');
+  document.addEventListener('pointerover', e => {
+    const btn = btnOf(e);
+    if (btn) showContestTip(btn);
+  });
+  document.addEventListener('pointerout', e => {
+    const btn = btnOf(e);
+    if (btn && !btn.contains(e.relatedTarget)) hideContestTip();
+  });
+  document.addEventListener('focusin', e => {
+    const btn = btnOf(e);
+    if (btn) showContestTip(btn);
+  });
+  document.addEventListener('focusout', e => {
+    if (btnOf(e)) hideContestTip();
+  });
+  document.addEventListener('pointerdown', e => {
+    const btn = btnOf(e);
+    if (btn && e.pointerType !== 'mouse') showContestTip(btn);
+  });
+  document.addEventListener('scroll', hideContestTip, true);
+}
 function rivalHoldCard(rival) {
   const leader = rival?.leader || {};
   const leaderName = leader.name || 'their leader';
@@ -1189,6 +1336,10 @@ function anchorSheet(a) {
   const label = S.cult ? travelActionLabel(S.cult, cost) : 'Walk';
   const hours = S.cult ? travelNow() : null;
   const shortHours = !!(cost > 0 && hours && !travelHoursAfford(S.cult, today(), cost));
+  const hallRoom = S.cult ? canAdmit(S.cult, living()) : { ok: true };
+  const hallBlocked = !hallRoom.ok;
+  const hallWarn = hallBlocked ? 'Hall is full — clear a space in the Hall to recruit here.' : '';
+  const enterLabel = waiting ? 'They are still waiting' : 'Enter';
   const notice = locked ? tierNotice(a.vehicleTier || requiredVehicleTier(a, S.cult)) : '';
   setScene(encounterScene(a), { lock: true });
   const lockBlock = locked ? `<div class="banner vehicle-lock">${esc(notice)}</div>${a.moorland ? `<p class="small moor-haul">${esc(MOOR_HAUL_NOTE)}</p>` : ''}${a.hiddenSpot ? `<p class="small hidden-haul">${esc(HIDDEN_HAUL_NOTE)}</p>` : ''}<div class="row" style="margin:8px 0 12px"><button type="button" class="primary journey" data-yard-motors="1">Browse Motors</button><button id="centerBtn">Centre map</button></div>` : '';
@@ -1206,9 +1357,10 @@ function anchorSheet(a) {
     ${st.ready ? `<p class="small">Left alone for ${st.weeks.toFixed(1)} weeks. ${st.nextTier ? `Rarity will rise to <b>${st.nextTier.name}</b> in ${fmtDur(st.nextIn)} if nobody visits.` : 'This is the highest rarity this spot can reach.'}</p>` : `<p class="small">${prev?.lastClaimBy ? `Last looked at by ${esc(prev.lastClaimBy === S.uid ? 'your cult' : cultName(prev.lastClaimBy))}.` : ''} Every cult sees the same wait.</p>`}
     ${words ? `<p class="small pace-words-line">Approaches: <b>${words.left} / ${words.budget}</b> today</p>` : ''}
     ${hours && !locked ? `<p class="small journey-cost">This journey: <b>${esc(label)}</b>${hours ? ` · ${formatTravelHours(hours.left)} left today` : ''}</p>` : ''}
-    ${wordsBlocked ? `<p class="banner">${esc(P.APPROACHES_EMPTY)}</p>` : ''}
-    ${!locked && shortHours ? `<p class="banner daylight-lock">${esc(daylightMessage(S.cult))}</p><div class="row"><button type="button" class="journey" data-yard-motors="1">The Yard → Motors</button></div>` : ''}
-    ${locked ? '' : rival ? `<div class="actions">${Object.values(TURF_INTENTS).map(intent => `<button class="act" data-contest="${intent.id}" ${shortHours ? 'disabled' : ''}><b>${intent.label}</b><span class="small mute">${intent.hint}</span></button>`).join('')}</div><div class="row" style="margin-top:8px">${inRange ? '' : `<button class="primary journey" id="walkBtn" ${shortHours ? 'disabled' : ''}>${esc(label)}</button>`}<button id="centerBtn">Centre map</button><button id="scoutHere">Scout this cult</button></div>` : `<div class="row">${inRange ? '' : `<button class="primary journey" id="walkBtn" ${shortHours ? 'disabled' : ''}>${esc(label)}</button>`}${inRange && st.ready ? `<button class="primary grow journey" id="discBtn" ${wordsBlocked ? 'disabled' : ''}>${waiting ? 'They are still waiting' : 'Visit this spot'}</button>` : ''}${hold?.mine ? '<button id="fortBtn">Fortify this spot</button>' : ''}<button id="centerBtn">Centre map</button></div>`}`);
+    ${wordsBlocked ? `<p class="banner visit-block" id="visitBlock">${esc(P.APPROACHES_EMPTY)}</p>` : ''}
+    ${hallBlocked && st.ready && !rival ? `<p class="banner visit-block" id="hallFullWarn">${esc(hallWarn)}</p>` : ''}
+    ${!locked && shortHours ? `<p class="banner daylight-lock visit-block" id="travelHoursWarn">${esc(daylightMessage(S.cult))}</p><div class="row"><button type="button" class="journey" data-yard-motors="1">The Yard → Motors</button></div>` : ''}
+    ${locked ? '' : rival ? `<div class="actions contest-acts">${Object.values(TURF_INTENTS).map(intent => `<button type="button" class="act" data-contest="${intent.id}" aria-describedby="contestTip" ${shortHours ? 'disabled' : ''}><b>${intent.label}</b></button>`).join('')}</div><div class="row" style="margin-top:8px">${inRange ? '' : `<button class="primary journey" id="walkBtn" ${shortHours ? 'disabled' : ''}>${esc(label)}</button>`}<button id="centerBtn">Centre map</button><button id="scoutHere">Scout this cult</button></div>` : `<div class="row">${inRange ? '' : `<button class="primary journey" id="walkBtn" ${shortHours ? 'disabled' : ''}>${esc(label)}</button>`}${inRange && st.ready ? `<button class="primary grow journey" id="discBtn">${esc(enterLabel)}</button>` : ''}${hold?.mine ? '<button id="fortBtn">Fortify this spot</button>' : ''}<button id="centerBtn">Centre map</button></div>`}`);
   $('centerBtn') && ($('centerBtn').onclick = () => { map.centerOn(a.E, a.N, Math.max(map.view.s, 0.12)); });
   if ($('walkBtn')) $('walkBtn').onclick = () => ($('walkBtn').disabled ? null : startTravel(a, () => anchorSheet(a)));
   if ($('fortBtn')) $('fortBtn').onclick = () => garrison(a);
@@ -1223,8 +1375,24 @@ function anchorSheet(a) {
     openSeanceSite(site);
   };
   if ($('discBtn')) $('discBtn').onclick = async e => {
-    e.target.disabled = true; e.target.textContent = 'Looking…';
-    if (!(await ensureStanding(a))) { anchorSheet(a); return; }
+    const btn = e.currentTarget;
+    const room = S.cult ? canAdmit(S.cult, living()) : { ok: true };
+    if (!room.ok) {
+      toast('Hall is full — clear a space in the Hall to recruit here.');
+      anchorSheet(a);
+      return;
+    }
+    if (wordsBlocked) {
+      toast(P.APPROACHES_EMPTY);
+      anchorSheet(a);
+      return;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = 'Looking…'; }
+    if (!(await ensureStanding(a))) {
+      if (S.cult && !(a.vehicleLocked || anchorIsVehicleLocked(a))) toast('The party could not stand at this spot.');
+      anchorSheet(a);
+      return;
+    }
     const r = await G.openEncounter(S.db, S.uid, a, S.pos, now(), happeningIds());
     if (!r.ok) { toast(r.msg); anchorSheet(a); return; }
     closeSheet();
@@ -1243,7 +1411,10 @@ function anchorSheet(a) {
 }
 async function ensureStanding(a) {
   if (!S.cult) { toast('Create your cult first.'); return false; }
-  if (a.vehicleLocked || anchorIsVehicleLocked(a)) return false;
+  if (a.vehicleLocked || anchorIsVehicleLocked(a)) {
+    toast(tierNotice(a.vehicleTier || requiredVehicleTier(a, S.cult)) || 'This spot needs a better motor.');
+    return false;
+  }
   ensurePartyPos();
   if (arrivedAt(S.pos, a)) { if (S.pos) S.pos.at = now(); return true; }
   await travelTo(a);
@@ -2569,8 +2740,8 @@ async function openContest(anchor, intent) {
     const gearBonus = picked.length ? gearContestBonus(S.cult, spec.weights) : 0;
     const previewTotal = preview.total + gearBonus;
     setScene(encounterScene(anchor), { lock: true });
-    modal(`${spotBanner(anchor)}<h2>${esc(spec.label)}</h2><p class="small">${esc(anchor.name)} · ${esc(spotLine(anchor))} · ${esc(cult.name)}. Their followers lean to <b>${esc(STAT_LABELS[lean.best])}</b>. ${esc(spec.hint)}</p>
-      <div class="tabs2">${Object.values(TURF_INTENTS).map(it => `<button data-intent="${it.id}" aria-pressed="${chosen === it.id}">${it.label}</button>`).join('')}</div>
+    modal(`${spotBanner(anchor)}<h2>${esc(spec.label)}</h2><p class="small">${esc(anchor.name)} · ${esc(spotLine(anchor))} · ${esc(cult.name)}. Their followers lean to <b>${esc(STAT_LABELS[lean.best])}</b>. Hover or focus a goal for the rules.</p>
+      <div class="tabs2 contest-acts">${Object.values(TURF_INTENTS).map(it => `<button type="button" data-intent="${it.id}" aria-pressed="${chosen === it.id}" aria-describedby="contestTip">${it.label}</button>`).join('')}</div>
       <p class="small crew-limits">${esc(crewLine(S.cult))} Raids and contests need a seat for everyone sent.</p>
       <p class="small">Send up to ${seatCap}. Seats on this motor: ${seatsFor(S.cult)}. Contests take at most 6. Your contest score so far: <b>${previewTotal}</b>${gearBonus ? ` (gear ${gearBonus > 0 ? '+' : ''}${gearBonus})` : ''}. A small random swing still applies.</p>
       ${elig.length ? `<div class="grid2">${elig.slice(0, 12).map(m => cardHTML(m, { sel: sel.includes(m.id) })).join('')}</div>` : '<p class="banner">Nobody among the active followers can stand.</p>'}
@@ -3332,6 +3503,7 @@ async function syncRivalsSafe() {
   syncRivalsSafe();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   bindAltar({ S, toast, now, liveAnchors: liveAnchorRecords });
+  bindContestTips();
   initMusic();
   syncMusicToggles();
   initTheme();
