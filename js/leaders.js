@@ -1,7 +1,25 @@
-// Twelve named Cult Leaders for founding. Portraits live in assets/leaders/.
-// Four of them arrive as 1970s West Yorkshire police mugshots.
+// Named Cult Leaders. The founding picker shows eight valley faces;
+// the rest stay on the catalogue so older halls keep their original leader.
+// Portraits live in assets/leaders/. Four of them arrive as 1970s police mugshots.
 
 export const LEADER_PORTRAIT_PROVIDER = 'leaders';
+
+// Eight founding portraits covering every play style.
+export const FOUNDING_LEADER_IDS = [
+  'arthur-sutcliffe', 'brenda-crabtree', 'colin-ackroyd', 'doreen-pickles',
+  'gareth-helliwell', 'valerie-greenwood', 'jean-earnshaw', 'mavis-haigh',
+];
+
+export const LEADER_STYLES = [
+  { id: 'moorland-occultist', name: 'Moorland occultist', play: 'Hears odd spots sooner. Landmark seances and Occult pitches gain +2. Mythics still have to be earned, but Rank 2 is enough.' },
+  { id: 'chapel-preacher', name: 'Chapel preacher', play: 'Window notices cost less, and new followers start more settled.' },
+  { id: 'market-hustler', name: 'Market hustler', play: 'Gathering trips bring an extra £15, if the boot will take it.' },
+  { id: 'mugshot-heavy', name: 'Mugshot heavy', play: 'Recruits by Menace. Starts with Notoriety. The nick already have the plate.' },
+  { id: 'town-clerk', name: 'Town-hall clerk', play: 'Keeps the books tidy. Window notices cost £10 less, and promotions are cheaper.' },
+  { id: 'parish-treasurer', name: 'Parish treasurer', play: 'Starts with £20 more in the tin. Weekly upkeep is a little lighter.' },
+  { id: 'back-road-walker', name: 'Back-road walker', play: '+3 Travel Hours every day, and walking lifts a wider patch of fog.' },
+  { id: 'quiet-word', name: 'Quiet word', play: '+1 extra Approach every day. Bobby and Councillor Heat climbs 35% slower.' },
+];
 
 export const CULT_LEADERS = [
   {
@@ -200,8 +218,32 @@ export const CULT_LEADERS = [
 
 export const LEADER_IDS = CULT_LEADERS.map(l => l.id);
 
+export const FOUNDING_LEADERS = FOUNDING_LEADER_IDS.map(id => CULT_LEADERS.find(l => l.id === id)).filter(Boolean);
+
 export function leaderById(id) {
   return CULT_LEADERS.find(l => l.id === id) || null;
+}
+
+export function foundingLeaderName(leader) {
+  return String(leader?.shortName || leader?.name || '').trim();
+}
+
+export function normalizeLeaderStyle(style) {
+  const id = String(style || '').trim();
+  return LEADER_STYLES.some(s => s.id === id) ? id : null;
+}
+
+export function leaderStyleMeta(style) {
+  return LEADER_STYLES.find(s => s.id === style) || null;
+}
+
+export function resolveLeaderStyle(src) {
+  if (!src) return null;
+  return normalizeLeaderStyle(src.leaderStyle)
+    || normalizeLeaderStyle(src.leader?.style)
+    || normalizeLeaderStyle(src.style)
+    || leaderById(src.leaderId || src.leader?.id || src.id)?.style
+    || null;
 }
 
 export function leaderByName(name) {
@@ -228,25 +270,24 @@ export function leaderCaption(leader) {
 }
 
 export function leaderStyle(leaderOrCult) {
-  const named = leaderOrCult?.style
-    ? leaderOrCult
-    : leaderById(leaderOrCult?.leader?.id || leaderOrCult?.id) || leaderByName(leaderOrCult?.leader?.name || leaderOrCult?.name);
-  return named?.style || null;
+  return resolveLeaderStyle(leaderOrCult);
 }
 
 export function leaderPlay(leaderOrCult) {
-  const named = leaderOrCult?.play
-    ? leaderOrCult
-    : leaderById(leaderOrCult?.leader?.id || leaderOrCult?.id) || leaderByName(leaderOrCult?.leader?.name || leaderOrCult?.name);
-  if (!named) return { style: null, styleName: '', play: '', startNotoriety: 0, recruitCostDelta: 0, allegianceBonus: 0, gatherBonus: 0, startCash: 0, upkeepEase: 0, menacePitch: 0, mythicRank: 3, oddSense: false, promoteEase: 0 };
-  const style = named.style;
+  const named = leaderById(leaderOrCult?.leader?.id || leaderOrCult?.id || leaderOrCult?.leaderId)
+    || (leaderOrCult?.bio ? leaderOrCult : null);
+  const style = resolveLeaderStyle(leaderOrCult) || named?.style || null;
+  if (!style && !named) return { style: null, styleName: '', play: '', startNotoriety: 0, recruitCostDelta: 0, allegianceBonus: 0, gatherBonus: 0, startCash: 0, upkeepEase: 0, menacePitch: 0, mythicRank: 3, oddSense: false, promoteEase: 0, seanceBonus: 0, occultPitch: 0, travelHoursBonus: 0, wideFog: false, approachBonus: 0, heatSlow: 0 };
+  const meta = leaderStyleMeta(style);
   const mug = style === 'mugshot-heavy';
   const chapel = style === 'chapel-preacher';
   const occult = style === 'moorland-occultist';
+  const walker = style === 'back-road-walker';
+  const quiet = style === 'quiet-word';
   return {
     style,
-    styleName: named.styleName || '',
-    play: named.play || '',
+    styleName: meta?.name || named?.styleName || '',
+    play: (named && named.style === style && named.play && !occult) ? named.play : (meta?.play || named?.play || ''),
     startNotoriety: mug ? 18 : 0,
     recruitCostDelta: chapel ? -15 : style === 'town-clerk' ? -10 : 0,
     allegianceBonus: chapel ? 2 : 0,
@@ -257,6 +298,12 @@ export function leaderPlay(leaderOrCult) {
     mythicRank: occult ? 2 : 3,
     oddSense: occult,
     promoteEase: style === 'town-clerk' ? 10 : 0,
+    seanceBonus: occult ? 2 : 0,
+    occultPitch: occult ? 2 : 0,
+    travelHoursBonus: walker ? 3 : 0,
+    wideFog: walker,
+    approachBonus: quiet ? 1 : 0,
+    heatSlow: quiet ? 0.35 : 0,
   };
 }
 

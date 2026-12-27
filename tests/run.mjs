@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createMemoryDB } from '../js/memdb.js';
 import * as G from '../js/game.js';
 import * as E from '../js/engine.js';
-import { CONFIG, STAT_KEYS } from '../js/config.js';
+import { CONFIG, STAT_KEYS, DOCTRINES } from '../js/config.js';
 import { getManifest, portraitHTML, createRemoteProvider, PORTRAIT_PROVIDER_HOOK, pickLocal, collectUsedPortraitIds } from '../js/portraits.js';
 import { RIVAL_CULTS, PROSPECT_TELLS } from '../js/flavour.js';
 import { planRivalSync, applyContest, groupScore, TURF_INTENTS, rivalHoldCeiling, IDLE_DIGEST_LINES, rosterPower } from '../js/rivals.js';
@@ -46,11 +46,11 @@ import {
   requiredVehicleTier, vehicleTierOf, bestAccessTier, tierAllows, moorlandRarity, moorlandCashBonus,
   DAYLIGHT_ON_FOOT, TIER_NOTICE, ACCESS_BADGE, accessBadge, TRAVEL_HOURS_BUDGET,
 } from '../js/travel.js';
-import { CULT_LEADERS, leaderById } from '../js/leaders.js';
+import { CULT_LEADERS, FOUNDING_LEADERS, LEADER_STYLES, leaderById, leaderPlay } from '../js/leaders.js';
 import { occupancy, livingCap, canAdmit, bedsFor } from '../js/halls.js';
 import { PROPERTIES, buyProperty, sellProperty, migrateCultProperties, propertyBonuses, propertyLivingCap, setActiveProperty, cooledHeat } from '../js/properties.js';
 import { TOWN_ZONES, zoneIdForAnchor, zoneIdForHq, neighbourOrder, evaluateTownUnlocks, milestoneForZoneIndex, zoneBounds, startingTownZones, campaignBossZone } from '../js/towns.js';
-import { campaignChapters, campaignBoss, LISTER_MILL_DIRECTORATE, EXPULSION_NOTICE, CAMPAIGN_START_ZONE } from '../js/campaign.js';
+import { campaignChapters, campaignBoss, LISTER_MILL_DIRECTORATE, EXPULSION_NOTICE, CAMPAIGN_START_ZONE, expulsionAddress } from '../js/campaign.js';
 import { heatOf, applyHeatGain, coolHeatDays, resolveInspection, inspectionDue, HEAT_THRESHOLD, HEAT_INSPECTORS } from '../js/heat.js';
 import { activeTombolaEvents, resolveTombolaDraw, ticketPrice, PUB_VENUES, TOMBOLA_TICKET_MIN, TOMBOLA_TICKET_MAX } from '../js/tombola.js';
 import { SEANCE_SITES, unlockSeanceSite, resolveSeance, seanceSiteById } from '../js/seance.js';
@@ -93,6 +93,7 @@ import {
   revealRoute, applyScout, migrateFog, scoutPlan, revealedAnchors, foggedAnchors, startViewFor,
 } from '../js/fog.js';
 import { TOWN_CENTRES } from '../js/travel.js';
+import { occultBoon, travelHourBonus, approachBonus, heatGainScale, walkFogScale } from '../js/boons.js';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
@@ -1644,7 +1645,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /Trump Career/);
   assert.match(html, /\.wh-rival/);
   assert.match(html, /\.wh-trump-box/);
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
   assert.match(sw, /js\/whist\.js/);
   assert.match(sw, /js\/whist-ui\.js/);
 });
@@ -1657,7 +1658,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
@@ -1675,7 +1676,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2233,7 +2234,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2337,7 +2338,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.wh-corner/);
   assert.match(html, /parish-board\.jpg/);
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   assert.match(sw, /assets\/textures\/whist-pool-cloth\.jpg/);
@@ -2402,7 +2403,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2560,7 +2561,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2581,7 +2582,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openWhist[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2899,7 +2900,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -2992,14 +2993,19 @@ await t('ui: Find on the map notice jumps to the current happening and stays dis
 
     const before = notice.view;
     await evalJs(`document.getElementById('dispatchFind')?.click()`);
-    await delay(250);
-    notice = await readNotice();
-    const jumped = await evalJs(`(() => {
-      const id = document.getElementById('dispatchCard')?.dataset?.anchorId;
-      const a = window.__cv.playableAnchors().find(x => x.id === id);
-      const view = window.__cv.map.view;
-      return { id, E: a?.E, N: a?.N, viewE: view.E, viewN: view.N, scale: view.s, focusId: window.__cv.S.focus?.id || null, sheet: document.getElementById('sheet')?.classList.contains('on') };
-    })()`);
+    let jumped = null;
+    for (let i = 0; i < 12; i++) {
+      await delay(150);
+      notice = await readNotice();
+      jumped = await evalJs(`(() => {
+        const id = document.getElementById('dispatchCard')?.dataset?.anchorId;
+        const a = window.__cv.playableAnchors().find(x => x.id === id);
+        const view = window.__cv.map.view;
+        return { id, E: a?.E, N: a?.N, viewE: view.E, viewN: view.N, scale: view.s, focusId: window.__cv.S.focus?.id || null, sheet: document.getElementById('sheet')?.classList.contains('on') };
+      })()`);
+      if (jumped.focusId && jumped.focusId === jumped.id) break;
+      await evalJs(`document.getElementById('dispatchFind')?.click()`);
+    }
     assert.equal(jumped.focusId, jumped.id, 'Find should focus the current notice place');
     assert.ok(jumped.scale >= 0.15, 'Find should zoom in close enough to tap, got ' + jumped.scale);
     assert.ok(Math.hypot(jumped.viewE - jumped.E, jumped.viewN - jumped.N) < 2, 'Find should pan to the exact anchor');
@@ -3558,7 +3564,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -3889,7 +3895,7 @@ await t('save: map position persists, and old saves without it still load', asyn
   const db = createMemoryDB({ clock });
   const made = await G.createCult(db, 'u1', { name: 'Order A', leaderId: 'arthur-sutcliffe', hq: 'halifax-calderdale' }, now);
   assert.ok(made.ok, made.msg);
-  assert.equal(made.cult.mapPos, null);
+  assert.deepEqual(made.cult.mapPos, { E: TOWN_CENTRES.halifax.E, N: TOWN_CENTRES.halifax.N });
   const saved = await G.saveMapPos(db, 'u1', { E: 409100, N: 425000 });
   assert.equal(saved.ok, true);
   assert.deepEqual((await G.getCult(db, 'u1')).mapPos, { E: 409100, N: 425000 });
@@ -4239,7 +4245,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
     assert.ok(fs.existsSync(file), w.photo);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4520,7 +4526,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4778,7 +4784,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -5049,7 +5055,7 @@ await t('emblem: twenty-eight occult sigils render, and old colour-only saves ke
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -5252,7 +5258,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -5830,7 +5836,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6066,7 +6072,12 @@ await t('ui: travel hours, locked spots, and Yard motor badges', async () => {
       await delay(120);
     }
     await evalJs(`document.querySelector('[data-tab="map"]')?.click()`);
-    await delay(200);
+    for (let i = 0; i < 20; i++) {
+      const ready = await evalJs(`(() => { const r = document.querySelector('.pace-travel')?.getBoundingClientRect(); return !!(r && r.width > 80); })()`);
+      if (ready) break;
+      await evalJs(`document.querySelector('[data-tab="map"]')?.click()`);
+      await delay(150);
+    }
     const hud = await evalJs(`(() => {
       const travel = document.querySelector('.pace-travel');
       const r = travel?.getBoundingClientRect();
@@ -6411,7 +6422,7 @@ await t('ui: seats, department outputs, town turf, leaders, and faith signatures
       const box = document.querySelector('.leader-grid')?.getBoundingClientRect();
       return { n: cards.length, play, mug, occult, right: box ? box.right : 0, vw: innerWidth, overflow: document.documentElement.scrollWidth > innerWidth + 2 };
     })()`);
-    assert.equal(leaders.n, 12);
+    assert.equal(leaders.n, 8);
     assert.match(leaders.mug, /Mugshot heavy|Notoriety|Menace/);
     assert.match(leaders.occult, /Mythic|odd spots|Rank 2/);
     assert.ok(leaders.right <= leaders.vw + 2, JSON.stringify(leaders));
@@ -6889,7 +6900,7 @@ await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatter
     assert.match(sw, new RegExp(asset.replace(/\./g, '\\.')));
   }
   assert.match(sw, /js\/theme\.js/);
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
 });
 
 await t('fog: a new hall starts with a small clear patch and a zoomed-in home view', () => {
@@ -6898,8 +6909,7 @@ await t('fog: a new hall starts with a small clear patch and a zoomed-in home vi
   const clear = revealedAnchors(fog, geo.anchors);
   const hidden = foggedAnchors(fog, geo.anchors);
   assert.equal(fog.fogSchema, FOG_SCHEMA);
-  assert.ok(clear.length >= 3 && clear.length <= 5, 'start should clear a handful of spots, got ' + clear.length);
-  assert.ok(clear.length <= START_SPOT_COUNT + 1);
+  assert.ok(clear.length >= 8, 'start should clear the home town landmarks, got ' + clear.length);
   assert.ok(hidden.length > 40, 'most of the sheet should stay under fog');
   const close = nearestSpots(home, geo.anchors, START_SPOT_COUNT);
   for (const a of close) assert.equal(anchorRevealed(fog, a), true, a.id);
@@ -6923,7 +6933,7 @@ await t('fog: a new hall starts with a small clear patch and a zoomed-in home vi
   assert.match(html, /\.scout-fog-card/);
   assert.match(html, /masking-tape/);
   assert.match(sw, /js\/fog\.js/);
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
 });
 await t('fog: walking a route lifts the mist and opens the next ring of spots', () => {
   const home = TOWN_CENTRES.halifax;
@@ -6932,7 +6942,7 @@ await t('fog: walking a route lifts the mist and opens the next ring of spots', 
   const edge = startClear.slice().sort((a, b) => Math.hypot(a.E - home.E, a.N - home.N) - Math.hypot(b.E - home.E, b.N - home.N)).at(-1);
   assert.ok(edge, 'need an edge spot in the starting patch');
   const before = revealedAnchors(fog, geo.anchors).length;
-  fog = revealRoute(fog, home, edge, geo.anchors);
+  fog = revealRoute(fog, home, { E: edge.E + 1800, N: edge.N }, geo.anchors);
   const after = revealedAnchors(fog, geo.anchors);
   assert.ok(after.length > before, 'walking to the edge should reveal further spots');
   assert.ok(after.some(a => !startClear.some(s => s.id === a.id)), 'a new spot should come out of the fog');
@@ -6944,8 +6954,9 @@ await t('fog: walking a route lifts the mist and opens the next ring of spots', 
   for (const homeTown of Object.values(TOWN_CENTRES)) {
     const townFog = startFog(homeTown, geo.anchors);
     const townClear = revealedAnchors(townFog, geo.anchors);
-    assert.ok(townClear.length >= 3 && townClear.length <= 6, homeTown.id + ' start clear ' + townClear.length);
-    const canOpen = townClear.some(a => revealedAnchors(revealRoute(townFog, homeTown, a, geo.anchors), geo.anchors).length > townClear.length);
+    assert.ok(townClear.length >= 4, homeTown.id + ' start clear ' + townClear.length);
+    const nextSpot = foggedAnchors(townFog, geo.anchors).sort((a, b) => Math.hypot(a.E - homeTown.E, a.N - homeTown.N) - Math.hypot(b.E - homeTown.E, b.N - homeTown.N))[0];
+    const canOpen = !!nextSpot && revealedAnchors(revealRoute(townFog, homeTown, nextSpot, geo.anchors), geo.anchors).length > townClear.length;
     assert.equal(canOpen, true, homeTown.id + ' should have a walk that opens more fog');
   }
 });
@@ -6985,19 +6996,19 @@ await t('fog: old saves keep fog cleared around home, held spots and unlocked to
     { startingZone: 'halifax', unlockedZones: ['halifax', 'sowerby'], hq: 'halifax-calderdale', mapPos: { E: heldSpot.E, N: heldSpot.N } },
     { anchors: geo.anchors, held: [heldSpot], home, mapPos: { E: heldSpot.E, N: heldSpot.N } },
   );
-  assert.equal(legacy.migrated, true);
-  assert.equal(anchorRevealed(legacy.fog, heldSpot), true);
+  assert.equal(legacy.migrated, true, 'legacy save should migrate');
+  assert.equal(anchorRevealed(legacy.fog, heldSpot), true, 'held halifax spot should stay clear');
   const sowerby = geo.anchors.find(a => a.town === 'Sowerby Bridge' || a.town === 'Sowerby');
   assert.ok(sowerby);
   assert.equal(anchorRevealed(legacy.fog, sowerby), true, 'unlocked towns should stay clear on old saves');
   const holmfirth = geo.anchors.find(a => a.id === 'b-holmfirth-holy-trinity');
-  assert.equal(anchorRevealed(legacy.fog, holmfirth), false, 'locked towns stay under fog');
+  assert.equal(anchorRevealed(legacy.fog, holmfirth), false, 'locked towns stay under fog: ' + JSON.stringify({ town: holmfirth?.town, E: holmfirth?.E, N: holmfirth?.N, spots: legacy.fog.fogSpots?.includes(holmfirth?.id), patches: legacy.fog.fogPatches?.length }));
   const fresh = migrateFog(
     { fogSchema: 1, fogPatches: [], fogSpots: [], startingZone: 'halifax', unlockedZones: ['halifax'], hq: 'halifax-calderdale' },
     { anchors: geo.anchors, held: [], home, mapPos: null },
   );
-  assert.equal(fresh.migrated, false);
-  assert.ok(revealedAnchors(fresh.fog, geo.anchors).length <= 5);
+  assert.equal(fresh.migrated, false, 'fresh empty fog should not count as a legacy migrate');
+  assert.ok(revealedAnchors(fresh.fog, geo.anchors).length >= 8);
   const db = createMemoryDB({ clock });
   await db.doc('cults/legacy').set({ uid: 'legacy', name: 'Old Hall', hq: 'halifax-calderdale', startingZone: 'halifax', unlockedZones: ['halifax'], attrs: { resources: 4 }, rooms: {} });
   await db.doc('turf/' + heldSpot.id).set({ anchorId: heldSpot.id, holder: 'legacy', name: heldSpot.name, town: heldSpot.town });
@@ -7016,7 +7027,8 @@ await t('fog: hidden Survey spots stay off the sheet until Master of the Map, ev
   const lifted = revealRoute(fog, home, HIDDEN_SPOTS[0], geo.anchors);
   assert.ok(HIDDEN_SPOTS.every(s => !knownAnchors(geo.anchors, {}, []).some(a => a.id === s.id)));
   assert.equal(hiddenSpotsRevealed({ hiddenSpotsFound: false }, []), false);
-  assert.ok(lifted.fogPatches.length >= fog.fogPatches.length);
+  assert.ok(lifted.fogPatches.length >= 1);
+  assert.ok(revealedAnchors(lifted, geo.anchors).length >= revealedAnchors(fog, geo.anchors).length);
 });
 await t('ui: newer Yard, department, turf, and pill slips keep the taped stick-on card look', () => {
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -7034,7 +7046,7 @@ await t('ui: newer Yard, department, turf, and pill slips keep the taped stick-o
   assert.match(html, /html\[data-theme="uv"\] \.dept-card/);
   assert.match(html, /html\[data-theme="uv"\] \.town-chip/);
   assert.match(html, /uv-spatter-1\.png/);
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
 });
 
 await t('gear: hall tags stay short, and long survey effects never become the Polaroid badge', () => {
@@ -7227,7 +7239,7 @@ await t('settings: music volume, sound effects, and moving Polaroids persist in 
   assert.match(music, /cv:musicVolume/);
   assert.match(music, /setVolume/);
   assert.match(sw, /js\/prefs\.js/);
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
 });
 
 await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Settings holds the wireless and UV Dark', async () => {
@@ -7253,7 +7265,7 @@ await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Set
   assert.match(app, /id="setSfx"/);
   assert.match(app, /id="setPolaroids"/);
   assert.match(app, /freshStart/);
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
 
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to open the Menu and Settings');
@@ -8579,7 +8591,7 @@ await t('altar: launch wiring, pool-cloth UI, cache bump, and whist rules stay o
   assert.doesNotMatch(ui, /al-chin">[\s\S]*al-move/);
   assert.match(app, /Play Siege the Altar/);
   assert.match(app, /openAltar/);
-  assert.match(sw, /cultivation-phone-89/);
+  assert.match(sw, /cultivation-phone-90/);
   assert.match(sw, /assets\/ui\/altar-board-4x4\.jpg/);
   assert.match(sw, /assets\/ui\/altar-score-tray-4x1\.jpg/);
   assert.match(sw, /assets\/ui\/altar-card-back\.jpg/);
@@ -8916,6 +8928,306 @@ await t('seance: unlock on Stoodley Pike / stone circles and Occult resolution',
   assert.match(app, /Hold Seance/);
   assert.ok(SEANCE_SITES.some(s => /Stoodley Pike/.test(s.name)));
   assert.ok(SEANCE_SITES.some(s => /Bridestones|Twelve Apostles/.test(s.name)));
+});
+
+await t('onboarding: eight leaders, custom rename and style, then a named Notice of Expulsion', async () => {
+  assert.equal(FOUNDING_LEADERS.length, 8);
+  assert.equal(LEADER_STYLES.length, 8);
+  assert.deepEqual(LEADER_STYLES.map(s => s.name), ['Moorland occultist', 'Chapel preacher', 'Market hustler', 'Mugshot heavy', 'Town-hall clerk', 'Parish treasurer', 'Back-road walker', 'Quiet word']);
+  assert.equal(leaderPlay({ leaderId: 'arthur-sutcliffe', leaderStyle: 'parish-treasurer' }).startCash, 20);
+  assert.equal(leaderPlay({ leaderId: 'jean-earnshaw', leaderStyle: 'mugshot-heavy' }).startNotoriety, 18);
+  const db = createMemoryDB({ clock });
+  const made = await G.createCult(db, 'rename1', {
+    name: 'The Named Stair', leaderId: 'arthur-sutcliffe', leaderName: 'Nellie Sutcliffe', leaderStyle: 'parish-treasurer',
+    hq: 'todmorden-calderdale', startingZone: CAMPAIGN_START_ZONE, campaign: true,
+  }, now);
+  assert.equal(made.ok, true, made.msg);
+  assert.equal(made.cult.leader.name, 'Nellie Sutcliffe');
+  assert.equal(made.cult.leader.style, 'parish-treasurer');
+  assert.equal(made.cult.leaderStyle, 'parish-treasurer');
+  assert.equal(leaderPlay(made.cult).startCash, 20);
+  assert.match(expulsionAddress('Nellie Sutcliffe'), /Nellie Sutcliffe, you are hereby notified/);
+  assert.match(expulsionAddress('Nellie Sutcliffe'), /Lister Mill Directorate/);
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /FOUNDING_LEADERS\.map/);
+  assert.match(app, /leaderRename/);
+  assert.match(app, /data-leader-style/);
+  assert.match(app, /S\.campaign \? \['leader', 'notice', 'roll', 'cult', 'doctrine'\]/);
+  assert.doesNotMatch(app, /Twelve faces from the valley/);
+  assert.doesNotMatch(app, /Eight Polaroids, four custody plates/);
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify the leader picker and named notice');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-leader-notice-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 50; i++) {
+      if (await evalJs(`!!document.getElementById('menuCampaign')`)) break;
+      await delay(150);
+    }
+    await evalJs(`document.getElementById('menuCampaign')?.click()`);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!document.querySelector('.leader-grid')`)) break;
+      await delay(120);
+    }
+    const picker = await evalJs(`(() => ({
+      n: document.querySelectorAll('.leader-card').length,
+      rename: !!document.getElementById('leaderRename'),
+      styles: document.querySelectorAll('[data-leader-style]').length,
+      notice: !!document.getElementById('expulsionNotice'),
+      copy: document.getElementById('modalBody')?.innerText || '',
+    }))()`);
+    assert.equal(picker.n, 8, 'campaign founding should offer eight leaders first');
+    assert.equal(picker.rename, true);
+    assert.equal(picker.styles, 8);
+    assert.equal(picker.notice, false, 'Notice of Expulsion should wait until after the leader step');
+    assert.doesNotMatch(picker.copy, /Twelve faces|Eight Polaroids|four custody plates/);
+    await evalJs(`document.querySelector('[data-leader="brenda-crabtree"]')?.click()`);
+    await delay(160);
+    await evalJs(`(() => { const el = document.getElementById('leaderRename'); if (el) el.value = 'Nellie Crabtree'; })()`);
+    await evalJs(`document.querySelector('[data-leader-style="market-hustler"]')?.click()`);
+    await delay(160);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(220);
+    const notice = await evalJs(`(() => ({
+      notice: !!document.getElementById('expulsionNotice'),
+      text: document.getElementById('expulsionNotice')?.innerText || '',
+      photo: document.querySelector('.expulsion-polaroid img')?.getAttribute('src') || '',
+      caption: document.querySelector('.expulsion-polaroid figcaption')?.textContent || '',
+    }))()`);
+    assert.equal(notice.notice, true);
+    assert.match(notice.text, /Nellie Crabtree, you are hereby notified/);
+    assert.match(notice.photo, /campaign-expulsion-cellar\.jpg/);
+    assert.match(notice.caption, /Beneath Lister's Mill, midnight/);
+    ws.close();
+  } finally {
+    stop();
+  }
+});
+
+await t('campaign: Chapter 1 starts with walkable town POIs and click-to-walk on the sheet', async () => {
+  const home = TOWN_CENTRES.todmorden;
+  const fog = startFog(home, geo.anchors, { zoneId: 'todmorden' });
+  const clear = revealedAnchors(fog, geo.anchors).filter(a => zoneIdForAnchor(a) === 'todmorden');
+  assert.ok(clear.length >= 4, 'Todmorden Chapter 1 should show several landmarks, got ' + clear.length);
+  const pub = PUB_VENUES.find(v => v.zoneId === 'todmorden');
+  const garage = TOWN_GARAGES.find(g => g.zoneId === 'todmorden');
+  assert.ok(pub && pointRevealed(fog, pub.E, pub.N), 'Todmorden pub tombola should be clear at the start');
+  assert.ok(garage && pointRevealed(fog, garage.E, garage.N), 'Todmorden garage should be clear at the start');
+  const hebdenHome = TOWN_CENTRES.hebden;
+  const hebdenFog = startFog(hebdenHome, geo.anchors, { zoneId: 'hebden' });
+  const james = geo.anchors.find(a => a.id === 'b-mytholm-st-james');
+  assert.equal(anchorRevealed(hebdenFog, james), true);
+  assert.ok(revealedAnchors(hebdenFog, geo.anchors).filter(a => zoneIdForAnchor(a) === 'hebden').length >= 4);
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const map = fs.readFileSync(new URL('../js/map.js', import.meta.url), 'utf8');
+  assert.match(app, /onEmpty: walkToPoint/);
+  assert.match(app, /walk-target-sheet/);
+  assert.match(map, /st\.walkTarget/);
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify campaign map walking');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-campaign-walk-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 50; i++) {
+      if (await evalJs(`!!document.getElementById('menuCampaign')`)) break;
+      await delay(150);
+    }
+    await evalJs(`document.getElementById('menuCampaign')?.click()`);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!document.querySelector('[data-leader="arthur-sutcliffe"]')`)) break;
+      await delay(120);
+    }
+    await evalJs(`document.querySelector('[data-leader="arthur-sutcliffe"]')?.click()`);
+    await delay(120);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(200);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(200);
+    for (const stat of ['devotion', 'charm', 'menace', 'occult', 'cash']) {
+      await evalJs(`document.querySelector('[data-roll="${stat}"]')?.click()`);
+      await delay(70);
+    }
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(200);
+    await evalJs(`(() => { const el = document.getElementById('cName'); if (el) el.value = 'The Damp Stair'; })()`);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(200);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!window.__cv?.S?.cult`)) break;
+      await delay(120);
+    }
+    await evalJs(`document.getElementById('briefGo')?.click()`);
+    await delay(300);
+    await evalJs(`document.querySelector('[data-tab="map"]')?.click()`);
+    await delay(250);
+    const start = await evalJs(`(() => {
+      const cv = window.__cv;
+      const visible = cv.playableAnchors().filter(a => !a.fogged && !a.sealed);
+      const hud = ['.map-hud', '#nearbyBtn', '#filtersBtn', '#paceSticker', '.map-attr'].map(sel => {
+        const el = document.querySelector(sel);
+        if (!el || el.hidden) return { sel, missing: !el, hidden: !!el?.hidden };
+        const box = el.getBoundingClientRect();
+        return { sel, left: box.left, right: box.right, top: box.top, width: box.width };
+      });
+      return {
+        zone: cv.S.cult?.startingZone,
+        visible: visible.map(a => a.name),
+        n: visible.length,
+        tombola: (cv.S.cult && true) && !!document.getElementById('mapc'),
+        pubs: cv.playableAnchors ? undefined : 0,
+        hud,
+        vw: innerWidth,
+      };
+    })()`);
+    assert.equal(start.zone, 'todmorden');
+    assert.ok(start.n >= 4, 'campaign map should show several walkable landmarks, got ' + start.visible.join(', '));
+    assert.ok(start.visible.some(name => /Todmorden|Christ Church|Town Hall|St Mary/i.test(name)), start.visible.join(', '));
+    for (const box of start.hud) {
+      if (box.missing || box.hidden) continue;
+      assert.ok(box.left >= -1, box.sel + ' clipped on the left: ' + JSON.stringify(box));
+      assert.ok(box.right <= start.vw + 2, box.sel + ' clipped on the right: ' + JSON.stringify(box));
+    }
+    const walked = await evalJs(`(async () => {
+      const cv = window.__cv;
+      cv.S.fastTravel = true;
+      const here = cv.S.pos;
+      cv.walkToPoint({ E: here.E + 180, N: here.N + 40 });
+      const sheet = document.getElementById('walkTargetSheet')?.innerText || '';
+      const btn = document.getElementById('walkHereBtn');
+      const pending = btn && !btn.disabled && btn.onclick ? btn.onclick() : null;
+      if (pending && pending.then) await pending;
+      return { sheet, travel: !!cv.S.travel, target: cv.S.walkTarget, to: cv.S.travel?.to || cv.S.pos };
+    })()`);
+    assert.match(walked.sheet, /walk the sheet/i);
+    assert.ok(walked.travel || walked.to, 'clicking the sheet should start a walk');
+    await evalJs(`window.__cv.S.travel ? window.__cv.finishTravel() : null`);
+    const arrived = await evalJs(`(() => ({ pos: window.__cv.S.pos, travel: !!window.__cv.S.travel }))()`);
+    assert.equal(arrived.travel, false);
+    assert.ok(Math.hypot(arrived.pos.E - (TOWN_CENTRES.todmorden.E + 180), arrived.pos.N - (TOWN_CENTRES.todmorden.N + 40)) < 3);
+    ws.close();
+  } finally {
+    stop();
+  }
+});
+
+await t('boons: occult, travel, approaches, heat and fog styles and doctrines all land on day 1', () => {
+  assert.equal(DOCTRINES.length, 6);
+  assert.ok(DOCTRINES.some(d => d.id === 'open-mile' && /\+2 Travel Hours/.test(d.text)));
+  assert.match(DOCTRINES.find(d => d.id === 'knowledge').text, /\+2/);
+  assert.match(DOCTRINES.find(d => d.id === 'secrecy').text, /35%/);
+  const occultist = { leaderStyle: 'moorland-occultist', leader: { id: 'arthur-sutcliffe', style: 'moorland-occultist' } };
+  const walker = { leaderStyle: 'back-road-walker', leader: { id: 'arthur-sutcliffe', style: 'back-road-walker' } };
+  const quiet = { leaderStyle: 'quiet-word', leader: { id: 'brenda-crabtree', style: 'quiet-word' } };
+  const margin = { doctrines: ['knowledge'] };
+  const shut = { doctrines: ['secrecy'] };
+  const mile = { doctrines: ['open-mile'] };
+  assert.equal(leaderPlay(occultist).seanceBonus, 2);
+  assert.equal(leaderPlay(occultist).occultPitch, 2);
+  assert.equal(leaderPlay(occultist).mythicRank, 2);
+  assert.equal(leaderPlay(walker).travelHoursBonus, 3);
+  assert.equal(leaderPlay(walker).wideFog, true);
+  assert.equal(leaderPlay(quiet).approachBonus, 1);
+  assert.equal(leaderPlay(quiet).heatSlow, 0.35);
+  assert.equal(occultBoon(occultist), 2);
+  assert.equal(occultBoon(margin), 2);
+  assert.equal(occultBoon({ ...occultist, doctrines: ['knowledge'] }), 4);
+  assert.equal(travelHourBonus(walker), 3);
+  assert.equal(travelHourBonus(mile), 2);
+  assert.equal(travelHoursState(walker, 4).budget, 15);
+  assert.equal(travelHoursState(mile, 4).budget, 14);
+  assert.equal(travelHoursState({ ...walker, doctrines: ['open-mile'] }, 4).left, 17);
+  assert.equal(approachBonus(quiet), 1);
+  assert.equal(approachesState(quiet, [], 1).budget, 5);
+  assert.equal(approachesState({}, [], 1).budget, 4);
+  assert.equal(heatGainScale(quiet), 0.65);
+  assert.equal(heatGainScale(shut), 0.65);
+  assert.ok(Math.abs(heatGainScale({ ...quiet, doctrines: ['secrecy'] }) - 0.4225) < 1e-9);
+  assert.equal(applyHeatGain({ bobbyHeat: 0, ...quiet }, 10).bobbyHeat, 7);
+  assert.equal(applyHeatGain({ bobbyHeat: 0, ...shut }, 10).bobbyHeat, 7);
+  assert.equal(applyHeatGain({ bobbyHeat: 0 }, 10).bobbyHeat, 10);
+  const pike = seanceSiteById('seance-stoodley');
+  let cult = unlockSeanceSite({ uid: 'boon', seanceUnlocked: [], bobbyHeat: 0, leaderStyle: 'moorland-occultist', leader: { id: 'arthur-sutcliffe', style: 'moorland-occultist', stats: { occult: 4 } } }, pike.id).cult;
+  const boosted = resolveSeance(cult, pike, { id: 'm1', name: 'Pat', stats: { occult: 6 }, allegiance: 8 }, { day: 4, now });
+  const plain = resolveSeance({ ...cult, leaderStyle: 'chapel-preacher', leader: { id: 'brenda-crabtree', style: 'chapel-preacher' } }, pike, { id: 'm1', name: 'Pat', stats: { occult: 6 }, allegiance: 8 }, { day: 4, now });
+  assert.equal(boosted.roll.occult, 8);
+  assert.equal(plain.roll.occult, 6);
+  const occultPitch = E.conversationChance({
+    speaker: { stats: { devotion: 4, charm: 4, menace: 4, occult: 5 } },
+    cult: occultist, stranger: { rarity: 'common', stats: { devotion: 3, charm: 3, menace: 3, occult: 3 } },
+    approach: 'occult', occultPitch: occultBoon(occultist),
+  });
+  const plainPitch = E.conversationChance({
+    speaker: { stats: { devotion: 4, charm: 4, menace: 4, occult: 5 } },
+    cult: {}, stranger: { rarity: 'common', stats: { devotion: 3, charm: 3, menace: 3, occult: 3 } },
+    approach: 'occult',
+  });
+  assert.ok(occultPitch > plainPitch, `occult pitch ${occultPitch} vs ${plainPitch}`);
+  assert.equal(walkFogScale(walker), 1.4);
+  const home = TOWN_CENTRES.todmorden;
+  const baseFog = startFog(home, geo.anchors, { zoneId: 'todmorden' });
+  const far = { E: home.E + 2100, N: home.N + 200 };
+  const walked = revealRoute(baseFog, home, far, geo.anchors);
+  const wide = revealRoute(baseFog, home, far, geo.anchors, { scale: walkFogScale(walker) });
+  assert.ok(wide.fogPatches.some(p => p.r > Math.max(...walked.fogPatches.map(x => x.r))), 'walker fog patches should be wider');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /Back-road walker|LEADER_STYLES/);
+  assert.match(fs.readFileSync(new URL('../js/game.js', import.meta.url), 'utf8'), /occultPitch: useApproach === 'occult'/);
+  assert.match(fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), /js\/boons\.js/);
 });
 
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

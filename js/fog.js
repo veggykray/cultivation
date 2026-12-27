@@ -1,18 +1,23 @@
-// Parish fog of war. New halls see only the home patch; walking and scouting
+// Parish fog of war. New halls see the home town patch; walking and scouting
 // lift the mist. Existing saves keep fog cleared around places they already know.
 import { dist } from './engine.js';
 import { surveyStaff } from './hidden.js';
 import { zoneIdForAnchor, unlockedZonesOf } from './towns.js';
+import { TOWN_CENTRES } from './travel.js';
+import { PUB_VENUES } from './tombola.js';
+import { TOWN_GARAGES } from './garages.js';
 
 export const FOG_SCHEMA = 1;
 export const START_SPOT_COUNT = 4;
 export const START_ZOOM = 0.15;
-export const HOME_REVEAL_M = 460;
+export const HOME_REVEAL_M = 980;
 export const SPOT_REVEAL_M = 280;
 export const WALK_REVEAL_M = 1680;
 export const ROUTE_REVEAL_M = 740;
 export const SCOUT_REVEAL_M = 1950;
 export const SIGHT_REVEAL_M = 540;
+export const TOWN_SIGHT_M = 2400;
+export const TOWN_PATCH_M = 1680;
 export const PATCH_CAP = 96;
 export const SCOUT_HOURS = 1.4;
 export const SCOUT_APPROACHES = 1;
@@ -84,6 +89,7 @@ export function pointRevealed(fog, E, N, inset = 0) {
 
 export function anchorRevealed(fog, anchor) {
   if (!anchor) return false;
+  if (anchor.hidden) return pointRevealed(fog, anchor.E, anchor.N, 40) && fogOf(fog).fogSpots.includes(anchor.id);
   if (fogOf(fog).fogSpots.includes(anchor.id)) return true;
   return pointRevealed(fog, anchor.E, anchor.N, 40);
 }
@@ -93,6 +99,7 @@ export function rememberSpots(fog, anchors, extraIds = []) {
   const ids = new Set(next.fogSpots);
   for (const id of extraIds) if (id) ids.add(id);
   for (const a of anchors || []) {
+    if (a?.hidden) continue;
     if (a?.id && pointRevealed(next, a.E, a.N, 20)) ids.add(a.id);
   }
   next.fogSpots = [...ids];
@@ -109,12 +116,65 @@ export function nearestSpots(home, anchors, n = START_SPOT_COUNT) {
     .map(x => x.a);
 }
 
-export function startFog(home, anchors) {
+export function nearestTownId(home) {
+  if (!finitePoint(home)) return null;
+  let best = null, bd = Infinity;
+  for (const town of Object.values(TOWN_CENTRES)) {
+    const d = dist(home, town);
+    if (d < bd) { bd = d; best = town.id; }
+  }
+  return best;
+}
+
+export function townLandmarks(zoneId, anchors, home = null) {
+  const centre = home && finitePoint(home) ? home : TOWN_CENTRES[zoneId];
+  return (anchors || []).filter(a => {
+    if (!a || a.hidden || !Number.isFinite(a.E) || !Number.isFinite(a.N)) return false;
+    if (zoneId && zoneIdForAnchor(a) !== zoneId) return false;
+    return !centre || dist(centre, a) <= TOWN_SIGHT_M;
+  });
+}
+
+export function townExtras(zoneId) {
+  const extras = [];
+  const pub = PUB_VENUES.find(v => v.zoneId === zoneId);
+  const garage = TOWN_GARAGES.find(g => g.zoneId === zoneId);
+  if (pub) extras.push(pub);
+  if (garage) extras.push(garage);
+  return extras;
+}
+
+export function revealTownSites(fog, zoneId, anchors = []) {
+  let next = cloneFog(fog);
+  if (!zoneId) return next;
+  const centre = TOWN_CENTRES[zoneId];
+  if (centre) next = addFogPatch(next, centre.E, centre.N, TOWN_PATCH_M);
+  for (const a of townLandmarks(zoneId, anchors, centre)) {
+    next = addFogPatch(next, a.E, a.N, SPOT_REVEAL_M);
+  }
+  for (const extra of townExtras(zoneId)) {
+    if (Number.isFinite(extra.E) && Number.isFinite(extra.N)) {
+      next = addFogPatch(next, extra.E, extra.N, Math.max(SPOT_REVEAL_M, 420));
+    }
+  }
+  return rememberSpots(next, anchors, townLandmarks(zoneId, anchors, centre).map(a => a.id));
+}
+
+export function revealUnlockedTowns(fog, cult, anchors = []) {
+  let next = cloneFog(fog);
+  const open = unlockedZonesOf(cult || {}, []);
+  for (const zoneId of open) next = revealTownSites(next, zoneId, anchors);
+  return next;
+}
+
+export function startFog(home, anchors, opts = {}) {
   let fog = emptyFog();
   if (!finitePoint(home)) return fog;
   const close = nearestSpots(home, anchors, START_SPOT_COUNT);
   fog = addFogPatch(fog, home.E, home.N, HOME_REVEAL_M);
   for (const a of close) fog = addFogPatch(fog, a.E, a.N, SPOT_REVEAL_M);
+  const zoneId = opts.zoneId || nearestTownId(home);
+  if (zoneId) fog = revealTownSites(fog, zoneId, anchors);
   fog = rememberSpots(fog, anchors, close.map(a => a.id));
   return fog;
 }
@@ -125,20 +185,24 @@ export function revealAround(fog, E, N, r, anchors = []) {
   return next;
 }
 
-export function revealRoute(fog, from, to, anchors = []) {
+export function revealRoute(fog, from, to, anchors = [], opts = {}) {
   let next = cloneFog(fog);
-  if (finitePoint(from)) next = revealAround(next, from.E, from.N, SIGHT_REVEAL_M, anchors);
+  const scale = Number(opts.scale) > 0 ? Number(opts.scale) : 1;
+  const sight = SIGHT_REVEAL_M * scale;
+  const route = ROUTE_REVEAL_M * scale;
+  const walk = WALK_REVEAL_M * scale;
+  if (finitePoint(from)) next = revealAround(next, from.E, from.N, sight, anchors);
   if (!finitePoint(from) || !finitePoint(to)) {
-    if (finitePoint(to)) next = revealAround(next, to.E, to.N, WALK_REVEAL_M, anchors);
+    if (finitePoint(to)) next = revealAround(next, to.E, to.N, walk, anchors);
     return next;
   }
   const span = dist(from, to);
   const steps = Math.max(1, Math.ceil(span / 380));
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
-    next = addFogPatch(next, from.E + (to.E - from.E) * t, from.N + (to.N - from.N) * t, ROUTE_REVEAL_M);
+    next = addFogPatch(next, from.E + (to.E - from.E) * t, from.N + (to.N - from.N) * t, route);
   }
-  next = revealAround(next, to.E, to.N, WALK_REVEAL_M, anchors);
+  next = revealAround(next, to.E, to.N, walk, anchors);
   return next;
 }
 
@@ -216,18 +280,24 @@ export function scoutPlan(cult, members, day, { approachesLeft = 0, hoursLeft = 
 
 export function migrateFog(cult, { anchors = [], held = [], home = null, mapPos = null } = {}) {
   if (cult?.ai || cult?.npc) return { fog: emptyFog(), changed: false, migrated: false };
+  const startHome = finitePoint(home) ? home : (finitePoint(mapPos) ? mapPos : null);
+  const zoneId = cult?.startingZone || nearestTownId(startHome);
   if (hasFogSave(cult) && (cult.fogPatches || []).length) {
-    const fog = rememberSpots(fogOf(cult), anchors);
-    const changed = fog.fogSpots.length !== (cult.fogSpots || []).length;
+    let fog = rememberSpots(fogOf(cult), anchors);
+    fog = revealUnlockedTowns(fog, cult, anchors);
+    const before = fogOf(cult);
+    const nextFields = fogSaveFields(fog);
+    const changed = JSON.stringify(nextFields.fogPatches) !== JSON.stringify(mergeFogPatches(before.fogPatches || []))
+      || JSON.stringify(nextFields.fogSpots) !== JSON.stringify([...(before.fogSpots || [])]);
     return { fog, changed, migrated: false };
   }
-  const startHome = finitePoint(home) ? home : (finitePoint(mapPos) ? mapPos : null);
   const legacy = !hasFogSave(cult);
   if (!legacy) {
-    const fog = startFog(startHome, anchors);
+    let fog = startFog(startHome, anchors, { zoneId });
+    fog = revealUnlockedTowns(fog, cult, anchors);
     return { fog, changed: true, migrated: false };
   }
-  let fog = startFog(startHome, anchors);
+  let fog = startFog(startHome, anchors, { zoneId });
   if (finitePoint(startHome)) fog = revealAround(fog, startHome.E, startHome.N, WALK_REVEAL_M, anchors);
   if (finitePoint(mapPos)) fog = revealAround(fog, mapPos.E, mapPos.N, WALK_REVEAL_M, anchors);
   for (const a of held || []) {
@@ -239,6 +309,7 @@ export function migrateFog(cult, { anchors = [], held = [], home = null, mapPos 
       fog = revealAround(fog, a.E, a.N, SPOT_REVEAL_M + 260, anchors);
     }
   }
+  fog = revealUnlockedTowns(fog, cult, anchors);
   fog = rememberSpots(fog, anchors, (held || []).map(a => a.id));
   return { fog, changed: true, migrated: true };
 }
@@ -259,9 +330,9 @@ export function settlementRevealed(fog, settlement) {
 }
 
 export function startViewFor(home, anchors, canvasW = 800, canvasH = 600) {
-  const close = nearestSpots(home, anchors, START_SPOT_COUNT);
-  const reach = close.length ? Math.max(900, dist(home, close[close.length - 1]) + 380) : 1100;
+  const close = nearestSpots(home, anchors, Math.max(START_SPOT_COUNT, 8));
+  const reach = close.length ? Math.max(1400, dist(home, close[close.length - 1]) + 420) : 1400;
   const span = Math.max(canvasW, canvasH, 320);
-  const s = Math.max(0.11, Math.min(0.22, (span * 0.42) / reach));
+  const s = Math.max(0.11, Math.min(0.22, (span * 0.46) / reach));
   return { E: home.E, N: home.N, s: Number.isFinite(s) ? s : START_ZOOM };
 }

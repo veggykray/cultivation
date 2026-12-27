@@ -2,6 +2,7 @@
 // Seance once the party has uncovered or visited them.
 import { rng } from './engine.js';
 import { applyHeatGain } from './heat.js';
+import { occultBoon } from './boons.js';
 import { ALTAR_BURN_GEAR_ID } from './weapons.js';
 
 export const SEANCE_SITES = [
@@ -120,7 +121,7 @@ export function resolveSeance(cult, site, member, { day, now } = {}) {
   if (!site) return { ok: false, code: 'site', msg: 'That place is not a seance site.' };
   if (!seanceUnlocked(cult, site.id)) return { ok: false, code: 'locked', msg: 'Uncover the landmark before you hold a seance there.' };
   if (!member) return { ok: false, code: 'member', msg: 'Pick a follower to sit the seance.' };
-  const occult = member.stats?.occult || 0;
+  const occult = (member.stats?.occult || 0) + occultBoon(cult);
   const roll = occultCheck(`seance:${cult.uid || 'cult'}:${site.id}:${member.id}:${day}`, occult, 10);
   const held = [...(cult.seanceHeld || []), { siteId: site.id, memberId: member.id, day, ok: roll.ok, at: now }];
   if (roll.ok) {

@@ -47,17 +47,9 @@ export function ticketPrice(venueId, window) {
 
 export function activeTombolaEvents(now, { openZones = null } = {}) {
   const window = tombolaWindow(now);
-  const r = rng(`tombola-spawn:${window}`);
   const pool = PUB_VENUES.filter(v => !openZones || openZones.includes(v.zoneId));
   if (!pool.length) return [];
-  const count = Math.min(pool.length, 1 + (r() > 0.55 ? 1 : 0));
-  const picked = [];
-  const bag = pool.slice();
-  for (let i = 0; i < count && bag.length; i++) {
-    const idx = Math.floor(r() * bag.length);
-    picked.push({ ...bag.splice(idx, 1)[0], window, price: ticketPrice(bag[idx]?.id || pool[0].id, window) });
-  }
-  return picked.map(v => ({ ...v, price: ticketPrice(v.id, window), kind: 'tombola' }));
+  return pool.map(v => ({ ...v, window, price: ticketPrice(v.id, window), kind: 'tombola' }));
 }
 
 export function drawTombolaPrize(venueId, window, ticketNo, ownedWeapons = []) {

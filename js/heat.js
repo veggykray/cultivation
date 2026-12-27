@@ -2,6 +2,7 @@
 // Occult loudly, cools slowly, and brings an inspection when it hits the line.
 import { rng } from './engine.js';
 import { formatCash } from './vehicles.js';
+import { heatGainScale } from './boons.js';
 
 export const HEAT_MAX = 100;
 export const HEAT_THRESHOLD = 40;
@@ -101,7 +102,8 @@ export function heatGainFor(kind, extra = {}) {
 }
 
 export function applyHeatGain(cult, amount) {
-  const heat = clampHeat(heatOf(cult) + Math.max(0, Number(amount) || 0));
+  const scaled = Math.max(0, Number(amount) || 0) * heatGainScale(cult);
+  const heat = clampHeat(heatOf(cult) + scaled);
   const pending = heat >= HEAT_THRESHOLD;
   return { bobbyHeat: heat, heatPending: pending || !!cult?.heatPending };
 }

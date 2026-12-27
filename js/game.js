@@ -1,7 +1,7 @@
 // Game services: every rule that touches shared state goes through here.
 // Works with the platform db or the in-memory stand-in (same surface).
 import { CONFIG, ARCHETYPES } from './config.js';
-import { LEADER_PORTRAIT_PROVIDER, leaderById, leaderByName, defaultLeaderStats } from './leaders.js';
+import { LEADER_PORTRAIT_PROVIDER, leaderById, leaderByName, defaultLeaderStats, resolveLeaderStyle, leaderStyleMeta } from './leaders.js';
 import * as E from './engine.js';
 import { assignPortraitAsync, collectUsedPortraitIds } from './portraits.js';
 import { planRivalSync, applyContest, applyFortify } from './rivals.js';
@@ -29,6 +29,7 @@ import {
 } from './travel.js';
 import { SIGILS, emblemColors, normalizeSigil } from './art.js';
 import { leaderPlay } from './leaders.js';
+import { occultBoon, walkFogScale } from './boons.js';
 import { applyBootToHaul, gatherGearFind, gearName, partyFits, seatsFor } from './crew.js';
 import { departmentDayPlan } from './output.js';
 import { assignJobPlan, settleJobsPlan, migrateCultJobs } from './jobs.js';
@@ -39,7 +40,7 @@ import {
   surveyCanRevealHidden, knownAnchors,
 } from './hidden.js';
 import {
-  migrateFog, fogSaveFields, revealRoute, applyScout, scoutPlan, fogOf,
+  migrateFog, fogSaveFields, revealRoute, applyScout, scoutPlan, fogOf, startFog, revealUnlockedTowns,
 } from './fog.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -193,8 +194,12 @@ export async function createCult(db, uid, draft, now) {
   if (await getCult(db, uid)) return err('exists', 'You already lead a cult.');
   const name = String(draft.name || '').trim().slice(0, 40);
   const named = leaderById(draft.leaderId) || leaderByName(draft.leaderName) || null;
-  const leaderName = named ? named.name : String(draft.leaderName || '').trim().slice(0, 40);
+  const typedLeader = String(draft.leaderName || '').trim().slice(0, 40);
+  const leaderName = typedLeader.length >= 2 ? typedLeader : (named ? named.name : '');
   if (name.length < 3 || leaderName.length < 2) return err('invalid', 'The cult and its leader both need a name.');
+  const chosenStyle = resolveLeaderStyle({ leaderStyle: draft.leaderStyle, style: draft.leaderStyle, leaderId: named?.id }) || named?.style || null;
+  const styleMeta = leaderStyleMeta(chosenStyle);
+  const playSrc = { ...(named || {}), leaderId: named?.id, leaderStyle: chosenStyle, style: chosenStyle };
   const rerollStat = E.FOUNDING_STATS.includes(draft.rerollStat) ? draft.rerollStat : null;
   const leaderKey = named?.id || 'anon';
   const rolls = E.rollFoundingSet(uid, leaderKey, { rerollStat });
@@ -209,6 +214,8 @@ export async function createCult(db, uid, draft, now) {
   const startingZone = draft.startingZone || zoneIdForHq(draft.hq) || (draft.campaign ? CAMPAIGN_START_ZONE : 'halifax');
   const zone = zoneById(startingZone);
   if (zone.boss) return { ok: false, msg: 'Bradford is the last chapter, not a starting town.' };
+  const homeCentre = TOWN_CENTRES[startingZone] || TOWN_CENTRES.halifax;
+  const openingFog = startFog(homeCentre, [], { zoneId: startingZone });
   const stats = {
     devotion: rolls.devotion.value,
     charm: rolls.charm.value,
@@ -229,26 +236,29 @@ export async function createCult(db, uid, draft, now) {
       portraitProvider: leaderPlate.provider,
       mugshot: named?.mugshot || null,
       bio: named?.bio || '',
+      style: chosenStyle,
+      styleName: styleMeta?.name || named?.styleName || '',
       stats,
     },
+    leaderStyle: chosenStyle,
     ...emblemFields(draft),
     bio: String(draft.bio || named?.bio || '').slice(0, 200), lore: String(draft.lore || '').slice(0, 200),
     hq: String(draft.hq || zone.hq), doctrines: [draft.doctrine || 'knowledge'],
     attrs: (() => {
       const attrs = E.foundingHallAttrs(rolls);
-      const extra = leaderPlay(named).startCash || 0;
+      const extra = leaderPlay(playSrc).startCash || 0;
       if (extra) attrs.resources = addCash(attrs.resources, extra);
       return attrs;
     })(),
     rolls: Object.fromEntries(Object.entries(rolls).map(([k, v]) => [k, { dice: v.dice, total: v.value, expr: v.expr, reroll: !!v.reroll }])),
     rollAttempt: rerollStat ? 1 : 0,
     rerollStat,
-    xp: 0, reputation: 0, notoriety: leaderPlay(named).startNotoriety || 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0,
+    xp: 0, reputation: 0, notoriety: leaderPlay(playSrc).startNotoriety || 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0,
     rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: null, lastSeenDay: day,
     ...paceDefaults(day),
     challengesOff: false, blocked: [], presets: {}, world: 'yorkshire-1970s', rulesVersion: CONFIG.rulesVersion,
-    vehicles: [], weapons: [], cashSchema: CASH_SCHEMA, discoveredGarages: [], garageSchema: 1, mapPos: null, foundSpirits: [], ouijaDay: null, oddJobs: [],
-    fogSchema: 1, fogPatches: [], fogSpots: [], fogScoutDay: null,
+    vehicles: [], weapons: [], cashSchema: CASH_SCHEMA, discoveredGarages: [], garageSchema: 1, mapPos: { E: homeCentre.E, N: homeCentre.N }, foundSpirits: [], ouijaDay: null, oddJobs: [],
+    fogSchema: 1, fogPatches: openingFog.fogPatches, fogSpots: openingFog.fogSpots, fogScoutDay: null,
     ...defaultPropertyFields(),
     ...defaultHallFields(uid, { startingZone, unlockedZones: [startingZone] }),
     ...heatDefaults(),
@@ -511,6 +521,7 @@ async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recr
     speaker: gearedSpeaker, cult, stranger: enc.stranger, approach: useApproach === 'cash' || bribe ? 'cash' : useApproach,
     cashOffered: bribe, pitchBonus: hallPitchBonus(cult, living, held), followUp: !!reroll, tension: band.pitch || 0,
     menacePitch: useApproach === 'menace' ? (leaderPlay(cult).menacePitch || 0) : 0,
+    occultPitch: useApproach === 'occult' ? occultBoon(cult) : 0,
   });
   const resolved = E.resolveConversation({
     chance,
@@ -1792,7 +1803,7 @@ export async function revealFogTravel(db, uid, from, to, anchors = []) {
   if (!cult) return err('no_cult', 'Create your cult first.');
   await ensureFogSave(db, uid, anchors);
   const fresh = await getCult(db, uid);
-  const next = revealRoute(fogOf(fresh), from, to, anchors);
+  const next = revealRoute(fogOf(fresh), from, to, anchors, { scale: walkFogScale(fresh) });
   const fields = fogSaveFields(next);
   await db.doc(`cults/${uid}`).update(fields);
   return { ok: true, fog: fields };
