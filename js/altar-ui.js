@@ -7,10 +7,12 @@ import { playDiceRollMp3, unlockAudio, getDiceRollAudio } from './sfx.js';
 import { createDiceStage, destroyDiceStage, rollStage, settleStage, showReady } from './altar-dice.js';
 import {
   TITLE, ALTAR_SQUARES, TURNS_EACH, createMatch, placeCard, resolveTarget, skipMove,
-  applyAiTurn, scoreAltar, previewFeeds, targetPrompt,
+  applyAiTurn, chooseAiMove, scoreAltar, previewFeeds, targetPrompt,
   cardAt, resultLabel, trayShown, trayTooltip, firstRollLine,
-  chooseOpening, aiOpeningChoice,
+  chooseOpening, aiOpeningChoice, PAIR_MOVES, hasSpecialMove, canBurnEnemyMove,
 } from './altar.js';
+import { ownsWeapon, ALTAR_BURN_GEAR_ID } from './weapons.js';
+import { consumeHallWeapon } from './game.js';
 import { musicToggleHTML, sceneForParishPhase, setMusicScene, syncMusicToggles } from './music.js';
 import { themeToggleHTML, syncThemeToggles, uvDarkOn } from './theme.js';
 
@@ -64,11 +66,21 @@ function clearDiceTimer() {
   }
 }
 
+function playerCultName() {
+  const name = String(ctx?.S?.cult?.name || ctx?.S?.cultName || '').trim();
+  return name || 'Your cult';
+}
+
+function playerCultTag() {
+  return playerCultName().toUpperCase();
+}
+
 function diceSlipLine(face, winner) {
+  const you = playerCultTag();
   if (face.player === face.ai) return `TIE (${face.player}–${face.ai}) — ROLL AGAIN`;
-  if (winner === 'player') return `YOU: ${face.player} · THEM: ${face.ai} — YOU WON THE ROLL`;
+  if (winner === 'player') return `${you}: ${face.player} · THEM: ${face.ai} — ${you} WON THE ROLL`;
   const choice = ui?.diceAiChoice === 'player' ? 'THEY LET YOU GO FIRST' : 'THEY CHOOSE TO GO FIRST';
-  return `YOU: ${face.player} · THEM: ${face.ai} — ${choice}`;
+  return `${you}: ${face.player} · THEM: ${face.ai} — ${choice}`;
 }
 
 function setDiceCopy(result, hint, tumbling) {
@@ -272,7 +284,7 @@ function cardFace(card, opts = {}) {
   const tag = hand ? 'button' : 'div';
   const extra = hand ? ` type="button" data-hand="${esc(card.id)}" aria-pressed="${selected}"` : '';
   const zi = hand || opts.stack ? ` style="--i:${Number(opts.index) || 0};z-index:${selected ? 40 : (Number(opts.index) || 0) + 1}"` : '';
-  return `<${tag} class="al-card hall-${card.owner}${selected ? ' is-selected' : ''}${hand ? ' is-hand' : ' is-board'}" data-card-uid="${esc(card.uid)}"${extra}${zi} aria-label="${esc(card.name)}, ${esc(card.move.name)}">
+  return `<${tag} class="al-card hall-${card.owner}${selected ? ' is-selected' : ''}${hand ? ' is-hand' : ' is-board'}" data-card-uid="${esc(card.uid)}"${extra}${zi} aria-label="${esc(card.name)}${card.move?.name ? ', ' + esc(card.move.name) : ''}">
     ${polaroidFace(card, opts)}
   </${tag}>`;
 }
@@ -308,7 +320,7 @@ function turnPrompt(match) {
 
 function feedHTML(match) {
   let lines = (match.log || []).filter(l => l && l.text);
-  if (ui?.diceOpen) lines = lines.filter(l => !/YOU ROLLED/.test(l.text));
+  if (ui?.diceOpen) lines = lines.filter(l => !/ROLLED/.test(l.text));
   lines = lines.slice(-6);
   if (!lines.length) lines.push({ text: 'The altar is chalked. Capture the four centre squares.' });
   return `<ol class="al-feed">${lines.map(l => `<li>${esc(l.text)}</li>`).join('')}</ol>`;
@@ -372,7 +384,7 @@ function leftSlipHTML(match, score) {
     <p class="wh-round-kicker">TURN ${shownTurn} OF ${TURNS_EACH}</p>
     <div class="al-control">
       <p class="wh-slip-kicker">ALTAR CONTROL</p>
-      <p class="al-control-n">YOU ${score.control.player} – THEM ${score.control.rival}</p>
+      <p class="al-control-n">${esc(playerCultTag())} ${score.control.player} – THEM ${score.control.rival}</p>
       <p class="al-control-p">Pressure ${score.total.player} – ${score.total.rival}</p>
     </div>
     <p class="al-turn-note">${esc(ui.prompt || turnPrompt(match))}</p>
@@ -391,7 +403,7 @@ const TRAY_SLOTS = [
 ];
 
 function trayHTML(match, score, owner) {
-  const title = owner === 'player' ? 'YOU' : (ui.rival?.name || 'RIVAL');
+  const title = owner === 'player' ? playerCultTag() : (ui.rival?.name || 'RIVAL');
   const slots = TRAY_SLOTS.map((slot, i) => {
     const sq = score.squares.find(s => s.stat === slot.stat);
     const shown = trayShown(sq, owner);
@@ -426,15 +438,12 @@ function handHTML(match) {
 
 function rivalBackHTML(index) {
   return `<div class="al-card-back" style="--i:${index};z-index:${index + 1}" aria-hidden="true">
-    <span class="al-back-frame">
-      <span class="al-back-mark">¶</span>
-      <span class="al-back-word">ALTAR</span>
-    </span>
+    <span class="al-back-frame"></span>
   </div>`;
 }
 
 function rivalFaceHTML(card, index) {
-  return `<div class="al-card hall-rival is-hand is-revealed" data-card-uid="${esc(card.uid)}" style="--i:${index};z-index:${index + 1}" aria-label="${esc(card.name)}, ${esc(card.move.name)}">
+  return `<div class="al-card hall-rival is-hand is-revealed" data-card-uid="${esc(card.uid)}" style="--i:${index};z-index:${index + 1}" aria-label="${esc(card.name)}${card.move?.name ? ', ' + esc(card.move.name) : ''}">
     ${polaroidFace(card)}
   </div>`;
 }
@@ -504,7 +513,7 @@ function squareHTML(match, row, col, score) {
 function isTargetSquare(match, row, col) {
   if (match.phase !== 'target' || !match.pending) return false;
   const t = match.pending.targets || [];
-  if (match.pending.moveId === 'tangled-thread') {
+  if (PAIR_MOVES.has(match.pending.moveId)) {
     if (ui.threadPick) {
       if (ui.threadPick.row === row && ui.threadPick.col === col) return true;
       return t.some(p =>
@@ -520,7 +529,7 @@ function isTargetSquare(match, row, col) {
 function targetCallout(match) {
   const card = match.pending ? cardAt(match, match.pending.row, match.pending.col) : null;
   const name = String(card?.move?.name || 'Special').toUpperCase();
-  if (match.pending?.moveId === 'tangled-thread' && ui.threadPick) return `${name} — CLICK THE SECOND CARD`;
+  if (PAIR_MOVES.has(match.pending?.moveId) && ui.threadPick) return `${name} — CLICK THE SECOND CARD`;
   return `${name} — CLICK A HIGHLIGHTED CARD`;
 }
 
@@ -541,6 +550,42 @@ function boardHTML(match, score) {
   return `<div class="al-board${match.phase === 'target' ? ' is-targeting' : ''}" aria-label="4 by 4 altar board">${cells.join('')}</div>`;
 }
 
+function revealHTML() {
+  const reveal = ui?.reveal;
+  if (!reveal?.card) return '';
+  const card = reveal.card;
+  const stats = shownStats(card);
+  const owns = ownsWeapon(ctx?.S?.cult, ALTAR_BURN_GEAR_ID);
+  const canBurn = canBurnEnemyMove(ui.match, card, owns) && !reveal.burned;
+  const moveLine = card.move?.name
+    ? `<p class="al-reveal-rite${reveal.burned ? ' is-burned' : ''}"><b>${esc(card.move.name)}</b> — ${esc(card.move.text)}</p>`
+    : `<p class="al-reveal-rite">No special move.</p>`;
+  return `<div class="al-reveal" id="alReveal" role="dialog" aria-modal="true" aria-label="Rival card reveal">
+    <div class="al-reveal-back" data-reveal-place="1"></div>
+    <div class="al-reveal-stage">
+      <div class="al-flip${reveal.flipped ? ' is-flipped' : ''}" data-card-uid="${esc(card.uid)}" data-reveal-place="1">
+        <div class="al-flip-inner">
+          <div class="al-flip-face is-back"><span class="al-back-frame"></span></div>
+          <div class="al-flip-face is-front">
+            <div class="al-card hall-rival is-board" data-card-uid="${esc(card.uid)}">
+              ${polaroidFace(card)}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="al-reveal-copy">
+        <p class="al-reveal-kicker">${esc(String(card.rarity || '').toUpperCase())}</p>
+        <b>${esc(card.name)}</b>
+        <span>${esc(card.person || '')}</span>
+        <p>Devotion ${stats.devotion} · Charm ${stats.charm} · Menace ${stats.menace} · Occult ${stats.occult}</p>
+        ${moveLine}
+        <p class="al-reveal-slip">CLICK TO PLACE</p>
+        ${canBurn ? '<button type="button" class="al-burn-btn" id="alBurnMove">STRIKE MATCH — BURN MOVE</button>' : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
 function resultHTML(match) {
   if (match.phase !== 'done') return '';
   const score = match.result?.score || scoreAltar(match);
@@ -548,7 +593,7 @@ function resultHTML(match) {
     <span class="wh-tape" aria-hidden="true"></span>
     <span class="wh-stamp-mini">${esc(resultLabel(match.winner)).toUpperCase()}</span>
     <h2>${esc(resultLabel(match.winner))}</h2>
-    <p class="al-control-n">YOU ${score.control.player} — THEM ${score.control.rival}</p>
+    <p class="al-control-n">${esc(playerCultTag())} ${score.control.player} — THEM ${score.control.rival}</p>
     <p>${esc(match.result?.reason || '')}</p>
     <p class="tiny mute">Practice match. No follower changed cults.</p>
     <div class="wh-summary-acts">
@@ -577,7 +622,7 @@ function mobileStripHTML(match, score) {
     <p class="wh-round-kicker">TURN ${shownTurn}/${TURNS_EACH}</p>
     <div class="al-control">
       <p class="wh-slip-kicker">ALTAR CONTROL</p>
-      <p class="al-control-n">YOU ${score.control.player} — THEM ${score.control.rival}</p>
+      <p class="al-control-n">${esc(playerCultTag())} ${score.control.player} — THEM ${score.control.rival}</p>
     </div>
     ${mobileScoreStripHTML(score)}
     <p class="al-turn-note">${esc(ui.prompt || turnPrompt(match))}</p>
@@ -597,8 +642,8 @@ function renderMatch() {
     <div class="wh-pub al-pub">
       ${handHTML(match)}
       <div class="al-left-col">
-        ${leftSlipHTML(match, score)}
         ${trayHTML(match, score, 'player')}
+        ${leftSlipHTML(match, score)}
       </div>
       <section class="wh-baize al-baize${ui.diceOpen ? ' is-dice' : ''}" aria-label="Pub baize">
         <div class="al-board-wrap${ui.diceOpen ? ' is-dice' : ''}">
@@ -607,6 +652,7 @@ function renderMatch() {
           ${playSlipHTML(match)}
         </div>
         ${diceOverlayHTML(match)}
+        ${revealHTML()}
         ${resultHTML(match)}
       </section>
       <div class="al-right-col">
@@ -689,7 +735,7 @@ function rulesHTML() {
         </section>
         <section>
           <h3>Special moves</h3>
-          <p>Every card has a special move that fires automatically when you lay it down. Hover any card to read its special before you play. If a special needs a target, valid cards glow gold — click one (or press <b>SKIP</b>).</p>
+          <p>Uncommon, Rare, Epic, Legendary and Mythic cards may carry a special move that fires when you lay them down. Common cards have no special move. Hover any card to read it before you play. If a special needs a target, valid cards glow gold — click one (or press <b>SKIP</b>).</p>
         </section>
         <section>
           <h3>Hands &amp; first turn</h3>
@@ -739,7 +785,7 @@ function popHTML(card) {
       <b>${esc(card.name)}</b>
       <span class="tiny">${esc(card.person || '')}</span>
       <p class="al-pop-stats">Devotion ${stats.devotion} · Charm ${stats.charm} · Menace ${stats.menace} · Occult ${stats.occult}</p>
-      <p class="al-pop-move"><b>${esc(card.move.name)}</b> — ${esc(card.move.text)}</p>
+      <p class="al-pop-move">${card.move?.name ? `<b>${esc(card.move.name)}</b> — ${esc(card.move.text)}` : 'No special move.'}</p>
     </div>
   </div>`;
 }
@@ -835,6 +881,7 @@ function playAllClips() {
   if (!ui) return;
   root()?.querySelectorAll('[data-card-uid]').forEach(playPolaroidClip);
   zoomEl?.querySelectorAll('[data-card-uid]').forEach(playPolaroidClip);
+  root()?.querySelectorAll('.al-reveal [data-card-uid]').forEach(playPolaroidClip);
   if (popEl && !popEl.hidden) playPolaroidClip(popEl);
 }
 
@@ -851,8 +898,8 @@ function zoomHTML(card) {
         <b>${esc(card.name)}</b>
         <span>${esc(card.person || '')}</span>
         <p>Devotion ${stats.devotion} · Charm ${stats.charm} · Menace ${stats.menace} · Occult ${stats.occult}</p>
-        <p class="al-zoom-move"><b>${esc(card.move.name)}</b></p>
-        <p>${esc(card.move.text)}</p>
+        <p class="al-zoom-move"><b>${esc(card.move?.name || 'No special move')}</b></p>
+        <p>${esc(card.move?.text || 'This Polaroid plays on its printed stats alone.')}</p>
         <p class="tiny">Click anywhere or press Esc to close.</p>
       </div>
     </div>`;
@@ -929,7 +976,7 @@ async function settleOpening(firstSide) {
   ui.diceChoose = false;
   ui.diceBegin = false;
   ui.busy = false;
-  ui.flash = firstRollLine(ui.match.firstRoll, rivalLabel());
+  ui.flash = firstRollLine(ui.match.firstRoll, rivalLabel(), playerCultName());
   ui.prompt = ui.match.turn === 'rival'
     ? `${rivalLabel()} lays first.`
     : 'You lay first. Pick a card, then an empty square.';
@@ -989,6 +1036,8 @@ async function openAltar(rivalUid) {
     phase: 'play',
     zoomUid: null,
     clipUid: null,
+    reveal: null,
+    revealWait: null,
     diceOpen: false,
     diceReady: false,
     diceRolling: false,
@@ -1026,11 +1075,40 @@ async function startNew() {
   ui.threadPick = null;
   ui.zoomUid = null;
   ui.clipUid = null;
+  ui.reveal = null;
+  if (ui.revealWait) finishReveal(false);
   closeZoom();
   closeRules();
   hidePop();
   armDice();
   paint();
+}
+
+async function consumeAltarBurnGear() {
+  const cult = ctx?.S?.cult;
+  if (!ownsWeapon(cult, ALTAR_BURN_GEAR_ID)) return false;
+  if (ctx?.S?.db && ctx?.S?.uid) {
+    const spent = await consumeHallWeapon(ctx.S.db, ctx.S.uid, ALTAR_BURN_GEAR_ID, typeof ctx.now === 'function' ? ctx.now() : Date.now());
+    if (!spent.ok) {
+      ctx.toast?.(spent.msg || 'The last match would not catch.');
+      return false;
+    }
+  }
+  if (cult) cult.weapons = (cult.weapons || []).filter(id => id !== ALTAR_BURN_GEAR_ID);
+  return true;
+}
+
+function waitReveal() {
+  return new Promise(resolve => {
+    ui.revealWait = resolve;
+  });
+}
+
+function finishReveal(burned) {
+  if (!ui?.revealWait) return;
+  const resolve = ui.revealWait;
+  ui.revealWait = null;
+  resolve(!!burned);
 }
 
 async function runAi() {
@@ -1041,7 +1119,25 @@ async function runAi() {
   paint();
   if (!reduced()) await sleep(480);
   if (!ui?.match) return;
-  const played = applyAiTurn(ui.match, 'rival');
+  const pick = chooseAiMove(ui.match, 'rival');
+  if (!pick) {
+    ui.busy = false;
+    paint();
+    return;
+  }
+  const card = ui.match.rivalHand.find(c => c.id === pick.cardId || c.uid === pick.cardId);
+  ui.reveal = { pick, card, flipped: false, burned: false };
+  ui.prompt = 'They turned a Polaroid. Read it, then click to place.';
+  paint();
+  if (!reduced()) await sleep(40);
+  if (ui?.reveal) {
+    ui.reveal.flipped = true;
+    paint();
+  }
+  const burned = await waitReveal();
+  if (!ui?.match) return;
+  const played = applyAiTurn(ui.match, 'rival', { pick, burnMove: !!burned });
+  ui.reveal = null;
   if (played.ok) {
     ui.match = played.match;
     ui.flash = ui.match.lastPlay || ui.match.flash;
@@ -1078,10 +1174,10 @@ async function onSquare(row, col) {
   const match = ui.match;
   if (match.phase === 'target') {
     if (!isTargetSquare(match, row, col)) return;
-    if (match.pending.moveId === 'tangled-thread') {
+    if (PAIR_MOVES.has(match.pending.moveId)) {
       if (!ui.threadPick) {
         ui.threadPick = { row, col };
-        ui.prompt = 'Tangled Thread: pick the second card in this column.';
+        ui.prompt = `${cardAt(match, match.pending.row, match.pending.col)?.move?.name || 'Special'}: pick the second card.`;
         paint();
         return;
       }
@@ -1144,6 +1240,24 @@ async function onAltarClick(e) {
     return;
   }
   if (ui.diceOpen) return;
+  if (ui.reveal) {
+    if (e.target.closest('#alBurnMove')) {
+      e.preventDefault();
+      e.stopPropagation();
+      const spent = await consumeAltarBurnGear();
+      if (!spent) return;
+      ui.reveal.burned = true;
+      paint();
+      if (!reduced()) await sleep(420);
+      finishReveal(true);
+      return;
+    }
+    if (e.target.closest('#alReveal, [data-reveal-place]')) {
+      e.preventDefault();
+      finishReveal(!!ui.reveal.burned);
+    }
+    return;
+  }
   if (e.target.closest('#alBack, #alBack2')) { closeAltar(); return; }
   if (e.target.closest('#alNew, #alAgain')) { await startNew(); return; }
   if (e.target.closest('#alSkip, #alSkipM, #alSkipBanner') && ui.match?.phase === 'target') {

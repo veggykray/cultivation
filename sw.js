@@ -1,7 +1,7 @@
 // Retrigger GitHub Pages after a transient artifact-metadata race.
 // Tiny app shell. Relative URLs so the same worker serves
 // https://veggykray.github.io/cultivation/ and a local /.
-const CACHE = 'cultivation-phone-86';
+const CACHE = 'cultivation-phone-87';
 const CORE = [
   './',
   './index.html',
@@ -28,6 +28,8 @@ const CORE = [
   './js/whist.js',
   './js/whist-ui.js',
   './js/altar.js',
+  './js/altar-roster.js',
+  './js/altar-fx.js',
   './js/altar-ui.js',
   './js/altar-dice.js',
   './js/vendor/three.module.min.js',
@@ -95,6 +97,7 @@ const CORE = [
   './assets/weapons/tea-urn.jpg',
   './assets/weapons/blankets.jpg',
   './assets/weapons/ouija-board.jpg',
+  './assets/weapons/last-lucifer-match.jpg',
   './assets/spirits/mally-dunne.jpg',
   './assets/spirits/calder-watcher.jpg',
   './assets/spirits/surveyor-hirst.jpg',
@@ -180,6 +183,7 @@ const CORE = [
   './assets/ui/parish-board.jpg',
   './assets/ui/altar-board-4x4.jpg',
   './assets/ui/altar-score-tray-4x1.jpg',
+  './assets/ui/altar-card-back.jpg',
   './assets/ui/blood-splat.png',
   './assets/audio/dice-roll.mp3',
   './assets/icons/devotion.png',
