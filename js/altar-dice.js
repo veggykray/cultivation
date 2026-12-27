@@ -1,5 +1,7 @@
 // Siege the Altar — Three.js bevelled pub dice on the green baize.
 // Solid rounded cubes, PBR face maps, felt shadows, guaranteed top-face results.
+// Roll timing is locked to Steve's dice-roll.mp3 from 1.15s, with rigid-body
+// bounce physics and cube-symmetry retargeting so the settled pips stay exact.
 
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
@@ -27,8 +29,23 @@ const PIPS = {
 
 const DIE_SCALE = 0.625;
 const DIE_SIZE = 0.78 * DIE_SCALE;
-const REST_Y = DIE_SIZE * 0.5;
+const HALF = DIE_SIZE * 0.5;
+const REST_Y = HALF;
 const ROLL_MS = 2100;
+export const DICE_AUDIO_OFFSET = 1.15;
+export const DICE_ROLL_SECONDS = 2.10;
+export const PHYS_DT = 1 / 120;
+const GRAVITY = 22;
+const SHAKE_END = 1.25;
+const SHAKE_PEAKS = [0.03, 0.25, 0.78, 0.88];
+const IMPACTS = {
+  player: [1.60, 1.80, 1.95],
+  ai: [1.65, 1.82, 1.97],
+};
+const LANE = {
+  player: { minX: -1.38, maxX: -0.30, minZ: -0.58, maxZ: 0.58 },
+  ai: { minX: 0.30, maxX: 1.38, minZ: -0.58, maxZ: 0.58 },
+};
 
 const _up = new THREE.Vector3(0, 1, 0);
 const _n = new THREE.Vector3();
@@ -37,6 +54,17 @@ const _qYaw = new THREE.Quaternion();
 const _axisX = new THREE.Vector3(1, 0, 0);
 const _axisY = new THREE.Vector3(0, 1, 0);
 const _axisZ = new THREE.Vector3(0, 0, 1);
+const _rotMat = new THREE.Matrix4();
+const _basis = new THREE.Matrix4();
+const _displayQ = new THREE.Quaternion();
+const _physQ = new THREE.Quaternion();
+const _settleQ = new THREE.Quaternion();
+const _sampleA = new THREE.Quaternion();
+const _sampleB = new THREE.Quaternion();
+const _contact = new THREE.Vector3();
+const _vRel = new THREE.Vector3();
+const _rCross = new THREE.Vector3();
+const _tangent = new THREE.Vector3();
 
 export function quaternionForFace(face, yaw = 0) {
   const q = new THREE.Quaternion();
@@ -256,19 +284,40 @@ function renderStage(stage) {
 function stopLoop(stage) {
   if (!stage) return;
   stage.running = false;
+  stage.loopId = (stage.loopId || 0) + 1;
   if (stage.raf) cancelAnimationFrame(stage.raf);
   stage.raf = 0;
+  if (stage.rollTimer) clearTimeout(stage.rollTimer);
+  stage.rollTimer = 0;
+}
+
+function scheduleTick(stage, tick) {
+  const loopId = stage.loopId;
+  let queued = true;
+  const run = () => {
+    if (!queued || stage.loopId !== loopId) return;
+    queued = false;
+    if (stage.raf) cancelAnimationFrame(stage.raf);
+    stage.raf = 0;
+    if (stage.rollTimer) clearTimeout(stage.rollTimer);
+    stage.rollTimer = 0;
+    tick();
+  };
+  stage.raf = requestAnimationFrame(run);
+  stage.rollTimer = setTimeout(run, 32);
 }
 
 function startIdle(stage) {
   stopLoop(stage);
   stage.running = true;
+  const loopId = stage.loopId;
   const tick = () => {
-    if (!stage.running) return;
+    if (!stage.running || stage.loopId !== loopId) return;
     renderStage(stage);
-    stage.raf = requestAnimationFrame(tick);
+    if (!stage.running || stage.loopId !== loopId) return;
+    scheduleTick(stage, tick);
   };
-  stage.raf = requestAnimationFrame(tick);
+  scheduleTick(stage, tick);
 }
 
 function disposeMaterial(mat) {
@@ -341,6 +390,7 @@ export function createDiceStage(canvas) {
     felt,
     running: false,
     raf: 0,
+    loopId: 0,
     onBounce: null,
     onSettled: null,
     webgl: true,
@@ -366,60 +416,585 @@ export function showReady(stage, faces = { player: 1, ai: 2 }) {
   startIdle(stage);
 }
 
-function bounceHeight(t) {
-  const peaks = [
-    { at: 0.00, h: 0.00 },
-    { at: 0.10, h: 1.18 * DIE_SCALE },
-    { at: 0.24, h: 0.00 },
-    { at: 0.34, h: 0.72 * DIE_SCALE },
-    { at: 0.46, h: 0.00 },
-    { at: 0.55, h: 0.40 * DIE_SCALE },
-    { at: 0.64, h: 0.00 },
-    { at: 0.72, h: 0.18 * DIE_SCALE },
-    { at: 0.80, h: 0.00 },
-    { at: 1.00, h: 0.00 },
-  ];
-  for (let i = 1; i < peaks.length; i++) {
-    if (t <= peaks[i].at) {
-      const a = peaks[i - 1];
-      const b = peaks[i];
-      const u = (t - a.at) / Math.max(0.0001, b.at - a.at);
-      const ease = u * u * (3 - 2 * u);
-      return a.h + (b.h - a.h) * ease;
-    }
-  }
-  return 0;
-}
-
-function mixPath(kind, t) {
-  const rest = restPose(kind);
-  const fromX = kind === 'player' ? -2.35 : 2.35;
-  const fromZ = kind === 'player' ? 0.55 : -0.48;
-  const u = Math.min(1, t / 0.84);
-  const slide = 1 - Math.pow(1 - u, 2.4);
-  return {
-    x: fromX + (rest.x - fromX) * slide,
-    z: fromZ + (rest.z - fromZ) * slide,
-    y: REST_Y + bounceHeight(t),
+export function makeDiceRng(seed = 1) {
+  let s = (Number(seed) >>> 0) || 1;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
   };
 }
 
-function tumbleQuat(kind, t, target) {
-  const spin = new THREE.Quaternion();
-  const axis = new THREE.Vector3(
-    kind === 'player' ? 0.72 : -0.64,
-    kind === 'player' ? 0.38 : 0.51,
-    kind === 'player' ? 0.58 : -0.47,
-  ).normalize();
-  const turns = (kind === 'player' ? 7.4 : 6.8) * (1 - Math.pow(t, 1.35));
-  spin.setFromAxisAngle(axis, turns * Math.PI * 2 * t * 1.15);
-  const start = quaternionForFace(kind === 'player' ? 1 : 2, restPose(kind).yaw);
-  const live = start.clone().multiply(spin);
-  const lock = Math.min(1, Math.max(0, (t - 0.62) / 0.38));
-  const s = lock * lock * (3 - 2 * lock);
-  live.slerp(target, s);
-  if (t >= 0.999) live.copy(target);
-  return live;
+function randRange(rng, a, b) {
+  return a + (b - a) * rng();
+}
+
+function clamp(v, a, b) {
+  return Math.max(a, Math.min(b, v));
+}
+
+function halfExtentY(quat) {
+  const e = _rotMat.makeRotationFromQuaternion(quat).elements;
+  return HALF * (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9]));
+}
+
+function integrateQuat(quat, omega, dt) {
+  const wx = omega.x;
+  const wy = omega.y;
+  const wz = omega.z;
+  const qx = quat.x;
+  const qy = quat.y;
+  const qz = quat.z;
+  const qw = quat.w;
+  quat.x += 0.5 * dt * (wx * qw + wy * qz - wz * qy);
+  quat.y += 0.5 * dt * (wy * qw + wz * qx - wx * qz);
+  quat.z += 0.5 * dt * (wz * qw + wx * qy - wy * qx);
+  quat.w += 0.5 * dt * (-wx * qx - wy * qy - wz * qz);
+  quat.normalize();
+}
+
+function yawFromQuaternion(quat, face) {
+  const tilt = quaternionForFace(face, 0);
+  _qYaw.copy(quat).multiply(tilt.invert());
+  return 2 * Math.atan2(_qYaw.y, _qYaw.w);
+}
+
+function cubeSymmetries() {
+  if (cubeSymmetries.cache) return cubeSymmetries.cache;
+  const dirs = [
+    [1, 0, 0], [-1, 0, 0],
+    [0, 1, 0], [0, -1, 0],
+    [0, 0, 1], [0, 0, -1],
+  ];
+  const out = [];
+  for (const x of dirs) {
+    for (const y of dirs) {
+      if (x[0] * y[0] + x[1] * y[1] + x[2] * y[2] !== 0) continue;
+      const z = [
+        x[1] * y[2] - x[2] * y[1],
+        x[2] * y[0] - x[0] * y[2],
+        x[0] * y[1] - x[1] * y[0],
+      ];
+      _basis.makeBasis(
+        _axisX.set(x[0], x[1], x[2]),
+        _axisY.set(y[0], y[1], y[2]),
+        _axisZ.set(z[0], z[1], z[2]),
+      );
+      out.push(new THREE.Quaternion().setFromRotationMatrix(_basis));
+    }
+  }
+  cubeSymmetries.cache = out;
+  return out;
+}
+
+export function cubeSymmetryForFaces(settledQuat, targetFace) {
+  const want = Number(targetFace) || 1;
+  let best = new THREE.Quaternion();
+  let bestAlign = -Infinity;
+  for (const qSym of cubeSymmetries()) {
+    _displayQ.copy(settledQuat).multiply(qSym);
+    const top = topFaceFromQuaternion(_displayQ);
+    if (top.face === want && top.alignment > bestAlign) {
+      bestAlign = top.alignment;
+      best = qSym.clone();
+      if (top.alignment > 0.999) return best;
+    }
+  }
+  return best;
+}
+
+function cloneBody(body) {
+  return {
+    kind: body.kind,
+    pos: body.pos.clone(),
+    vel: body.vel.clone(),
+    quat: body.quat.clone(),
+    omega: body.omega.clone(),
+  };
+}
+
+function keepInLane(body) {
+  const lane = LANE[body.kind];
+  if (body.pos.x < lane.minX) {
+    body.pos.x = lane.minX;
+    body.vel.x = Math.abs(body.vel.x) * 0.28;
+  } else if (body.pos.x > lane.maxX) {
+    body.pos.x = lane.maxX;
+    body.vel.x = -Math.abs(body.vel.x) * 0.28;
+  }
+  if (body.pos.z < lane.minZ) {
+    body.pos.z = lane.minZ;
+    body.vel.z = Math.abs(body.vel.z) * 0.28;
+  } else if (body.pos.z > lane.maxZ) {
+    body.pos.z = lane.maxZ;
+    body.vel.z = -Math.abs(body.vel.z) * 0.28;
+  }
+}
+
+function stepAir(body, dt) {
+  body.vel.y -= GRAVITY * dt;
+  body.pos.addScaledVector(body.vel, dt);
+  integrateQuat(body.quat, body.omega, dt);
+  body.omega.multiplyScalar(Math.pow(0.997, dt / PHYS_DT));
+  keepInLane(body);
+}
+
+function touchingTable(body) {
+  return body.pos.y - halfExtentY(body.quat) <= 0.0012;
+}
+
+function resolveTableContact(body, restitution, mu) {
+  const extent = halfExtentY(body.quat);
+  const minY = body.pos.y - extent;
+  if (minY > 0.0012) return false;
+  body.pos.y += -minY + 0.0004;
+  _n.set(0, 1, 0);
+  _contact.set(body.vel.x, 0, body.vel.z);
+  if (_contact.lengthSq() < 1e-8) _contact.set(body.kind === 'player' ? 0.04 : -0.04, 0, 0.02);
+  _contact.normalize().multiplyScalar(HALF * 0.62);
+  _contact.y = -extent;
+  const invI = 6 / (DIE_SIZE * DIE_SIZE);
+  _vRel.copy(body.omega).cross(_contact).add(body.vel);
+  const vn = _vRel.dot(_n);
+  if (vn < 0) {
+    _rCross.copy(_contact).cross(_n);
+    const denom = 1 + _rCross.lengthSq() * invI;
+    const jn = -(1 + restitution) * vn / denom;
+    body.vel.addScaledVector(_n, jn);
+    body.omega.addScaledVector(_rCross, jn * invI);
+    _vRel.copy(body.omega).cross(_contact).add(body.vel);
+    _tangent.copy(_vRel).addScaledVector(_n, -_vRel.dot(_n));
+    const vtLen = _tangent.length();
+    if (vtLen > 1e-5) {
+      _tangent.multiplyScalar(-1 / vtLen);
+      _rCross.copy(_contact).cross(_tangent);
+      const denomT = 1 + _rCross.lengthSq() * invI;
+      let jt = vtLen / denomT;
+      const maxF = mu * Math.abs(jn);
+      if (jt > maxF) jt = maxF;
+      body.vel.addScaledVector(_tangent, jt);
+      body.omega.addScaledVector(_rCross, jt * invI);
+    }
+  }
+  return true;
+}
+
+function advanceAir(body, dt) {
+  if (dt <= 1e-6) return { hit: false, dt: 0 };
+  const before = cloneBody(body);
+  stepAir(body, dt);
+  if (!(touchingTable(body) && body.vel.y <= 0.05)) return { hit: false, dt };
+  let lo = 0;
+  let hi = dt;
+  for (let i = 0; i < 14; i++) {
+    const mid = (lo + hi) * 0.5;
+    const probe = cloneBody(before);
+    stepAir(probe, mid);
+    if (touchingTable(probe) && probe.vel.y <= 0.05) hi = mid;
+    else lo = mid;
+  }
+  body.pos.copy(before.pos);
+  body.vel.copy(before.vel);
+  body.quat.copy(before.quat);
+  body.omega.copy(before.omega);
+  stepAir(body, hi);
+  return { hit: true, dt: hi };
+}
+
+function timeToContact(body, maxT) {
+  const probe = cloneBody(body);
+  let elapsed = 0;
+  let guard = 0;
+  while (elapsed < maxT + PHYS_DT && guard < 400) {
+    guard += 1;
+    const step = Math.min(PHYS_DT, maxT + PHYS_DT - elapsed);
+    const moved = advanceAir(probe, step);
+    elapsed += Math.max(moved.dt, 1e-4);
+    if (moved.hit) return elapsed;
+  }
+  return maxT + PHYS_DT;
+}
+
+function tuneVerticalSpeed(body, flight) {
+  body.pos.y = halfExtentY(body.quat) + 0.002;
+  let bestVy = Math.max(0.35, 0.5 * GRAVITY * flight);
+  let bestErr = Infinity;
+  for (let vy = 0.12; vy <= 8.4; vy += 0.06) {
+    body.vel.y = vy;
+    const tHit = timeToContact(body, flight + 0.32);
+    const err = Math.abs(tHit - flight);
+    if (err < bestErr) {
+      bestErr = err;
+      bestVy = vy;
+    }
+    if (err <= 0.0015) break;
+  }
+  let lo = Math.max(0.08, bestVy - 0.08);
+  let hi = bestVy + 0.08;
+  for (let i = 0; i < 16; i++) {
+    const mid = (lo + hi) * 0.5;
+    body.vel.y = mid;
+    const tHit = timeToContact(body, flight + 0.32);
+    const err = Math.abs(tHit - flight);
+    if (err < bestErr) {
+      bestErr = err;
+      bestVy = mid;
+    }
+    if (tHit > flight) hi = mid;
+    else lo = mid;
+  }
+  body.vel.y = bestVy;
+}
+
+function throwStart(kind, rng) {
+  return {
+    x: kind === 'player' ? randRange(rng, -1.34, -1.20) : randRange(rng, 1.20, 1.34),
+    y: randRange(rng, 0.92, 1.08),
+    z: kind === 'player' ? randRange(rng, 0.26, 0.44) : randRange(rng, -0.44, -0.26),
+  };
+}
+
+function makeThrowBody(kind, rng, start) {
+  const spin = randRange(rng, 13.5, 18.5);
+  return {
+    kind,
+    pos: new THREE.Vector3(start.x, start.y, start.z),
+    vel: new THREE.Vector3(
+      kind === 'player' ? randRange(rng, 1.35, 1.72) : randRange(rng, -1.72, -1.35),
+      2.2,
+      kind === 'player' ? randRange(rng, -0.55, -0.22) : randRange(rng, 0.22, 0.55),
+    ),
+    quat: new THREE.Quaternion().setFromEuler(new THREE.Euler(
+      randRange(rng, 0.35, 1.15),
+      randRange(rng, -0.8, 0.8),
+      randRange(rng, -0.7, 0.7),
+    )),
+    omega: new THREE.Vector3(
+      (kind === 'player' ? 1 : -1) * spin,
+      randRange(rng, -11, 11),
+      (kind === 'player' ? 1 : -1) * randRange(rng, 9, 15),
+    ),
+  };
+}
+
+function firstContactTime(body, vy0) {
+  const probe = cloneBody(body);
+  probe.vel.y = vy0;
+  const flight = timeToContact(probe, 0.7);
+  return SHAKE_END + flight;
+}
+
+function tuneThrowVy(body, targetT) {
+  let bestVy = 2.2;
+  let bestErr = Infinity;
+  let lo = -1.5;
+  let hi = 7.5;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) * 0.5;
+    const tHit = firstContactTime(body, mid);
+    const err = Math.abs(tHit - targetT);
+    if (err < bestErr) {
+      bestErr = err;
+      bestVy = mid;
+    }
+    if (tHit > targetT) hi = mid;
+    else lo = mid;
+  }
+  return bestVy;
+}
+
+function pushFrame(frames, t, body) {
+  frames.push({
+    t,
+    x: body.pos.x,
+    y: body.pos.y,
+    z: body.pos.z,
+    qx: body.quat.x,
+    qy: body.quat.y,
+    qz: body.quat.z,
+    qw: body.quat.w,
+  });
+}
+
+function shakeJolt(t) {
+  let extra = 0;
+  for (const peak of SHAKE_PEAKS) {
+    const d = t - peak;
+    if (d >= 0 && d < 0.055) extra += 0.055 * Math.sin((d / 0.055) * Math.PI);
+  }
+  return extra;
+}
+
+function buildShakeFrames(kind, rng, start, startQuat, startOmega) {
+  const rest = restPose(kind);
+  const frames = [];
+  const body = {
+    kind,
+    pos: new THREE.Vector3(rest.x, REST_Y, rest.z),
+    vel: new THREE.Vector3(),
+    quat: quaternionForFace(kind === 'player' ? 1 : 2, rest.yaw),
+    omega: new THREE.Vector3(),
+  };
+  const liftEnd = {
+    x: start.x,
+    y: start.y,
+    z: start.z,
+  };
+  for (let t = 0; t <= SHAKE_END + 1e-9; t += PHYS_DT) {
+    const u = clamp(t / SHAKE_END, 0, 1);
+    const ease = u * u * (3 - 2 * u);
+    const rattle = Math.sin(t * 46) * 0.018 * (0.35 + u) + Math.sin(t * 73) * 0.01;
+    body.pos.x = rest.x + (liftEnd.x - rest.x) * ease + Math.sin(t * 38) * 0.012;
+    body.pos.z = rest.z + (liftEnd.z - rest.z) * ease + Math.cos(t * 41) * 0.01;
+    body.pos.y = REST_Y + (liftEnd.y - REST_Y) * ease + 0.10 * Math.sin(u * Math.PI) + rattle + shakeJolt(t);
+    body.omega.set(
+      startOmega.x * (0.25 + 0.75 * ease) + Math.sin(t * 52) * 4.5,
+      startOmega.y * (0.2 + 0.8 * ease) + Math.cos(t * 47) * 3.2,
+      startOmega.z * (0.25 + 0.75 * ease) + Math.sin(t * 61) * 3.8,
+    );
+    for (const peak of SHAKE_PEAKS) {
+      const d = t - peak;
+      if (d >= 0 && d < 0.04) {
+        body.omega.x += 18 * (1 - d / 0.04);
+        body.omega.z -= 14 * (1 - d / 0.04);
+      }
+    }
+    if (t > 0) integrateQuat(body.quat, body.omega, PHYS_DT);
+    pushFrame(frames, Math.min(t, SHAKE_END), body);
+  }
+  startQuat.copy(body.quat);
+  return frames;
+}
+
+function settleOntoFace(body, faceHint) {
+  const top = topFaceFromQuaternion(body.quat);
+  const face = faceHint || top.face;
+  const yaw = yawFromQuaternion(body.quat, face);
+  body.quat.copy(quaternionForFace(face, yaw));
+  body.pos.y = REST_Y;
+  body.vel.set(0, 0, 0);
+  body.omega.set(0, 0, 0);
+  return face;
+}
+
+function applySettleRock(body, t, settleStart) {
+  const u = clamp((t - settleStart) / Math.max(0.001, DICE_ROLL_SECONDS - settleStart), 0, 1);
+  const damp = Math.pow(1 - u, 1.35);
+  const top = topFaceFromQuaternion(body.quat);
+  const yaw = yawFromQuaternion(body.quat, top.face);
+  _settleQ.copy(quaternionForFace(top.face, yaw));
+  body.quat.rotateTowards(_settleQ, 0.085 * (0.35 + u));
+  body.omega.multiplyScalar(0.82);
+  body.vel.x *= 0.78;
+  body.vel.z *= 0.78;
+  body.vel.y = 0;
+  const extent = halfExtentY(body.quat);
+  body.pos.y = extent + 0.012 * damp * Math.abs(Math.sin((t - settleStart) * 38));
+  keepInLane(body);
+}
+
+function simulateDie(kind, targetFace, rng) {
+  const start = throwStart(kind, rng);
+  const impactsWanted = IMPACTS[kind];
+  const throwBody = makeThrowBody(kind, rng, start);
+  const startQuat = throwBody.quat.clone();
+  const startOmega = throwBody.omega.clone();
+  const frames = buildShakeFrames(kind, rng, start, startQuat, startOmega);
+  throwBody.quat.copy(startQuat);
+  throwBody.omega.copy(startOmega);
+  throwBody.vel.y = tuneThrowVy(throwBody, impactsWanted[0]);
+  const body = throwBody;
+  const impacts = [];
+  let bounce = 0;
+  let airborne = true;
+  let t = SHAKE_END;
+  const mus = [0.52, 0.60, 0.70, 0.84];
+  pushFrame(frames, t, body);
+
+  let guard = 0;
+  while (t < DICE_ROLL_SECONDS - 1e-9 && guard < 2000) {
+    guard += 1;
+    const dt = Math.min(PHYS_DT, DICE_ROLL_SECONDS - t);
+    const settling = bounce >= impactsWanted.length;
+    if (!settling) {
+      let moved = airborne ? advanceAir(body, dt) : (stepAir(body, dt), { hit: false, dt });
+      if (moved.dt < 1e-5) {
+        stepAir(body, dt);
+        moved = { hit: touchingTable(body) && body.vel.y <= 0.05, dt };
+      }
+      t += moved.dt;
+      if (!touchingTable(body)) airborne = true;
+      if (moved.hit && airborne) {
+        resolveTableContact(body, 0.18, mus[Math.min(bounce, mus.length - 1)]);
+        impacts.push(t);
+        bounce += 1;
+        airborne = false;
+        if (bounce < impactsWanted.length) {
+          const flight = Math.max(0.05, impactsWanted[bounce] - t);
+          tuneVerticalSpeed(body, flight);
+        } else {
+          body.vel.y = randRange(rng, 0.42, 0.58);
+          body.vel.x *= 0.42;
+          body.vel.z *= 0.42;
+          body.omega.multiplyScalar(0.55);
+        }
+        airborne = true;
+      }
+    } else {
+      stepAir(body, dt);
+      t += dt;
+      if (touchingTable(body) && body.vel.y <= 0.08) {
+        resolveTableContact(body, 0.06, 0.88);
+        if (impacts.length === impactsWanted.length) impacts.push(t);
+        applySettleRock(body, t, impactsWanted[impactsWanted.length - 1]);
+      } else if (t > impactsWanted[impactsWanted.length - 1] + 0.08) {
+        applySettleRock(body, t, impactsWanted[impactsWanted.length - 1]);
+      }
+    }
+    pushFrame(frames, t, body);
+  }
+
+  const simFace = settleOntoFace(body);
+  const qSym = cubeSymmetryForFaces(body.quat, targetFace);
+  for (const frame of frames) {
+    _physQ.set(frame.qx, frame.qy, frame.qz, frame.qw).multiply(qSym);
+    frame.qx = _physQ.x;
+    frame.qy = _physQ.y;
+    frame.qz = _physQ.z;
+    frame.qw = _physQ.w;
+  }
+  const last = frames[frames.length - 1];
+  last.x = body.pos.x;
+  last.y = REST_Y;
+  last.z = body.pos.z;
+  _physQ.copy(body.quat).multiply(qSym);
+  last.qx = _physQ.x;
+  last.qy = _physQ.y;
+  last.qz = _physQ.z;
+  last.qw = _physQ.w;
+  const rawImpacts = impacts.slice(0, 3);
+  const audioMarks = [0, SHAKE_END, ...impactsWanted, DICE_ROLL_SECONDS];
+  const simMarks = [0, SHAKE_END, rawImpacts[0] ?? impactsWanted[0], rawImpacts[1] ?? impactsWanted[1], rawImpacts[2] ?? impactsWanted[2], DICE_ROLL_SECONDS];
+  return {
+    kind,
+    targetFace,
+    simFace,
+    qSym: [qSym.x, qSym.y, qSym.z, qSym.w],
+    impacts: impactsWanted.slice(),
+    rawImpacts,
+    audioMarks,
+    simMarks,
+    frames,
+    rest: { x: last.x, y: last.y, z: last.z, yaw: yawFromQuaternion(_physQ, targetFace) },
+  };
+}
+
+function audioToSimTime(track, t) {
+  const audio = track.audioMarks;
+  const sim = track.simMarks;
+  if (!audio || !sim) return t;
+  if (t <= audio[0]) return sim[0];
+  if (t >= audio[audio.length - 1]) return sim[sim.length - 1];
+  for (let i = 1; i < audio.length; i++) {
+    if (t <= audio[i]) {
+      const span = Math.max(1e-6, audio[i] - audio[i - 1]);
+      const u = (t - audio[i - 1]) / span;
+      return sim[i - 1] + (sim[i] - sim[i - 1]) * u;
+    }
+  }
+  return t;
+}
+
+export function simulateDiceRoll(faces, rng = Math.random) {
+  const playerFace = clamp(Math.round(Number(faces?.player) || 1), 1, 6);
+  const aiFace = clamp(Math.round(Number(faces?.ai) || 2), 1, 6);
+  return {
+    duration: DICE_ROLL_SECONDS,
+    audioOffset: DICE_AUDIO_OFFSET,
+    player: simulateDie('player', playerFace, rng),
+    ai: simulateDie('ai', aiFace, rng),
+  };
+}
+
+function sampleTrack(track, tAudio) {
+  const t = audioToSimTime(track, tAudio);
+  const frames = track.frames;
+  if (t <= frames[0].t) return frames[0];
+  if (t >= frames[frames.length - 1].t) return frames[frames.length - 1];
+  let lo = 0;
+  let hi = frames.length - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    if (frames[mid].t <= t) lo = mid;
+    else hi = mid;
+  }
+  const a = frames[lo];
+  const b = frames[hi];
+  const u = (t - a.t) / Math.max(1e-6, b.t - a.t);
+  _sampleA.set(a.qx, a.qy, a.qz, a.qw);
+  _sampleB.set(b.qx, b.qy, b.qz, b.qw);
+  _sampleA.slerp(_sampleB, u);
+  return {
+    x: a.x + (b.x - a.x) * u,
+    y: a.y + (b.y - a.y) * u,
+    z: a.z + (b.z - a.z) * u,
+    qx: _sampleA.x,
+    qy: _sampleA.y,
+    qz: _sampleA.z,
+    qw: _sampleA.w,
+  };
+}
+
+export function poseAtTime(roll, kind, t) {
+  return sampleTrack(kind === 'ai' ? roll.ai : roll.player, t);
+}
+
+export function verifyPhysicsRetargeting(seed = 17) {
+  const results = [];
+  for (let player = 1; player <= 6; player++) {
+    for (let ai = 1; ai <= 6; ai++) {
+      const rng = makeDiceRng(seed + player * 13 + ai * 29);
+      const roll = simulateDiceRoll({ player, ai }, rng);
+      const p = poseAtTime(roll, 'player', DICE_ROLL_SECONDS);
+      const a = poseAtTime(roll, 'ai', DICE_ROLL_SECONDS);
+      _physQ.set(p.qx, p.qy, p.qz, p.qw);
+      _displayQ.set(a.qx, a.qy, a.qz, a.qw);
+      const topP = topFaceFromQuaternion(_physQ);
+      const topA = topFaceFromQuaternion(_displayQ);
+      results.push({
+        player,
+        ai,
+        topPlayer: topP.face,
+        topAi: topA.face,
+        alignPlayer: topP.alignment,
+        alignAi: topA.alignment,
+        impactsPlayer: roll.player.impacts.slice(0, 3),
+        impactsAi: roll.ai.impacts.slice(0, 3),
+        ok: topP.face === player && topA.face === ai && topP.alignment > 0.999 && topA.alignment > 0.999,
+      });
+    }
+  }
+  return results;
+}
+
+function readRollClock(audio, started) {
+  const wall = (performance.now() - started) / 1000;
+  if (!audio) return wall;
+  let audioT = NaN;
+  try {
+    audioT = Number(audio.currentTime) - DICE_AUDIO_OFFSET;
+  } catch {
+    return wall;
+  }
+  if (!Number.isFinite(audioT)) return wall;
+  if (audio.paused && !audio.ended && wall > 0.08 && audioT < 0.04) return wall;
+  if (audio.ended) return Math.min(DICE_ROLL_SECONDS, Math.max(audioT, wall));
+  if (audioT < -0.02) return wall;
+  return Math.max(0, audioT);
+}
+
+function applyPose(mesh, pose) {
+  mesh.position.set(pose.x, pose.y, pose.z);
+  mesh.quaternion.set(pose.qx, pose.qy, pose.qz, pose.qw);
 }
 
 export function rollStage(stage, faces, options = {}) {
@@ -433,38 +1008,44 @@ export function rollStage(stage, faces, options = {}) {
     options.onSettled?.(faces);
     return Promise.resolve(true);
   }
-  const targetP = quaternionForFace(faces.player, restPose('player').yaw);
-  const targetA = quaternionForFace(faces.ai, restPose('ai').yaw);
+  const rng = typeof options.rng === 'function' ? options.rng : Math.random;
+  const roll = simulateDiceRoll(faces, rng);
+  stage.roll = roll;
+  const audio = options.audio || null;
   const started = performance.now();
-  let lastBounce = { player: 0, ai: 0 };
+  const hit = { player: 0, ai: 0 };
   stage.running = true;
+  const loopId = stage.loopId;
+  try {
+    if (typeof window !== 'undefined') {
+      window.__cvDiceRoll = roll;
+      window.__cvDiceClock = 0;
+    }
+  } catch {}
   return new Promise(resolve => {
-    const tick = now => {
-      if (!stage.running) {
+    const tick = () => {
+      if (!stage.running || stage.loopId !== loopId) {
         resolve(false);
         return;
       }
-      const t = Math.min(1, (now - started) / ROLL_MS);
-      const p = mixPath('player', t);
-      const a = mixPath('ai', t);
-      stage.player.position.set(p.x, p.y, p.z);
-      stage.ai.position.set(a.x, a.y, a.z);
-      stage.player.quaternion.copy(tumbleQuat('player', t, targetP));
-      stage.ai.quaternion.copy(tumbleQuat('ai', t, targetA));
-      const groundedP = p.y <= REST_Y + 0.02;
-      const groundedA = a.y <= REST_Y + 0.02;
-      if (groundedP && now - lastBounce.player > 90 && t < 0.82) {
-        lastBounce.player = now;
-        stage.onBounce?.({ kind: 'player', intensity: 0.85, felt: true });
-      }
-      if (groundedA && now - lastBounce.ai > 90 && t < 0.82) {
-        lastBounce.ai = now;
-        stage.onBounce?.({ kind: 'ai', intensity: 0.8, felt: true });
+      const t = Math.min(DICE_ROLL_SECONDS, readRollClock(audio, started));
+      stage.timeline = t;
+      try {
+        if (typeof window !== 'undefined') window.__cvDiceClock = t;
+      } catch {}
+      applyPose(stage.player, poseAtTime(roll, 'player', t));
+      applyPose(stage.ai, poseAtTime(roll, 'ai', t));
+      for (const kind of ['player', 'ai']) {
+        const stamps = roll[kind].impacts;
+        while (hit[kind] < stamps.length && t + 0.004 >= stamps[hit[kind]]) {
+          stage.onBounce?.({ kind, intensity: hit[kind] === 0 ? 0.9 : 0.55, felt: true });
+          hit[kind] += 1;
+        }
       }
       renderStage(stage);
-      if (t >= 1) {
-        applyReady(stage.player, faces.player);
-        applyReady(stage.ai, faces.ai);
+      if (t >= DICE_ROLL_SECONDS - 0.0005) {
+        applyPose(stage.player, poseAtTime(roll, 'player', DICE_ROLL_SECONDS));
+        applyPose(stage.ai, poseAtTime(roll, 'ai', DICE_ROLL_SECONDS));
         renderStage(stage);
         stage.running = false;
         options.onSettled?.(faces);
@@ -472,9 +1053,13 @@ export function rollStage(stage, faces, options = {}) {
         resolve(true);
         return;
       }
-      stage.raf = requestAnimationFrame(tick);
+      if (!stage.running || stage.loopId !== loopId) {
+        resolve(false);
+        return;
+      }
+      scheduleTick(stage, tick);
     };
-    stage.raf = requestAnimationFrame(tick);
+    scheduleTick(stage, tick);
   });
 }
 
