@@ -682,12 +682,24 @@ function playableSeanceSites() {
     return !S.cult || spotClearOfFog(site);
   }).map(site => ({ ...site, unlocked: seanceUnlocked(S.cult, site.id) }));
 }
+function reducedMotion() {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+function livingSceneMediaHTML(photo, video, alt) {
+  if (!photo) return '';
+  if (!video || reducedMotion()) {
+    return `<img src="${esc(photo)}" alt="${esc(alt || '')}" width="960" height="540" decoding="async">`;
+  }
+  return `<video autoplay loop muted playsinline preload="metadata" poster="${esc(photo)}" aria-label="${esc(alt || '')}" width="960" height="540">
+      <source src="${esc(video)}" type="video/mp4">
+    </video>`;
+}
 function expulsionNoticeHTML(leaderName) {
   const n = EXPULSION_NOTICE;
   const who = String(leaderName || '').trim() || 'You';
   return `<article class="expulsion-notice" id="expulsionNotice">
     <figure class="expulsion-polaroid">
-      <img src="${esc(n.photo)}" alt="${esc(n.caption)}" width="1280" height="720" decoding="async">
+      ${livingSceneMediaHTML(n.photo, n.clip, n.caption)}
       <figcaption>${esc(n.caption)}</figcaption>
     </figure>
     <p class="expulsion-kicker">${esc(n.kicker)}</p>
@@ -764,8 +776,20 @@ async function openHeatInspectionModal() {
 }
 function tombolaPolaroidHTML() {
   return `<figure class="tombola-polaroid">
-    <img src="assets/bowling-club-tombola.jpg" alt="Three flat-capped regulars in the bowling club back room, with dimpled mugs of bitter, a jar of pickled eggs, and the wire tombola drum" width="1280" height="720" decoding="async">
+    ${livingSceneMediaHTML('assets/bowling-club-tombola.jpg', 'assets/scenes/bowling-club-tombola.mp4', 'Three flat-capped regulars in the bowling club back room, with dimpled mugs of bitter, a jar of pickled eggs, and the wire tombola drum')}
     <figcaption>Back room · flat bitter, bent tickets</figcaption>
+  </figure>`;
+}
+function seancePolaroidHTML() {
+  return `<figure class="seance-polaroid">
+    ${livingSceneMediaHTML('assets/scenes/seance-ruin.jpg', 'assets/scenes/seance-ruin.mp4', 'A ruined landmark sitting, candles on wet stone')}
+    <figcaption>The sitting · wet stone, no roof</figcaption>
+  </figure>`;
+}
+function jobPolaroidHTML(job) {
+  if (!job?.image) return '';
+  return `<figure class="job-polaroid">
+    ${livingSceneMediaHTML(job.image, job.video, job.title)}
   </figure>`;
 }
 function tombolaPrizeHTML(result) {
@@ -871,6 +895,7 @@ async function openSeanceSite(site) {
   const unlocked = seanceUnlocked(S.cult, row.id);
   const pool = [{ id: 'leader', name: S.cult?.leader?.name || 'Leader', stats: effectiveLeaderStats(S.cult, living()) }, ...living()];
   modal(`<div class="seance-modal" id="seanceModal">
+    ${seancePolaroidHTML()}
     <p class="tiny mute">Landmark seance · ${esc(row.town)}</p>
     <h2>${esc(row.name)}</h2>
     <p class="small">${esc(row.note)}</p>
@@ -2143,6 +2168,7 @@ function oddJobsHTML(c) {
     const need = job.need ? `${STAT_LABELS[job.stat] || job.stat} ${job.need}` : 'Any follower';
     const bonus = `Matching ${STAT_LABELS[job.stat] || job.stat} ${job.bonusAt}+ adds ${formatCash(job.bonus)}.`;
     return `<article class="job-card${row ? ' is-out' : ''}" data-job="${esc(job.id)}">
+      ${jobPolaroidHTML(job)}
       <b>${esc(job.title)}</b>
       <p class="small">${esc(job.blurb)}</p>
       <p class="tiny mute">${job.days} day${job.days === 1 ? '' : 's'} · ${esc(need)} · ${formatCash(job.pay)}. ${esc(bonus)}</p>

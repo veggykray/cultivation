@@ -340,7 +340,7 @@ body:has(.parish.on) .toastbox{z-index:90}
 .expulsion-address{font-family:"Special Elite","Courier New",monospace;font-size:15px;line-height:1.4;margin:0 0 10px}
 .expulsion-polaroid{width:min(100%,540px);margin:4px auto 14px;padding:8px 8px 28px;background:#f3ead4;box-shadow:2px 4px 10px rgba(0,0,0,.4);transform:rotate(-1.1deg);position:relative}
 .expulsion-polaroid:before{content:"";position:absolute;top:-9px;left:50%;width:62px;height:16px;margin-left:-31px;background:var(--tape);box-shadow:0 1px 2px rgba(0,0,0,.25);transform:rotate(-5deg);z-index:2}
-.expulsion-polaroid img{display:block;width:100%;height:clamp(210px,36vw,280px);object-fit:cover;object-position:center 45%;background:#1a1612;filter:sepia(.12) contrast(1.06)}
+.expulsion-polaroid img,.expulsion-polaroid video{display:block;width:100%;height:clamp(210px,36vw,280px);object-fit:cover;object-position:center 45%;background:#1a1612;filter:sepia(.12) contrast(1.06)}
 .expulsion-polaroid figcaption{position:absolute;left:8px;right:8px;bottom:5px;font-family:"Caveat",cursive;font-size:18px;text-align:center;color:#1f1b16}
 .leader-rename-label{display:block;margin:12px 0 4px;font-family:"Special Elite",monospace;font-size:12px;letter-spacing:.04em}
 .leader-rename{width:100%;min-height:40px;padding:8px 10px;font-family:"Courier Prime","Courier New",monospace;font-size:16px;background:#f6f1e3;color:#0e0c0a;border:2px solid #17140f;box-shadow:2px 2px 0 #17140f}
@@ -365,7 +365,13 @@ body:has(.parish.on) .toastbox{z-index:90}
 .tombola-polaroid:before,.tombola-polaroid:after{content:"";position:absolute;width:58px;height:16px;background:var(--tape);box-shadow:0 1px 2px rgba(0,0,0,.25);background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.12) 0 1px,transparent 1px 4px);z-index:2}
 .tombola-polaroid:before{top:-8px;left:18%;transform:rotate(-8deg)}
 .tombola-polaroid:after{top:-7px;right:16%;transform:rotate(7deg)}
-.tombola-polaroid img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:center;background:#1a1612;filter:sepia(.16) contrast(1.06) saturate(.9)}
+.tombola-polaroid img,.tombola-polaroid video{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:center;background:#1a1612;filter:sepia(.16) contrast(1.06) saturate(.9)}
+.seance-polaroid{width:min(100%,420px);margin:2px auto 10px;padding:7px 7px 24px;background:#efe4c8;box-shadow:2px 4px 10px rgba(0,0,0,.4);transform:rotate(-1.1deg);position:relative}
+.seance-polaroid:before,.seance-polaroid:after{content:"";position:absolute;width:58px;height:16px;background:var(--tape);box-shadow:0 1px 2px rgba(0,0,0,.25);background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.12) 0 1px,transparent 1px 4px);z-index:2}
+.seance-polaroid:before{top:-8px;left:16%;transform:rotate(-8deg)}
+.seance-polaroid:after{top:-7px;right:14%;transform:rotate(7deg)}
+.seance-polaroid img,.seance-polaroid video{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:center;background:#1a1612;filter:sepia(.18) contrast(1.06) saturate(.88)}
+.seance-polaroid figcaption{position:absolute;left:8px;right:8px;bottom:4px;font-family:"Caveat",cursive;font-size:17px;text-align:center;color:#1f1b16}
 .tombola-polaroid figcaption{position:absolute;left:8px;right:8px;bottom:4px;font-family:"Caveat",cursive;font-size:17px;text-align:center;color:#1f1b16}
 .tombola-draw{display:grid;grid-template-columns:minmax(140px,180px) 1fr;gap:8px 12px;align-items:center;margin:2px 0 6px}
 .tombola-note{grid-column:2;margin:0}
@@ -409,7 +415,7 @@ body:has(.parish.on) .toastbox{z-index:90}
 @media (max-width:700px){
   .tombola-draw{grid-template-columns:1fr}
   .tombola-note{grid-column:1}
-  .tombola-polaroid{width:min(100%,280px)}
+  .tombola-polaroid,.seance-polaroid{width:min(100%,280px)}
   .prize-name{font-size:24px}
   .prize-stamp{font-size:22px}
 }
@@ -1125,15 +1131,20 @@ button.journey{text-transform:none;font-family:"Special Elite","Courier New",mon
 .upkeep-bill .upkeep-note{margin:0 0 6px}
 .upkeep-bill .upkeep-net{margin-top:8px;padding-top:6px;border-top:1.5px solid #17140f}
 .parish-books{margin-top:16px}
-.job-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:8px}
+.job-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:8px;overflow-anchor:none}
 .job-card{position:relative;padding:16px 12px 12px;border:0;background-color:#e4d7b6;background-image:var(--grain),var(--paper-tint),var(--paper-1);background-repeat:repeat,no-repeat,no-repeat;background-size:auto,cover,cover;box-shadow:2px 3px 8px rgba(0,0,0,.35);overflow:visible}
 .job-card:nth-child(odd){transform:rotate(-.5deg)}
 .job-card:nth-child(even){transform:rotate(.45deg);background-image:var(--grain),var(--paper-tint),var(--paper-2)}
 .job-card:before{content:"";position:absolute;top:-8px;left:50%;width:54px;height:16px;margin-left:-27px;background:var(--tape);box-shadow:0 1px 2px rgba(0,0,0,.25);transform:rotate(-5deg);z-index:3;pointer-events:none}
 .job-card b{display:block;font-family:"IM Fell English",serif;font-size:18px;font-weight:400}
 .job-card.is-out{outline:2px solid #9e1e18;outline-offset:1px}
-.job-away{margin:8px 0 0}
-@media(min-width:700px){.job-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.job-away{margin:8px 0 0;min-height:2.6em}
+.job-card .primary{min-height:44px}
+.job-polaroid{width:min(100%,320px);margin:2px auto 10px;padding:6px 6px 8px;background:#efe4c8;box-shadow:2px 4px 10px rgba(0,0,0,.4);transform:rotate(-1.2deg);position:relative}
+.job-card:nth-child(even) .job-polaroid{transform:rotate(1deg)}
+.job-polaroid:before{content:"";position:absolute;top:-8px;left:50%;width:52px;height:15px;margin-left:-26px;background:var(--tape);box-shadow:0 1px 2px rgba(0,0,0,.25);transform:rotate(-6deg);z-index:2;pointer-events:none}
+.job-polaroid img,.job-polaroid video{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:center;background:#1a1612;filter:sepia(.16) contrast(1.06) saturate(.9)}
+@media(min-width:700px){.job-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.job-polaroid{width:min(100%,360px)}}
 .pace-words-line{margin:8px 0}
 @media(max-width:699px){
   .res[data-res=words] .rl{display:none}
