@@ -187,8 +187,28 @@ function feltThud(ac, t0, intensity) {
 
 let diceRollAudio = null;
 
+export const DICE_ROLL_AUDIO_START = 1.15;
+
+export function getDiceRollAudio() {
+  return diceRollAudio;
+}
+
+function seekDiceRollAudio(audio, startAt) {
+  try {
+    audio.currentTime = startAt;
+  } catch {}
+}
+
 export function playDiceRollMp3(options = {}) {
-  const result = { played: false, muted: false, reason: '', src: 'assets/audio/dice-roll.mp3', volume: 0.9 };
+  const startAt = Number.isFinite(options.startAt) ? options.startAt : DICE_ROLL_AUDIO_START;
+  const result = {
+    played: false,
+    muted: false,
+    reason: '',
+    src: 'assets/audio/dice-roll.mp3',
+    volume: 1,
+    startAt,
+  };
   try {
     const muted = options.muted ?? isSfxMuted();
     if (muted) {
@@ -202,11 +222,19 @@ export function playDiceRollMp3(options = {}) {
       return rememberDice(result);
     }
     if (!diceRollAudio) diceRollAudio = new Ctor('assets/audio/dice-roll.mp3');
-    diceRollAudio.volume = 0.9;
-    diceRollAudio.currentTime = 0;
+    diceRollAudio.volume = 1;
+    try { diceRollAudio.pause(); } catch {}
+    seekDiceRollAudio(diceRollAudio, startAt);
     const play = diceRollAudio.play();
-    if (play && typeof play.catch === 'function') play.catch(() => {});
+    if (play && typeof play.then === 'function') {
+      play.then(() => {
+        if (diceRollAudio && diceRollAudio.currentTime < startAt - 0.04) seekDiceRollAudio(diceRollAudio, startAt);
+      }).catch(() => {});
+    } else if (play && typeof play.catch === 'function') {
+      play.catch(() => {});
+    }
     result.played = true;
+    result.currentTime = diceRollAudio.currentTime;
     try {
       if (typeof window !== 'undefined') window.__cvDiceRollAudio = diceRollAudio;
     } catch {}

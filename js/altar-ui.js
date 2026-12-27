@@ -3,7 +3,7 @@ import { STAT_KEYS, STAT_LABELS } from './config.js';
 import { portraitHTML } from './portraits.js';
 import { clipFor } from './animated.js';
 import { movingPolaroidsOn } from './prefs.js';
-import { playDiceRollMp3, unlockAudio } from './sfx.js';
+import { playDiceRollMp3, unlockAudio, getDiceRollAudio } from './sfx.js';
 import { createDiceStage, destroyDiceStage, rollStage, settleStage, showReady } from './altar-dice.js';
 import {
   TITLE, ALTAR_SQUARES, TURNS_EACH, createMatch, placeCard, resolveTarget, skipMove,
@@ -103,6 +103,10 @@ function mountDiceStage() {
     diceStage = null;
     return;
   }
+  if (diceStage && diceStage.canvas === canvas) {
+    if ((ui?.diceSettled || ui?.diceReady) && !ui?.diceRolling) showReady(diceStage, ui.diceFace || { player: 1, ai: 2 });
+    return;
+  }
   destroyDiceStage(diceStage);
   diceStage = createDiceStage(canvas);
   const face = ui?.diceFace || { player: 1, ai: 2 };
@@ -129,6 +133,7 @@ async function tumbleDice(finalFace, run) {
   }
   const ok = await rollStage(diceStage, finalFace, {
     reduced: false,
+    audio: getDiceRollAudio(),
   });
   if (run !== diceRun || !ui) return false;
   if (ui.diceSkip) settleStage(diceStage, finalFace);
