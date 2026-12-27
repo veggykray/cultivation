@@ -1,0 +1,158 @@
+// Landmark seances. Special pre-1940 occult and moorland places unlock Hold
+// Seance once the party has uncovered or visited them.
+import { rng } from './engine.js';
+import { applyHeatGain } from './heat.js';
+import { ALTAR_BURN_GEAR_ID } from './weapons.js';
+
+export const SEANCE_SITES = [
+  {
+    id: 'seance-stoodley',
+    name: 'Stoodley Pike',
+    anchorId: 'p-stoodley-pike-monument',
+    town: 'Todmorden',
+    zoneId: 'todmorden',
+    kind: 'pike',
+    E: 397306,
+    N: 424208,
+    note: 'The peace monument on the pike. After dark the hill keeps a second congregation.',
+  },
+  {
+    id: 'seance-bridestones',
+    name: 'The Bridestones',
+    anchorId: 'h-bridestones-todmorden',
+    town: 'Todmorden',
+    zoneId: 'todmorden',
+    kind: 'circle',
+    E: 393237,
+    N: 426729,
+    note: 'Gritstone tors on Bridestones Moor. Locals still call the Bride Stone a circle when the mist is in.',
+  },
+  {
+    id: 'seance-twelve-apostles',
+    name: 'Twelve Apostles of the Moor',
+    anchorId: null,
+    town: 'Todmorden',
+    zoneId: 'todmorden',
+    kind: 'circle',
+    E: 394934,
+    N: 427939,
+    note: 'A ring of weathered stones above the Calder, marked on old sheets as a sister circle to the Bridestones.',
+  },
+  {
+    id: 'seance-undercliffe',
+    name: 'Undercliffe Cemetery',
+    anchorId: 'b-undercliffe-cemetery',
+    town: 'Undercliffe',
+    zoneId: 'bradford',
+    kind: 'graveyard',
+    E: 417373,
+    N: 434245,
+    note: 'Victorian terraces looking back over Bradford. The older plots still take a sitting.',
+  },
+  {
+    id: 'seance-heptonstall-old',
+    name: 'St Thomas à Becket, Heptonstall',
+    anchorId: 'b-heptonstall-old-church',
+    town: 'Heptonstall',
+    zoneId: 'hebden',
+    kind: 'chapel',
+    E: 398662,
+    N: 428060,
+    note: 'The ruined old church on the hill. Roof gone, nave open, and a vestry that never quite emptied.',
+  },
+  {
+    id: 'seance-hardcastle',
+    name: 'Hardcastle Crags Chapel Ruin',
+    anchorId: 'p-hardcastle-crags',
+    town: 'Hebden Bridge',
+    zoneId: 'hebden',
+    kind: 'chapel',
+    E: 397110,
+    N: 430119,
+    note: 'A moorland chapel stump above the crags. Pre-war walkers left pennies. Something else left the quiet.',
+  },
+];
+
+export const seanceSiteById = id => SEANCE_SITES.find(s => s.id === id) || null;
+export const seanceSiteForAnchor = anchorId => SEANCE_SITES.find(s => s.anchorId && s.anchorId === anchorId) || null;
+
+export function seanceDefaults() {
+  return { seanceUnlocked: [], seanceHeld: [], seanceSchema: 1 };
+}
+
+export function migrateCultSeance(cult) {
+  if (!cult) return { cult, changed: false };
+  const seanceUnlocked = Array.isArray(cult.seanceUnlocked) ? cult.seanceUnlocked.filter(id => seanceSiteById(id)) : [];
+  const seanceHeld = Array.isArray(cult.seanceHeld) ? cult.seanceHeld : [];
+  const changed = cult.seanceSchema !== 1 || !Array.isArray(cult.seanceUnlocked) || !Array.isArray(cult.seanceHeld);
+  return { cult: { ...cult, seanceUnlocked, seanceHeld, seanceSchema: 1 }, changed };
+}
+
+export function siteUncovered(site, { fogClear = false, visited = false, hiddenRevealed = false } = {}) {
+  if (!site) return false;
+  if (site.anchorId && String(site.anchorId).startsWith('h-') && !hiddenRevealed && !visited) return false;
+  return !!(fogClear || visited);
+}
+
+export function unlockSeanceSite(cult, siteId) {
+  const site = seanceSiteById(siteId);
+  if (!site) return { cult, changed: false };
+  const have = new Set(cult?.seanceUnlocked || []);
+  if (have.has(siteId)) return { cult, changed: false };
+  have.add(siteId);
+  return { cult: { ...cult, seanceUnlocked: [...have] }, changed: true };
+}
+
+export function seanceUnlocked(cult, siteId) {
+  return (cult?.seanceUnlocked || []).includes(siteId);
+}
+
+export function occultCheck(seed, occult, dc = 10) {
+  const r = rng(seed);
+  const a = r.int(1, 6);
+  const b = r.int(1, 6);
+  const total = a + b + Math.max(0, Number(occult) || 0);
+  return { dice: [a, b], occult: Math.max(0, Number(occult) || 0), total, dc, ok: total >= dc };
+}
+
+export function resolveSeance(cult, site, member, { day, now } = {}) {
+  if (!cult) return { ok: false, code: 'no_cult', msg: 'Create your cult first.' };
+  if (!site) return { ok: false, code: 'site', msg: 'That place is not a seance site.' };
+  if (!seanceUnlocked(cult, site.id)) return { ok: false, code: 'locked', msg: 'Uncover the landmark before you hold a seance there.' };
+  if (!member) return { ok: false, code: 'member', msg: 'Pick a follower to sit the seance.' };
+  const occult = member.stats?.occult || 0;
+  const roll = occultCheck(`seance:${cult.uid || 'cult'}:${site.id}:${member.id}:${day}`, occult, 10);
+  const held = [...(cult.seanceHeld || []), { siteId: site.id, memberId: member.id, day, ok: roll.ok, at: now }];
+  if (roll.ok) {
+    const r = rng(`seance-prize:${cult.uid || 'cult'}:${site.id}:${day}`);
+    const pick = r();
+    let reward;
+    if (pick < 0.34) reward = { kind: 'lead', line: 'The sitting named a hidden spawn. A Mythic lead is written on the parish papers.' };
+    else if (pick < 0.67) reward = { kind: 'blessing', occult: 1, devotion: 1, line: 'The landmark answered. Occult and Devotion both lift.' };
+    else reward = { kind: 'gear', gearId: r() > 0.5 ? ALTAR_BURN_GEAR_ID : 'pendulum-candles', line: 'Something rare came up with the sitting: occult kit for the boot.' };
+    return {
+      ok: true,
+      success: true,
+      roll,
+      site,
+      member,
+      reward,
+      cult: { ...cult, seanceHeld: held },
+      msg: `${member.name} held the seance at ${site.name}. ${reward.line}`,
+    };
+  }
+  const heat = applyHeatGain(cult, 18);
+  const rattled = { id: member.id, allegiance: Math.max(1, (member.allegiance ?? 7) - 1) };
+  return {
+    ok: true,
+    success: false,
+    roll,
+    site,
+    member,
+    rattled,
+    bobbyHeat: heat.bobbyHeat,
+    heatPending: heat.heatPending,
+    cult: { ...cult, seanceHeld: held, bobbyHeat: heat.bobbyHeat, heatPending: heat.heatPending },
+    msg: `${member.name} lost the sitting at ${site.name}. Heat jumped, and the follower is rattled.`,
+  };
+}
