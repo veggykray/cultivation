@@ -408,6 +408,10 @@ export function setMusicScene(scene) {
   return (player || initMusic()).setScene(scene);
 }
 
+export function unlockMusic() {
+  return (player || initMusic()).unlock();
+}
+
 export function toggleMusic() {
   return (player || initMusic()).toggleMute();
 }
