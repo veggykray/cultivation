@@ -13,6 +13,8 @@ export const ODD_JOBS = [
     need: 0,
     bonusAt: 5,
     bonus: 4,
+    image: 'assets/scenes/wharf-tins.jpg',
+    video: 'assets/scenes/wharf-tins.mp4',
   },
   {
     id: 'survey-lamp',
@@ -24,6 +26,8 @@ export const ODD_JOBS = [
     need: 0,
     bonusAt: 5,
     bonus: 4,
+    image: 'assets/scenes/survey-lamp.jpg',
+    video: 'assets/scenes/survey-lamp.mp4',
   },
   {
     id: 'terrace-sit',
@@ -35,6 +39,8 @@ export const ODD_JOBS = [
     need: 0,
     bonusAt: 6,
     bonus: 5,
+    image: 'assets/scenes/terrace-sit.jpg',
+    video: 'assets/scenes/terrace-sit.mp4',
   },
   {
     id: 'vestry-mind',
@@ -46,6 +52,8 @@ export const ODD_JOBS = [
     need: 0,
     bonusAt: 6,
     bonus: 5,
+    image: 'assets/scenes/vestry-mind.jpg',
+    video: 'assets/scenes/vestry-mind.mp4',
   },
   {
     id: 'choir-hymnals',
@@ -57,6 +65,8 @@ export const ODD_JOBS = [
     need: 4,
     bonusAt: 6,
     bonus: 6,
+    image: 'assets/scenes/choir-hymnals.jpg',
+    video: 'assets/scenes/choir-hymnals.mp4',
   },
   {
     id: 'mill-cellar',
@@ -68,6 +78,8 @@ export const ODD_JOBS = [
     need: 4,
     bonusAt: 6,
     bonus: 8,
+    image: 'assets/scenes/mill-cellar.jpg',
+    video: 'assets/scenes/mill-cellar.mp4',
   },
   {
     id: 'backwards-clock',
@@ -79,6 +91,8 @@ export const ODD_JOBS = [
     need: 5,
     bonusAt: 7,
     bonus: 8,
+    image: 'assets/scenes/backwards-clock.jpg',
+    video: 'assets/scenes/backwards-clock.mp4',
   },
   {
     id: 'boundary-stones',
@@ -90,6 +104,8 @@ export const ODD_JOBS = [
     need: 5,
     bonusAt: 7,
     bonus: 10,
+    image: 'assets/scenes/boundary-stones.jpg',
+    video: 'assets/scenes/boundary-stones.mp4',
   },
 ];
 

@@ -15,6 +15,7 @@ export const EXPULSION_NOTICE = {
   title: 'Notice of Expulsion',
   stamp: 'STRUCK OFF',
   photo: 'assets/campaign-expulsion-cellar.jpg',
+  clip: 'assets/scenes/expulsion-cellar.mp4',
   caption: 'Beneath Lister\'s Mill, midnight',
   body: 'During a midnight ritual in the damp cellar beneath Lister\'s Mill in Bradford, the thing in the dark spoke to you instead of the Grand Warden. Your name was struck off the register in red ink and you were banished west of Halifax — but you didn\'t leave empty-handed.',
   crew: 'One cellar spirit walked out with you, and one loyal follower who would not stay behind.',

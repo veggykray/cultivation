@@ -1,7 +1,7 @@
 // Retrigger GitHub Pages after a transient artifact-metadata race.
 // Tiny app shell. Relative URLs so the same worker serves
 // https://veggykray.github.io/cultivation/ and a local /.
-const CACHE = 'cultivation-phone-93';
+const CACHE = 'cultivation-phone-94';
 const CORE = [
   './',
   './index.html',
@@ -162,6 +162,15 @@ const CORE = [
   './assets/leaders/sylvia-broadbent.jpg',
   './assets/campaign-expulsion-cellar.jpg',
   './assets/bowling-club-tombola.jpg',
+  './assets/scenes/wharf-tins.jpg',
+  './assets/scenes/survey-lamp.jpg',
+  './assets/scenes/terrace-sit.jpg',
+  './assets/scenes/vestry-mind.jpg',
+  './assets/scenes/choir-hymnals.jpg',
+  './assets/scenes/mill-cellar.jpg',
+  './assets/scenes/backwards-clock.jpg',
+  './assets/scenes/boundary-stones.jpg',
+  './assets/scenes/seance-ruin.jpg',
   './assets/backdrops/yorkshire-alley.jpg',
   './assets/backdrops/yorkshire-graveyard.jpg',
   './assets/backdrops/yorkshire-woods.jpg',
