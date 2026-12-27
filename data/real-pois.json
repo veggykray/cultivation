@@ -489,6 +489,16 @@
       "lng": -1.61359,
       "built": "Medieval / 16th century",
       "note": "Ruined hall of the Thornhill and Savile families beside the parish church, older than the later Rectory Park house."
+    },
+    {
+      "id": "bolling-hall",
+      "name": "Bolling Hall",
+      "category": "manor",
+      "town": "Bradford",
+      "lat": 53.778885,
+      "lng": -1.738911,
+      "built": "14th century",
+      "note": "Manor house at Bowling, with fabric from the 14th century and later wings, older than the mill town that grew up around it."
     }
   ]
 }

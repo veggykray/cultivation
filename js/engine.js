@@ -2,8 +2,8 @@
 // so it can be unit-tested in Node and every player's device computes the same answer.
 import { CONFIG, ROLES, ROLE_LEAN, SYNERGIES, STAT_KEYS, STAT_LABELS, LEADER_TIER, APPROACHES } from './config.js';
 import { CASH_UNIT, addCash, formatCash, vehicleBonuses } from './vehicles.js';
-import { bedsFor, livingCap } from './halls.js';
-import { NAMES, NAME_POOLS, QUIRKS, PASTS, QUOTES, SIGNATURES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS, RECRUIT_LINES, PROSPECT_OPENINGS, CONVERSATION_LINES, namesForGender, genderOfName, nameFitsPortrait } from './flavour.js';
+import { bedsFor, livingCap, isAwayOnJob } from './halls.js';
+import { NAMES, NAME_POOLS, QUIRKS, PASTS, QUOTES, SIGNATURES, LIABILITIES, PERK_POOLS, HAPPENING_LINES, EVENTS, RECRUIT_LINES, PROSPECT_OPENINGS, PROSPECT_TELLS, CONVERSATION_LINES, namesForGender, genderOfName, nameFitsPortrait } from './flavour.js';
 import { leaderById, leaderAsSpeaker } from './leaders.js';
 import { pickLocal } from './portraits.js';
 
@@ -94,6 +94,10 @@ export function wgs84ToBng(lat, lon) {
   const IV = ν * c, V = ν / 6 * c ** 3 * (ν / ρ - t * t), VI = ν / 120 * c ** 5 * (5 - 18 * t * t + t ** 4 + 14 * η2 - 58 * t * t * η2);
   const Δλ = λ - λ0;
   return { N: I + II * Δλ ** 2 + III * Δλ ** 4 + IIIA * Δλ ** 6, E: E0 + IV * Δλ + V * Δλ ** 3 + VI * Δλ ** 5 };
+}
+export function playableRings(geo) {
+  const r = geo?.regions || {};
+  return [...(r.calderdale || []), ...(r.hudFootprint || []), ...(r.bradford || [])];
 }
 export function pointInRings(E, N, rings) {
   let inside = false;
@@ -421,6 +425,7 @@ export function dailyAction(kind, cult, day, opts = {}) {
   } else if (kind === 'train') {
     const m = opts.member; if (!m) return { error: 'Pick someone to train.' };
     if (m.lock) return { error: 'They are already locked for a contest.' };
+    if (isAwayOnJob(m)) return { error: 'They are out on odd work.' };
     const stat = canonicalStat(opts.stat || m.worstStat || m.weakness || 'devotion');
     if (!STAT_KEYS.includes(stat)) return { error: 'That is not a stat you can train.' };
     const cur = memberStats(m)[stat] || 0;
@@ -518,7 +523,7 @@ export function hallRecruitBonus(cult) {
   return Math.max(0, Math.floor(rec / (CONFIG.encounter.hallBonusDiv || 3)));
 }
 export function eligibleRecruiters(members, day) {
-  return (members || []).filter(m => m && m.status !== 'deceased' && m.status !== 'retired' && m.status !== 'recovering' && !lifeState(m, day).dead && !m.lock && m.slot !== 'pending');
+  return (members || []).filter(m => m && m.status !== 'deceased' && m.status !== 'retired' && m.status !== 'recovering' && !lifeState(m, day).dead && !m.lock && m.slot !== 'pending' && !isAwayOnJob(m));
 }
 export function bestRecruiter(members, approach, day) {
   const pool = eligibleRecruiters(members, day);
@@ -550,6 +555,19 @@ export function prospectOpening(stranger) {
   const lean = prospectLean(stranger);
   const pool = PROSPECT_OPENINGS[lean.even ? 'charm' : lean.best] || PROSPECT_OPENINGS.charm;
   const r = rng('opening:' + (stranger?.seed || stranger?.id || stranger?.name || 'prospect'));
+  return r.pick(pool);
+}
+
+// The line most likely to land is the stranger's thin side, not the armour they speak from.
+export function prospectTellAngle(stranger) {
+  const lean = prospectLean(stranger);
+  return lean.even ? null : lean.worst;
+}
+
+export function prospectTell(stranger) {
+  const angle = prospectTellAngle(stranger);
+  const pool = PROSPECT_TELLS[angle || 'even'] || PROSPECT_TELLS.even;
+  const r = rng('tell:' + (stranger?.seed || stranger?.id || stranger?.name || 'prospect'));
   return r.pick(pool);
 }
 

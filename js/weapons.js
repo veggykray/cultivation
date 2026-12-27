@@ -15,6 +15,10 @@ export const GEAR_KINDS = [
   { id: 'ouija', name: 'The board' },
 ];
 
+// Swap these two strings if the altar burn gear needs a new flavour name.
+export const ALTAR_BURN_GEAR_ID = 'last-lucifer-match';
+export const ALTAR_BURN_GEAR_NAME = 'Last Lucifer Match';
+
 export const WEAPONS = [
   {
     id: 'snooker-cue',
@@ -341,6 +345,17 @@ export const WEAPONS = [
     occult: 1,
     ouija: true,
   },
+  {
+    id: ALTAR_BURN_GEAR_ID,
+    name: ALTAR_BURN_GEAR_NAME,
+    price: 128,
+    photo: 'assets/weapons/last-lucifer-match.jpg',
+    blurb: 'A tattered 1970s hotel matchbook with one Lucifer match left. The cover is tea-stained, the striker is thin, and the last head still smells of sulphur.',
+    effect: 'Single use. In Siege the Altar, strike it on the reveal screen to burn a rival special move to ash. The card lands on base stats only, and the match is spent.',
+    kind: 'occult',
+    occult: 0,
+    altarBurn: true,
+  },
 ];
 
 export const weaponById = id => WEAPONS.find(w => w.id === id) || null;
@@ -447,6 +462,28 @@ export function gearDefenceBonus(cult) {
   return gearContestBonus(cult, { menace: 0.5, occult: 0.15, devotion: 0.2, charm: 0.1 });
 }
 
+export function gearHallTag(w) {
+  if (!w) return '';
+  const bits = [];
+  if (w.menace) bits.push(`+${w.menace} Menace`);
+  if (w.occult) bits.push(`+${w.occult} Occult`);
+  if (w.charm) bits.push(`+${w.charm} Charm`);
+  if (w.devotion) bits.push(`+${w.devotion} Devotion`);
+  if (w.pitch) bits.push(`pitch +${w.pitch}`);
+  if (w.heat) bits.push(`heat ${w.heat}`);
+  if (w.surveyXp) bits.push(`Survey XP +${w.surveyXp}/day`);
+  if (w.surveyRumour) bits.push('hidden rumour');
+  if (w.notorietyCool) bits.push(`Notoriety −${w.notorietyCool}`);
+  if (w.bootAdd) bits.push(w.needsMotor ? `boot +${w.bootAdd} with a motor` : `boot +${w.bootAdd}`);
+  if (w.footHoursCut) bits.push(`foot −${Math.round(w.footHoursCut * 100)}%`);
+  if (w.careDaily) bits.push('daily allegiance');
+  if (w.careSlipEase) bits.push('short week ease');
+  if (w.recruitAllegiance) bits.push('+1 new allegiance');
+  if (w.ouija) bits.push('sit the board');
+  if (w.altarBurn) bits.push('burn a rival move');
+  return bits.join(' · ') || 'In the boot';
+}
+
 export function gearSummary(cult) {
   const owned = ownedWeaponIds(cult);
   const bonuses = weaponBonuses(cult);
@@ -526,6 +563,18 @@ export function buyWeapon(cult, weaponId) {
     attrs: { ...cult.attrs, resources: clampCash(cash - weapon.price) },
   };
   return { ok: true, cult: next, weapon, spent: weapon.price };
+}
+
+export function consumeWeapon(cult, weaponId) {
+  const weapon = weaponById(weaponId);
+  if (!cult) return { ok: false, code: 'no_cult', msg: 'Create your cult first.' };
+  if (!weapon) return { ok: false, code: 'unknown', msg: 'That piece is not in the boot book.' };
+  if (!ownsWeapon(cult, weapon.id)) return { ok: false, code: 'missing', msg: `${weapon.name} is not in the boot.` };
+  const next = {
+    ...cult,
+    weapons: ownedWeaponIds(cult).filter(id => id !== weapon.id),
+  };
+  return { ok: true, cult: next, weapon };
 }
 
 export function sellWeapon(cult, weaponId) {

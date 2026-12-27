@@ -5,6 +5,7 @@
 import { CONFIG, STAT_KEYS } from './config.js';
 import { RIVAL_CULTS, SIGNATURES, genderOfName } from './flavour.js';
 import * as E from './engine.js';
+import { collectUsedPortraitIds } from './portraits.js';
 import { CASH_SCHEMA, addCash, formatCash, vehicleBonuses } from './vehicles.js';
 import { gearContestBonus, gearDefenceBonus, heatChronicle, weaponHeat } from './weapons.js';
 import { cooledHeat, propertyHeatResist } from './properties.js';
@@ -91,10 +92,25 @@ function livingOf(members, uid) {
   return members.filter(m => m.owner === uid && m.status !== 'deceased');
 }
 
+export function rosterPower(members) {
+  return (members || []).reduce((n, m) => n + (E.power(m) || 0), 0);
+}
+
 function refreshCounts(world) {
   for (const c of Object.values(world.cults)) {
-    c.roll = livingOf(world.members, c.uid).length;
+    const living = livingOf(world.members, c.uid);
+    c.roll = living.length;
     c.anchorsHeld = world.turf.filter(t => t.holder === c.uid).length;
+    c.power = rosterPower(living);
+  }
+}
+
+function dressRivalCopy(world) {
+  for (const def of RIVAL_CULTS) {
+    const cult = world.cults[def.id];
+    if (!cult) continue;
+    if (def.motto) cult.motto = def.motto;
+    if (def.bio && !cult.bio) cult.bio = def.bio;
   }
 }
 
@@ -139,9 +155,18 @@ function applySignature(m, name) {
   return m;
 }
 
-function makeRivalCult(def, now) {
+function worldPortraitIds(world, extra = []) {
+  return collectUsedPortraitIds({
+    members: world?.members || [],
+    cults: world?.cults || {},
+    anomalies: world?.anomalies || {},
+    extra,
+  });
+}
+
+function makeRivalCult(def, now, used = []) {
   const day = E.worldDay(now);
-  const plate = E.portraitForSeed('rival-leader:' + def.id, def.leaderTier, [], genderOfName(def.leaderName));
+  const plate = E.portraitForSeed('rival-leader:' + def.id, def.leaderTier, used, genderOfName(def.leaderName));
   return {
     cult: {
       uid: def.id, ai: true, npc: false,
@@ -153,7 +178,7 @@ function makeRivalCult(def, now) {
         portrait: plate.id, portraitPath: plate.path, portraitProvider: plate.provider,
       },
       sigil: def.sigil, color: def.color, sigilBg: def.color,
-      bio: def.bio, lore: '',
+      bio: def.bio, motto: def.motto || '', lore: '',
       hq: def.hq, doctrines: [def.doctrine],
       attrs: {
         faith: def.faith, resources: def.resources, mystery: def.mystery,
@@ -203,12 +228,14 @@ function seedMissing(world, anchors, now) {
   const made = [];
   for (const def of RIVAL_CULTS) {
     if (world.cults[def.id]) {
+      if (def.motto) world.cults[def.id].motto = def.motto;
       for (const t of world.turf) if (t.holder === def.id) taken.add(t.anchorId);
       continue;
     }
-    const built = makeRivalCult(def, now);
+    const used = worldPortraitIds(world);
+    const built = makeRivalCult(def, now, used);
     const { cult, plate, day } = built;
-    const used = plate.id ? [plate.id] : [];
+    if (plate.id && !used.includes(plate.id)) used.push(plate.id);
     const members = [];
     for (let i = 0; i < CONFIG.rivals.starterRoll; i++) {
       const rarity = i === 0 ? def.leaderTier : RARITY_RING[i % RARITY_RING.length];
@@ -581,7 +608,7 @@ function rivalTurn(world, def, ctx) {
     expandOnto(hap.a);
     bag.happenings++;
     bag.expanded--; // happening is the interesting take; still spends an expand slot via happenings
-    const used = world.members.filter(m => m.owner === def.id).map(m => m.portrait).filter(Boolean);
+    const used = worldPortraitIds(world);
     const got = canRecruit ? claimHappening(world, cult, hap.a, hap.h, ctx.now, used) : null;
     if (got) bag.recruited++;
     pushRecent(cult, ctx.now, `Got to ${hap.a.near || hap.a.name} while it was still odd.${got ? ' ' + got.name + ' came back in the sack.' : ''}`);
@@ -616,7 +643,7 @@ function rivalTurn(world, def, ctx) {
   }
 
   if (canRecruit) {
-    const used = world.members.filter(m => m.owner === def.id).map(m => m.portrait).filter(Boolean);
+    const used = worldPortraitIds(world);
     const rarity = E.rollRarityForRecruit(r, 0);
     const m = E.genMember(`rival-rec:${def.id}:${ctx.step}`, {
       rarity, day: E.worldDay(ctx.now), usedPortraits: used,
@@ -729,6 +756,7 @@ export function planRivalSync(world, opts) {
   const playerUid = opts.playerUid || null;
   dropUnknownTurf(next, anchors);
   const seeded = seedMissing(next, anchors, now);
+  dressRivalCopy(next);
   reseedEmptyTurf(next, anchors, now);
   const gifted = giftHome(next, anchors, playerUid, now);
   refreshCounts(next);

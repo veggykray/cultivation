@@ -1,14 +1,14 @@
 {
   "bounds": {
-    "description": "Cultivation map extent = bounding box of data/geo.json regions.calderdale + regions.hudFootprint (the area map.js fit() frames). Playable area is the union of those two polygons, not the whole rectangle.",
+    "description": "Cultivation map extent = bounding box of data/geo.json regions.calderdale + regions.hudFootprint + regions.bradford (the area map.js fit() frames). Playable area is the union of those polygons, not the whole rectangle.",
     "lat_min": 53.53613,
-    "lat_max": 53.82563,
+    "lat_max": 53.85076,
     "lng_min": -2.17329,
     "lng_max": -1.57308,
     "bng_e_min": 388663,
     "bng_e_max": 428200,
     "bng_n_min": 404400,
-    "bng_n_max": 436597,
+    "bng_n_max": 439400,
     "crs_in_repo": "EPSG:27700 British National Grid (anchors stored as E/N metres)",
     "anchor_extent_observed": {
       "lat_min": 53.60185,
@@ -1427,6 +1427,96 @@
       "lng": -1.65359,
       "built": "19th century",
       "note": "Mill block at Brookroyd, on the Batley side of Heckmondwike, still a mill in outline if not in noise."
+    },
+    {
+      "id": "bradford-cathedral",
+      "name": "Bradford Cathedral",
+      "category": "church",
+      "town": "Bradford",
+      "lat": 53.79543,
+      "lng": -1.74786,
+      "built": "15th century",
+      "note": "Cathedral Church of St Peter, with the nave arcade from the 14th century and the west tower of 1493-1508, on the hill above the old town."
+    },
+    {
+      "id": "bradford-city-hall",
+      "name": "Bradford City Hall",
+      "category": "town_hall",
+      "town": "Bradford",
+      "lat": 53.79230,
+      "lng": -1.75330,
+      "built": "1873",
+      "note": "Grade I town hall by Lockwood and Mawson, opened in 1873, with the clock tower over the municipal square."
+    },
+    {
+      "id": "bradford-wool-exchange",
+      "name": "The Wool Exchange, Bradford",
+      "category": "town_hall",
+      "town": "Bradford",
+      "lat": 53.79426,
+      "lng": -1.75242,
+      "built": "1867",
+      "note": "Grade I Venetian Gothic exchange of 1864-67 by Lockwood and Mawson, on the triangular island between Market Street and Bank Street."
+    },
+    {
+      "id": "listers-mill-manningham",
+      "name": "Lister's Mill (Manningham Mills)",
+      "category": "mill",
+      "town": "Manningham",
+      "lat": 53.80910,
+      "lng": -1.77910,
+      "built": "1873",
+      "note": "Grade II* Manningham Mills, built in 1873 for Samuel Cunliffe Lister after the earlier mill burned, with the Italianate chimney still over Manningham."
+    },
+    {
+      "id": "salts-mill-saltaire",
+      "name": "Salts Mill, Saltaire",
+      "category": "mill",
+      "town": "Saltaire",
+      "lat": 53.83881,
+      "lng": -1.78789,
+      "built": "1853",
+      "note": "Titus Salt's mill of 1853 beside the Aire, the long stone shed at the heart of Saltaire."
+    },
+    {
+      "id": "undercliffe-cemetery",
+      "name": "Undercliffe Cemetery",
+      "category": "graveyard",
+      "town": "Bradford",
+      "lat": 53.80422,
+      "lng": -1.73769,
+      "built": "1854",
+      "note": "Victorian cemetery opened in 1854 on the Undercliffe hillside, with the long terraces looking back over the city."
+    },
+    {
+      "id": "st-georges-hall-bradford",
+      "name": "St George's Hall, Bradford",
+      "category": "town_hall",
+      "town": "Bradford",
+      "lat": 53.79265,
+      "lng": -1.75112,
+      "built": "1853",
+      "note": "Concert hall of 1851-53 by Lockwood and Mawson, Grade II*, on Bridge Street above the old market."
+    },
+    {
+      "id": "little-germany-bradford",
+      "name": "Little Germany, Bradford",
+      "category": "mill",
+      "town": "Bradford",
+      "lat": 53.79680,
+      "lng": -1.74480,
+      "built": "1850s-1870s",
+      "note": "Merchant warehouse quarter east of the cathedral, sandstone blocks of the 1850s to 1870s along Peckover Street and the yards behind it."
+    },
+    {
+      "id": "bradford-masonic-hall",
+      "name": "Bradford Masonic Hall",
+      "category": "masonic",
+      "town": "Bradford",
+      "lat": 53.799482,
+      "lng": -1.757786,
+      "built": "1926-1928",
+      "note": "Grade II Masonic hall at 32-36 Manningham Lane, built 1926-28 for the Bradford Masonic Association, also known as the Connaught Rooms."
     }
   ]
 }

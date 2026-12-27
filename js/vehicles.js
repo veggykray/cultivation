@@ -1,5 +1,7 @@
-// Hard Cash in 1970s pounds, and the sixteen dodgy vehicles in The Yard.
+// Hard Cash in 1970s pounds, the sixteen home-yard motors, and the eighteen
+// garage motors that stay off the book until a town garage is found.
 import { CONFIG } from './config.js';
+import { garageById, garageForVehicle, migrateCultGarages, vehicleGarageLocked } from './garages.js';
 
 export const CASH_UNIT = CONFIG.cash?.unit || 25;
 export const CASH_CAP = CONFIG.cash?.cap || 999999;
@@ -33,7 +35,7 @@ export function resaleValue(price) {
   return Math.round((Number(price) || 0) * RESALE_RATE);
 }
 
-export const VEHICLES = [
+export const BASE_VEHICLES = [
   {
     id: 'raleigh-twenty',
     name: '1972 Raleigh Twenty Pushbike',
@@ -228,7 +230,250 @@ export const VEHICLES = [
   },
 ];
 
+export const GARAGE_VEHICLES = [
+  {
+    id: 'hillman-imp',
+    name: '1971 Hillman Imp Super',
+    badge: '1971 Hillman Imp',
+    price: 125,
+    seats: 4,
+    speed: 3.15,
+    photo: 'assets/vehicles/hillman-imp.jpg',
+    garageId: 'garage-brighouse',
+    blurb: 'A yellow Imp Super with rain on the roof and a rear engine that complains on Rastrick hill. The Super badge is doing more work than the heater.',
+    effect: 'Pavement pitches count +1.',
+    fx: { pitch: 1 },
+  },
+  {
+    id: 'mini-clubman-estate',
+    name: '1972 Mini Clubman Estate',
+    badge: '1972 Mini Clubman',
+    price: 155,
+    seats: 4,
+    speed: 3.4,
+    photo: 'assets/vehicles/mini-clubman-estate.jpg',
+    garageId: 'garage-huddersfield',
+    blurb: 'Mustard paint, timber-effect flanks, and a load bay that still smells of wet dog and jumble. It will fetch a tin of notes if nobody looks in the spare wheel well.',
+    effect: 'Gathering cash brings in an extra £20.',
+    fx: { cashGather: 20 },
+  },
+  {
+    id: 'triumph-bonneville',
+    name: '1971 Triumph Bonneville T120',
+    badge: '1971 Triumph Bonneville',
+    price: 165,
+    seats: 2,
+    speed: 3.7,
+    photo: 'assets/vehicles/triumph-bonneville.jpg',
+    garageId: 'garage-halifax',
+    blurb: 'A silver T120 on wet cobbles, with a tank badge that still catches the mill light. The pillion arrives later than the noise, and the neighbours notice both.',
+    effect: 'Contest and raid attacks count +2.',
+    fx: { attack: 2 },
+  },
+  {
+    id: 'morris-minor-van',
+    name: '1969 Morris Minor 1000 Post Van',
+    badge: '1969 Morris Minor Van',
+    price: 210,
+    seats: 2,
+    speed: 3.65,
+    photo: 'assets/vehicles/morris-minor-van.jpg',
+    garageId: 'garage-todmorden',
+    blurb: 'A maroon Post Office van with the crown painted out and the side door still sticking. The last round left a bag of coppers under the passenger seat.',
+    effect: 'Gathering cash brings in an extra £30.',
+    fx: { cashGather: 30 },
+  },
+  {
+    id: 'citroen-2cv-van',
+    name: '1974 Citroën 2CV Fourgonnette Van',
+    badge: '1974 Citroën 2CV Van',
+    price: 260,
+    seats: 2,
+    speed: 3.8,
+    photo: 'assets/vehicles/citroen-2cv-van.jpg',
+    garageId: 'garage-hebden',
+    blurb: 'A corrugated 2CV van with a dent in every panel and washing still on the terrace line behind it. It will carry leaflets, a trestle, and whoever is not proud.',
+    effect: 'Pavement pitches count +2.',
+    fx: { pitch: 2 },
+  },
+  {
+    id: 'austin-j4-van',
+    name: "1968 Austin J4 Baker's Van",
+    badge: '1968 Austin J4',
+    price: 285,
+    seats: 3,
+    speed: 3.95,
+    photo: 'assets/vehicles/austin-j4-van.jpg',
+    garageId: 'garage-kirkburton',
+    blurb: 'A cream baker’s van with a brown belt and flour in the door shuts. The last round never collected, and the trays still slide if you take the corners gently.',
+    effect: 'Gathering cash brings in an extra £35.',
+    fx: { cashGather: 35 },
+  },
+  {
+    id: 'commer-pb-icecream',
+    name: '1970 Commer PB Ice Cream Van',
+    badge: '1970 Commer Ice Cream',
+    price: 310,
+    seats: 3,
+    speed: 4.05,
+    photo: 'assets/vehicles/commer-pb-icecream.jpg',
+    garageId: 'garage-sowerby',
+    blurb: 'A cream and duck-egg Commer with a cone on the roof and a chime that works when it feels like it. Children arrive first. Their parents follow with the collection.',
+    effect: 'Pavement pitches count +2, and gathering cash brings in an extra £20.',
+    fx: { pitch: 2, cashGather: 20 },
+  },
+  {
+    id: 'vw-type2-camper',
+    name: '1971 VW Type 2 Dormobile Camper',
+    badge: '1971 VW Camper',
+    price: 390,
+    seats: 5,
+    speed: 4.3,
+    photo: 'assets/vehicles/vw-type2-camper.jpg',
+    garageId: 'garage-hebden',
+    blurb: 'A Dormobile with the roof up and a dry-stone wall behind it. Five can sit, two can sleep, and the last happening left a flask and a tin under the bench.',
+    effect: 'Odd landmarks and happenings pay an extra £40.',
+    fx: { happeningCash: 40 },
+  },
+  {
+    id: 'massey-ferguson-135',
+    name: '1969 Massey Ferguson 135 Tractor',
+    badge: '1969 Massey Ferguson',
+    price: 420,
+    seats: 2,
+    speed: 3.5,
+    photo: 'assets/vehicles/massey-ferguson-135.jpg',
+    garageId: 'garage-holmfirth',
+    blurb: 'A red 135 with a cab that never quite shuts and mud packed into every tread. It is slow on the road and stubborn on a gate, which is what a held spot wants.',
+    effect: 'Held spots defend with +3, and odd landmarks pay an extra £35.',
+    fx: { defence: 3, happeningCash: 35 },
+  },
+  {
+    id: 'vauxhall-victor-fe',
+    name: '1973 Vauxhall Victor FE 2300',
+    badge: '1973 Vauxhall Victor',
+    price: 520,
+    seats: 5,
+    speed: 4.85,
+    photo: 'assets/vehicles/vauxhall-victor-fe.jpg',
+    garageId: 'garage-brighouse',
+    blurb: 'A brown FE Victor with a vinyl roof and a grille like a letterbox. Five can sit if nobody minds the middle. People think twice before leaning on a hall that keeps one.',
+    effect: 'Held spots defend with +3.',
+    fx: { defence: 3 },
+  },
+  {
+    id: 'austin-fx4-taxi',
+    name: '1972 Austin FX4 Black Cab',
+    badge: '1972 Austin FX4',
+    price: 640,
+    seats: 5,
+    speed: 5.15,
+    photo: 'assets/vehicles/austin-fx4-taxi.jpg',
+    garageId: 'garage-sowerby',
+    blurb: 'A black FX4 with the hire lamp still on the roof. The partition is scratched, the jump seats work, and followers stay put when the neighbours have seen it waiting.',
+    effect: 'Poaching is harder, and pavement pitches count +1.',
+    fx: { poachResist: 8, pitch: 1 },
+  },
+  {
+    id: 'ford-capri-mk1',
+    name: '1973 Ford Capri Mk1 3000 GT',
+    badge: '1973 Ford Capri',
+    price: 780,
+    seats: 4,
+    speed: 5.7,
+    photo: 'assets/vehicles/ford-capri-mk1.jpg',
+    garageId: 'garage-halifax',
+    blurb: 'A bronze Capri 3000 GT with the long bonnet and a vinyl roof that has started to lift. It arrives looking as if it meant to, and the street looks up.',
+    effect: 'Contest and raid attacks count +4, and pavement pitches count +1.',
+    fx: { attack: 4, pitch: 1 },
+  },
+  {
+    id: 'karrier-bantam-tipper',
+    name: '1970 Karrier Bantam Mill Tipper',
+    badge: '1970 Karrier Bantam',
+    price: 820,
+    seats: 4,
+    speed: 4.7,
+    photo: 'assets/vehicles/karrier-bantam-tipper.jpg',
+    garageId: 'garage-kirkburton',
+    blurb: 'A green mill tipper with a wooden body and coal dust in the seams. It will fetch rubble, leaflets, and anyone who thought the yard gate was optional.',
+    effect: 'Contest and raid attacks count +3, and held spots defend with +3.',
+    fx: { attack: 3, defence: 3 },
+  },
+  {
+    id: 'triumph-stag',
+    name: '1973 Triumph Stag Mk2',
+    badge: '1973 Triumph Stag',
+    price: 890,
+    seats: 4,
+    speed: 5.85,
+    photo: 'assets/vehicles/triumph-stag.jpg',
+    garageId: 'garage-dewsbury',
+    blurb: 'A green Stag with the hardtop on and the V8 ticking as it cools. The street notices the shape before the exhaust, which is still a kind of pitch.',
+    effect: 'Pavement pitches count +3.',
+    fx: { pitch: 3 },
+  },
+  {
+    id: 'bedford-tk-lorry',
+    name: '1970 Bedford TK Coal Lorry',
+    badge: '1970 Bedford TK',
+    price: 940,
+    seats: 3,
+    speed: 4.9,
+    photo: 'assets/vehicles/bedford-tk-lorry.jpg',
+    garageId: 'garage-todmorden',
+    blurb: 'A blue TK with a load of bagged coal and a cab that smells of damp sacking. It will fetch jumble, a congregation, and whatever the last merchant left unpaid.',
+    effect: 'Contest and raid attacks count +3, and gathering cash brings in an extra £45.',
+    fx: { attack: 3, cashGather: 45 },
+  },
+  {
+    id: 'range-rover-classic',
+    name: '1973 Range Rover 2-Door Suffix B',
+    badge: '1973 Range Rover',
+    price: 1260,
+    seats: 5,
+    speed: 6.1,
+    photo: 'assets/vehicles/range-rover-classic.jpg',
+    garageId: 'garage-holmfirth',
+    blurb: 'A blue two-door Suffix B with mud to the sills and a lane behind it that never saw tarmac. It will go up after the happening, provided nobody asks about the previous estate.',
+    effect: 'Odd landmarks and happenings pay an extra £70, and held spots defend with +3.',
+    fx: { happeningCash: 70, defence: 3 },
+  },
+  {
+    id: 'jaguar-xj6-s1',
+    name: '1972 Jaguar XJ6 4.2 Series 1',
+    badge: '1972 Jaguar XJ6',
+    price: 1380,
+    seats: 4,
+    speed: 6.2,
+    photo: 'assets/vehicles/jaguar-xj6-s1.jpg',
+    garageId: 'garage-huddersfield',
+    blurb: 'A dark green Series 1 XJ6 with chrome that still works and sills that do not. People think twice before leaning on a hall that keeps one by the Colne.',
+    effect: 'Held spots defend with +4, and poaching is harder.',
+    fx: { defence: 4, poachResist: 10 },
+  },
+  {
+    id: 'leyland-national-bus',
+    name: '1974 Leyland National Single-Decker',
+    badge: '1974 Leyland National',
+    price: 1950,
+    seats: 12,
+    speed: 6.7,
+    photo: 'assets/vehicles/leyland-national-bus.jpg',
+    garageId: 'garage-dewsbury',
+    blurb: 'A green and cream National with the destination blind blank and rain on the cobbles. It can fetch a congregation, and the neighbours hear it before they see it.',
+    effect: 'Pavement pitches count +2, and held spots defend with +4.',
+    fx: { pitch: 2, defence: 4 },
+  },
+];
+
+export const VEHICLES = [...BASE_VEHICLES, ...GARAGE_VEHICLES];
+
 export const vehicleById = id => VEHICLES.find(v => v.id === id) || null;
+
+export function visibleVehicles(cult) {
+  return VEHICLES.filter(v => !vehicleGarageLocked(cult, v));
+}
 
 export function ownedVehicleIds(cult) {
   return Array.isArray(cult?.vehicles) ? cult.vehicles.filter(id => vehicleById(id)) : [];
@@ -262,7 +507,7 @@ export function fleetSummary(cult) {
   if (bonuses.notorietyResist) bits.push('Notoriety rises more slowly');
   return {
     count: owned.length,
-    total: VEHICLES.length,
+    total: visibleVehicles(cult).length,
     bonuses,
     line: bits.length ? bits.join(' · ') : 'No yard bonuses yet.',
   };
@@ -272,6 +517,11 @@ export function buyVehicle(cult, vehicleId) {
   const vehicle = vehicleById(vehicleId);
   if (!cult) return { ok: false, code: 'no_cult', msg: 'Create your cult first.' };
   if (!vehicle) return { ok: false, code: 'unknown', msg: 'That motor is not in the yard book.' };
+  if (vehicleGarageLocked(cult, vehicle)) {
+    const garage = garageById(vehicle.garageId) || garageForVehicle(vehicle.id);
+    const where = garage ? `${garage.name} in ${garage.town}` : 'a town garage';
+    return { ok: false, code: 'garage', msg: `${vehicle.name} is still at ${where}. Visit that garage before it can come into the yard.` };
+  }
   if (ownsVehicle(cult, vehicle.id)) return { ok: false, code: 'owned', msg: `${vehicle.name} is already in the yard.` };
   const cash = cult.attrs?.resources || 0;
   if (cash < vehicle.price) return { ok: false, code: 'tin', msg: `${vehicle.name} wants ${formatCash(vehicle.price)}. You have ${formatCash(cash)}.` };
@@ -303,20 +553,26 @@ export function sellVehicle(cult, vehicleId) {
 export function migrateCultCash(cult) {
   if (!cult) return { cult, changed: false };
   const vehicles = ownedVehicleIds(cult);
+  let next = cult;
+  let changed = false;
   if ((cult.cashSchema || 0) >= CASH_SCHEMA) {
     const sameVehicles = Array.isArray(cult.vehicles) && cult.vehicles.length === vehicles.length;
-    if (sameVehicles && cult.cashSchema === CASH_SCHEMA) return { cult, changed: false };
-    return { cult: { ...cult, vehicles, cashSchema: CASH_SCHEMA }, changed: true };
-  }
-  const raw = cult.attrs?.resources || 0;
-  const pounds = looksLikeOldTin(raw) ? poundsFromOldUnits(raw) : clampCash(raw);
-  return {
-    cult: {
+    if (!(sameVehicles && cult.cashSchema === CASH_SCHEMA)) {
+      next = { ...cult, vehicles, cashSchema: CASH_SCHEMA };
+      changed = true;
+    }
+  } else {
+    const raw = cult.attrs?.resources || 0;
+    const pounds = looksLikeOldTin(raw) ? poundsFromOldUnits(raw) : clampCash(raw);
+    next = {
       ...cult,
       attrs: { ...(cult.attrs || {}), resources: pounds },
       vehicles,
       cashSchema: CASH_SCHEMA,
-    },
-    changed: true,
-  };
+    };
+    changed = true;
+  }
+  const garages = migrateCultGarages(next);
+  if (garages.changed) return { cult: garages.cult, changed: true };
+  return { cult: next, changed };
 }

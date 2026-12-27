@@ -3,35 +3,40 @@
 import { CONFIG, ARCHETYPES } from './config.js';
 import { LEADER_PORTRAIT_PROVIDER, leaderById, leaderByName, defaultLeaderStats } from './leaders.js';
 import * as E from './engine.js';
-import { assignPortraitAsync } from './portraits.js';
+import { assignPortraitAsync, collectUsedPortraitIds } from './portraits.js';
 import { planRivalSync, applyContest, applyFortify } from './rivals.js';
-import { occupancy, canAdmit, slotForLiving, defaultHallFields, accountDoc, livingMembers, nextHallTier, hallIdOf, isLiving, oldHallLivingCap } from './halls.js';
+import { occupancy, canAdmit, slotForLiving, defaultHallFields, accountDoc, livingMembers, nextHallTier, hallIdOf, isLiving, isAwayOnJob, oldHallLivingCap } from './halls.js';
 import { zoneIdForHq, zoneIdForAnchor, zoneOpen, evaluateTownUnlocks, zoneById } from './towns.js';
 import { landmarkTier, claimDcBonus, heldLandmarkEffects } from './landmarks.js';
 import { DEPARTMENTS, departmentById, defaultCareerFields, qualifyPromotion, qualifyAppoint, careerRankIndex, careerTitle, isPriest, priestsOf, awardCareerXp, departmentUnlocked } from './orders.js';
 import { faithById, faithEffects, unalignedLabel } from './faiths.js';
 import { CASH_SCHEMA, CASH_UNIT, addCash, buyVehicle as purchaseVehicle, sellVehicle as disposeVehicle, formatCash, migrateCultCash, vehicleBonuses } from './vehicles.js';
-import { buyWeapon as purchaseWeapon, sellWeapon as disposeWeapon, effectiveLeaderStats, gearPitchBonus, gearSummary, heatChronicle, migrateCultWeapons, ownedWeaponIds, speakerWithGear, weaponBonuses, weaponHeat, shownNotoriety } from './weapons.js';
+import { discoverGarage, migrateCultGarages } from './garages.js';
+import { buyWeapon as purchaseWeapon, sellWeapon as disposeWeapon, consumeWeapon as spendWeapon, effectiveLeaderStats, gearPitchBonus, gearSummary, heatChronicle, migrateCultWeapons, ownedWeaponIds, speakerWithGear, weaponBonuses, weaponHeat, shownNotoriety } from './weapons.js';
 import { foundSpiritIds, makeSpiritMember, migrateCultSpirits, refreshedSpiritFields, sitOuijaPlan, spiritBonuses, spiritById, spiritNeedsRefresh } from './spirits.js';
 import { buyProperty as purchaseProperty, sellProperty as disposeProperty, setActiveProperty as chooseActiveProperty, cooledHeat, defaultPropertyFields, migrateCultProperties, propertySummary } from './properties.js';
 import {
-  gatedRarity, spendApproaches, notorietyBand, bribeMultiplier, advanceUpkeepDay, applyUpkeepWeeks,
+  gatedRarity, spendApproaches, approachesState, notorietyBand, bribeMultiplier, advanceUpkeepDay, applyUpkeepWeeks,
   resolveRaidDay, releaseRecovering, layLowPlan, roofFundPlan, paceDefaults, UPKEEP_SHORT_LINE, APPROACHES_EMPTY,
 } from './pace.js';
 import {
   travelBadge, spendTravelHours, journeyHours, requiredVehicleTier, tierNotice, vehicleAllowsAnchor,
-  isMoorlandAnchor, moorlandRarity, moorlandCashBonus,
+  isMoorlandAnchor, moorlandRarity, moorlandCashBonus, TOWN_CENTRES, travelHoursState,
 } from './travel.js';
 import { SIGILS, emblemColors, normalizeSigil } from './art.js';
 import { leaderPlay } from './leaders.js';
 import { applyBootToHaul, gatherGearFind, gearName, partyFits, seatsFor } from './crew.js';
 import { departmentDayPlan } from './output.js';
+import { assignJobPlan, settleJobsPlan, migrateCultJobs } from './jobs.js';
 import { faithSignature } from './faiths.js';
 import { heldTownsOf, townDailyCash, townOccultBonus } from './turf.js';
 import {
   hiddenSpotAllowed, hiddenSpotsRevealed, hiddenRarity, hiddenCashBonus, isHiddenSpot,
   surveyCanRevealHidden, knownAnchors,
 } from './hidden.js';
+import {
+  migrateFog, fogSaveFields, revealRoute, applyScout, scoutPlan, fogOf,
+} from './fog.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const err = (code, msg, extra = {}) => ({ ok: false, code, msg, ...extra });
@@ -142,6 +147,30 @@ export function usedPortraitIds(members) {
   }
   return ids;
 }
+const RECENT_PORTRAIT_CAP = 48;
+async function worldUsedPortraitIds(db, uid, extra = []) {
+  const [members, anomalies, cults, cult] = await Promise.all([
+    db.collection('members').get(),
+    db.collection('anomalies').get(),
+    db.collection('cults').get(),
+    uid ? getCult(db, uid) : null,
+  ]);
+  return collectUsedPortraitIds({
+    members: members.docs.map(d => d.data()),
+    cults: cults.docs.map(d => d.data()),
+    anomalies: Object.fromEntries(anomalies.docs.map(d => [d.id, d.data()])),
+    recent: cult?.recentPortraits || [],
+    extra,
+  });
+}
+async function rememberRecentPortrait(db, uid, portraitId, now) {
+  if (!uid || !portraitId) return;
+  const cult = await getCult(db, uid);
+  if (!cult) return;
+  const prev = Array.isArray(cult.recentPortraits) ? cult.recentPortraits : [];
+  const next = [...prev.filter(x => (typeof x === 'string' ? x : x?.id) !== portraitId), { id: portraitId, at: now }].slice(-RECENT_PORTRAIT_CAP);
+  await db.doc(`cults/${uid}`).update({ recentPortraits: next });
+}
 async function maybeRemotePortrait(m, used) {
   if (CONFIG.portraitProvider?.id !== 'remote') return m;
   try {
@@ -169,11 +198,13 @@ export async function createCult(db, uid, draft, now) {
   const arch = ARCHETYPES.find(a => a.id === draft.archetype) || ARCHETYPES[0];
   const leaderTier = named?.rarity || E.leaderTierFor(arch.id);
   const leaderGender = named?.gender || E.genderOfName(leaderName);
+  const usedLeader = named ? [] : await worldUsedPortraitIds(db, uid);
   const leaderPlate = named
     ? { id: named.id, path: named.portraitPath, provider: LEADER_PORTRAIT_PROVIDER, gender: named.gender }
-    : E.portraitForSeed('leader:' + uid, leaderTier, [], leaderGender);
+    : E.portraitForSeed('leader:' + uid, leaderTier, usedLeader, leaderGender);
   const startingZone = draft.startingZone || zoneIdForHq(draft.hq) || 'halifax';
   const zone = zoneById(startingZone);
+  if (zone.boss) return { ok: false, msg: 'Bradford is the last chapter, not a starting town.' };
   const stats = {
     devotion: rolls.devotion.value,
     charm: rolls.charm.value,
@@ -212,9 +243,11 @@ export async function createCult(db, uid, draft, now) {
     rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: null, lastSeenDay: day,
     ...paceDefaults(day),
     challengesOff: false, blocked: [], presets: {}, world: 'yorkshire-1970s', rulesVersion: CONFIG.rulesVersion,
-    vehicles: [], weapons: [], cashSchema: CASH_SCHEMA, mapPos: null, foundSpirits: [], ouijaDay: null,
+    vehicles: [], weapons: [], cashSchema: CASH_SCHEMA, discoveredGarages: [], garageSchema: 1, mapPos: null, foundSpirits: [], ouijaDay: null, oddJobs: [],
+    fogSchema: 1, fogPatches: [], fogSpots: [], fogScoutDay: null,
     ...defaultPropertyFields(),
     ...defaultHallFields(uid, { startingZone, unlockedZones: [startingZone] }),
+    campaign: !!draft.campaign,
   };
   await db.doc(`cults/${uid}`).set(cult);
   await db.doc(`accounts/${uid}`).set(accountDoc(uid, uid));
@@ -358,7 +391,7 @@ export async function openEncounter(db, uid, anchor, pos, now, anchorIds = null)
     }
     const day = E.worldDay(now);
     const living = await livingOfHall(db, uid);
-    const used = usedPortraitIds(living);
+    const used = await worldUsedPortraitIds(db, uid);
     let hap = null;
     if (Array.isArray(anchorIds) && anchorIds.length) hap = E.activeHappenings(anchorIds, now).find(h => h.anchorId === anchor.id) || null;
     const gate = gatedRarity(hiddenRarity(moorlandRarity(st.tier.id, anchor), anchor), hap, cult, livingCheck);
@@ -374,6 +407,7 @@ export async function openEncounter(db, uid, anchor, pos, now, anchorIds = null)
       opening: E.prospectOpening(stranger),
     };
     await aref.set({ ...withPitch(prev, uid, encounter), cycle: st.cycle, readySince: prev?.readySince ?? st.readySince });
+    await rememberRecentPortrait(db, uid, stranger.portrait, now);
     return { ok: true, encounter, stranger, cult, happening: hap, clue: E.prospectOpening(stranger), opening: encounter.opening, mythicLocked: gate.mythicLocked, hint: gate.hint };
   });
 }
@@ -584,9 +618,11 @@ export async function dailyAction(db, uid, kind, opts, now) {
       if (crew && crew.length) {
         const fit = partyFits(cult, crew.length, Math.max(3, seatsFor(cult)));
         if (!fit.ok) return err(fit.code, fit.msg);
+        const away = crew.map(id => livingNow.find(m => m.id === id)).find(m => m && isAwayOnJob(m));
+        if (away) return err('away', `${away.name} is out on odd work.`);
       }
     }
-    if (opts?.memberId) { member = livingNow.find(m => m.id === opts.memberId) || null; if (!member) { const s = await db.doc(`members/${opts.memberId}`).get(); member = s.exists ? s.data() : null; } if (!member || member.owner !== uid) return err('invalid', 'They are not among your followers.'); }
+    if (opts?.memberId) { member = livingNow.find(m => m.id === opts.memberId) || null; if (!member) { const s = await db.doc(`members/${opts.memberId}`).get(); member = s.exists ? s.data() : null; } if (!member || member.owner !== uid) return err('invalid', 'They are not among your followers.'); if (isAwayOnJob(member)) return err('away', `${member.name} is out on odd work.`); }
     const actionCult = kind === 'recruit'
       ? { ...cult, recruitCost: hallRecruitCost(cult) }
       : cult;
@@ -644,10 +680,11 @@ export async function dailyAction(db, uid, kind, opts, now) {
       const living = livingNow;
       const room = canAdmit(cult, living);
       if (room.ok) {
-        const used = usedPortraitIds(living);
+        const used = await worldUsedPortraitIds(db, uid);
         let m = E.genMember(res.recruit.seed, { rarity: res.recruit.rarity, day, usedPortraits: used, origin: { kind: kind === 'event' ? 'event' : 'notice in the window', at: now } });
         m = await maybeRemotePortrait(m, used);
         recruited = { ...m, ...defaultCareerFields(m), owner: uid, hallId: hallIdOf(cult, uid), originalOwner: uid, acquiredAt: now, status: 'active', slot: slotFor(cult, living), protected: false, allegiance: recruitAllegiance(cult), xp: 0, rank: 0, lock: null, history: [{ owner: uid, at: now, how: 'recruited' }] };
+        await rememberRecentPortrait(db, uid, recruited.portrait, now);
         const ex = await db.doc(`members/${m.id}`).get();
         if (!ex.exists) await db.doc(`members/${m.id}`).set(recruited);
       } else {
@@ -683,7 +720,7 @@ export async function lifeTick(db, uid, now, anchors = []) {
   const revealedMembers = await membersOf(db, uid);
   anchors = knownAnchors((anchors || []).filter(a => !isHiddenSpot(a)), revealedCult, revealedMembers);
   const day = E.worldDay(now);
-  const out = { died: [], away: 0, raids: [], upkeep: null, heatCooled: 0, departments: null, towns: null };
+  const out = { died: [], away: 0, raids: [], upkeep: null, heatCooled: 0, departments: null, towns: null, jobs: null };
   for (const m of await membersOf(db, uid)) {
     if (m.status === 'deceased') continue;
     if (E.lifeState(m, day).dead && !m.lock) {
@@ -733,6 +770,21 @@ export async function lifeTick(db, uid, now, anchors = []) {
     if (weapons.length !== prevWeapons.length || weapons.some((id, i) => id !== prevWeapons[i])) patch.weapons = weapons;
     out.heatCooled = Math.max(0, startNoto - noto);
   }
+  const settled = settleJobsPlan({ ...cult, oddJobs: cult.oddJobs }, roster, day);
+  if (settled.returned.length || (cult.oddJobs || []).length !== settled.oddJobs.length) {
+    roster = settled.members;
+    patch.oddJobs = settled.oddJobs;
+    cult = { ...cult, oddJobs: settled.oddJobs };
+    if (settled.cash) {
+      attrs = { ...attrs, resources: addCash(attrs.resources, settled.cash) };
+      attrsDirty = true;
+    }
+    out.jobs = { returned: settled.returned, cash: settled.cash };
+    for (const row of settled.returned) await chronicle(db, uid, now, row.line, 'job');
+  } else if (!Array.isArray(cult.oddJobs)) {
+    patch.oddJobs = [];
+    cult = { ...cult, oddJobs: [] };
+  }
   const adv = advanceUpkeepDay(cult.lastUpkeepDay, day);
   if (adv.weeks > 0) {
     const applied = applyUpkeepWeeks({ ...cult, weapons, notoriety: noto, attrs }, roster, adv.weeks);
@@ -767,8 +819,8 @@ export async function lifeTick(db, uid, now, anchors = []) {
     const spiritCare = spiritBonuses(roster);
     const careDaily = (weaponBonuses({ ...cult, weapons: weapons }).careDaily || 0) + (spiritCare.careDaily || 0);
     if (careDaily) {
-      const pool = roster.filter(m => isLiving(m) && (m.allegiance ?? 7) < 10)
-        .sort((a, b) => (a.allegiance ?? 7) - (b.allegiance ?? 7) || (a.id < b.id ? -1 : 1));
+    const pool = roster.filter(m => isLiving(m) && !isAwayOnJob(m) && (m.allegiance ?? 7) < 10)
+      .sort((a, b) => (a.allegiance ?? 7) - (b.allegiance ?? 7) || (a.id < b.id ? -1 : 1));
       if (pool[0]) {
         roster = roster.map(m => m.id === pool[0].id ? { ...m, allegiance: Math.min(10, (m.allegiance ?? 7) + careDaily) } : m);
       }
@@ -783,7 +835,7 @@ export async function lifeTick(db, uid, now, anchors = []) {
   if (cult.surveyKitDay !== day) {
     const surveyXp = (weaponBonuses({ ...cult, weapons: weapons }).surveyXp || 0) + (spiritBonuses(roster).surveyXp || 0);
     if (surveyXp) {
-      roster = roster.map(m => m.departmentId === 'survey' && isLiving(m) ? { ...m, careerXp: (m.careerXp || 0) + surveyXp } : m);
+      roster = roster.map(m => m.departmentId === 'survey' && isLiving(m) && !isAwayOnJob(m) ? { ...m, careerXp: (m.careerXp || 0) + surveyXp } : m);
     }
     patch.surveyKitDay = day;
   }
@@ -811,6 +863,9 @@ export async function lifeTick(db, uid, now, anchors = []) {
     if ((m.recoverUntilDay ?? null) !== (prev.recoverUntilDay ?? null)) mp.recoverUntilDay = m.recoverUntilDay ?? null;
     if (m.allegiance != null && m.allegiance !== prev.allegiance) mp.allegiance = m.allegiance;
     if ((m.careerXp || 0) !== (prev.careerXp || 0)) mp.careerXp = m.careerXp || 0;
+    if ((m.jobId || null) !== (prev.jobId || null)) mp.jobId = m.jobId || null;
+    if ((m.jobDueDay ?? null) !== (prev.jobDueDay ?? null)) mp.jobDueDay = m.jobDueDay ?? null;
+    if ((m.jobPay ?? null) !== (prev.jobPay ?? null)) mp.jobPay = m.jobPay ?? null;
     if (Object.keys(mp).length) await db.doc(`members/${m.id}`).update(mp);
   }
   await refreshTownUnlocks(db, uid, now);
@@ -852,7 +907,7 @@ export async function useFaithSignature(db, uid, now, anchors = []) {
     if (pool[0]) await db.doc(`members/${pool[0].id}`).update({ allegiance: Math.min(10, (pool[0].allegiance ?? 7) + 1) });
   }
   if (sig.kind === 'train') {
-    const pick = living.find(m => !m.lock);
+    const pick = living.find(m => !m.lock && !isAwayOnJob(m));
     if (pick) await db.doc(`members/${pick.id}`).update({ careerXp: (pick.careerXp || 0) + 2 });
   }
   if (sig.kind === 'hint' && anchors.length) {
@@ -894,7 +949,7 @@ export async function roofFund(db, uid, now) {
 }
 
 // ---------- multiplayer ----------
-export const eligibleForHand = (m, uid, day) => m.owner === uid && isLiving(m) && !E.lifeState(m, day).dead && !m.lock && m.slot !== 'pending';
+export const eligibleForHand = (m, uid, day) => m.owner === uid && isLiving(m) && !E.lifeState(m, day).dead && !m.lock && m.slot !== 'pending' && !isAwayOnJob(m);
 const snapCard = m => ({ id: m.id, name: m.name, role: m.role, rarity: m.rarity, stats: { ...m.stats }, owner: m.owner, portrait: m.portrait, ability: m.ability });
 
 async function lockHand(db, ids, uid, cid, day) {
@@ -1040,9 +1095,10 @@ export async function createNpcCult(db, now, n = 0) {
   const hqs = ['hebden-bridge-calderdale', 'todmorden-calderdale', 'elland-calderdale', 'huddersfield-kirklees'];
   const uid = 'npc-' + (n % 4) + '-' + now.toString(36);
   const day = E.worldDay(now);
-  const plate = E.portraitForSeed('npc-leader:' + uid, 'rare', [], E.genderOfName(leaders[n % 4]));
+  const used = await worldUsedPortraitIds(db, null);
+  const plate = E.portraitForSeed('npc-leader:' + uid, 'rare', used, E.genderOfName(leaders[n % 4]));
   await db.doc(`cults/${uid}`).set({ uid, npc: true, name: names[n % 4] + ' (test rival)', leader: { name: leaders[n % 4], archetype: 'mystic', rarity: 'rare', gender: plate.gender || E.genderOfName(leaders[n % 4]), portrait: plate.id, portraitPath: plate.path, portraitProvider: plate.provider }, ...emblemFields({ sigil: (n + 3) % SIGILS, color: ['#8fb0a0', '#c96b5a', '#b3a2d8', '#d6c27a'][n % 4] }), bio: 'A cult run by the game for testing. It accepts a contest without being asked twice. Marked (test rival) so nobody confuses it for a neighbour.', hq: hqs[n % 4], doctrines: ['unity'], attrs: { faith: 10, resources: 200, mystery: 10, recruitment: 7, chaos: 0, doubt: 0 }, xp: 40, reputation: 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0, rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: day, lastSeenDay: day, challengesOff: false, blocked: [], presets: {}, vehicles: [], weapons: [], cashSchema: CASH_SCHEMA });
-  const used = [];
+  if (plate.id) used.push(plate.id);
   for (let i = 0; i < 10; i++) {
     const rar = ['common', 'common', 'common', 'uncommon', 'uncommon', 'rare', 'common', 'uncommon', 'common', 'rare'][i];
     const m = E.genMember(`npc:${uid}:${i}`, { rarity: rar, day, usedPortraits: used, origin: { kind: 'test rival', at: now } });
@@ -1207,6 +1263,7 @@ export async function retireMember(db, uid, memberId, now) {
   if (m.owner !== uid) return err('invalid', 'They are not among your followers.');
   if (!isLiving(m)) return err('invalid', 'They are already gone.');
   if (m.lock) return err('locked', 'They are locked for a contest.');
+  if (isAwayOnJob(m)) return err('away', 'They are out on odd work.');
   await db.doc(`members/${memberId}`).update({ status: 'retired', retiredAt: now, officeId: null, slot: 'retired' });
   await chronicle(db, uid, now, `${m.name} was retired from the hall. Their card stays in the chronicle, and a place is free.`, 'retire');
   return { ok: true, member: { ...m, status: 'retired' } };
@@ -1221,6 +1278,7 @@ export async function assignDepartment(db, uid, memberId, departmentId, now) {
   const m = living.find(x => x.id === memberId);
   if (!m) return err('invalid', 'They are not among your followers.');
   if (m.lock) return err('locked', 'They are locked for a contest.');
+  if (isAwayOnJob(m)) return err('away', 'They are out on odd work.');
   await db.doc(`members/${memberId}`).update({
     departmentId, officeId: m.departmentId === departmentId ? m.officeId : null,
     careerXp: (m.careerXp || 0) + (m.departmentId ? 0 : (CONFIG.career?.assignXp || 4)),
@@ -1237,6 +1295,7 @@ export async function unassignDepartment(db, uid, memberId, now) {
   const m = living.find(x => x.id === memberId);
   if (!m) return err('invalid', 'They are not among your followers.');
   if (m.lock) return err('locked', 'They are locked for a contest.');
+  if (isAwayOnJob(m)) return err('away', 'They are out on odd work.');
   if (!m.departmentId) return { ok: true, unchanged: true };
   const dept = departmentById(m.departmentId);
   await db.doc(`members/${memberId}`).update({
@@ -1246,6 +1305,18 @@ export async function unassignDepartment(db, uid, memberId, now) {
   });
   await chronicle(db, uid, now, `${m.name} stepped back from ${dept?.name || 'their department'} to general duties.`, 'career');
   return { ok: true };
+}
+
+export async function assignOddJob(db, uid, memberId, jobId, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const living = await livingOfHall(db, uid);
+  const day = E.worldDay(now);
+  const plan = assignJobPlan(cult, living, memberId, jobId, day);
+  if (!plan.ok) return err(plan.code || 'invalid', plan.msg);
+  await db.doc(`members/${memberId}`).update(plan.memberPatch);
+  await db.doc(`cults/${uid}`).update({ oddJobs: plan.oddJobs });
+  await chronicle(db, uid, now, `${plan.member.name} went out on ${plan.job.title}.`, 'job');
+  return { ok: true, job: plan.job, member: { ...plan.member, ...plan.memberPatch }, oddJobs: plan.oddJobs, pay: plan.row.pay, msg: plan.msg };
 }
 
 export async function revealHiddenSpotsIfReady(db, uid, now) {
@@ -1275,6 +1346,7 @@ export async function promoteMember(db, uid, memberId, now) {
   const held = await heldAnchorsFor(db, uid);
   const land = heldLandmarkEffects(held);
   const m = living.find(x => x.id === memberId);
+  if (m && isAwayOnJob(m)) return err('away', 'They are out on odd work.');
   const q = qualifyPromotion(m, { ...cult, landmarkPriestEase: land.priestEase }, living);
   if (!q.ok) return err('invalid', q.msg);
   const next = { ...m, careerRank: q.nextRank, careerTitle: q.title, careerXp: m.careerXp || 0 };
@@ -1374,6 +1446,13 @@ export async function migrateHallSave(db, uid, now, anchors = []) {
     patch.attrs = cashMig.cult.attrs;
     patch.vehicles = cashMig.cult.vehicles;
     patch.cashSchema = cashMig.cult.cashSchema;
+    patch.discoveredGarages = cashMig.cult.discoveredGarages;
+    patch.garageSchema = cashMig.cult.garageSchema;
+  }
+  const garageMig = migrateCultGarages({ ...cult, ...patch });
+  if (garageMig.changed) {
+    patch.discoveredGarages = garageMig.cult.discoveredGarages;
+    patch.garageSchema = garageMig.cult.garageSchema;
   }
   const gearMig = migrateCultWeapons({ ...cult, ...patch });
   if (gearMig.changed) patch.weapons = gearMig.cult.weapons;
@@ -1418,7 +1497,19 @@ export async function migrateHallSave(db, uid, now, anchors = []) {
   if (cult.hiddenNoticeAck === undefined) { patch.hiddenNoticeAck = false; paceMissing = true; }
   if (cult.kitCareDay === undefined) { patch.kitCareDay = null; paceMissing = true; }
   if (cult.surveyKitDay === undefined) { patch.surveyKitDay = null; paceMissing = true; }
-  if (cult.schemaVersion !== 2 || !cult.hallId || cashMig.changed || gearMig.changed || spiritMig.changed || propMig.changed || !cult.leader?.stats || paceMissing) await db.doc(`cults/${uid}`).update(patch);
+  const jobMig = migrateCultJobs({ ...cult, ...patch }, members);
+  if (jobMig.changed) {
+    patch.oddJobs = jobMig.cult.oddJobs;
+    paceMissing = true;
+    for (const m of jobMig.members) {
+      const prev = members.find(x => x.id === m.id);
+      if (!prev) continue;
+      if ((prev.jobId || null) !== (m.jobId || null) || (prev.jobDueDay ?? null) !== (m.jobDueDay ?? null) || (prev.jobPay ?? null) !== (m.jobPay ?? null)) {
+        await db.doc(`members/${m.id}`).update({ jobId: m.jobId || null, jobDueDay: m.jobDueDay ?? null, jobPay: m.jobPay ?? null });
+      }
+    }
+  }
+  if (cult.schemaVersion !== 2 || !cult.hallId || cashMig.changed || garageMig.changed || gearMig.changed || spiritMig.changed || propMig.changed || jobMig.changed || !cult.leader?.stats || paceMissing) await db.doc(`cults/${uid}`).update(patch);
   await db.doc(`accounts/${uid}`).set(accountDoc(uid, uid));
   for (const m of members) {
     const next = { ...defaultCareerFields(m), hallId: m.hallId || uid };
@@ -1430,6 +1521,7 @@ export async function migrateHallSave(db, uid, now, anchors = []) {
   }
   await refreshTownUnlocks(db, uid, now, anchors);
   await revealHiddenSpotsIfReady(db, uid, now);
+  await ensureFogSave(db, uid, anchors);
   return { ok: true, overCap: !!patch.overCapGrandfathered, living: living.length };
 }
 
@@ -1454,6 +1546,17 @@ export async function buyHallVehicle(db, uid, vehicleId, now) {
   await db.doc(`cults/${uid}`).update({ attrs: bought.cult.attrs, vehicles: bought.cult.vehicles, cashSchema: bought.cult.cashSchema });
   await chronicle(db, uid, now, `${bought.vehicle.name} was bought for the yard at ${formatCash(bought.spent)}. The party now travels as ${travelBadge(bought.cult)}.`, 'yard');
   return { ok: true, vehicle: bought.vehicle, cash: bought.cult.attrs.resources };
+}
+
+export async function discoverHallGarage(db, uid, garageId, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const found = discoverGarage(cult, garageId);
+  if (!found.ok) return err(found.code, found.msg);
+  if (found.already) return { ok: true, already: true, garage: found.garage, discoveredGarages: found.discoveredGarages };
+  await db.doc(`cults/${uid}`).update({ discoveredGarages: found.discoveredGarages, garageSchema: found.cult.garageSchema });
+  const motors = (found.garage.vehicleIds || []).map(id => id).length;
+  await chronicle(db, uid, now, `The party found ${found.garage.name} in ${found.garage.town}. ${motors === 2 ? 'Two motors' : 'The motors'} on the forecourt can now come into the yard.`, 'garage');
+  return { ok: true, already: false, garage: found.garage, discoveredGarages: found.discoveredGarages };
 }
 
 export async function sellHallVehicle(db, uid, vehicleId, now) {
@@ -1501,6 +1604,15 @@ export async function sitHallOuija(db, uid, now) {
   await db.doc(`cults/${uid}`).update(patch);
   await chronicle(db, uid, now, plan.found ? `${plan.spirit.name} came through the Ouija board and took a place in the hall.` : plan.msg, 'ouija');
   return { ok: true, found: plan.found, spirit: plan.spirit, member, chance: plan.chance, roll: plan.roll, msg: plan.msg };
+}
+
+export async function consumeHallWeapon(db, uid, weaponId, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const spent = spendWeapon(cult, weaponId);
+  if (!spent.ok) return err(spent.code, spent.msg);
+  await db.doc(`cults/${uid}`).update({ weapons: spent.cult.weapons });
+  await chronicle(db, uid, now, `${spent.weapon.name} was spent at the altar table. Another can be bought for the boot.`, 'yard');
+  return { ok: true, weapon: spent.weapon };
 }
 
 export async function sellHallWeapon(db, uid, weaponId, now) {
@@ -1571,6 +1683,78 @@ export async function saveMapPos(db, uid, mapPos) {
   return { ok: true, mapPos: { E: mapPos.E, N: mapPos.N } };
 }
 
+function homeOfCult(cult, anchors = []) {
+  if (cult?.mapPos && Number.isFinite(cult.mapPos.E) && Number.isFinite(cult.mapPos.N)) return cult.mapPos;
+  const zone = cult?.startingZone || '';
+  if (zone && TOWN_CENTRES[zone]) return TOWN_CENTRES[zone];
+  const hq = cult?.hq;
+  const byHq = Object.values(TOWN_CENTRES).find(c => c.hq === hq);
+  if (byHq) return byHq;
+  const local = (anchors || []).find(a => a.settlement === hq);
+  return local ? { E: local.E, N: local.N } : TOWN_CENTRES.halifax;
+}
+
+export async function ensureFogSave(db, uid, anchors = []) {
+  const cult = await getCult(db, uid);
+  if (!cult || cult.ai) return { ok: false };
+  const turf = (await db.collection('turf').get()).docs.map(d => d.data()).filter(t => t.holder === uid);
+  const held = turf.map(t => (anchors || []).find(a => a.id === t.anchorId) || t).filter(a => Number.isFinite(a?.E));
+  const home = homeOfCult({ ...cult, mapPos: null }, anchors);
+  const plan = migrateFog(cult, { anchors, held, home, mapPos: cult.mapPos });
+  if (!plan.changed && cult.fogSchema === 1) return { ok: true, skipped: true, fog: fogOf(cult) };
+  const fields = fogSaveFields(plan.fog);
+  await db.doc(`cults/${uid}`).update(fields);
+  return { ok: true, migrated: !!plan.migrated, fog: fields };
+}
+
+export async function revealFogTravel(db, uid, from, to, anchors = []) {
+  const cult = await getCult(db, uid);
+  if (!cult) return err('no_cult', 'Create your cult first.');
+  await ensureFogSave(db, uid, anchors);
+  const fresh = await getCult(db, uid);
+  const next = revealRoute(fogOf(fresh), from, to, anchors);
+  const fields = fogSaveFields(next);
+  await db.doc(`cults/${uid}`).update(fields);
+  return { ok: true, fog: fields };
+}
+
+export async function scoutFogPatch(db, uid, now, anchors = [], pos = null) {
+  const cult = await getCult(db, uid);
+  if (!cult) return err('no_cult', 'Create your cult first.');
+  await ensureFogSave(db, uid, anchors);
+  const fresh = await getCult(db, uid);
+  const members = await membersOf(db, uid);
+  const day = E.worldDay(now);
+  const words = approachesState(fresh, members, day);
+  const hours = travelHoursState(fresh, day);
+  const here = pos && Number.isFinite(pos.E) ? pos : homeOfCult(fresh, anchors);
+  const plan = scoutPlan(fresh, members, day, { approachesLeft: words.left, hoursLeft: hours.left });
+  if (!plan.ok) return err('scout', plan.msg, plan);
+  const scouted = applyScout(fogOf(fresh), here, anchors);
+  if (!scouted.target) return err('clear', 'The sheet is clear as far as you can see.');
+  const update = { ...fogSaveFields(scouted.fog) };
+  if (!plan.free) {
+    const spent = spendApproaches(fresh, members, day, plan.approaches);
+    if (!spent.ok) return err('words', spent.msg);
+    const walked = spendTravelHours(fresh, day, plan.hours);
+    if (!walked.ok) return err('daylight', walked.msg);
+    update.approachesDay = spent.approachesDay;
+    update.approachesSpent = spent.approachesSpent;
+    update.travelHoursDay = walked.travelHoursDay;
+    update.travelHoursUsed = walked.travelHoursUsed;
+  } else {
+    update.fogScoutDay = day;
+  }
+  await db.doc(`cults/${uid}`).update(update);
+  await chronicle(db, uid, now, `The fog lifted around ${scouted.target.name || 'the next patch'}.`, 'survey');
+  return {
+    ok: true, ...plan, target: scouted.target,
+    fog: fogSaveFields({ ...scouted.fog, fogScoutDay: update.fogScoutDay ?? scouted.fog.fogScoutDay }),
+    approachesDay: update.approachesDay, approachesSpent: update.approachesSpent,
+    travelHoursDay: update.travelHoursDay, travelHoursUsed: update.travelHoursUsed,
+  };
+}
+
 export async function commitJourney(db, uid, from, to, now) {
   const cult = await getCult(db, uid);
   if (!cult) return err('no_cult', 'Create your cult first.');
@@ -1594,7 +1778,7 @@ export async function migrateSavedCash(db) {
   for (const cult of cults) {
     const mig = migrateCultCash(cult);
     if (!mig.changed) continue;
-    await db.doc('cults/' + cult.uid).update({ attrs: mig.cult.attrs, vehicles: mig.cult.vehicles, cashSchema: mig.cult.cashSchema });
+    await db.doc('cults/' + cult.uid).update({ attrs: mig.cult.attrs, vehicles: mig.cult.vehicles, cashSchema: mig.cult.cashSchema, discoveredGarages: mig.cult.discoveredGarages, garageSchema: mig.cult.garageSchema });
     n++;
   }
   return { ok: true, migrated: n };

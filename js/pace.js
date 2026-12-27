@@ -3,7 +3,7 @@
 // so these rules follow it without a second calendar.
 import { CONFIG } from './config.js';
 import { applyHappeningRarity, rarityIndex, rankOf, rng, worldDay, DAY } from './engine.js';
-import { isLiving } from './halls.js';
+import { isLiving, isAwayOnJob } from './halls.js';
 import { activeProperty, ownedPropertyIds } from './properties.js';
 import { ownedVehicleIds, vehicleById, formatCash } from './vehicles.js';
 import { effectiveLeaderStats, heaviestWeapon, ownedWeaponIds, shownNotoriety, weaponBonuses } from './weapons.js';
@@ -83,7 +83,7 @@ export function gatedRarity(baseTier, hap, cult, members) {
 }
 
 export function outreachLiving(members) {
-  return (members || []).filter(m => isLiving(m) && m.departmentId === 'outreach').length;
+  return (members || []).filter(m => isLiving(m) && !isAwayOnJob(m) && m.departmentId === 'outreach').length;
 }
 
 export function outreachApproachBonus(members) {
@@ -241,7 +241,7 @@ export function resolveRaidDay(cult, members, day) {
     const note = `West Yorkshire Constabulary raided the hall. They took the ${weapon.name}. Notoriety fell to ${dropped}.`;
     return { hit: true, kind: 'weapon', weapon, chance, roll, cult: next, members, note };
   }
-  const pool = (members || []).filter(m => isLiving(m) && m.status !== 'recovering');
+  const pool = (members || []).filter(m => isLiving(m) && m.status !== 'recovering' && !isAwayOnJob(m));
   if (pool.length) {
     const pick = pool[Math.floor(r() * pool.length)];
     const nextMembers = members.map(m => m.id === pick.id ? { ...m, status: 'recovering', recoverUntilDay: day + 1 } : m);

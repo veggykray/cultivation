@@ -46,12 +46,14 @@ export const ACCESS_ORDER = ['foot', 'wheels', 'motor', 'long-haul'];
 // Pushbikes and anything on fewer than four wheels. They open the valley, not the moor.
 const WHEELS_IDS = new Set([
   'raleigh-twenty', 'dawes-tandem', 'puch-maxi', 'bsa-sidecar', 'reliant-robin', 'bond-bug',
+  'triumph-bonneville',
 ]);
 const BIKE_IDS = new Set(['raleigh-twenty', 'dawes-tandem']);
-const LIGHT_IDS = new Set(['puch-maxi', 'bsa-sidecar', 'reliant-robin', 'bond-bug']);
+const LIGHT_IDS = new Set(['puch-maxi', 'bsa-sidecar', 'reliant-robin', 'bond-bug', 'triumph-bonneville']);
 // Bigger motors that will do the far Riding as well as the moor.
 const LONG_HAUL_IDS = new Set([
   'ford-transit-mk1', 'land-rover-s3', 'bedford-val-coach', 'daimler-hearse',
+  'vw-type2-camper', 'bedford-tk-lorry', 'range-rover-classic', 'leyland-national-bus',
 ]);
 
 const TRAVEL_SHORT = {
@@ -71,6 +73,24 @@ const TRAVEL_SHORT = {
   'rover-p6-v8': 'Rover',
   'daimler-hearse': 'Hearse',
   'bedford-val-coach': 'Coach',
+  'triumph-bonneville': 'Bonneville',
+  'ford-capri-mk1': 'Capri',
+  'mini-clubman-estate': 'Clubman',
+  'jaguar-xj6-s1': 'Jaguar',
+  'citroen-2cv-van': '2CV',
+  'vw-type2-camper': 'Camper',
+  'morris-minor-van': 'Minor',
+  'bedford-tk-lorry': 'TK',
+  'hillman-imp': 'Imp',
+  'vauxhall-victor-fe': 'Victor',
+  'commer-pb-icecream': 'Ice Cream',
+  'austin-fx4-taxi': 'Cab',
+  'massey-ferguson-135': 'Tractor',
+  'range-rover-classic': 'Range Rover',
+  'austin-j4-van': 'J4',
+  'karrier-bantam-tipper': 'Bantam',
+  'triumph-stag': 'Stag',
+  'leyland-national-bus': 'National',
 };
 
 // Parish centres, OSGB metres. The hq id matches the settlement the cult starts from.
@@ -84,6 +104,7 @@ export const TOWN_CENTRES = {
   holmfirth: { id: 'holmfirth', name: 'Holmfirth', hq: 'holmfirth-kirklees', E: 414201, N: 408215 },
   kirkburton: { id: 'kirkburton', name: 'Kirkburton', hq: 'kirkburton-kirklees', E: 419830, N: 412687 },
   dewsbury: { id: 'dewsbury', name: 'Dewsbury', hq: 'dewsbury-kirklees', E: 424517, N: 421670 },
+  bradford: { id: 'bradford', name: 'Bradford', hq: 'bradford-bradford', E: 416440, N: 433152 },
 };
 
 // Named valley places. A building that clips the 2.5 km circle still wants wheels

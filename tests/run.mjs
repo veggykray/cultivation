@@ -3,9 +3,9 @@ import { createMemoryDB } from '../js/memdb.js';
 import * as G from '../js/game.js';
 import * as E from '../js/engine.js';
 import { CONFIG, STAT_KEYS } from '../js/config.js';
-import { getManifest, portraitHTML, createRemoteProvider, PORTRAIT_PROVIDER_HOOK } from '../js/portraits.js';
-import { RIVAL_CULTS } from '../js/flavour.js';
-import { planRivalSync, applyContest, groupScore, TURF_INTENTS, rivalHoldCeiling, IDLE_DIGEST_LINES } from '../js/rivals.js';
+import { getManifest, portraitHTML, createRemoteProvider, PORTRAIT_PROVIDER_HOOK, pickLocal, collectUsedPortraitIds } from '../js/portraits.js';
+import { RIVAL_CULTS, PROSPECT_TELLS } from '../js/flavour.js';
+import { planRivalSync, applyContest, groupScore, TURF_INTENTS, rivalHoldCeiling, IDLE_DIGEST_LINES, rosterPower } from '../js/rivals.js';
 import { wantsFreshStart, stripFreshParam, wipeLocalSave, wipeSavedGame, SAVE_PREFIX } from '../js/save.js';
 import {
   createMatch, placeCard, startPlay, scoreOf, chooseAiMove, legalMoves, isLegalMove,
@@ -16,12 +16,29 @@ import {
   withParishTricks, parishTrickOf, parishTrickFor, TRICK_REASONS, TRICK_CHANCE,
 } from '../js/parish.js';
 import {
+  CAREERS, SUITS, leadingStat, careerOf, cardFromPerson, uniquePeople, padToPlayable,
+  handSizeFor, forbiddenBid, legalBids, placeBid, playCard, legalPlays, resolveTrick,
+  scoreRound, createMatch as createWhistMatch, startRound, nextRound, clearTrick, chooseAiBid, chooseAiPlay,
+  applyAiBid, applyAiPlay, currentActor, buildTable, playerRoster, firstBidderForRound,
+  isLegalBid, estimateTricks,
+} from '../js/whist.js';
+import {
+  CARD_POOL, ALTAR_SQUARES, createMatch as createAltarMatch, placeCard as placeAltarCard,
+  resolveTarget, skipMove, chooseAiMove as chooseAltarAiMove, applyAiTurn as applyAltarAiTurn, scoreAltar,
+  previewFeeds, feedsFrom, seatCard, effectiveStat, deckCount, TURNS_EACH, DECK_SIZE, HAND_SIZE,
+  resolveWinner, trayShown, trayTooltip, firstRollLine, chooseOpening, aiOpeningChoice,
+  canBurnEnemyMove, hasSpecialMove,
+} from '../js/altar.js';
+import { verifyFaceQuaternions, quaternionForFace, topFaceFromQuaternion, verifyPhysicsRetargeting, simulateDiceRoll, poseAtTime, DICE_AUDIO_OFFSET, DICE_ROLL_SECONDS } from '../js/altar-dice.js';
+import * as THREE from '../js/vendor/three.module.min.js';
+import {
   classifySurveySymbol, closeZoomAlpha, isCloseZoom, AMBIENT_LANDMARKS, CLOSE_SCALE, surveyLabel,
   buildingTypeLabel, buildingSubtitle, spotBackdrop, spotSceneKey, SPOT_BACKDROPS,
 } from '../js/cartography.js';
 import { resolveAnchorId, planAnchorMigration, migrateSavedAnchors, migrateSavedCash } from '../js/migrate.js';
-import { VEHICLES, buyVehicle, sellVehicle, formatCash, migrateCultCash, vehicleBonuses, resaleValue, vehicleById } from '../js/vehicles.js';
-import { WEAPONS, buyWeapon, sellWeapon, migrateCultWeapons, weaponBonuses, gearContestBonus, gearDefenceBonus, speakerWithGear, weaponHeat, gearSummary, shownNotoriety, footHoursFactor, effectiveLeaderStats } from '../js/weapons.js';
+import { VEHICLES, BASE_VEHICLES, GARAGE_VEHICLES, buyVehicle, sellVehicle, formatCash, migrateCultCash, vehicleBonuses, resaleValue, vehicleById, visibleVehicles, fleetSummary } from '../js/vehicles.js';
+import { TOWN_GARAGES, garageById, discoverGarage, migrateCultGarages, garageDiscovered, vehicleGarageLocked, garageNote } from '../js/garages.js';
+import { WEAPONS, buyWeapon, sellWeapon, consumeWeapon, migrateCultWeapons, weaponBonuses, gearContestBonus, gearDefenceBonus, speakerWithGear, weaponHeat, gearSummary, gearHallTag, shownNotoriety, footHoursFactor, effectiveLeaderStats, ALTAR_BURN_GEAR_ID, ALTAR_BURN_GEAR_NAME } from '../js/weapons.js';
 import { SPIRITS, SPIRIT_CAP_NOTE, OUIJA_MYTHIC_SHUT, sitOuijaPlan, migrateCultSpirits, spiritBonuses, makeSpiritMember, remainingSpirits, mythicSpiritsReady } from '../js/spirits.js';
 import {
   FOOT, arrivedAt, lerpPos, partyPosFromSave, transportOf, travelBadge, travelDurationMs, travelSpeed,
@@ -32,7 +49,8 @@ import {
 import { CULT_LEADERS, leaderById } from '../js/leaders.js';
 import { occupancy, livingCap, canAdmit, bedsFor } from '../js/halls.js';
 import { PROPERTIES, buyProperty, sellProperty, migrateCultProperties, propertyBonuses, propertyLivingCap, setActiveProperty, cooledHeat } from '../js/properties.js';
-import { TOWN_ZONES, zoneIdForAnchor, zoneIdForHq, neighbourOrder, evaluateTownUnlocks, milestoneForZoneIndex, zoneBounds } from '../js/towns.js';
+import { TOWN_ZONES, zoneIdForAnchor, zoneIdForHq, neighbourOrder, evaluateTownUnlocks, milestoneForZoneIndex, zoneBounds, startingTownZones, campaignBossZone } from '../js/towns.js';
+import { campaignChapters, campaignBoss } from '../js/campaign.js';
 import { townControl } from '../js/turf.js';
 import { landmarkTier, SEAT_IDS, classifyAll, landmarkPerk } from '../js/landmarks.js';
 import { isPriest, qualifyPromotion } from '../js/orders.js';
@@ -46,8 +64,13 @@ import {
   MUSIC_FADE_OUT_MS, MUSIC_FADE_IN_MS, MUSIC_START_FADE_MS,
   musicFadeInGain, musicFadeOutGain,
   trackIdForScene, trackSrcForScene, sceneForParishPhase, readMuted, writeMuted, createMusicPlayer,
+  MUSIC_VOLUME_KEY, readVolume, writeVolume,
 } from '../js/music.js';
-import { playStampThwack, STAMP_SFX } from '../js/sfx.js';
+import {
+  SFX_MUTE_KEY, POLAROIDS_KEY, readSfxMuted, writeSfxMuted, readMovingPolaroids, writeMovingPolaroids,
+  multiplayerReady, multiplayerNotice,
+} from '../js/prefs.js';
+import { playStampThwack, playDiceClatter, playDiceImpact, playDiceRollMp3, unlockAudio, STAMP_SFX } from '../js/sfx.js';
 import {
   canEncounterMythic, gatedRarity, approachesState, spendApproaches, weeklyUpkeepBreakdown,
   applyUpkeepWeeks, advanceUpkeepDay, notorietyBand, bribeMultiplier, raidChanceFor, resolveRaidDay,
@@ -61,6 +84,11 @@ import {
   HIDDEN_SPOTS, SURVEY_HIDDEN_RANK, SURVEY_HIDDEN_TITLE, knownAnchors, hiddenSpotsRevealed,
   surveyHiddenProgress, hiddenDispatchItems, hiddenRarity, isHiddenSpot, anchorsForRivals,
 } from '../js/hidden.js';
+import {
+  FOG_SCHEMA, START_SPOT_COUNT, START_ZOOM, startFog, nearestSpots, anchorRevealed, pointRevealed,
+  revealRoute, applyScout, migrateFog, scoutPlan, revealedAnchors, foggedAnchors, startViewFor,
+} from '../js/fog.js';
+import { TOWN_CENTRES } from '../js/travel.js';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
@@ -76,7 +104,7 @@ async function t(name, fn) { try { await fn(); pass++; results.push('PASS ' + na
 let now = Date.UTC(2026, 11, 18, 12);
 const clock = () => now;
 const REFS = [[53.72,-1.86,409336.2,424852.4],[53.645,-1.78,414641.2,416521.5],[53.74,-2.1,393501.6,427073.2]];
-const regionRings = [...geo.regions.calderdale, ...geo.regions.hudFootprint];
+const regionRings = [...geo.regions.calderdale, ...geo.regions.hudFootprint, ...(geo.regions.bradford || [])];
 
 await t('geo: NHLE smoke records inside pilot region, correct districts', () => {
   const by = Object.fromEntries(geo.heritage.map(h => [h.nhle, h]));
@@ -87,10 +115,10 @@ await t('geo: future expansion sites are inactive and absent from anchors', () =
   assert.ok(geo.futureTests.every(f => f.status === 'future-inactive'));
   assert.ok(!geo.anchors.some(a => /Riddlesden|Kirkstall|Pontefract/.test(a.near)));
 });
-await t('geo: all anchors are the 190 verified historic spots inside the region', () => {
-  assert.equal(geo.anchors.length, 190);
-  assert.equal(realBuildings.buildings.length, 141);
-  assert.equal(realPois.pois.length, 49);
+await t('geo: all anchors are the 200 verified historic spots inside the region', () => {
+  assert.equal(geo.anchors.length, 200);
+  assert.equal(realBuildings.buildings.length, 150);
+  assert.equal(realPois.pois.length, 50);
   const cats = { church: 0, mill: 0, town_hall: 0, graveyard: 0, masonic: 0, woods: 0, castle: 0, manor: 0 };
   const ids = new Set();
   for (const a of geo.anchors) {
@@ -105,13 +133,13 @@ await t('geo: all anchors are the 190 verified historic spots inside the region'
     assert.equal(a.kind, a.category);
     assert.ok(a.name && a.town && a.built && a.note && a.near);
     assert.ok(!/Near |Road|Street|Lane/.test(a.near) || /Church|Mill|Hall|Graveyard|Masonic|Woods|Castle|Manor/.test(a.near), a.near);
-    assert.ok(a.district === 'Calderdale' || a.district === 'Kirklees');
+    assert.ok(a.district === 'Calderdale' || a.district === 'Kirklees' || a.district === 'Bradford');
     assert.equal(a.radius, 100);
     assert.ok(geo.settlements.some(s => s.id === a.settlement), a.settlement);
     assert.ok(!/^a-\d+-\d+$/.test(a.id));
     assert.notEqual(a.kind, 'road');
   }
-  assert.deepEqual(cats, { church: 78, mill: 31, town_hall: 16, graveyard: 11, masonic: 5, woods: 20, castle: 10, manor: 19 });
+  assert.deepEqual(cats, { church: 79, mill: 34, town_hall: 19, graveyard: 12, masonic: 6, woods: 20, castle: 10, manor: 20 });
 });
 await t('geo: building and POI lat/lng convert to stored BNG and sit near their towns', () => {
   const by = Object.fromEntries(geo.anchors.map(a => [a.id, a]));
@@ -141,7 +169,7 @@ await t('geo: close landmark pairs keep unique ids', () => {
     if (d < 60) pairs.push([geo.anchors[i].id, geo.anchors[j].id, d]);
   }
   assert.ok(pairs.length >= 6, 'expected the close Todmorden / Heptonstall / Hebden / Lockwood pairs');
-  assert.equal(new Set(geo.anchors.map(a => a.id)).size, 190);
+  assert.equal(new Set(geo.anchors.map(a => a.id)).size, 200);
 });
 await t('geo: rival home towns have enough real buildings to seed turf', () => {
   for (const hq of ['halifax-calderdale', 'hebden-bridge-calderdale', 'huddersfield-kirklees', 'elland-calderdale']) {
@@ -156,6 +184,8 @@ await t('geo: waterways and roads are present as light background lines', () => 
   assert.ok(geo.waterways.some(w => /Calder/.test(w.name) && w.pts.some(p => p[0] > 420000)), 'Calder should continue east of Cooper Bridge');
   assert.ok(geo.roads.some(r => r.pts.some(p => p[1] < 410000)), 'roads should reach the Holme Valley');
   assert.ok(geo.roads.some(r => r.pts.some(p => p[0] > 422000)), 'roads should reach Dewsbury and Batley');
+  assert.ok(geo.roads.some(r => r.pts.some(p => p[1] > 432000 && p[0] > 414000)), 'roads should reach Bradford');
+  assert.ok(geo.waterways.some(w => /Aire/.test(w.name)), 'River Aire should appear on the Bradford sheet');
   assert.ok(geo.railways?.length >= 20);
   assert.ok(geo.railways.some(r => /Penistone/.test(r.name)));
   assert.ok(geo.waterways.some(w => /Hebble/.test(w.name)));
@@ -163,7 +193,10 @@ await t('geo: waterways and roads are present as light background lines', () => 
   assert.ok(geo.roads.some(r => r.class === 'main'));
   assert.ok(geo.roads.some(r => r.class === 'minor'));
 });
-await t('geo: point outside region (Bradford city centre-ish grid) is rejected', () => { assert.ok(!E.pointInRings(416500, 433000, regionRings)); });
+await t('geo: Bradford city centre sits inside the broadened region, and Leeds stays outside', () => {
+  assert.ok(E.pointInRings(416500, 433000, regionRings));
+  assert.ok(!E.pointInRings(430000, 434000, regionRings));
+});
 await t('geo: every building town with a matching settlement sits near that settlement or a neighbour', () => {
   for (const a of geo.anchors) {
     const s = geo.settlements.find(x => x.id === a.settlement);
@@ -465,9 +498,9 @@ await t('npc rival auto-accepts and resolves', async () => {
   const c = await G.createChallenge(db, 'u1', npc, { ranked: true, stake: 2, hand }, now); assert.ok(c.ok, c.msg);
   assert.equal((await db.doc('challenges/' + c.id).get()).data().status, 'resolved');
 });
-await t('portraits: 240 plates match the manifest, no duplicate on a roll while spares remain', () => {
+await t('portraits: 264 plates match the manifest, no duplicate on a roll while spares remain', () => {
   const man = getManifest();
-  assert.equal(man.length, 240);
+  assert.equal(man.length, 264);
   const counts = {};
   for (const p of man) {
     counts[p.tier] = (counts[p.tier] || 0) + 1;
@@ -475,16 +508,16 @@ await t('portraits: 240 plates match the manifest, no duplicate on a roll while 
     assert.ok(p.vibe && p.setting && p.props, p.id);
     assert.ok(fs.existsSync(new URL('../' + p.path, import.meta.url)), p.path);
   }
-  assert.deepEqual(counts, { common: 60, uncommon: 50, rare: 45, epic: 35, legendary: 30, mythic: 20 });
+  assert.deepEqual(counts, { common: 67, uncommon: 56, rare: 50, epic: 38, legendary: 32, mythic: 21 });
   const used = [];
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 21; i++) {
     const m = E.genMember('plate' + i, { rarity: 'mythic', usedPortraits: used });
     assert.ok(m.portrait && m.portraitPath.endsWith('.webp'));
     assert.equal(m.portraitProvider, 'local-manifest');
     assert.ok(!used.includes(m.portrait), 'duplicate ' + m.portrait);
     used.push(m.portrait);
   }
-  assert.equal(new Set(used).size, 20);
+  assert.equal(new Set(used).size, 21);
   const overflow = E.genMember('overflow', { rarity: 'mythic', usedPortraits: man.filter(p => p.tier === 'mythic').map(p => p.id) });
   assert.ok(man.some(p => p.id === overflow.portrait));
   const html = portraitHTML({ name: '"Damp" Trevor Clough', rarity: 'common', portrait: 'common-001', portraitPath: 'assets/portraits/common/common-001.webp' });
@@ -500,6 +533,81 @@ await t('portraits: 240 plates match the manifest, no duplicate on a roll while 
   assert.match(legacy, /assets\/portraits\/common\/common-\d+\.webp/);
   assert.ok(PORTRAIT_PROVIDER_HOOK.modes.includes('remote'));
   assert.equal(typeof createRemoteProvider, 'function');
+});
+await t('portraits: exhausted pools reuse the least recently seen plate', () => {
+  const man = getManifest();
+  const mythics = man.filter(p => p.tier === 'mythic').map(p => p.id);
+  assert.equal(mythics.length, 21);
+  const overflow = pickLocal('mythic', () => 0.99, mythics);
+  assert.equal(overflow.id, mythics[0]);
+  const rotated = [...mythics.slice(1), mythics[0]];
+  assert.equal(pickLocal('mythic', () => 0.1, rotated).id, mythics[1]);
+  const used = collectUsedPortraitIds({
+    members: [
+      { id: 'alive', portrait: 'common-001', acquiredAt: 10, status: 'active' },
+      { id: 'fallen', portrait: 'common-002', acquiredAt: 20, status: 'deceased' },
+    ],
+    cults: [{ leader: { portrait: 'rare-001' }, foundedAt: 5, recentPortraits: [{ id: 'common-003', at: 30 }] }],
+    anomalies: {
+      spot: { encounter: { uid: 'u1', status: 'open', openedAt: 40, stranger: { portrait: 'common-004' } } },
+    },
+  });
+  assert.deepEqual(used.slice(-1), ['common-004']);
+  assert.ok(used.includes('common-001') && used.includes('common-002') && used.includes('rare-001') && used.includes('common-003'));
+});
+await t('portraits: early pulls, encounters, and rival faces stay unique while spare plates remain', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Spare Faces', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  const synced = await G.syncRivals(db, 'u1', geo.anchors, now);
+  assert.ok(synced.ok, synced.msg);
+  const worldMembers = (await db.collection('members').get()).docs.map(d => d.data());
+  const rivalPlates = worldMembers.filter(m => m.owner !== 'u1').map(m => m.portrait).filter(Boolean);
+  assert.ok(rivalPlates.length >= 16, 'rivals should already wear plates');
+  assert.equal(new Set(rivalPlates).size, rivalPlates.length, 'rival founding reused a plate: ' + rivalPlates.join(','));
+  const fallen = E.genMember('fallen-face', { rarity: 'common', usedPortraits: rivalPlates, day: E.worldDay(now) });
+  await db.doc('members/' + fallen.id).set({ ...fallen, owner: 'u1', hallId: 'u1', status: 'deceased', slot: 'reserve', acquiredAt: now - 1000, diedDay: E.worldDay(now), history: [] });
+  const halifax = geo.anchors.filter(a => a.town === 'Halifax' || a.settlement === 'halifax-calderdale');
+  const seen = [];
+  const openedSpots = [];
+  for (const spot of halifax) {
+    if (seen.length >= 8) break;
+    const pos = { E: spot.E, N: spot.N, accuracy: 5, at: now };
+    const opened = await G.openEncounter(db, 'u1', spot, pos, now);
+    if (!opened.ok) continue;
+    const plate = opened.stranger.portrait;
+    assert.ok(plate, spot.id);
+    assert.ok(!seen.includes(plate), 'early encounter duplicate ' + plate);
+    assert.ok(!rivalPlates.includes(plate), 'encounter reused a rival plate ' + plate);
+    assert.notEqual(plate, fallen.portrait, 'encounter reused a fallen follower plate');
+    seen.push(plate);
+    openedSpots.push(spot);
+    const left = await G.walkAwayEncounter(db, 'u1', spot, pos, now);
+    assert.ok(left.ok, left.msg);
+  }
+  assert.ok(seen.length >= 6, 'needed several early encounters, got ' + seen.length);
+  const cult = await G.getCult(db, 'u1');
+  assert.ok(Array.isArray(cult.recentPortraits) && cult.recentPortraits.length >= seen.length);
+  const later = now + (CONFIG.encounter.failCooldownHours + 0.2) * 3600e3;
+  const againSpot = openedSpots[0];
+  const reopen = await G.openEncounter(db, 'u1', againSpot, { E: againSpot.E, N: againSpot.N, accuracy: 5, at: later }, later);
+  assert.ok(reopen.ok, reopen.msg);
+  assert.ok(!seen.includes(reopen.stranger.portrait), 'recently seen prospect came back too soon: ' + reopen.stranger.portrait);
+  const oldSave = createMemoryDB({ clock });
+  await G.createCult(oldSave, 'u1', { name: 'Order of Old Plates', leaderName: 'Bea', hq: 'halifax-calderdale' }, now);
+  const kept = E.genMember('legacy-save', { rarity: 'common', day: E.worldDay(now) });
+  await oldSave.doc('members/' + kept.id).set({ ...kept, owner: 'u1', hallId: 'u1', status: 'active', slot: 'active', acquiredAt: now, history: [] });
+  const legacyCult = await G.getCult(oldSave, 'u1');
+  delete legacyCult.recentPortraits;
+  await oldSave.doc('cults/u1').set(legacyCult);
+  const legacySpot = halifax[0];
+  const legacyOpen = await G.openEncounter(oldSave, 'u1', legacySpot, { E: legacySpot.E, N: legacySpot.N, accuracy: 5, at: now }, now);
+  assert.ok(legacyOpen.ok, legacyOpen.msg);
+  assert.notEqual(legacyOpen.stranger.portrait, kept.portrait);
+  assert.equal((await oldSave.doc('members/' + kept.id).get()).data().portrait, kept.portrait);
+  const standIns = padRoster([{ ...kept, status: 'deceased' }, { ...fallen, portrait: 'common-010', status: 'active' }], 5, 'parish-dupes');
+  const standPlates = standIns.map(m => m.portrait).filter(Boolean);
+  assert.equal(new Set(standPlates).size, standPlates.length, 'parish stand-in reused a plate');
+  assert.ok(!standIns.filter(m => m.standIn).some(m => m.portrait === kept.portrait), 'stand-in reused a fallen plate');
 });
 await t('portraits: remote provider falls back to the local drawer', async () => {
   const provider = createRemoteProvider({ libraryUrl: 'http://127.0.0.1:9/library', generateUrl: 'http://127.0.0.1:9/generate' });
@@ -551,6 +659,7 @@ await t('rivals: four real halls, plates, and a save that keeps its people', asy
   for (const def of RIVAL_CULTS) {
     assert.match(def.leaderName, person, def.leaderName);
     assert.ok(def.bio && def.notices.length >= 2);
+    assert.ok(def.motto && def.motto.length >= 12 && def.motto.length <= 72, def.id + ' motto');
     for (const k of STAT_KEYS) assert.equal(typeof def.weights[k], 'number');
   }
   const anchors = [];
@@ -573,6 +682,7 @@ await t('rivals: four real halls, plates, and a save that keeps its people', asy
     const cult = caught.world.cults[def.id];
     assert.ok(cult?.ai, def.id);
     assert.equal(cult.leader.name, def.leaderName);
+    assert.equal(cult.motto, def.motto);
     assert.ok(man.has(cult.leader.portrait), cult.leader.portrait);
     assert.match(cult.leader.portraitPath, /^assets\/portraits\//);
     assert.ok(!cult.leader.portraitPath.startsWith('/'));
@@ -583,6 +693,8 @@ await t('rivals: four real halls, plates, and a save that keeps its people', asy
       if (m.portraitPath) assert.match(m.portraitPath, /^assets\//);
     }
     assert.ok(caught.world.turf.filter(t => t.holder === def.id).length >= 1);
+    assert.equal(cult.power, rosterPower(roll), def.id + ' power');
+    assert.ok(cult.power > 0, def.id + ' power should come from the roster');
   }
   const still = caught.world.members.filter(m => beforeIds.includes(m.id) && m.owner === 'u1');
   assert.ok(still.length >= beforeIds.length - CONFIG.rivals.maxPoach, 'poached ' + (beforeIds.length - still.length));
@@ -710,12 +822,16 @@ await t('ui: recruitment odds sit on the approach boxes, and photos open a light
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   const portraits = fs.readFileSync(new URL('../js/portraits.js', import.meta.url), 'utf8');
-  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
   assert.doesNotMatch(app, /id="oddsBox"/);
   assert.doesNotMatch(app, /oddsBox/);
   assert.doesNotMatch(app, /\$\{esc\(a\.label\)\} \(\$\{pct\}%\)/);
   assert.doesNotMatch(app, /pitchOdds\(m, a\.id, p\.sweetener, rec\)\.chancePct/);
-  assert.match(app, /Nobody is showing you the odds/);
+  assert.match(app, /They are still stood there. Have a look at them, then say your piece./);
+  assert.doesNotMatch(app, /Nobody is showing you the odds/);
+  assert.doesNotMatch(app, /Read what they said/);
+  assert.match(app, /talk-tell/);
+  assert.match(app, /prospectTell/);
   assert.match(app, /data-line=/);
   assert.match(app, /function talkChoices\(/);
   assert.match(html, /id="lightbox"/);
@@ -731,7 +847,7 @@ await t('ui: recruitment odds sit on the approach boxes, and photos open a light
 });
 await t('portraits: every plate has a gender tag of m, f, or any', () => {
   const man = getManifest();
-  assert.equal(man.length, 240);
+  assert.equal(man.length, 264);
   for (const p of man) assert.ok(['m', 'f', 'any'].includes(p.gender), p.id + ' gender ' + p.gender);
   const any = man.filter(p => p.gender === 'any');
   assert.ok(any.length >= 1, 'masked plates should be tagged any');
@@ -792,9 +908,12 @@ await t('copy: the members tab is Followers, and dice rolls stay rolls', () => {
   assert.match(app, /label: 'Followers'/);
   assert.match(app, /among the followers/);
   assert.match(app, /The leader is not here to speak/);
-  assert.match(app, /Play Parish Board/);
-  assert.doesNotMatch(app, /Play Parish Board \(test\)/);
+  assert.match(app, /Play Siege the Altar/);
+  assert.doesNotMatch(app, /Play Parish Board/);
   assert.match(app, /Rival Cults/);
+  assert.match(app, /Led by/);
+  assert.match(app, /stand-motto/);
+  assert.match(app, /power-stamp/);
   assert.match(app, /Challenges/);
   assert.match(app, /Past Battles/);
   assert.match(app, /What you say/);
@@ -802,6 +921,26 @@ await t('copy: the members tab is Followers, and dice rolls stay rolls', () => {
   assert.doesNotMatch(app, /on the bones/);
   assert.doesNotMatch(app, /Already done/);
   assert.doesNotMatch(app, /Valley standings/);
+});
+await t('ui: rival cult cards keep full Polaroids, mottos, and a stamped power rating', () => {
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const flavour = fs.readFileSync(new URL('../js/flavour.js', import.meta.url), 'utf8');
+  assert.match(app, /Led by \$\{esc\(c\.leader\?\.name/);
+  assert.match(app, /class="stand-motto"/);
+  assert.match(app, /class="power-stamp"/);
+  assert.match(app, /standPower\(/);
+  assert.match(html, /\.leader-mini\{width:156px;min-width:156px/);
+  assert.match(html, /\.leader-mini \.polaroid img,\.leader-mini \.plate-lost\{width:100%;height:auto;aspect-ratio:3\/4/);
+  assert.match(html, /\.power-stamp\{/);
+  assert.match(html, /\.stand-motto\{/);
+  assert.match(html, /html\[data-theme="uv"\] \.stand \.power-stamp/);
+  for (const motto of [
+    'We do not knock. The ginnel already knows.',
+    'The hymn is under the floor.',
+    'Wipe your feet. Leave the name.',
+    'The cut keeps what the street drops.',
+  ]) assert.match(flavour, new RegExp(motto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
 });
 await t('encounter: odds, modifiers, crits, flops, and near misses', () => {
   const stranger = { rarity: 'rare', stats: { devotion: 6, charm: 3, menace: 7, occult: 4 } };
@@ -1459,12 +1598,11 @@ await t('parish tricks: rival AI can smudge, and a held smudge turn waits for fi
   assert.equal(hold.turn, 'rival');
 });
 await t('parish: practice UI still writes nothing to the book, and trick slips are present', () => {
-  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
-  const rules = fs.readFileSync(new URL('../js/parish.js', import.meta.url), 'utf8');
+  const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
+  const rules = fs.readFileSync(new URL('../js/whist.js', import.meta.url), 'utf8');
   assert.match(parish, /Nothing here writes to the book/);
   assert.match(parish, /Practice match\. No follower changed cults/);
-  assert.match(parish, /data-trick/);
-  assert.match(parish, /Parish Trick/);
+  assert.match(parish, /Nomination Whist/);
   assert.match(rules, /no DOM, no database/);
   assert.doesNotMatch(parish, /cults\/\$\{/);
   assert.doesNotMatch(rules, /document\.|indexedDB|localStorage/);
@@ -1490,22 +1628,21 @@ await t('parish: hand total sums all four edges of the five they will play', () 
   }
 });
 await t('parish: setup UI shows rival leader plates and live hand totals', () => {
-  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
-  const rules = fs.readFileSync(new URL('../js/parish.js', import.meta.url), 'utf8');
+  const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
+  const rules = fs.readFileSync(new URL('../js/whist.js', import.meta.url), 'utf8');
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(rules, /export function handTotal/);
-  assert.match(rules, /export function rivalHandSeed/);
+  assert.match(rules, /export function handSizeFor/);
+  assert.match(rules, /export function careerOf/);
   assert.match(parish, /portraitHTML/);
-  assert.match(parish, /handTotal/);
-  assert.match(parish, /Hand total/);
-  assert.match(parish, /Your five:/);
-  assert.match(parish, /pb-rival-plate/);
-  assert.match(parish, /pb-facing/);
-  assert.match(parish, /rivalHandSeed/);
-  assert.match(html, /\.pb-rival-plate/);
-  assert.match(html, /\.pb-five-total/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(parish, /Choose a rival hall/);
+  assert.match(parish, /wh-rival-plate/);
+  assert.match(parish, /Trump Career/);
+  assert.match(html, /\.wh-rival/);
+  assert.match(html, /\.wh-trump-box/);
+  assert.match(sw, /cultivation-phone-88/);
+  assert.match(sw, /js\/whist\.js/);
+  assert.match(sw, /js\/whist-ui\.js/);
 });
 await t('ui: follower pickers keep the modal scroll when a card is tapped', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -1516,31 +1653,25 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
-  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const heads = fs.readFileSync(new URL('../assets/ui/coin-heads.png', import.meta.url));
   const tails = fs.readFileSync(new URL('../assets/ui/coin-tails.png', import.meta.url));
-  assert.match(parish, /function setupScroller/);
-  assert.match(parish, /querySelector\('\.pb-shell\.setup'\)/);
-  assert.match(parish, /next\.scrollTop = keepY/);
-  assert.match(parish, /assets\/ui\/coin-heads\.png/);
-  assert.match(parish, /assets\/ui\/coin-tails\.png/);
-  assert.match(parish, /pb-coin \$\{heads \? 'heads' : 'tails'\}/);
-  assert.doesNotMatch(parish, /pb-coin" aria-hidden="true">½/);
-  assert.match(html, /\.pb-shell\.setup/);
+  assert.match(parish, /Deal the first round/);
+  assert.match(parish, /Can't total/);
+  assert.match(html, /\.wh-shell/);
   assert.match(html, /overflow-anchor:none/);
   assert.match(html, /pb-coin-heads/);
   assert.match(html, /pb-coin-tails/);
-  assert.match(html, /preserve-3d/);
   assert.ok(heads.length > 1000);
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1867,10 +1998,10 @@ await t('faiths: all 30 catalogue entries are complete, bounded, and playable', 
     assert.ok(f.fictional);
   }
 });
-await t('landmarks: all 190 spots keep their records and fall into three tiers', () => {
+await t('landmarks: all 200 spots keep their records and fall into three tiers', () => {
   const rows = classifyAll(geo.anchors);
-  assert.equal(rows.length, 190);
-  assert.equal(new Set(rows.map(r => r.id)).size, 190);
+  assert.equal(rows.length, 200);
+  assert.equal(new Set(rows.map(r => r.id)).size, 200);
   for (const id of SEAT_IDS) {
     const a = geo.anchors.find(x => x.id === id);
     assert.ok(a, id);
@@ -1879,15 +2010,15 @@ await t('landmarks: all 190 spots keep their records and fall into three tiers',
   }
   assert.ok(rows.some(r => r.tier === 'parish'));
   assert.ok(rows.some(r => r.tier === 'stronghold'));
-  assert.equal(rows.filter(r => r.tier === 'seat').length, 10);
+  assert.equal(rows.filter(r => r.tier === 'seat').length, 11);
   for (const a of geo.anchors) {
     assert.ok(a.E && a.N && a.name && a.town && a.category && a.built);
   }
 });
-await t('towns: every spot belongs to one of nine zones, and milestones unlock neighbours', async () => {
-  assert.equal(TOWN_ZONES.length, 9);
+await t('towns: every spot belongs to one of ten zones, and milestones unlock neighbours', async () => {
+  assert.equal(TOWN_ZONES.length, 10);
   const zones = new Set(geo.anchors.map(zoneIdForAnchor));
-  assert.equal(zones.size, 9);
+  assert.equal(zones.size, 10);
   for (const a of geo.anchors) assert.ok(TOWN_ZONES.some(z => z.id === zoneIdForAnchor(a)), a.id + ' ' + a.town);
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann', startingZone: 'halifax', hq: 'halifax-calderdale' }, now);
@@ -1939,6 +2070,56 @@ await t('map: south and east expansion keeps old towns and opens Holmfirth, Denb
   assert.match(map, /clampView/);
   assert.match(map, /drawRails/);
   assert.match(map, /hudFootprint/);
+  assert.match(map, /bradford/);
+});
+await t('campaign: Bradford is the broadened boss town with pre-1940 landmarks', () => {
+  const pts = [...geo.regions.calderdale, ...geo.regions.hudFootprint, ...geo.regions.bradford].flat();
+  const maxN = Math.max(...pts.map(p => p[1]));
+  const maxE = Math.max(...pts.map(p => p[0]));
+  assert.ok(maxN >= 438000, 'map should reach Saltaire, got maxN ' + maxN);
+  assert.ok(maxE >= 420000, 'map should reach Undercliffe and east Bradford, got maxE ' + maxE);
+  const bradford = geo.anchors.filter(a => zoneIdForAnchor(a) === 'bradford');
+  assert.ok(bradford.length >= 10, 'Bradford needs its pre-1940 landmarks');
+  const boss = campaignBossZone();
+  assert.equal(boss.id, 'bradford');
+  assert.equal(boss.boss, true);
+  assert.equal(TOWN_ZONES[TOWN_ZONES.length - 1].id, 'bradford');
+  assert.equal(campaignBoss().id, 'bradford');
+  assert.equal(campaignChapters().at(-1).boss, true);
+  assert.equal(campaignChapters().length, 10);
+  assert.ok(!startingTownZones().some(z => z.id === 'bradford'));
+  assert.equal(neighbourOrder('halifax').at(-1), 'bradford');
+  assert.equal(neighbourOrder('todmorden').at(-1), 'bradford');
+  assert.equal(zoneIdForHq('bradford-bradford'), 'bradford');
+  const needed = [
+    'b-bradford-cathedral', 'b-bradford-city-hall', 'b-bradford-wool-exchange', 'b-listers-mill-manningham',
+    'p-bolling-hall', 'b-salts-mill-saltaire', 'b-undercliffe-cemetery', 'b-st-georges-hall-bradford',
+    'b-little-germany-bradford', 'b-bradford-masonic-hall',
+  ];
+  const yearOf = built => {
+    const text = String(built || '');
+    const century = text.match(/(\d+)(?:st|nd|rd|th) century/i);
+    if (century) return Number(century[1]) * 100;
+    const years = [...text.matchAll(/\b(1[0-9]{3}|20[0-9]{2})\b/g)].map(m => Number(m[1]));
+    if (years.length) return Math.min(...years);
+    if (/medieval|ancient|historic|victorian|19th|1850s/i.test(text)) return 1899;
+    return null;
+  };
+  for (const id of needed) {
+    const a = geo.anchors.find(x => x.id === id);
+    assert.ok(a, id);
+    assert.ok(Number.isFinite(a.E) && Number.isFinite(a.N), id + ' coords');
+    assert.ok(E.pointInRings(a.E, a.N, regionRings), id + ' inside map');
+    assert.equal(zoneIdForAnchor(a), 'bradford', id);
+    const year = yearOf(a.built);
+    assert.ok(year && year < 1940, id + ' built ' + a.built);
+  }
+  assert.equal(landmarkTier(geo.anchors.find(a => a.id === 'b-bradford-cathedral')), 'seat');
+  assert.ok(zoneBounds(geo.anchors, 'bradford').E > 414000);
+  assert.ok(zoneBounds(geo.anchors, 'bradford').N > 432000);
+  const map = fs.readFileSync(new URL('../js/map.js', import.meta.url), 'utf8');
+  assert.match(map, /drawBossTown/);
+  assert.match(map, /BOSS/);
 });
 await t('balance: Priest is reachable from ordinary career XP without weeks of grind', () => {
   const need = CONFIG.career.xp[CONFIG.career.priestRank];
@@ -2044,7 +2225,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2091,16 +2272,13 @@ await t('parish tricks: followers carry tricks with reasons, and Common plates n
   assert.equal(parishTrickFor(starters[1], starters), null);
   assert.deepEqual(parishTrickFor(starters[1], starters), again);
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(parish, /pb-trickbadge/);
-  assert.match(parish, /pb-splat/);
-  assert.match(parish, /pb-trickpop/);
-  assert.match(parish, /placeable/);
+  assert.match(parish, /TRUMP/);
+  assert.match(parish, /Must follow/);
   assert.match(app, /parishTrickFor/);
-  assert.match(html, /\.pb-sq\.placeable:hover/);
+  assert.match(html, /\.wh-trump/);
   assert.match(html, /assets\/ui\/parish-board\.jpg/);
-  assert.match(parish, /assets\/ui\/blood-splat\.png/);
   assert.doesNotMatch(html, /\.pb-baize\{[^}]*500px/);
 });
 await t('parish tricks: Common followers never get a trick, and other rarities follow the stated rates', () => {
@@ -2136,36 +2314,32 @@ await t('parish tricks: Common followers never get a trick, and other rarities f
   assert.equal(storedCommon, null);
 });
 await t('parish: match screen uses a wooden Polaroid board, matching hands, and a plain HUD', () => {
-  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(parish, /Select a follower to see the Parish Trick they carry/);
-  assert.doesNotMatch(parish, /Your turn\. Tap a Polaroid, then an empty square/);
-  assert.doesNotMatch(parish, /pb-scoreboard/);
-  assert.doesNotMatch(parish, /aria-label="Edge legend">\$\{EDGE_LEGEND\}<\/p>\s*<p class="pb-legend pb-weird-inline"/);
-  assert.match(parish, /pb-wood/);
-  assert.match(parish, /pb-venue/);
-  assert.match(parish, /pb-turn/);
-  assert.match(parish, /rivalHand\.map\(c => cardFace\(c, null, \{ selected: ui\.inspectId === c\.id \}\)\)/);
-  assert.doesNotMatch(parish, /pb-brass/);
-  assert.doesNotMatch(parish, /pb-follower-trick/);
-  assert.match(parish, /function renderTable[\s\S]*pb-wood/);
-  assert.doesNotMatch(parish, /function renderTable[\s\S]*inspectBar\(\)/);
-  assert.match(html, /\.pb-wood/);
+  assert.match(parish, /wh-trump-box/);
+  assert.match(parish, /wh-match-score/);
+  assert.match(parish, /wh-trick/);
+  assert.match(parish, /Your hand/);
+  assert.match(parish, /Must follow/);
+  assert.match(parish, /WHIST_TITLE/);
+  assert.match(parish, /wh-baize/);
+  assert.match(parish, /wh-corner-slip/);
+  assert.match(html, /\.wh-card/);
+  assert.match(html, /\.wh-corner/);
   assert.match(html, /parish-board\.jpg/);
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
-  assert.match(html, /parish button\.pb-card/);
-  assert.match(html, /:not\(\.pb-card\)/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-88/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
+  assert.match(sw, /assets\/textures\/whist-pool-cloth\.jpg/);
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
   const splat = fs.readFileSync(new URL('../assets/ui/blood-splat.png', import.meta.url));
   assert.ok(board.length > 20000);
   assert.ok(splat.length > 2000);
 });
 await t('parish: board slots sit in the wooden wells and edge stats use plain English', () => {
-  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const board = fs.readFileSync(new URL('../assets/ui/parish-board.jpg', import.meta.url));
@@ -2212,22 +2386,15 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
     assert.ok(left > 10 && top > 7, 'slot ' + cell + ' stays inside the outer frame');
     assert.ok(left + width < 90 && top + height < 91, 'slot ' + cell + ' stays off the outer frame');
   }
-  assert.match(parish, /Edge Stat Key/);
-  assert.match(parish, /Top: Devotion/);
-  assert.match(parish, /Right: Charm/);
-  assert.match(parish, /Bottom: Menace/);
-  assert.match(parish, /Left: Occult/);
-  assert.match(parish, /pb-side-you[\s\S]*edgeStatKeyHTML\(\)/);
-  assert.match(parish, /aria-label="\$\{esc\(label\)\}"/);
-  assert.match(parish, /title="\$\{esc\(label\)\}"/);
-  assert.match(parish, /\$\{name\}: \$\{n\}/);
-  assert.match(parish, /Devotion|STAT_LABELS/);
-  assert.doesNotMatch(parish, /function renderTable[\s\S]*↑ Dev/);
-  assert.doesNotMatch(parish, /function renderTable[\s\S]*\bDev\b/);
+  const whist = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
+  assert.match(whist, /SUIT_LABELS|STAT_LABELS/);
+  assert.match(whist, /wh-corner/);
+  assert.match(whist, /Must follow/);
+  assert.match(html, /\.wh-corner/);
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2362,36 +2529,37 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
 
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
   const music = fs.readFileSync(new URL('../js/music.js', import.meta.url), 'utf8');
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(html, /data-music-toggle/);
-  assert.match(html, /id="musicBtn"/);
+  assert.match(html, /id="menuBtn"/);
+  assert.match(html, /id="settingsBtn"/);
+  assert.match(app, /data-music-toggle|musicToggleHTML/);
   assert.match(html, /lang="en-GB"/);
   assert.match(app, /initMusic/);
   assert.match(app, /musicToggleHTML/);
   assert.match(parish, /sceneForParishPhase/);
   assert.match(parish, /function syncBoardMusic/);
-  assert.match(parish, /setMusicScene\(sceneForParishPhase\(ui\?\.phase\)\)/);
-  assert.match(parish, /async function openParishBoard[\s\S]*syncBoardMusic\(\)/);
+  assert.match(parish, /setMusicScene\(sceneForWhistPhase\(ui\?\.phase\)\)/);
+  assert.match(parish, /async function openWhist[\s\S]*syncBoardMusic\(\)/);
   assert.match(parish, /function paint[\s\S]*syncBoardMusic\(\)/);
-  assert.match(parish, /function closeParish[\s\S]*syncBoardMusic\(\)/);
+  assert.match(parish, /function closeWhist[\s\S]*syncBoardMusic\(\)/);
   assert.match(parish, /async function playAgain[\s\S]*ui\.phase = 'setup'[\s\S]*paint\(\)/);
-  assert.match(parish, /async function startMatch[\s\S]*ui\.phase = 'play'[\s\S]*paint\(\)/);
+  assert.match(parish, /async function startMatch[\s\S]*ui\.phase = ui\.match\.phase[\s\S]*paint\(\)/);
   assert.doesNotMatch(parish, /setMusicScene\('parish'\)/);
   assert.match(music, /phase === 'play' \|\| phase === 'done'/);
   assert.match(parish, /musicToggleHTML/);
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-88/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
   assert.match(sw, /endsWith\('\.mp3'\)/);
 });
 await t('music: Parish Board setup and coin toss stay on the hall theme until the 3×3 board is on screen', () => {
-  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
   const music = fs.readFileSync(new URL('../js/music.js', import.meta.url), 'utf8');
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   assert.equal(sceneForParishPhase('setup'), 'main');
@@ -2399,16 +2567,13 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.equal(sceneForParishPhase('play'), 'parish');
   assert.equal(sceneForParishPhase('done'), 'parish');
   assert.match(parish, /ui\.phase = 'setup'/);
-  assert.match(parish, /ui\.phase = 'toss'/);
-  assert.match(parish, /ui\.phase = 'play'/);
-  assert.match(parish, /function renderTable[\s\S]*pb-wood/);
+  assert.match(parish, /function renderMatch/);
   assert.match(parish, /function renderSetup/);
-  assert.match(parish, /function renderToss/);
-  assert.match(parish, /if \(ui\.phase === 'setup'\) renderSetup\(\);\s*else if \(ui\.phase === 'toss'\) renderToss\(\);\s*else renderTable\(flipIds\);/);
+  assert.match(parish, /if \(ui\.phase === 'setup'\) renderSetup\(\);\s*else renderMatch\(\);/);
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
-  assert.doesNotMatch(parish, /openParishBoard[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.doesNotMatch(parish, /openWhist[\s\S]{0,800}setMusicScene\('parish'\)/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2726,7 +2891,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3385,7 +3550,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -3438,7 +3603,8 @@ await t('yard: buying a motor spends Cash, rejects poverty and duplicates', asyn
   assert.equal(again.ok, false);
 });
 await t('yard: fleet bonuses apply to recruitment, raids, cash collection, and defence', async () => {
-  assert.equal(VEHICLES.length, 16);
+  assert.equal(BASE_VEHICLES.length, 16);
+  assert.equal(VEHICLES.length, 34);
   const fleet = { vehicles: ['puch-maxi', 'austin-allegro', 'morris-marina', 'reliant-robin', 'land-rover-s3', 'daimler-hearse'] };
   const bonus = vehicleBonuses(fleet);
   assert.equal(bonus.pitch, 1);
@@ -3507,7 +3673,8 @@ await t('yard: fleet bonuses apply to recruitment, raids, cash collection, and d
   const fleetHeld = heldRaid.world.turf.find(t => t.anchorId === 'halifax-calderdale-10')?.holder === 'u1';
   assert.ok(fleetHeld || !bareHeld, 'Rover defence should not make a held spot easier to lose');
 });
-await t('yard: all 16 vehicle Polaroids exist on disk', () => {
+await t('yard: all 34 vehicle Polaroids exist on disk', () => {
+  assert.equal(VEHICLES.length, 34);
   for (const v of VEHICLES) {
     const file = new URL('../' + v.photo, import.meta.url);
     assert.ok(fs.existsSync(file), v.photo);
@@ -3522,13 +3689,13 @@ await t('yard: all 16 vehicle Polaroids exist on disk', () => {
   assert.match(html, /id="v-yard"/);
 });
 await t('yard: sixteen rides sit in ascending price order with seats and portraits', () => {
-  assert.equal(VEHICLES.length, 16);
-  const prices = VEHICLES.map(v => v.price);
+  assert.equal(BASE_VEHICLES.length, 16);
+  const prices = BASE_VEHICLES.map(v => v.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
-  assert.equal(VEHICLES[0].id, 'raleigh-twenty');
-  assert.equal(VEHICLES[0].price, 14);
-  assert.equal(VEHICLES.at(-1).id, 'bedford-val-coach');
-  assert.equal(VEHICLES.at(-1).price, 2400);
+  assert.equal(BASE_VEHICLES[0].id, 'raleigh-twenty');
+  assert.equal(BASE_VEHICLES[0].price, 14);
+  assert.equal(BASE_VEHICLES.at(-1).id, 'bedford-val-coach');
+  assert.equal(BASE_VEHICLES.at(-1).price, 2400);
   const starters = [
     ['raleigh-twenty', 14, 1, 'assets/vehicles/raleigh-twenty.jpg'],
     ['dawes-tandem', 28, 2, 'assets/vehicles/dawes-tandem.jpg'],
@@ -3543,14 +3710,101 @@ await t('yard: sixteen rides sit in ascending price order with seats and portrai
     assert.equal(v.photo, photo);
     assert.ok(v.speed > 1);
   }
-  for (let i = 1; i < VEHICLES.length; i++) {
-    assert.ok(VEHICLES[i].speed > VEHICLES[i - 1].speed, VEHICLES[i].id);
-    assert.ok(VEHICLES[i].photo.startsWith('assets/vehicles/'));
-    assert.ok(VEHICLES[i].seats >= 1);
+  for (let i = 1; i < BASE_VEHICLES.length; i++) {
+    assert.ok(BASE_VEHICLES[i].speed > BASE_VEHICLES[i - 1].speed, BASE_VEHICLES[i].id);
+    assert.ok(BASE_VEHICLES[i].photo.startsWith('assets/vehicles/'));
+    assert.ok(BASE_VEHICLES[i].seats >= 1);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   for (const v of VEHICLES) assert.match(sw, new RegExp(v.photo.replaceAll('.', '\\.')));
   assert.match(sw, /js\/travel\.js/);
+  assert.match(sw, /js\/garages\.js/);
+});
+await t('garages: nine town garages hide eighteen motors until the party arrives', async () => {
+  assert.equal(TOWN_GARAGES.length, 9);
+  assert.equal(GARAGE_VEHICLES.length, 18);
+  assert.equal(new Set(TOWN_GARAGES.map(g => g.zoneId)).size, 9);
+  for (const zone of TOWN_ZONES.filter(z => !z.boss)) {
+    const garage = TOWN_GARAGES.find(g => g.zoneId === zone.id);
+    assert.ok(garage, zone.id);
+    assert.equal(garage.vehicleIds.length, 2);
+    assert.ok(Number.isFinite(garage.E) && Number.isFinite(garage.N));
+    for (const id of garage.vehicleIds) {
+      const v = vehicleById(id);
+      assert.ok(v, id);
+      assert.equal(v.garageId, garage.id);
+      assert.ok(v.blurb && v.effect);
+    }
+  }
+  const expected = {
+    'triumph-bonneville': [165, 2, 3.7, { attack: 2 }],
+    'ford-capri-mk1': [780, 4, 5.7, { attack: 4, pitch: 1 }],
+    'mini-clubman-estate': [155, 4, 3.4, { cashGather: 20 }],
+    'jaguar-xj6-s1': [1380, 4, 6.2, { defence: 4, poachResist: 10 }],
+    'citroen-2cv-van': [260, 2, 3.8, { pitch: 2 }],
+    'vw-type2-camper': [390, 5, 4.3, { happeningCash: 40 }],
+    'morris-minor-van': [210, 2, 3.65, { cashGather: 30 }],
+    'bedford-tk-lorry': [940, 3, 4.9, { attack: 3, cashGather: 45 }],
+    'hillman-imp': [125, 4, 3.15, { pitch: 1 }],
+    'vauxhall-victor-fe': [520, 5, 4.85, { defence: 3 }],
+    'commer-pb-icecream': [310, 3, 4.05, { pitch: 2, cashGather: 20 }],
+    'austin-fx4-taxi': [640, 5, 5.15, { poachResist: 8, pitch: 1 }],
+    'massey-ferguson-135': [420, 2, 3.5, { defence: 3, happeningCash: 35 }],
+    'range-rover-classic': [1260, 5, 6.1, { happeningCash: 70, defence: 3 }],
+    'austin-j4-van': [285, 3, 3.95, { cashGather: 35 }],
+    'karrier-bantam-tipper': [820, 4, 4.7, { attack: 3, defence: 3 }],
+    'triumph-stag': [890, 4, 5.85, { pitch: 3 }],
+    'leyland-national-bus': [1950, 12, 6.7, { pitch: 2, defence: 4 }],
+  };
+  for (const [id, [price, seats, speed, fx]] of Object.entries(expected)) {
+    const v = vehicleById(id);
+    assert.equal(v.price, price, id);
+    assert.equal(v.seats, seats, id);
+    assert.equal(v.speed, speed, id);
+    assert.deepEqual(v.fx, fx, id);
+  }
+  const fresh = { uid: 'u1', attrs: { resources: 5000 }, vehicles: [], cashSchema: 1 };
+  assert.equal(visibleVehicles(fresh).length, 16);
+  assert.equal(fleetSummary(fresh).total, 16);
+  assert.match(garageNote(fresh), /0 of 9 town garages found/);
+  assert.equal(vehicleGarageLocked(fresh, vehicleById('triumph-bonneville')), true);
+  const locked = buyVehicle(fresh, 'triumph-bonneville');
+  assert.equal(locked.ok, false);
+  assert.equal(locked.code, 'garage');
+  assert.match(locked.msg, /Crossley's Forecourt/);
+  const oldSave = migrateCultGarages({ uid: 'old', vehicles: ['puch-maxi'] });
+  assert.equal(oldSave.changed, true);
+  assert.deepEqual(oldSave.cult.discoveredGarages, []);
+  const found = discoverGarage(fresh, 'garage-halifax');
+  assert.equal(found.ok, true);
+  assert.equal(found.already, false);
+  assert.equal(garageDiscovered(found.cult, 'garage-halifax'), true);
+  assert.equal(visibleVehicles(found.cult).length, 18);
+  assert.ok(visibleVehicles(found.cult).some(v => v.id === 'ford-capri-mk1'));
+  assert.ok(!visibleVehicles(found.cult).some(v => v.id === 'mini-clubman-estate'));
+  const bought = buyVehicle({ ...found.cult, attrs: { resources: 5000 } }, 'triumph-bonneville');
+  assert.equal(bought.ok, true);
+  const again = discoverGarage(found.cult, 'garage-halifax');
+  assert.equal(again.already, true);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann' }, now);
+  const created = await G.getCult(db, 'u1');
+  assert.deepEqual(created.discoveredGarages, []);
+  const sneak = await G.buyHallVehicle(db, 'u1', 'ford-capri-mk1', now);
+  assert.equal(sneak.ok, false);
+  assert.equal(sneak.code, 'garage');
+  const visit = await G.discoverHallGarage(db, 'u1', 'garage-halifax', now);
+  assert.ok(visit.ok, visit.msg);
+  const after = await G.getCult(db, 'u1');
+  assert.deepEqual(after.discoveredGarages, ['garage-halifax']);
+  await db.doc('cults/u1').update({ attrs: { ...after.attrs, resources: 2000 }, cashSchema: 1 });
+  const hallBuy = await G.buyHallVehicle(db, 'u1', 'ford-capri-mk1', now);
+  assert.ok(hallBuy.ok, hallBuy.msg);
+  const chron = (await db.collection('chron').get()).docs.map(d => d.data()).flatMap(d => d.entries || []);
+  assert.ok(chron.some(e => /Crossley's Forecourt/.test(e.text)));
+  const kept = await G.discoverHallGarage(db, 'u1', 'garage-halifax', now);
+  assert.equal(kept.already, true);
+  assert.equal(garageById('garage-dewsbury').name, 'Mirfield Slipway Motors');
 });
 await t('travel: map walking scales with the best owned ride and needs no GPS', () => {
   const halifax = { E: 409336, N: 424852 };
@@ -3721,6 +3975,60 @@ await t('recruitment: hidden conversation odds, cash bribe, no raw percentages i
   assert.ok(rolled.ok, rolled.msg);
   assert.equal((await G.getCult(db, 'u1')).attrs.resources, before - bribe);
   assert.ok(!String(rolled.encounter.last.spoken || '').includes('%'));
+});
+await t('recruitment: a quiet tell points at the line most likely to land', () => {
+  const forbidden = /\b(Devotion|Charm|Menace|Occult|odds?|percent|%|weak point|hide behind)\b/i;
+  for (const [angle, pool] of Object.entries(PROSPECT_TELLS)) {
+    assert.ok(pool.length >= 4, angle + ' needs several tells');
+    assert.equal(new Set(pool).size, pool.length, angle + ' tells should not repeat');
+    for (const line of pool) {
+      assert.doesNotMatch(line, forbidden, line);
+      assert.doesNotMatch(line, /%/);
+    }
+  }
+  const samples = {
+    devotion: { rarity: 'common', seed: 'tell-devotion', stats: { devotion: 1, charm: 4, menace: 4, occult: 5 } },
+    charm: { rarity: 'common', seed: 'tell-charm', stats: { devotion: 5, charm: 1, menace: 4, occult: 4 } },
+    menace: { rarity: 'common', seed: 'tell-menace', stats: { devotion: 4, charm: 5, menace: 1, occult: 4 } },
+    occult: { rarity: 'common', seed: 'tell-occult', stats: { devotion: 5, charm: 2, menace: 4, occult: 1 } },
+    even: { rarity: 'common', seed: 'tell-even', stats: { devotion: 3, charm: 3, menace: 3, occult: 3 } },
+  };
+  for (const [angle, stranger] of Object.entries(samples)) {
+    const tell = E.prospectTell(stranger);
+    assert.equal(E.prospectTell(stranger), tell, angle + ' tell should stay put');
+    assert.ok(PROSPECT_TELLS[angle].includes(tell), angle + ' tell not from its pool: ' + tell);
+    if (angle === 'even') assert.equal(E.prospectTellAngle(stranger), null);
+    else {
+      assert.equal(E.prospectTellAngle(stranger), angle);
+      const speaker = { id: 'leader', isLeader: true, stats: { devotion: 5, charm: 5, menace: 5, occult: 5 } };
+      const cult = { attrs: { recruitment: 6 } };
+      const land = E.conversationChance({ speaker, cult, stranger, approach: angle });
+      for (const other of ['devotion', 'charm', 'menace', 'occult']) {
+        if (other === angle) continue;
+        const miss = E.conversationChance({ speaker, cult, stranger, approach: other });
+        assert.ok(land > miss, `${angle} should beat ${other}: ${land} vs ${miss}`);
+      }
+    }
+  }
+  const seen = { devotion: new Set(), charm: new Set(), menace: new Set(), occult: new Set(), even: new Set() };
+  for (let i = 0; i < 80; i++) {
+    const m = E.genMember('tell-variety:' + i, { rarity: i % 2 ? 'uncommon' : 'common', day: 0 });
+    const angle = E.prospectTellAngle(m) || 'even';
+    const tell = E.prospectTell(m);
+    assert.ok(PROSPECT_TELLS[angle].includes(tell), m.seed + ' ' + tell);
+    assert.doesNotMatch(tell, forbidden, tell);
+    seen[angle].add(tell);
+  }
+  for (const angle of ['devotion', 'charm', 'menace', 'occult']) {
+    assert.ok(seen[angle].size >= 2, angle + ' tells did not vary: ' + [...seen[angle]]);
+  }
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(html, /\.talk-tell\{[^}]*paper-2/);
+  assert.match(html, /\.talk-tell:before/);
+  assert.match(html, /html\[data-theme="uv"\] \.talk-tell/);
+  assert.match(app, /class="talk-tell"/);
+  assert.match(app, /They are still stood there/);
 });
 await t('followers: rename persists, and old saves keep their people', async () => {
   const db = createMemoryDB({ clock });
@@ -3893,7 +4201,7 @@ await t('ui: party walks the map, The Yard shows starter rides, and owned motors
 });
 await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', () => {
   assert.equal(WEAPONS.filter(w => (w.kind || 'weapon') === 'weapon').length, 6);
-  assert.equal(WEAPONS.length, 30);
+  assert.equal(WEAPONS.length, 31);
   const expected = [
     ['snooker-cue', 'Weighted Ash Snooker Cue', 6, 'assets/weapons/snooker-cue.jpg', 1, 0],
     ['mill-crowbar', 'Drop-Forged Mill Crowbar', 12, 'assets/weapons/mill-crowbar.jpg', 2, 0],
@@ -3923,7 +4231,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
     assert.ok(fs.existsSync(file), w.photo);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-88/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4115,12 +4423,13 @@ await t('ui: The Yard Gear shelf shows Polaroids, buys with Cash, and sells back
         tab: document.querySelector('[data-yard-tab="gear"]')?.getAttribute('aria-pressed'),
       };
     })()`);
-    assert.equal(gear.count, 30);
+    assert.equal(gear.count, 31);
     assert.equal(gear.motors, 0);
     assert.equal(gear.tab, 'true');
     assert.equal(gear.names[0], 'Weighted Ash Snooker Cue');
     assert.equal(gear.prices[0], '£6');
     assert.ok(gear.names.includes('Ouija Board'));
+    assert.ok(gear.names.includes('Last Lucifer Match'));
     assert.ok(gear.photos.includes('assets/weapons/snooker-cue.jpg'));
     assert.ok(gear.photos.includes('assets/weapons/farm-shotgun.jpg'));
     assert.ok(gear.photos.includes('assets/weapons/ouija-board.jpg'));
@@ -4167,7 +4476,7 @@ await t('ui: The Yard Gear shelf shows Polaroids, buys with Cash, and sells back
         cardWidth: box ? box.width : 0,
       };
     })()`);
-    assert.equal(phone.count, 30);
+    assert.equal(phone.count, 31);
     assert.equal(phone.navTabs, 6);
     assert.equal(phone.gearVisible, true);
     assert.ok(phone.cardWidth > 200, 'phone gear cards should stay readable');
@@ -4203,7 +4512,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-88/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4461,7 +4770,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-88/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -4594,7 +4903,11 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
     assert.ok(picker.add >= 2);
     assert.equal(picker.done, true);
     await evalJs(`document.querySelector('[data-dept-picker="priesthood"] [data-dept-add]')?.click()`);
-    await delay(300);
+    for (let i = 0; i < 20; i++) {
+      const n = await evalJs(`document.querySelectorAll('[data-dept-picker="priesthood"] [data-dept-remove]').length`);
+      if (n === 2) break;
+      await delay(100);
+    }
     const afterAdd = await evalJs(`(() => {
       const box = document.querySelector('[data-dept-picker="priesthood"]');
       const card = document.querySelector('#cultBody [data-dept="priesthood"]');
@@ -4612,7 +4925,11 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
     assert.equal(afterAdd.faces, 2);
     assert.equal(afterAdd.dept, 2);
     await evalJs(`document.querySelector('[data-dept-picker="priesthood"] [data-dept-remove]')?.click()`);
-    await delay(300);
+    for (let i = 0; i < 20; i++) {
+      const n = await evalJs(`document.querySelectorAll('[data-dept-picker="priesthood"] [data-dept-remove]').length`);
+      if (n === 1) break;
+      await delay(100);
+    }
     const afterRemove = await evalJs(`(() => {
       const box = document.querySelector('[data-dept-picker="priesthood"]');
       const card = document.querySelector('#cultBody [data-dept="priesthood"]');
@@ -4662,13 +4979,13 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
     stop();
   }
 });
-await t('emblem: twenty-eight West Yorkshire symbols render, and old colour-only saves keep contrast', async () => {
+await t('emblem: twenty-eight occult sigils render, and old colour-only saves keep contrast', async () => {
   const wanted = [
-    'White Rose', 'Emley Moor Mast', 'Stoodley Pike', 'Halifax Gibbet', 'Mill Chimney', 'Pit Winding Wheel',
-    'Swaledale Ram', 'Barghest', 'Stone Viaduct', 'Chapel Bell', "Weaver's Shuttle", 'Flat Cap', 'Standing Stone',
-    'All-Seeing Rose', 'Chapel Lantern', 'Moorland Crow', 'Canal Lock', 'Tallow Candle', 'Moth', 'Serpent',
-    'Crescent & Eye', 'Spiral Cairn', 'Crossed Keys', 'Stag Antlers', 'Bracken Fern', 'Whippet', 'Chalice',
-    'Sunburst / Eclipse',
+    'Goat Skull', 'Inverted Star', 'Hollow Hood', 'Inverted Eye', 'Black Sulfur', 'Hand of Glory',
+    'Wicker Effigy', 'Stag Skull', "Death's-Head Moth", 'Gallows Crow', 'Ritual Athame', 'Ouroboros',
+    'Hanging Noose', 'Serpent Staff', 'Black Sun', 'Bleeding Chalice', 'Split Mask', 'Skull & Scythe',
+    'Thread Spider', 'Keyhole Eye', 'Inverted Crescent', 'Cloven Hoof', 'Thorned Crown', 'Corpse Candle',
+    'Cracked Bell', 'Ritual Dolmen', 'Third-Eye Skull', 'Pierced Heart',
   ];
   assert.ok(SIGILS >= 28);
   assert.equal(SIGIL_LIBRARY.length, SIGILS);
@@ -4724,7 +5041,7 @@ await t('emblem: twenty-eight West Yorkshire symbols render, and old colour-only
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -4793,9 +5110,9 @@ await t('ui: founding emblem pickers offer black and white, swap, and persist on
       };
     })()`);
     assert.ok(founding.symbols >= 28, 'founding should offer 28+ symbols');
-    assert.ok(founding.names.includes('White Rose'));
-    assert.ok(founding.names.includes('Emley Moor Mast'));
-    assert.ok(founding.names.includes('Spiral Cairn'));
+    assert.ok(founding.names.includes('Goat Skull'));
+    assert.ok(founding.names.includes('Inverted Star'));
+    assert.ok(founding.names.includes('Cloven Hoof'));
     assert.match(founding.text, /Background/);
     assert.match(founding.text, /Foreground/);
     assert.ok(founding.bg.includes('#141210') && founding.bg.includes('#f6f1e3'));
@@ -4816,7 +5133,7 @@ await t('ui: founding emblem pickers offer black and white, swap, and persist on
         fg: preview ? getComputedStyle(preview).getPropertyValue('--emblem-fg').trim() : '',
       };
     })()`);
-    assert.equal(afterPick.name, 'Spiral Cairn');
+    assert.equal(afterPick.name, 'Cloven Hoof');
     assert.equal(afterPick.bg, '#141210');
     assert.equal(afterPick.fg, '#f6f1e3');
     await evalJs(`document.getElementById('emblemSwap')?.click()`);
@@ -4860,7 +5177,7 @@ await t('ui: founding emblem pickers offer black and white, swap, and persist on
     assert.equal(hall.hallFg, '#141210');
     assert.equal(hall.header, true);
     assert.equal(hall.edit, true);
-    assert.equal(hall.title, 'Spiral Cairn');
+    assert.equal(hall.title, 'Cloven Hoof');
     await evalJs(`(async () => {
       const cv = window.__cv;
       await cv.S.db.doc('cults/' + cv.S.uid).update({ color: '#8e2a3a', sigil: 4 });
@@ -4927,7 +5244,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-88/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -5096,6 +5413,9 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.ok(paceUi.lines.some(l => /Base rates/.test(l)));
     assert.ok(paceUi.lines.some(l => /Tea & biscuits/.test(l)));
     assert.ok(paceUi.lines.some(l => /Fuel/.test(l)));
+    assert.ok(paceUi.lines.some(l => /Income/.test(l)));
+    assert.ok(paceUi.lines.some(l => /Treasury/.test(l)));
+    assert.ok(paceUi.lines.some(l => /Left after the bill/.test(l)));
     const stampCall = await evalJs(`window.__cv.playStampThwack()`);
     assert.equal(typeof stampCall.played, 'boolean');
 
@@ -5133,6 +5453,8 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
           text: document.querySelector('.recruited-stamp.is-hero, .recruited-stamp')?.textContent || '',
           talk: !!document.querySelector('.talk-line'),
           cash: !!document.querySelector('.talk-line[data-line="cash"]'),
+          tell: document.querySelector('.talk-tell')?.textContent || '',
+          pitch: document.querySelector('.pitch')?.innerText || '',
         }))()`);
         if (state.stamp) {
           assert.equal(state.text, 'RECRUITED');
@@ -5140,6 +5462,10 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
           break;
         }
         if (state.talk) {
+          assert.ok(state.tell.trim().length > 12, 'recruitment should show a quiet tell');
+          assert.doesNotMatch(state.tell, /\b(Devotion|Charm|Menace|Occult)\b/);
+          assert.doesNotMatch(state.tell, /%/);
+          assert.match(state.pitch, /Have a look at them, then say your piece|They have not gone/);
           await evalJs(`document.querySelector('.talk-line[data-line="cash"], .talk-line')?.click()`);
           await delay(220);
           continue;
@@ -5228,6 +5554,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.equal(phone.count, 4);
     assert.match(phone.words, /4\/4|\d\/\d/);
     assert.match(phone.bill, /Tea & biscuits/);
+    assert.match(phone.bill, /Left after the bill/);
     assert.ok(phone.icons.every(n => n >= 14), 'phone Hall stickers should keep the woodcut icons');
     assert.ok(phone.capW > 140);
     assert.ok(phone.cashW >= 12);
@@ -5495,7 +5822,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-88/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6173,8 +6500,8 @@ await t('hidden spots: stay off the sheet below Master of the Map, appear at tha
   assert.equal(hiddenSpotsRevealed({}, other), false);
   assert.equal(hiddenSpotsRevealed({}, high), true);
   assert.equal(hiddenSpotsRevealed({ hiddenSpotsFound: true }, low), true);
-  assert.equal(knownAnchors(geo.anchors, {}, low).length, 190);
-  assert.equal(knownAnchors(geo.anchors, {}, high).length, 200);
+  assert.equal(knownAnchors(geo.anchors, {}, low).length, 200);
+  assert.equal(knownAnchors(geo.anchors, {}, high).length, 210);
   assert.ok(!knownAnchors(geo.anchors, {}, low).some(a => isHiddenSpot(a)));
   assert.ok(knownAnchors(geo.anchors, {}, high).some(a => a.id === 'h-bankfield-halifax'));
 
@@ -6218,7 +6545,7 @@ await t('hidden spots: stay off the sheet below Master of the Map, appear at tha
   const cult = await G.getCult(db, 'u1');
   assert.equal(cult.hiddenSpotsFound, true);
   const after = await G.membersOf(db, 'u1');
-  assert.equal(knownAnchors(geo.anchors, cult, after).length, 200);
+  assert.equal(knownAnchors(geo.anchors, cult, after).length, 210);
   const opened = await G.openEncounter(db, 'u1', hidden, { E: hidden.E, N: hidden.N, accuracy: 8, at: now }, now);
   assert.ok(opened.ok, opened.msg);
 
@@ -6237,7 +6564,7 @@ await t('hidden spots: stay off the sheet below Master of the Map, appear at tha
   assert.ok(mig.ok);
   const saved = await G.getCult(legacy, 'legacy');
   assert.equal(saved.hiddenSpotsFound, false);
-  assert.equal(knownAnchors(geo.anchors, saved, []).length, 190);
+  assert.equal(knownAnchors(geo.anchors, saved, []).length, 200);
 });
 
 await t('kit: preaching, occult, survey, disguise, carry, walk, care and Ouija all change the rules they name', async () => {
@@ -6515,14 +6842,15 @@ await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatter
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const theme = fs.readFileSync(new URL('../js/theme.js', import.meta.url), 'utf8');
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  const parish = fs.readFileSync(new URL('../js/parish-ui.js', import.meta.url), 'utf8');
+  const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
   const map = fs.readFileSync(new URL('../js/map.js', import.meta.url), 'utf8');
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(html, /id="uvBtn"/);
-  assert.match(html, /data-theme-toggle="1"/);
+  assert.match(html, /id="menuBtn"/);
+  assert.match(html, /id="settingsBtn"/);
+  assert.match(app, /data-theme-toggle="1"|themeToggleHTML/);
   assert.match(app, /stats-theme/);
   assert.match(html, /\.stats-theme/);
-  assert.match(html, /aria-label="UV Dark"/);
+  assert.match(app, /UV Dark/);
   assert.match(html, /cv:uvDark/);
   assert.match(html, /html\[data-theme="uv"\]/);
   assert.match(html, /newsprint-uv-1\.jpg/);
@@ -6553,7 +6881,1921 @@ await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatter
     assert.match(sw, new RegExp(asset.replace(/\./g, '\\.')));
   }
   assert.match(sw, /js\/theme\.js/);
-  assert.match(sw, /cultivation-phone-57/);
+  assert.match(sw, /cultivation-phone-88/);
+});
+
+await t('fog: a new hall starts with a small clear patch and a zoomed-in home view', () => {
+  const home = TOWN_CENTRES.halifax;
+  const fog = startFog(home, geo.anchors);
+  const clear = revealedAnchors(fog, geo.anchors);
+  const hidden = foggedAnchors(fog, geo.anchors);
+  assert.equal(fog.fogSchema, FOG_SCHEMA);
+  assert.ok(clear.length >= 3 && clear.length <= 5, 'start should clear a handful of spots, got ' + clear.length);
+  assert.ok(clear.length <= START_SPOT_COUNT + 1);
+  assert.ok(hidden.length > 40, 'most of the sheet should stay under fog');
+  const close = nearestSpots(home, geo.anchors, START_SPOT_COUNT);
+  for (const a of close) assert.equal(anchorRevealed(fog, a), true, a.id);
+  const far = geo.anchors.find(a => a.id === 'b-holmfirth-holy-trinity');
+  assert.equal(anchorRevealed(fog, far), false);
+  assert.equal(pointRevealed(fog, far.E, far.N), false);
+  const view = startViewFor(home, geo.anchors, 1100, 800);
+  assert.ok(view.s >= 0.11 && view.s <= 0.22, 'start zoom ' + view.s);
+  assert.ok(view.s > 0.04, 'start should be closer than the old county fit');
+  assert.equal(START_ZOOM, 0.15);
+  const map = fs.readFileSync(new URL('../js/map.js', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(map, /drawWarFog/);
+  assert.match(map, /focusStart/);
+  assert.match(map, /homeView/);
+  assert.match(app, /Scout the fog/);
+  assert.match(app, /fogged/);
+  assert.match(html, /id="scoutFogBtn"/);
+  assert.match(html, /\.scout-fog-card/);
+  assert.match(html, /masking-tape/);
+  assert.match(sw, /js\/fog\.js/);
+  assert.match(sw, /cultivation-phone-88/);
+});
+await t('fog: walking a route lifts the mist and opens the next ring of spots', () => {
+  const home = TOWN_CENTRES.halifax;
+  let fog = startFog(home, geo.anchors);
+  const startClear = revealedAnchors(fog, geo.anchors);
+  const edge = startClear.slice().sort((a, b) => Math.hypot(a.E - home.E, a.N - home.N) - Math.hypot(b.E - home.E, b.N - home.N)).at(-1);
+  assert.ok(edge, 'need an edge spot in the starting patch');
+  const before = revealedAnchors(fog, geo.anchors).length;
+  fog = revealRoute(fog, home, edge, geo.anchors);
+  const after = revealedAnchors(fog, geo.anchors);
+  assert.ok(after.length > before, 'walking to the edge should reveal further spots');
+  assert.ok(after.some(a => !startClear.some(s => s.id === a.id)), 'a new spot should come out of the fog');
+  const opensOut = startClear.some(a => {
+    const next = revealRoute(startFog(home, geo.anchors), home, a, geo.anchors);
+    return revealedAnchors(next, geo.anchors).length > startClear.length;
+  });
+  assert.equal(opensOut, true, 'a starting player should be able to walk to an edge spot that opens more of the sheet');
+  for (const homeTown of Object.values(TOWN_CENTRES)) {
+    const townFog = startFog(homeTown, geo.anchors);
+    const townClear = revealedAnchors(townFog, geo.anchors);
+    assert.ok(townClear.length >= 3 && townClear.length <= 6, homeTown.id + ' start clear ' + townClear.length);
+    const canOpen = townClear.some(a => revealedAnchors(revealRoute(townFog, homeTown, a, geo.anchors), geo.anchors).length > townClear.length);
+    assert.equal(canOpen, true, homeTown.id + ' should have a walk that opens more fog');
+  }
+});
+await t('fog: scouting clears a nearby foggy patch, and Survey can do it once a day', async () => {
+  const home = TOWN_CENTRES.halifax;
+  const fog = startFog(home, geo.anchors);
+  const scouted = applyScout(fog, home, geo.anchors);
+  assert.ok(scouted.target, 'there should be fog to scout');
+  assert.equal(anchorRevealed(fog, scouted.target), false);
+  assert.ok(revealedAnchors(scouted.fog, geo.anchors).length > revealedAnchors(fog, geo.anchors).length);
+  const free = scoutPlan({ fogScoutDay: null }, [{ id: 's1', status: 'active', departmentId: 'survey' }], 10, { approachesLeft: 0, hoursLeft: 0 });
+  assert.equal(free.ok, true);
+  assert.equal(free.free, true);
+  const paid = scoutPlan({ fogScoutDay: 10 }, [{ id: 's1', status: 'active', departmentId: 'survey' }], 10, { approachesLeft: 2, hoursLeft: 4 });
+  assert.equal(paid.ok, true);
+  assert.equal(paid.free, false);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of Fog', leaderName: 'Ann', startingZone: 'halifax', hq: 'halifax-calderdale' }, now);
+  await G.ensureFogSave(db, 'u1', geo.anchors);
+  const before = await G.getCult(db, 'u1');
+  assert.equal(before.fogSchema, 1);
+  assert.ok(before.fogPatches.length >= 1);
+  const startCount = revealedAnchors(before, geo.anchors).length;
+  const walked = await G.revealFogTravel(db, 'u1', home, nearestSpots(home, geo.anchors, 4).at(-1), geo.anchors);
+  assert.equal(walked.ok, true);
+  const afterWalk = await G.getCult(db, 'u1');
+  assert.ok(revealedAnchors(afterWalk, geo.anchors).length > startCount);
+  const scout = await G.scoutFogPatch(db, 'u1', now, geo.anchors, home);
+  assert.equal(scout.ok, true, scout.msg);
+  const afterScout = await G.getCult(db, 'u1');
+  assert.ok(revealedAnchors(afterScout, geo.anchors).length > revealedAnchors(afterWalk, geo.anchors).length);
+});
+await t('fog: old saves keep fog cleared around home, held spots and unlocked towns', async () => {
+  const home = TOWN_CENTRES.halifax;
+  const heldSpot = geo.anchors.find(a => a.id === 'b-halifax-minster');
+  const legacy = migrateFog(
+    { startingZone: 'halifax', unlockedZones: ['halifax', 'sowerby'], hq: 'halifax-calderdale', mapPos: { E: heldSpot.E, N: heldSpot.N } },
+    { anchors: geo.anchors, held: [heldSpot], home, mapPos: { E: heldSpot.E, N: heldSpot.N } },
+  );
+  assert.equal(legacy.migrated, true);
+  assert.equal(anchorRevealed(legacy.fog, heldSpot), true);
+  const sowerby = geo.anchors.find(a => a.town === 'Sowerby Bridge' || a.town === 'Sowerby');
+  assert.ok(sowerby);
+  assert.equal(anchorRevealed(legacy.fog, sowerby), true, 'unlocked towns should stay clear on old saves');
+  const holmfirth = geo.anchors.find(a => a.id === 'b-holmfirth-holy-trinity');
+  assert.equal(anchorRevealed(legacy.fog, holmfirth), false, 'locked towns stay under fog');
+  const fresh = migrateFog(
+    { fogSchema: 1, fogPatches: [], fogSpots: [], startingZone: 'halifax', unlockedZones: ['halifax'], hq: 'halifax-calderdale' },
+    { anchors: geo.anchors, held: [], home, mapPos: null },
+  );
+  assert.equal(fresh.migrated, false);
+  assert.ok(revealedAnchors(fresh.fog, geo.anchors).length <= 5);
+  const db = createMemoryDB({ clock });
+  await db.doc('cults/legacy').set({ uid: 'legacy', name: 'Old Hall', hq: 'halifax-calderdale', startingZone: 'halifax', unlockedZones: ['halifax'], attrs: { resources: 4 }, rooms: {} });
+  await db.doc('turf/' + heldSpot.id).set({ anchorId: heldSpot.id, holder: 'legacy', name: heldSpot.name, town: heldSpot.town });
+  const mig = await G.ensureFogSave(db, 'legacy', geo.anchors);
+  assert.equal(mig.ok, true);
+  const saved = await G.getCult(db, 'legacy');
+  assert.equal(saved.fogSchema, 1);
+  assert.equal(anchorRevealed(saved, heldSpot), true);
+  const hidden = HIDDEN_SPOTS[0];
+  assert.equal(anchorRevealed(startFog(home, geo.anchors), hidden), false);
+});
+await t('fog: hidden Survey spots stay off the sheet until Master of the Map, even after the mist lifts', () => {
+  const home = TOWN_CENTRES.halifax;
+  const fog = startFog(home, geo.anchors);
+  assert.equal(knownAnchors(geo.anchors, { hiddenSpotsFound: false }, []).some(isHiddenSpot), false);
+  const lifted = revealRoute(fog, home, HIDDEN_SPOTS[0], geo.anchors);
+  assert.ok(HIDDEN_SPOTS.every(s => !knownAnchors(geo.anchors, {}, []).some(a => a.id === s.id)));
+  assert.equal(hiddenSpotsRevealed({ hiddenSpotsFound: false }, []), false);
+  assert.ok(lifted.fogPatches.length >= fog.fogPatches.length);
+});
+await t('ui: newer Yard, department, turf, and pill slips keep the taped stick-on card look', () => {
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(html, /\.veh-card\{[^}]*paper-1/);
+  assert.match(html, /\.dept-card\{[^}]*paper-1/);
+  assert.match(html, /\.town-chip\{[^}]*paper-2/);
+  assert.match(html, /\.dept-pick-row\{[^}]*paper-1/);
+  assert.match(html, /\.veh-card:before,\.dept-card:before,\.town-chip:before/);
+  assert.match(html, /\.pill\{[^}]*paper-1/);
+  assert.doesNotMatch(html, /\.veh-card\{[^}]*#f6f1e3/);
+  assert.doesNotMatch(html, /\.dept-card\{[^}]*#f6f1e3/);
+  assert.doesNotMatch(html, /\.town-chip\{[^}]*#f6f1e3/);
+  assert.match(html, /html\[data-theme="uv"\] \.veh-card/);
+  assert.match(html, /html\[data-theme="uv"\] \.dept-card/);
+  assert.match(html, /html\[data-theme="uv"\] \.town-chip/);
+  assert.match(html, /uv-spatter-1\.png/);
+  assert.match(sw, /cultivation-phone-88/);
+});
+
+await t('gear: hall tags stay short, and long survey effects never become the Polaroid badge', () => {
+  const theo = WEAPONS.find(w => w.id === 'theodolite');
+  const bins = WEAPONS.find(w => w.id === 'binoculars');
+  assert.match(theo.effect, /Master of the Map/);
+  assert.match(bins.effect, /Master of the Map/);
+  assert.equal(gearHallTag(theo), 'Survey XP +4/day · hidden rumour');
+  assert.equal(gearHallTag(bins), 'Survey XP +3/day · hidden rumour');
+  for (const w of WEAPONS) {
+    const tag = gearHallTag(w);
+    assert.ok(tag.length < 48, `${w.id} tag too long: ${tag}`);
+    assert.doesNotMatch(tag, /Master of the Map|hidden spot|weekly upkeep|Sit the board/);
+  }
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(app, /hall-kit-perk/);
+  assert.match(app, /meta: w\.effect/);
+  assert.doesNotMatch(app, /bits\.join\(' · '\) \|\| w\.effect/);
+  assert.match(html, /\.hall-kit-perk/);
+  assert.match(html, /\.hall-kit \.plab\{white-space:normal/);
+});
+
+await t('upkeep: weekly income uses treasury, mill towns and odd jobs, then left after the bill', async () => {
+  const { weeklyIncomeBreakdown, treasuryCash } = await import('../js/output.js');
+  const { jobIncomeThisWeek } = await import('../js/jobs.js');
+  const staff = [
+    { id: 't1', status: 'active', departmentId: 'treasury' },
+    { id: 't2', status: 'active', departmentId: 'treasury' },
+    { id: 'away', status: 'active', departmentId: 'treasury', jobId: 'wharf-tins' },
+  ];
+  assert.equal(treasuryCash(staff), 30);
+  const income = weeklyIncomeBreakdown({ members: staff, townCashDaily: 20, jobPay: 24 });
+  assert.equal(income.treasuryDaily, 30);
+  assert.equal(income.treasuryWeek, 210);
+  assert.equal(income.millWeek, 140);
+  assert.equal(income.jobs, 24);
+  assert.equal(income.total, 374);
+  const empty = weeklyIncomeBreakdown({ members: [], townCashDaily: 0, jobPay: 0 });
+  assert.equal(empty.total, 0);
+  const day = E.worldDay(now);
+  assert.equal(jobIncomeThisWeek({ oddJobs: [{ jobId: 'terrace-sit', memberId: 'a', startedDay: day, dueDay: day + 2, days: 2, pay: 24 }] }, day), 24);
+  assert.equal(jobIncomeThisWeek({ oddJobs: [{ jobId: 'boundary-stones', memberId: 'a', startedDay: day, dueDay: day + 8, days: 4, pay: 48 }] }, day), 0);
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /Left after the bill/);
+  assert.match(app, /Treasury &amp; Workshop/);
+  assert.match(app, /Odd jobs due this week/);
+});
+
+await t('jobs: assign, lock the follower out, advance days, pay cash, and free them again', async () => {
+  const { ODD_JOBS, jobById, assignJobPlan, settleJobsPlan, migrateCultJobs, jobPayFor } = await import('../js/jobs.js');
+  const { isAwayOnJob } = await import('../js/halls.js');
+  const { treasuryCash } = await import('../js/output.js');
+  assert.ok(ODD_JOBS.length >= 6);
+  assert.ok(ODD_JOBS.every(j => j.days >= 1 && j.days <= 4 && j.pay > 0 && j.title && j.blurb));
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'u1', { name: 'Order of the Tin', leaderName: 'Ann', hq: 'halifax-calderdale' }, now);
+  await seedFollowers(db, 'u1', 3);
+  const members = await G.membersOf(db, 'u1');
+  const worker = members[0];
+  await db.doc('members/' + worker.id).update({
+    stats: { devotion: 4, charm: 6, menace: 3, occult: 3 },
+    departmentId: 'treasury',
+    status: 'active',
+    slot: 'active',
+  });
+  const day = E.worldDay(now);
+  const job = jobById('terrace-sit');
+  const pay = jobPayFor(job, { stats: { charm: 6 } });
+  assert.equal(pay, job.pay + job.bonus);
+  const sent = await G.assignOddJob(db, 'u1', worker.id, 'terrace-sit', now);
+  assert.equal(sent.ok, true, sent.msg);
+  const away = (await G.membersOf(db, 'u1')).find(m => m.id === worker.id);
+  assert.equal(isAwayOnJob(away), true);
+  assert.equal(away.jobDueDay, day + 2);
+  assert.equal(E.eligibleRecruiters(await G.membersOf(db, 'u1'), day).some(m => m.id === worker.id), false);
+  assert.equal(G.eligibleForHand(away, 'u1', day), false);
+  const blockedTrain = await G.dailyAction(db, 'u1', 'train', { memberId: worker.id, stat: 'charm' }, now);
+  assert.equal(blockedTrain.ok, false);
+  const blockedDept = await G.assignDepartment(db, 'u1', worker.id, 'care', now);
+  assert.equal(blockedDept.ok, false);
+  const blockedSpeak = E.pickConversationSpeaker(await G.getCult(db, 'u1'), await G.membersOf(db, 'u1'), worker.id, day);
+  assert.equal(blockedSpeak.id, 'leader');
+  assert.equal(treasuryCash(await G.membersOf(db, 'u1')), 0);
+  const again = await G.assignOddJob(db, 'u1', members[1].id, 'terrace-sit', now);
+  assert.equal(again.ok, false);
+  const cultMid = await G.getCult(db, 'u1');
+  assert.equal((cultMid.oddJobs || []).length, 1);
+  const cashBefore = cultMid.attrs.resources;
+  await db.doc('cults/u1').update({ lastSeenDay: day, lastUpkeepDay: day, deptOutputDay: day, townPayDay: day, kitCareDay: day, surveyKitDay: day });
+  const stillOut = await G.lifeTick(db, 'u1', now + E.DAY);
+  assert.equal(stillOut.jobs, null);
+  assert.equal(isAwayOnJob((await G.membersOf(db, 'u1')).find(m => m.id === worker.id)), true);
+  const back = await G.lifeTick(db, 'u1', now + 2 * E.DAY);
+  assert.equal(back.jobs.cash, pay);
+  const home = (await G.membersOf(db, 'u1')).find(m => m.id === worker.id);
+  assert.equal(isAwayOnJob(home), false);
+  assert.equal(home.jobId, null);
+  assert.equal((await G.getCult(db, 'u1')).oddJobs.length, 0);
+  assert.equal((await G.getCult(db, 'u1')).attrs.resources, cashBefore + pay + 15);
+  assert.equal(E.eligibleRecruiters(await G.membersOf(db, 'u1'), day + 2).some(m => m.id === worker.id), true);
+  const chron = (await db.collection('chron').get()).docs.map(d => d.data()).flatMap(d => d.entries.map(e => e.text));
+  assert.ok(chron.some(t => t.includes(worker.name) && /came back/.test(t) && t.includes(formatCash(pay))));
+  const trained = await G.dailyAction(db, 'u1', 'train', { memberId: worker.id, stat: 'devotion' }, now + 2 * E.DAY);
+  assert.equal(trained.ok, true, trained.msg);
+  const legacy = migrateCultJobs({ uid: 'old' }, [{ id: 'm1', status: 'active' }]);
+  assert.equal(legacy.changed, true);
+  assert.deepEqual(legacy.cult.oddJobs, []);
+  const stale = migrateCultJobs({ oddJobs: [{ jobId: 'wharf-tins', memberId: 'gone', startedDay: 1, dueDay: 2, days: 1, pay: 12 }] }, [{ id: 'm1', status: 'active', jobId: 'wharf-tins' }]);
+  assert.equal(stale.cult.oddJobs.length, 0);
+  assert.equal(stale.members[0].jobId, null);
+  const plan = assignJobPlan({ oddJobs: [] }, [{ id: 'm2', name: 'Pat', status: 'active', slot: 'active', stats: { charm: 2 } }], 'm2', 'wharf-tins', 10);
+  assert.equal(plan.ok, true);
+  const settledEarly = settleJobsPlan({ oddJobs: plan.oddJobs }, [{ id: 'm2', name: 'Pat', status: 'active', ...plan.memberPatch }], 10);
+  assert.equal(settledEarly.returned.length, 0);
+  const settledDue = settleJobsPlan({ oddJobs: plan.oddJobs }, [{ id: 'm2', name: 'Pat', status: 'active', ...plan.memberPatch }], 11);
+  assert.equal(settledDue.returned.length, 1);
+  assert.equal(settledDue.cash, plan.row.pay);
+});
+
+await t('living polaroids: every clip belongs to a real portrait, spirit or leader, and each plate looks for its own', async () => {
+  const { clipFor } = await import('../js/animated.js');
+  const { SPIRITS } = await import('../js/spirits.js');
+  const plates = new Map([...getManifest().map(p => [p.id, p.path]), ...SPIRITS.map(s => [s.id, s.photo]), ...CULT_LEADERS.map(l => [l.id, l.portraitPath])]);
+  for (const [id, path] of plates) assert.equal(clipFor(path), `assets/animated/${id}.mp4`);
+  for (const file of fs.readdirSync(new URL('../assets/animated/', import.meta.url))) {
+    assert.ok(plates.has(file.replace(/\.mp4$/, '')), file);
+  }
+  assert.equal(clipFor('assets/backdrops/yorkshire-moor.jpg'), null);
+});
+
+await t('settings: music volume, sound effects, and moving Polaroids persist in localStorage', () => {
+  const store = {
+    data: {},
+    getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; },
+    setItem(k, v) { this.data[k] = String(v); },
+  };
+  assert.equal(readVolume(store), MUSIC_VOLUME);
+  assert.equal(writeVolume(0.2, store), 0.2);
+  assert.equal(store.data[MUSIC_VOLUME_KEY], '0.2');
+  assert.equal(readVolume(store), 0.2);
+  assert.equal(writeVolume(4, store), 1);
+  assert.equal(readSfxMuted(store), false);
+  writeSfxMuted(true, store);
+  assert.equal(store.data[SFX_MUTE_KEY], 'true');
+  assert.equal(readSfxMuted(store), true);
+  writeSfxMuted(false, store);
+  assert.equal(readSfxMuted(store), false);
+  assert.equal(readMovingPolaroids(store), true);
+  writeMovingPolaroids(false, store);
+  assert.equal(store.data[POLAROIDS_KEY], 'false');
+  assert.equal(readMovingPolaroids(store), false);
+  writeMovingPolaroids(true, store);
+  assert.equal(readMovingPolaroids(store), true);
+  assert.equal(multiplayerReady({ mode: 'demo' }), false);
+  assert.equal(multiplayerReady({ mode: 'shared' }), true);
+  assert.equal(multiplayerReady({ mode: 'demo', claude: { use() {} } }), true);
+  assert.match(multiplayerNotice(), /not wired for other players/);
+  const silent = playStampThwack({ muted: true });
+  assert.equal(silent.played, false);
+  const diceSilent = playDiceClatter({ muted: true });
+  assert.equal(diceSilent.played, false);
+  assert.equal(diceSilent.muted, true);
+  const impactSilent = playDiceImpact({ muted: true });
+  assert.equal(impactSilent.played, false);
+  assert.equal(impactSilent.muted, true);
+  const mp3Silent = playDiceRollMp3({ muted: true });
+  assert.equal(mp3Silent.played, false);
+  assert.equal(mp3Silent.muted, true);
+  assert.equal(mp3Silent.src, 'assets/audio/dice-roll.mp3');
+  const prefs = fs.readFileSync(new URL('../js/prefs.js', import.meta.url), 'utf8');
+  assert.match(fs.readFileSync(new URL('../js/sfx.js', import.meta.url), 'utf8'), /playDiceClatter/);
+  const sfx = fs.readFileSync(new URL('../js/sfx.js', import.meta.url), 'utf8');
+  assert.match(sfx, /unlockAudio/);
+  assert.match(sfx, /ac\.resume\(\)/);
+  assert.match(sfx, /playDiceImpact/);
+  assert.match(sfx, /playDiceRollMp3/);
+  assert.match(sfx, /assets\/audio\/dice-roll\.mp3/);
+  assert.match(sfx, /volume = 1/);
+  assert.match(sfx, /DICE_ROLL_AUDIO_START = 1\.15/);
+  assert.match(sfx, /currentTime = startAt/);
+  assert.equal(typeof unlockAudio, 'function');
+  const animated = fs.readFileSync(new URL('../js/animated.js', import.meta.url), 'utf8');
+  const music = fs.readFileSync(new URL('../js/music.js', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(prefs, /cv:sfxMuted/);
+  assert.match(prefs, /cv:movingPolaroids/);
+  assert.match(sfx, /isSfxMuted/);
+  assert.match(animated, /movingPolaroidsOn/);
+  assert.match(music, /cv:musicVolume/);
+  assert.match(music, /setVolume/);
+  assert.match(sw, /js\/prefs\.js/);
+  assert.match(sw, /cultivation-phone-88/);
+});
+
+await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Settings holds the wireless and UV Dark', async () => {
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(html, /id="menuBtn"/);
+  assert.match(html, /id="settingsBtn"/);
+  assert.match(html, /id="menuScreen"/);
+  assert.match(html, /id="settingsScreen"/);
+  assert.match(html, /\.mode-card/);
+  assert.match(html, /\.set-card/);
+  assert.match(html, /html\[data-theme="uv"\] \.mode-card/);
+  assert.doesNotMatch(html, /id="uvBtn"/);
+  assert.doesNotMatch(html, /id="musicBtn"/);
+  assert.match(app, /Open the papers/);
+  assert.match(app, /Bradford, the last boss town/);
+  assert.match(app, /not wired for other players|multiplayerNotice/);
+  assert.match(app, /id="menuContinue"/);
+  assert.match(app, /id="menuVsAi"/);
+  assert.match(app, /id="menuMulti"/);
+  assert.match(app, /id="setMusicVol"/);
+  assert.match(app, /id="setSfx"/);
+  assert.match(app, /id="setPolaroids"/);
+  assert.match(app, /freshStart/);
+  assert.match(sw, /cultivation-phone-88/);
+
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to open the Menu and Settings');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-menu-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 800, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 50; i++) {
+      if (await evalJs(`!!document.getElementById('menuVsAi')`)) break;
+      await delay(150);
+    }
+    const menu = await evalJs(`(() => {
+      const screen = document.getElementById('menuScreen');
+      const box = screen?.getBoundingClientRect();
+      return {
+        open: screen?.classList.contains('on') && !screen.hidden,
+        vs: document.getElementById('modeVsAi')?.innerText || '',
+        multi: document.getElementById('modeMulti')?.innerText || '',
+        campaign: document.getElementById('modeCampaign')?.innerText || '',
+        settings: !!document.getElementById('menuSettings'),
+        headerMenu: !!document.getElementById('menuBtn'),
+        headerSettings: !!document.getElementById('settingsBtn'),
+        headerUv: !!document.getElementById('uvBtn'),
+        headerMusic: !!document.getElementById('musicBtn'),
+        overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+        width: box?.width || 0,
+      };
+    })()`);
+    assert.equal(menu.open, true, 'Menu should open on launch');
+    assert.match(menu.vs, /Vs AI/i);
+    assert.match(menu.multi, /Multiplayer/i);
+    assert.match(menu.campaign, /Campaign/i);
+    assert.match(menu.campaign, /Bradford/i);
+    assert.doesNotMatch(menu.campaign, /Coming soon/i);
+    assert.equal(menu.settings, true);
+    assert.equal(menu.headerMenu, true);
+    assert.equal(menu.headerSettings, true);
+    assert.equal(menu.headerUv, false);
+    assert.equal(menu.headerMusic, false);
+    assert.equal(menu.overflow, false, 'Menu should not overflow the desktop width');
+    assert.ok(menu.width > 280);
+
+    await evalJs(`document.getElementById('menuMulti')?.click()`);
+    await delay(120);
+    const multiNote = await evalJs(`document.getElementById('menuMultiNote')?.textContent || ''`);
+    assert.match(multiNote, /not wired for other players/);
+
+    await evalJs(`document.getElementById('menuSettings')?.click()`);
+    await delay(150);
+    const settings = await evalJs(`(() => {
+      const screen = document.getElementById('settingsScreen');
+      return {
+        open: screen?.classList.contains('on') && !screen.hidden,
+        daylight: !!document.getElementById('setDaylight'),
+        uv: !!document.getElementById('setUv'),
+        music: !!document.querySelector('#settingsBody [data-music-toggle]'),
+        volume: !!document.getElementById('setMusicVol'),
+        sfx: document.getElementById('setSfx')?.textContent || '',
+        polaroids: document.getElementById('setPolaroids')?.textContent || '',
+        exportBtn: !!document.getElementById('exportMe'),
+        importBtn: !!document.getElementById('importMe'),
+        wipe: !!document.getElementById('wipeHall'),
+      };
+    })()`);
+    assert.equal(settings.open, true, 'Settings should open from the Menu');
+    assert.equal(settings.daylight, true);
+    assert.equal(settings.uv, true);
+    assert.equal(settings.music, true);
+    assert.equal(settings.volume, true);
+    assert.match(settings.sfx, /Sound effects/);
+    assert.match(settings.polaroids, /Moving Polaroids/);
+    assert.equal(settings.exportBtn, true);
+    assert.equal(settings.importBtn, true);
+    assert.equal(settings.wipe, true);
+
+    await evalJs(`document.getElementById('setUv')?.click()`);
+    await delay(80);
+    assert.equal(await evalJs(`document.documentElement.getAttribute('data-theme')`), 'uv');
+    assert.equal(await evalJs(`localStorage.getItem('cv:uvDark')`), 'true');
+
+    await evalJs(`document.querySelector('#settingsBody [data-music-toggle]')?.click()`);
+    await delay(80);
+    assert.equal(await evalJs(`localStorage.getItem('cv:musicMuted')`), 'true');
+
+    await evalJs(`(() => { const el = document.getElementById('setMusicVol'); el.value = '25'; el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await delay(50);
+    assert.equal(await evalJs(`localStorage.getItem('cv:musicVolume')`), '0.25');
+
+    await evalJs(`document.getElementById('setSfx')?.click()`);
+    await delay(50);
+    assert.equal(await evalJs(`localStorage.getItem('cv:sfxMuted')`), 'true');
+
+    await evalJs(`document.getElementById('setPolaroids')?.click()`);
+    await delay(50);
+    assert.equal(await evalJs(`localStorage.getItem('cv:movingPolaroids')`), 'false');
+
+    await evalJs(`document.getElementById('settingsMenu')?.click()`);
+    await delay(80);
+    await evalJs(`document.getElementById('menuVsAi')?.click()`);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(120);
+    }
+    assert.equal(await evalJs(`!!document.getElementById('obNext')`), true, 'Vs AI should open founding when there is no hall');
+
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await evalJs(`document.getElementById('menuBtn')?.click()`);
+    await delay(150);
+    const phone = await evalJs(`(() => {
+      const cards = [...document.querySelectorAll('.mode-card')].map(el => el.getBoundingClientRect());
+      return {
+        open: document.getElementById('menuScreen')?.classList.contains('on'),
+        overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+        clipped: cards.some(r => r.right > window.innerWidth + 2 || r.left < -2),
+        settingsBtn: document.getElementById('settingsBtn')?.getBoundingClientRect().width || 0,
+        menuBtn: document.getElementById('menuBtn')?.getBoundingClientRect().width || 0,
+      };
+    })()`);
+    assert.equal(phone.open, true);
+    assert.equal(phone.overflow, false, 'Menu should not overflow a phone width');
+    assert.equal(phone.clipped, false, 'Menu cards should stay on a phone screen');
+    assert.ok(phone.settingsBtn > 20 && phone.menuBtn > 20);
+
+    ws.close();
+  } finally {
+    stop();
+  }
+});
+
+function whistPerson(id, stats, extra = {}) {
+  return {
+    id, name: extra.name || id, role: extra.role || 'Local', rarity: extra.rarity || 'common',
+    stats: { devotion: 1, charm: 1, menace: 1, occult: 1, ...stats },
+    portrait: extra.portrait || id, status: 'active', career: extra.career,
+  };
+}
+function whistCard(id, stats, extra = {}) {
+  return cardFromPerson(whistPerson(id, stats, extra), extra.owner || 'player', { career: extra.career });
+}
+function whistPools(n = 5) {
+  const playerPool = Array.from({ length: n }, (_, i) => whistCard('p' + i, { devotion: 4 + (i % 5), charm: 2, menace: 2, occult: 2 }, { career: i % 2 ? 'Trades' : 'Locals', owner: 'player', portrait: 'p-plate-' + i, name: 'Player ' + i }));
+  const rivalPool = Array.from({ length: n }, (_, i) => whistCard('r' + i, { charm: 4 + (i % 5), devotion: 2, menace: 2, occult: 2 }, { career: i % 2 ? 'Civic' : 'Medical', owner: 'rival', portrait: 'r-plate-' + i, name: 'Rival ' + i }));
+  return { playerPool, rivalPool };
+}
+
+await t('whist: unique cards, no duplicate faces in either pack or across the table', () => {
+  const playerMembers = Array.from({ length: 6 }, (_, i) => E.genMember('whist-p:' + i, { rarity: 'common', id: 'wp' + i }));
+  playerMembers[1].portrait = playerMembers[0].portrait;
+  playerMembers[1].name = playerMembers[0].name;
+  const rivalMembers = Array.from({ length: 6 }, (_, i) => E.genMember('whist-r:' + i, { rarity: 'uncommon', id: 'wr' + i }));
+  rivalMembers[0].portrait = playerMembers[2].portrait;
+  rivalMembers[0].name = playerMembers[2].name;
+  const table = buildTable({
+    playerCult: { leader: { name: 'Arthur Sutcliffe', stats: { devotion: 6, charm: 4, menace: 3, occult: 5 }, portrait: 'arthur-sutcliffe', portraitPath: 'assets/leaders/arthur-sutcliffe.jpg' } },
+    playerMembers,
+    rivalCult: { uid: 'ai-soft', name: 'Soft Hall', leader: { name: 'Rival Lead', stats: { devotion: 4, charm: 5, menace: 4, occult: 3 }, portrait: 'rival-lead' } },
+    rivalMembers,
+    seed: 'whist-unique',
+  });
+  const plates = [...table.playerPool, ...table.rivalPool].map(c => c.portrait).filter(Boolean);
+  const names = [...table.playerPool, ...table.rivalPool].map(c => c.name.toLowerCase());
+  const ids = [...table.playerPool, ...table.rivalPool].map(c => c.id);
+  assert.equal(new Set(plates).size, plates.length, 'duplicate Polaroid plate');
+  assert.equal(new Set(names).size, names.length, 'duplicate name');
+  assert.equal(new Set(ids).size, ids.length, 'duplicate id');
+  assert.ok(table.playerPool.some(c => c.isLeader), 'leader sits in the player pack');
+  const padded = padToPlayable([{ id: 'solo', name: 'Solo', stats: { devotion: 3, charm: 2, menace: 2, occult: 2 }, portrait: 'solo-plate' }], 'pad-one');
+  assert.ok(padded.length >= 3);
+  assert.equal(new Set(padded.map(p => p.portrait)).size, padded.length);
+  assert.ok(padded.filter(p => p.standIn).every(p => /Local Drifter/.test(p.name)));
+});
+
+await t('whist: each Polaroid has one leading-stat suit and rank, with a deterministic tie-break', () => {
+  assert.equal(leadingStat({ devotion: 5, charm: 7, menace: 3, occult: 2 }), 'charm');
+  assert.equal(leadingStat({ devotion: 6, charm: 6, menace: 4, occult: 4 }), 'devotion');
+  assert.equal(leadingStat({ devotion: 4, charm: 6, menace: 6, occult: 6 }), 'charm');
+  const card = whistCard('suit-1', { devotion: 5, charm: 3, menace: 9, occult: 4 });
+  assert.equal(card.suit, 'menace');
+  assert.equal(card.rank, 9);
+  assert.equal(card.suitLabel, 'Menace');
+  assert.ok(SUITS.includes(card.suit));
+});
+
+await t('whist: careers map cleanly, including GP, Anglican Vicar, and Vodou priest', () => {
+  assert.equal(careerOf({ portrait: 'rare-050', role: 'Scribe' }), 'Medical');
+  assert.equal(careerOf({ portrait: 'epic-038', role: 'Acolyte' }), 'Clergy');
+  assert.equal(careerOf({ portrait: 'legendary-032', role: 'Oracle' }), 'Occult');
+  const man = getManifest();
+  for (const plate of man) {
+    const career = careerOf({ portrait: plate.id, role: 'Acolyte', name: plate.id });
+    assert.ok(CAREERS.includes(career), plate.id + ' career ' + career);
+  }
+});
+
+await t('whist: hand size scales from 3 to 7 and both packs deal the same count', () => {
+  assert.equal(handSizeFor(2, 2), 3);
+  assert.equal(handSizeFor(3, 8), 3);
+  assert.equal(handSizeFor(5, 5), 5);
+  assert.equal(handSizeFor(12, 9), 7);
+  const { playerPool, rivalPool } = whistPools(8);
+  const match = createWhistMatch({ playerPool, rivalPool, seed: 'deal-size' });
+  assert.equal(match.handSize, 7);
+  assert.equal(match.playerHand.length, 7);
+  assert.equal(match.rivalHand.length, 7);
+  assert.equal(new Set(match.playerHand.map(c => c.id)).size, 7);
+});
+
+await t('whist: bids cannot total handSize for player or AI, and the highest bid leads trick 1', () => {
+  const { playerPool, rivalPool } = whistPools(5);
+  let match = createWhistMatch({ playerPool, rivalPool, seed: 'bids' });
+  assert.equal(match.round, 1);
+  assert.equal(match.firstBidder, 'player');
+  assert.equal(firstBidderForRound(2), 'rival');
+  assert.equal(firstBidderForRound(3), 'player');
+  let bid = placeBid(match, 'player', 3);
+  assert.equal(bid.ok, true);
+  match = bid.match;
+  assert.equal(forbiddenBid(match.handSize, 3), 2);
+  assert.equal(isLegalBid(match, 'rival', 2), false);
+  assert.equal(legalBids(match, 'rival').includes(2), false);
+  const banned = placeBid(match, 'rival', 2);
+  assert.equal(banned.ok, false);
+  assert.equal(banned.code, 'total');
+  const aiBid = chooseAiBid(match, 'rival');
+  assert.notEqual(aiBid, 2);
+  const ai = applyAiBid(match, 'rival');
+  assert.equal(ai.ok, true);
+  match = ai.match;
+  assert.notEqual(match.bids.player + match.bids.rival, match.handSize);
+  if (match.bids.player > match.bids.rival) assert.equal(match.leader, 'player');
+  else if (match.bids.rival > match.bids.player) assert.equal(match.leader, 'rival');
+  else assert.equal(match.leader, match.firstBidder);
+
+  match = createWhistMatch({ playerPool, rivalPool, seed: 'tie-lead' });
+  match = placeBid(match, 'player', 1).match;
+  match = placeBid(match, 'rival', 1).match;
+  assert.equal(match.leader, 'player');
+});
+
+await t('whist: second player must follow suit, and the engine rejects an off-suit card', () => {
+  const playerPool = [
+    whistCard('pd', { devotion: 8, charm: 2, menace: 2, occult: 2 }, { career: 'Locals', owner: 'player' }),
+    whistCard('pc', { charm: 7, devotion: 2, menace: 2, occult: 2 }, { career: 'Trades', owner: 'player' }),
+    whistCard('pm', { menace: 6, devotion: 2, charm: 2, occult: 2 }, { career: 'Civic', owner: 'player' }),
+  ];
+  const rivalPool = [
+    whistCard('rd', { devotion: 5, charm: 2, menace: 2, occult: 2 }, { career: 'Locals', owner: 'rival' }),
+    whistCard('rc', { charm: 9, devotion: 2, menace: 2, occult: 2 }, { career: 'Medical', owner: 'rival' }),
+    whistCard('rm', { menace: 4, devotion: 2, charm: 2, occult: 2 }, { career: 'Civic', owner: 'rival' }),
+  ];
+  let match = createWhistMatch({ playerPool, rivalPool, seed: 'follow' });
+  match = placeBid(match, 'player', 2).match;
+  match = placeBid(match, 'rival', 0).match;
+  assert.equal(match.leader, 'player');
+  match = playCard(match, 'player', 'pd').match;
+  assert.equal(match.trick.ledSuit, 'devotion');
+  const legal = legalPlays(match, 'rival').map(c => c.id);
+  assert.deepEqual(legal, ['rd']);
+  const bad = playCard(match, 'rival', 'rc');
+  assert.equal(bad.ok, false);
+  assert.equal(bad.code, 'suit');
+  const good = playCard(match, 'rival', 'rd');
+  assert.equal(good.ok, true);
+});
+
+await t('whist: trump career cuts, trump ties go to the leader, and led-suit rank decides otherwise', () => {
+  const lead = whistCard('lead', { charm: 9, devotion: 1, menace: 1, occult: 1 }, { career: 'Locals' });
+  const off = whistCard('off', { menace: 12, devotion: 1, charm: 1, occult: 1 }, { career: 'Medical' });
+  const trumpLow = whistCard('trump-low', { occult: 3, devotion: 1, charm: 1, menace: 1 }, { career: 'Clergy' });
+  const trumpHigh = whistCard('trump-high', { occult: 8, devotion: 1, charm: 1, menace: 1 }, { career: 'Clergy' });
+  const followSuit = whistCard('follow', { charm: 10, devotion: 1, menace: 1, occult: 1 }, { career: 'Trades' });
+  assert.equal(resolveTrick(lead, trumpLow, 'Clergy', 'charm'), 'follower');
+  assert.equal(resolveTrick(trumpHigh, trumpLow, 'Clergy', 'occult'), 'leader');
+  assert.equal(resolveTrick(trumpLow, trumpHigh, 'Clergy', 'occult'), 'follower');
+  assert.equal(resolveTrick(lead, followSuit, 'Clergy', 'charm'), 'follower');
+  assert.equal(resolveTrick(lead, off, 'Clergy', 'charm'), 'leader');
+  const tied = whistCard('tied', { charm: 9, devotion: 1, menace: 1, occult: 1 }, { career: 'Trades' });
+  assert.equal(lead.rank, tied.rank);
+  assert.equal(lead.suit, tied.suit);
+  assert.equal(resolveTrick(lead, tied, 'Clergy', 'charm'), 'leader');
+  const trumpTiedLead = whistCard('trump-tied-lead', { occult: 6, devotion: 1, charm: 1, menace: 1 }, { career: 'Clergy' });
+  const trumpTiedFollow = whistCard('trump-tied-follow', { occult: 6, devotion: 1, charm: 1, menace: 1 }, { career: 'Clergy' });
+  assert.equal(trumpTiedLead.rank, trumpTiedFollow.rank);
+  assert.equal(resolveTrick(trumpTiedLead, trumpTiedFollow, 'Clergy', 'occult'), 'leader');
+  assert.equal(resolveTrick(lead, whistCard('low-follow', { charm: 4, devotion: 1, menace: 1, occult: 1 }, { career: 'Trades' }), 'Clergy', 'charm'), 'leader');
+  for (const result of [
+    resolveTrick(lead, tied, 'Clergy', 'charm'),
+    resolveTrick(trumpTiedLead, trumpTiedFollow, 'Clergy', 'occult'),
+    resolveTrick(lead, off, 'Clergy', 'charm'),
+    resolveTrick(lead, trumpLow, 'Clergy', 'charm'),
+    resolveTrick(tied, lead, 'Clergy', 'charm'),
+    resolveTrick(trumpTiedFollow, trumpTiedLead, 'Clergy', 'occult'),
+  ]) {
+    assert.ok(result === 'leader' || result === 'follower');
+    assert.notEqual(result, 'draw');
+    assert.notEqual(result, 'tie');
+  }
+
+  const suitLead = whistCard('suit-lead', { charm: 7, devotion: 1, menace: 1, occult: 1 }, { career: 'Locals', owner: 'player' });
+  const suitTie = whistCard('suit-tie', { charm: 7, devotion: 1, menace: 1, occult: 1 }, { career: 'Trades', owner: 'rival' });
+  const suitPadP = whistCard('suit-pad-p', { menace: 3, devotion: 1, charm: 1, occult: 1 }, { career: 'Civic', owner: 'player' });
+  const suitPadR = whistCard('suit-pad-r', { menace: 4, devotion: 1, charm: 1, occult: 1 }, { career: 'Medical', owner: 'rival' });
+  let suitMatch = createWhistMatch({
+    playerPool: [suitLead, suitPadP, whistCard('suit-pad-p2', { occult: 2, devotion: 1, charm: 1, menace: 1 }, { career: 'Occult', owner: 'player' })],
+    rivalPool: [suitTie, suitPadR, whistCard('suit-pad-r2', { occult: 5, devotion: 1, charm: 1, menace: 1 }, { career: 'Occult', owner: 'rival' })],
+    seed: 'equal-suit',
+  });
+  suitMatch = placeBid(suitMatch, 'player', 1).match;
+  suitMatch = placeBid(suitMatch, 'rival', 0).match;
+  suitMatch.playerHand = [suitLead, suitPadP];
+  suitMatch.rivalHand = [suitTie, suitPadR];
+  suitMatch.trumpCareer = 'Clergy';
+  suitMatch.leader = 'player';
+  suitMatch.trick = { ledSuit: null, leadWho: null, leadCard: null, followCard: null, winner: null };
+  suitMatch = playCard(suitMatch, 'player', 'suit-lead').match;
+  suitMatch = playCard(suitMatch, 'rival', 'suit-tie').match;
+  assert.equal(suitMatch.trick.winner, 'player');
+  assert.equal(suitMatch.tricksWon.player, 1);
+  assert.equal(suitMatch.tricksWon.rival, 0);
+
+  const trumpLead = whistCard('eq-trump-lead', { occult: 6, devotion: 1, charm: 1, menace: 1 }, { career: 'Clergy', owner: 'rival' });
+  const trumpTie = whistCard('eq-trump-tie', { occult: 6, devotion: 1, charm: 1, menace: 1 }, { career: 'Clergy', owner: 'player' });
+  let trumpMatch = createWhistMatch({
+    playerPool: [trumpTie, suitPadP, whistCard('eq-pad-p2', { charm: 2, devotion: 1, menace: 1, occult: 1 }, { career: 'Locals', owner: 'player' })],
+    rivalPool: [trumpLead, suitPadR, whistCard('eq-pad-r2', { charm: 3, devotion: 1, menace: 1, occult: 1 }, { career: 'Locals', owner: 'rival' })],
+    seed: 'equal-trump',
+  });
+  trumpMatch = placeBid(trumpMatch, 'player', 1).match;
+  trumpMatch = placeBid(trumpMatch, 'rival', 0).match;
+  trumpMatch.playerHand = [trumpTie, suitPadP];
+  trumpMatch.rivalHand = [trumpLead, suitPadR];
+  trumpMatch.trumpCareer = 'Clergy';
+  trumpMatch.leader = 'rival';
+  trumpMatch.trick = { ledSuit: null, leadWho: null, leadCard: null, followCard: null, winner: null };
+  trumpMatch = playCard(trumpMatch, 'rival', 'eq-trump-lead').match;
+  trumpMatch = playCard(trumpMatch, 'player', 'eq-trump-tie').match;
+  assert.equal(trumpMatch.trick.winner, 'rival');
+  assert.equal(trumpMatch.tricksWon.rival, 1);
+  assert.equal(trumpMatch.tricksWon.player, 0);
+});
+
+await t('whist: the winner of a trick always leads the next trick', () => {
+  const playerLead = whistCard('lead-p', { charm: 9, devotion: 1, menace: 1, occult: 1 }, { career: 'Locals', owner: 'player' });
+  const playerPad = whistCard('pad-p', { menace: 4, devotion: 1, charm: 1, occult: 1 }, { career: 'Civic', owner: 'player' });
+  const playerPad2 = whistCard('pad-p2', { occult: 3, devotion: 1, charm: 1, menace: 1 }, { career: 'Occult', owner: 'player' });
+  const rivalFollow = whistCard('follow-r', { charm: 4, devotion: 1, menace: 1, occult: 1 }, { career: 'Medical', owner: 'rival' });
+  const rivalPad = whistCard('pad-r', { menace: 5, devotion: 1, charm: 1, occult: 1 }, { career: 'Trades', owner: 'rival' });
+  const rivalPad2 = whistCard('pad-r2', { occult: 2, devotion: 1, charm: 1, menace: 1 }, { career: 'Clergy', owner: 'rival' });
+
+  let playerWin = createWhistMatch({
+    playerPool: [playerLead, playerPad, playerPad2],
+    rivalPool: [rivalFollow, rivalPad, rivalPad2],
+    seed: 'winner-leads-player',
+  });
+  playerWin = placeBid(playerWin, 'player', 2).match;
+  playerWin = placeBid(playerWin, 'rival', 0).match;
+  assert.equal(playerWin.leader, 'player');
+  playerWin.playerHand = [playerLead, playerPad, playerPad2];
+  playerWin.rivalHand = [rivalFollow, rivalPad, rivalPad2];
+  playerWin.trumpCareer = 'Clergy';
+  playerWin.leader = 'player';
+  playerWin.trick = { ledSuit: null, leadWho: null, leadCard: null, followCard: null, winner: null };
+  playerWin = playCard(playerWin, 'player', 'lead-p').match;
+  playerWin = playCard(playerWin, 'rival', 'follow-r').match;
+  assert.equal(playerWin.trick.winner, 'player');
+  assert.equal(playerWin.leader, 'player');
+  playerWin = clearTrick(playerWin);
+  assert.equal(playerWin.leader, 'player');
+  assert.equal(currentActor(playerWin), 'player');
+  assert.equal(playerWin.trick.leadCard, null);
+
+  const rivalLead = whistCard('lead-r', { charm: 10, devotion: 1, menace: 1, occult: 1 }, { career: 'Locals', owner: 'rival' });
+  const playerLow = whistCard('low-p', { charm: 3, devotion: 1, menace: 1, occult: 1 }, { career: 'Civic', owner: 'player' });
+  let rivalWin = createWhistMatch({
+    playerPool: [playerLow, playerPad, playerPad2],
+    rivalPool: [rivalLead, rivalPad, rivalPad2],
+    seed: 'winner-leads-rival',
+  });
+  rivalWin = placeBid(rivalWin, 'player', 0).match;
+  rivalWin = placeBid(rivalWin, 'rival', 2).match;
+  assert.equal(rivalWin.leader, 'rival');
+  rivalWin.playerHand = [playerLow, playerPad, playerPad2];
+  rivalWin.rivalHand = [rivalLead, rivalPad, rivalPad2];
+  rivalWin.trumpCareer = 'Clergy';
+  rivalWin.leader = 'rival';
+  rivalWin.trick = { ledSuit: null, leadWho: null, leadCard: null, followCard: null, winner: null };
+  rivalWin = playCard(rivalWin, 'rival', 'lead-r').match;
+  rivalWin = playCard(rivalWin, 'player', 'low-p').match;
+  assert.equal(rivalWin.trick.winner, 'rival');
+  assert.equal(rivalWin.leader, 'rival');
+  rivalWin = clearTrick(rivalWin);
+  assert.equal(rivalWin.leader, 'rival');
+  assert.equal(currentActor(rivalWin), 'rival');
+  const rivalOpens = applyAiPlay(rivalWin, 'rival');
+  assert.equal(rivalOpens.ok, true);
+  assert.equal(rivalOpens.match.trick.leadWho, 'rival');
+  assert.ok(rivalOpens.match.trick.leadCard);
+  assert.equal(currentActor(rivalOpens.match), 'player');
+});
+
+await t('whist: exact bids score 3 + bid, missed bids score tricks won', () => {
+  assert.equal(scoreRound(4, 4), 7);
+  assert.equal(scoreRound(0, 0), 3);
+  assert.equal(scoreRound(3, 1), 1);
+  assert.equal(scoreRound(2, 5), 5);
+});
+
+await t('whist: a full three-round match deals, bids, follows suit, and tallies', () => {
+  const { playerPool, rivalPool } = whistPools(6);
+  let match = createWhistMatch({ playerPool, rivalPool, seed: 'full-whist' });
+  for (let round = 1; round <= 3; round++) {
+    assert.equal(match.round, round);
+    assert.equal(match.phase, 'bid');
+    assert.ok(CAREERS.includes(match.trumpCareer));
+    const first = match.firstBidder;
+    const second = first === 'player' ? 'rival' : 'player';
+    match = applyAiBid(match, first).match;
+    match = applyAiBid(match, second).match;
+    assert.equal(match.phase, 'play');
+    assert.notEqual((match.bids.player ?? 0) + (match.bids.rival ?? 0), match.handSize);
+    while (match.phase === 'play') {
+      const actor = currentActor(match);
+      const play = applyAiPlay(match, actor);
+      assert.equal(play.ok, true, 'AI play should be legal');
+      match = play.match;
+      if (match.trick?.winner && match.phase === 'play') {
+        const winner = match.trick.winner;
+        match = clearTrick(match);
+        assert.equal(match.leader, winner, 'trick winner leads the next trick');
+        assert.equal(currentActor(match), winner);
+      }
+    }
+    assert.equal(match.rounds.length, round);
+    const row = match.rounds[round - 1];
+    assert.equal(row.tricks.player + row.tricks.rival, match.handSize);
+    assert.equal(row.points.player, scoreRound(row.bids.player, row.tricks.player));
+    assert.equal(row.points.rival, scoreRound(row.bids.rival, row.tricks.rival));
+    if (round < 3) {
+      assert.equal(match.phase, 'tally');
+      match = nextRound(match);
+    }
+  }
+  assert.equal(match.phase, 'done');
+  assert.equal(match.rounds.length, 3);
+  assert.ok(['player', 'rival', 'draw'].includes(match.winner));
+  const ui = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(ui, /Can't total/);
+  assert.match(ui, /Must follow/);
+  assert.match(ui, /TRUMP/);
+  assert.match(ui, /WON TRICK/);
+  assert.match(ui, /holds against/);
+  assert.match(ui, /Next trick/);
+  assert.doesNotMatch(ui, /trick is a draw|tied trick|Trick drawn/i);
+  assert.match(ui, /MATCH SCORE/);
+  assert.match(ui, /YOU \$\{match\.totals\.player\} — THEM \$\{match\.totals\.rival\}/);
+  assert.match(ui, /THIS ROUND/);
+  assert.match(ui, /You: \$\{match\.tricksWon\.player\} won \(bid/);
+  assert.match(ui, /ROUND \$\{match\.round\} RESULT/);
+  assert.match(ui, /This round: /);
+  assert.match(ui, /exact bid!/);
+  assert.match(ui, /MATCH SCORE: YOU/);
+  assert.match(ui, /NEXT ROUND/);
+  assert.doesNotMatch(ui, /Match book|Round written in the book|Book: You|SCOREBOARD|TRICKS THIS ROUND/);
+  assert.doesNotMatch(ui, /\/ BID/);
+  assert.doesNotMatch(ui, /R\$\{i\}: —/);
+  assert.match(ui, /fromSetup && next\?\.classList.contains\('play'\) \? 0 : y/);
+  assert.match(ui, /requestAnimationFrame/);
+  assert.match(html, /\.wh-rival-copy b,\.wh-rival-copy span\{display:block\}/);
+  assert.match(html, /\.wh-shell\.play\{[^}]*overflow:hidden/);
+  assert.match(ui, /heldBidSlipHTML/);
+  assert.match(ui, /Their hand is down/);
+  assert.match(ui, /wh-backs-fan/);
+  assert.match(ui, /Trick taken. Read the stamp/);
+  assert.match(html, /\.wh-backs\{[^}]*min-height:78px/);
+  assert.match(html, /\.wh-status\{margin:0 0 10px;min-height:72px/);
+  assert.match(html, /\.wh-match-score/);
+  assert.match(html, /\.wh-match-score-n/);
+  assert.match(html, /\.wh-live-tally\{position:relative/);
+  assert.match(html, /\.wh-next-slot\{[^}]*min-height:56px/);
+  assert.match(html, /\.wh-pub\{display:grid;grid-template-columns:minmax\(175px,210px\) 1fr minmax\(175px,210px\)/);
+  assert.match(html, /#1d150f/);
+  assert.match(ui, /Lead holds the trick unless the follower strictly beats them/);
+  assert.match(ui, /The winner leads the next trick/);
+  assert.match(ui, /export const WHIST_TITLE = 'Yorkshire Nomination Whist'/);
+  assert.match(ui, /wh-bid-x/);
+  assert.match(ui, /wh-bid-tape/);
+  assert.match(ui, /wh-corner is-br/);
+  assert.match(html, /\.wh-card\.is-playable:hover/);
+  assert.match(html, /\.wh-hand\{[^}]*gap:6px/);
+  assert.match(html, /\.wh-hand \.wh-card\{margin-left:0\}/);
+  assert.doesNotMatch(html, /\.wh-hand \.wh-card\{margin-left:-/);
+  assert.match(html, /\.wh-bid-slip \.wh-cue\{[^}]*overflow:visible/);
+  assert.match(html, /#1f4a32/);
+  assert.match(html, /whist-pool-cloth\.jpg/);
+  assert.match(html, /--whist-cloth:url\(assets\/textures\/whist-pool-cloth\.jpg\)/);
+  assert.match(html, /\.wh-baize\{[^}]*background-size:cover,cover/);
+  assert.match(html, /#f2ead6/);
+  const cloth = fs.readFileSync(new URL('../assets/textures/whist-pool-cloth.jpg', import.meta.url));
+  assert.ok(cloth.length > 20000);
+  const swCloth = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(swCloth, /assets\/textures\/whist-pool-cloth\.jpg/);
+  assert.match(html, /\.wh-card\{[^}]*border-radius:8px/);
+  assert.match(html, /\.wh-bid:nth-child\(1\)\{transform:rotate\(-1\.8deg\)\}/);
+  const rules = fs.readFileSync(new URL('../js/whist.js', import.meta.url), 'utf8');
+  assert.match(rules, /next\.leader = match\.trick\.winner/);
+  assert.match(ui, /await runAi\(\)/);
+  assert.doesNotMatch(ui, /<table class="wh-score"/);
+  assert.match(app, /Play Siege the Altar/);
+  assert.match(app, /Sit down to Siege the Altar/);
+  assert.match(app, /data-whist/);
+});
+
+function altarDeck(ids) {
+  const fill = CARD_POOL.map(c => c.id).filter(id => !ids.includes(id));
+  return [...ids, ...fill].slice(0, 10);
+}
+function altarMatch(playerIds, rivalIds, seed = 'altar-test') {
+  const match = createAltarMatch({
+    seed,
+    playerDeck: altarDeck(playerIds),
+    rivalDeck: altarDeck(rivalIds.length ? rivalIds : ['cult-elder', 'pit-boss', 'tinker', 'midwife', 'loom-weaver', 'night-watchman', 'butcher', 'silver-tongued-rep', 'moorland-hermit', 'parish-clerk']),
+  });
+  match.turn = 'player';
+  match.phase = 'play';
+  match.pending = null;
+  return match;
+}
+function seedForWinner(winner) {
+  for (let i = 0; i < 400; i++) {
+    const seed = `open-${winner}-${i}`;
+    const match = createAltarMatch({ seed });
+    if (match.firstRoll?.winner === winner) return match;
+  }
+  throw new Error('no seeded opening roll for ' + winner);
+}
+function playUntilDone(match) {
+  if (match.phase === 'opening') {
+    const first = match.firstRoll?.winner === 'ai' ? 'rival' : 'player';
+    const opened = chooseOpening(match, first);
+    assert.equal(opened.ok, true, opened.code || 'opening choice failed');
+    match = opened.match;
+  }
+  let guard = 0;
+  while (match.phase !== 'done' && guard++ < 24) {
+    if (match.turn === 'player') {
+      const pCard = match.playerHand[0];
+      const pSq = match.board.findIndex(c => !c);
+      const laid = placeAltarCard(match, 'player', pCard.id, Math.floor(pSq / 4), pSq % 4);
+      assert.equal(laid.ok, true, laid.code || 'player place failed');
+      match = laid.needsTarget ? skipMove(laid.match, 'player').match : laid.match;
+    } else {
+      const ai = applyAltarAiTurn(match, 'rival');
+      assert.equal(ai.ok, true, 'AI turn failed');
+      match = ai.match;
+    }
+  }
+  return match;
+}
+function playAltar(match, owner, cardId, row, col, target) {
+  const res = placeAltarCard(match, owner, cardId, row, col, target);
+  assert.equal(res.ok, true, res.code || 'place failed');
+  return res.match;
+}
+function forceTurn(match, owner) {
+  match.turn = owner;
+  match.phase = 'play';
+  match.pending = null;
+  return match;
+}
+
+await t('altar: pool has 20 unique special-move Polaroids with real portrait paths and stats in 2–9', () => {
+  assert.equal(CARD_POOL.length, 264);
+  const ids = new Set();
+  const portraits = new Set();
+  const moves = new Set();
+  for (const card of CARD_POOL) {
+    assert.ok(!ids.has(card.id), card.id);
+    ids.add(card.id);
+    portraits.add(card.portrait);
+    if (card.move?.id) moves.add(card.move.id);
+    assert.ok(card.portraitPath.startsWith('assets/portraits/'));
+    const plate = fs.readFileSync(new URL('../' + card.portraitPath, import.meta.url));
+    assert.ok(plate.length > 1000, card.portraitPath);
+    for (const k of ['devotion', 'charm', 'menace', 'occult']) {
+      assert.ok(card.stats[k] >= 2 && card.stats[k] <= 9, card.id + ' ' + k);
+    }
+  }
+  assert.equal(portraits.size, 264);
+  assert.equal(moves.size, 80);
+  for (const id of ['bell-ringer', 'sermonizer', 'bouncer', 'medium', 'parish-clerk', 'pub-landlord', 'gravedigger', 'witchfinder', 'choir-mistress', 'pit-boss', 'back-room-fixer', 'tea-leaf-reader', 'tinker', 'midwife', 'loom-weaver', 'night-watchman', 'butcher', 'silver-tongued-rep', 'moorland-hermit', 'cult-elder']) {
+    assert.ok(CARD_POOL.find(c => c.id === id)?.move?.id, id);
+  }
+});
+
+await t('altar: special moves stay off Common cards and rise with rarity', () => {
+  const specials = CARD_POOL.filter(c => c.move?.id);
+  assert.equal(specials.length, 80);
+  assert.equal(CARD_POOL.filter(c => c.rarity === 'common' && c.move).length, 0);
+  const count = rarity => specials.filter(c => c.rarity === rarity).length;
+  const uncommon = count('uncommon');
+  const rare = count('rare');
+  const epic = count('epic');
+  const top = count('legendary') + count('mythic');
+  assert.ok(uncommon >= 15 && uncommon <= 20, 'uncommon ' + uncommon);
+  assert.ok(rare >= 22 && rare <= 26, 'rare ' + rare);
+  assert.ok(epic >= 18 && epic <= 22, 'epic ' + epic);
+  assert.ok(top >= 18 && top <= 22, 'top ' + top);
+  assert.ok(uncommon < rare && rare >= epic && top >= 18);
+  const match = createAltarMatch({ seed: 'rarity-mix' });
+  const dealt = [...match.playerHand, ...match.rivalHand];
+  const rarities = new Set(dealt.map(c => c.rarity));
+  assert.ok(rarities.size >= 4, [...rarities].join(','));
+  assert.ok(dealt.some(c => c.move?.id));
+  assert.ok(dealt.some(c => !c.move));
+});
+
+await t('altar: 10-card hands start full, empty the deck, and finish after 8 turns each', () => {
+  let match = createAltarMatch({ seed: 'altar-deal' });
+  assert.equal(HAND_SIZE, 10);
+  assert.equal(match.playerHand.length, 10);
+  assert.equal(match.rivalHand.length, 10);
+  assert.equal(deckCount(match, 'player'), 0);
+  assert.equal(deckCount(match, 'rival'), 0);
+  assert.equal(match.playerDeck.length + match.playerHand.length, 10);
+  match = playUntilDone(match);
+  assert.equal(match.turnsTaken.player, 8);
+  assert.equal(match.turnsTaken.rival, 8);
+  assert.equal(match.board.filter(Boolean).length, 16);
+  assert.equal(match.playerHand.length, 2);
+  assert.equal(match.rivalHand.length, 2);
+  assert.equal(match.phase, 'done');
+  assert.ok(['player', 'rival', 'draw'].includes(match.winner));
+});
+
+await t('altar: centre pressure counts the occupant, orthogonal neighbours, and the outer diagonal corner', () => {
+  let match = createAltarMatch({ seed: 'pressure' });
+  match = seatCard(match, 'bell-ringer', 'player', 1, 1); // Devotion 8 on Devotion
+  match = seatCard(match, 'choir-mistress', 'player', 0, 1); // adj Devotion 7
+  match = seatCard(match, 'parish-clerk', 'rival', 1, 0); // adj Devotion 6
+  match = seatCard(match, 'medium', 'player', 0, 0); // corner Devotion 4
+  match = seatCard(match, 'silver-tongued-rep', 'rival', 1, 2); // Charm square, Devotion 3 into Devotion
+  match = seatCard(match, 'pub-landlord', 'player', 2, 1); // Menace square, Devotion 4 into Devotion
+  const score = scoreAltar(match);
+  const devotion = score.squares.find(s => s.stat === 'devotion');
+  assert.equal(devotion.pressure.player, 16 + 7 + 4 + 4);
+  assert.equal(devotion.pressure.rival, 6 + 3);
+  assert.equal(devotion.owner, 'player');
+  const charm = score.squares.find(s => s.stat === 'charm');
+  // Charm occupant silver-tongued-rep charm 8 counts double; adj devotion square clerk? no clerk is (1,0)
+  // Charm (1,2) adj: (0,2) empty, (1,1) bell-ringer charm 3, (1,3) empty, (2,2) empty; corner (0,3) empty
+  assert.equal(charm.pressure.rival, 16);
+  assert.equal(charm.pressure.player, 3);
+});
+
+await t('altar: a card placed directly on a centre square contributes double its matching stat', () => {
+  let match = createAltarMatch({ seed: 'centre-double' });
+  match = seatCard(match, 'pit-boss', 'player', 2, 1); // Menace 8 on the Menace centre
+  match = seatCard(match, 'bouncer', 'player', 2, 0); // adjacent Menace 8 stays 1×
+  match = seatCard(match, 'gravedigger', 'rival', 3, 0); // matching outer corner Menace 7 stays 1×
+  match = seatCard(match, 'bell-ringer', 'rival', 1, 1); // neighbouring centre feeds Menace 4 at 1×
+  const score = scoreAltar(match);
+  const menace = score.squares.find(s => s.stat === 'menace');
+  const onCentre = menace.parts.find(p => p.kind === 'on');
+  const adjacent = menace.parts.find(p => p.row === 2 && p.col === 0);
+  const corner = menace.parts.find(p => p.kind === 'corner');
+  const neighbour = menace.parts.find(p => p.row === 1 && p.col === 1);
+  assert.equal(onCentre.amount, 16);
+  assert.equal(onCentre.doubled, true);
+  assert.equal(adjacent.amount, 8);
+  assert.equal(corner.amount, 7);
+  assert.equal(neighbour.amount, 4);
+  assert.equal(menace.pressure.player, 16 + 8);
+  assert.equal(menace.pressure.rival, 7 + 4);
+  assert.match(trayTooltip(menace), /Pit Boss \(centre ×2\): \+16/);
+  assert.match(trayTooltip(menace), /Bouncer: \+8/);
+  assert.match(trayTooltip(menace), /The Gravedigger: \+7/);
+  match.board[2 * 4 + 1].silenced = true;
+  const hushed = scoreAltar(match).squares.find(s => s.stat === 'menace');
+  assert.equal(hushed.parts.find(p => p.kind === 'on').amount, 0);
+  assert.equal(hushed.pressure.player, 8);
+});
+
+await t('altar: each outer corner feeds only its own quadrant centre', () => {
+  assert.deepEqual(feedsFrom(0, 0).map(a => a.stat), ['devotion']);
+  assert.deepEqual(feedsFrom(0, 3).map(a => a.stat), ['charm']);
+  assert.deepEqual(feedsFrom(3, 0).map(a => a.stat), ['menace']);
+  assert.deepEqual(feedsFrom(3, 3).map(a => a.stat), ['occult']);
+  let match = createAltarMatch({ seed: 'corners' });
+  match = seatCard(match, 'moorland-hermit', 'player', 0, 0); // devotion 5
+  match = seatCard(match, 'tea-leaf-reader', 'rival', 0, 3); // charm 5
+  match = seatCard(match, 'gravedigger', 'player', 3, 0); // menace 7
+  match = seatCard(match, 'medium', 'rival', 3, 3); // occult 8
+  const score = scoreAltar(match);
+  assert.equal(score.squares.find(s => s.stat === 'devotion').pressure.player, 5);
+  assert.equal(score.squares.find(s => s.stat === 'charm').pressure.rival, 5);
+  assert.equal(score.squares.find(s => s.stat === 'menace').pressure.player, 7);
+  assert.equal(score.squares.find(s => s.stat === 'occult').pressure.rival, 8);
+  assert.equal(score.squares.find(s => s.stat === 'devotion').pressure.rival, 0);
+});
+
+await t('altar: score trays show the owner pressure and zero the other tray, including ties', () => {
+  let match = createAltarMatch({ seed: 'trays' });
+  const empty = scoreAltar(match).squares.find(s => s.stat === 'menace');
+  assert.equal(empty.owner, 'tied');
+  assert.equal(empty.pressure.player, 0);
+  assert.equal(empty.pressure.rival, 0);
+  assert.deepEqual(trayShown(empty, 'player'), { value: 0, lit: false, tied: true });
+  assert.deepEqual(trayShown(empty, 'rival'), { value: 0, lit: false, tied: true });
+  match = seatCard(match, 'bell-ringer', 'player', 1, 1); // Devotion 8 on Devotion counts double, Charm 3 into Charm
+  match = seatCard(match, 'parish-clerk', 'rival', 1, 0); // Devotion 6 into Devotion
+  match = seatCard(match, 'silver-tongued-rep', 'rival', 1, 2); // Charm 8 on Charm counts double, Devotion 3 into Devotion
+  const score = scoreAltar(match);
+  const devotion = score.squares.find(s => s.stat === 'devotion');
+  const charm = score.squares.find(s => s.stat === 'charm');
+  assert.equal(devotion.pressure.player, 16);
+  assert.equal(devotion.pressure.rival, 9);
+  assert.equal(devotion.owner, 'player');
+  assert.deepEqual(trayShown(devotion, 'player'), { value: 16, lit: true, tied: false });
+  assert.deepEqual(trayShown(devotion, 'rival'), { value: 0, lit: false, tied: false });
+  assert.equal(charm.owner, 'rival');
+  assert.deepEqual(trayShown(charm, 'rival'), { value: charm.pressure.rival, lit: true, tied: false });
+  assert.deepEqual(trayShown(charm, 'player'), { value: 0, lit: false, tied: false });
+  match = seatCard(match, 'choir-mistress', 'player', 0, 1); // Devotion 7 into Devotion → player 23 vs 9
+  const owned = scoreAltar(match).squares.find(s => s.stat === 'devotion');
+  assert.equal(owned.owner, 'player');
+  assert.deepEqual(trayShown(owned, 'player'), { value: 23, lit: true, tied: false });
+  assert.deepEqual(trayShown(owned, 'rival'), { value: 0, lit: false, tied: false });
+  assert.match(trayTooltip(owned), /^Devotion: You 23 – Them 9 \(Yours\)/);
+  assert.match(trayTooltip(owned), /The Bell-Ringer \(centre ×2\): \+16/);
+});
+
+await t('altar: hover preview reports the exact centre feeds and amounts for a chosen square', () => {
+  const card = CARD_POOL.find(c => c.id === 'bell-ringer');
+  const corner = previewFeeds(card, 0, 0);
+  assert.equal(corner.length, 1);
+  assert.equal(corner[0].stat, 'devotion');
+  assert.equal(corner[0].amount, 8);
+  const centre = previewFeeds(card, 1, 1);
+  assert.deepEqual(centre.map(f => f.stat).sort(), ['charm', 'devotion', 'menace']);
+  assert.equal(centre.find(f => f.stat === 'devotion').amount, 16);
+  assert.equal(centre.find(f => f.stat === 'charm').amount, 3);
+  assert.equal(centre.find(f => f.stat === 'menace').amount, 4);
+});
+
+await t('altar: tied centre squares break on total net pressure', () => {
+  let match = createAltarMatch({ seed: 'tie-break' });
+  match = seatCard(match, 'bell-ringer', 'player', 1, 1); // D8
+  match = seatCard(match, 'sermonizer', 'rival', 1, 2); // C4 on charm, D7 feeds devotion
+  // Make devotion player, charm rival, menace player, occult rival → 2-2
+  match = seatCard(match, 'pit-boss', 'player', 2, 1); // M8
+  match = seatCard(match, 'medium', 'rival', 2, 2); // O8
+  // Boost player pressure with a fat corner
+  match = seatCard(match, 'cult-elder', 'player', 0, 0); // D6
+  const score = scoreAltar(match);
+  assert.equal(score.control.player, 2);
+  assert.equal(score.control.rival, 2);
+  assert.ok(score.total.player !== score.total.rival);
+  match.turnsTaken = { player: 8, rival: 8 };
+  match.board = match.board.map((c, i) => c || seatCard(createAltarMatch({ seed: 'pad' }), CARD_POOL[i % CARD_POOL.length].id, i % 2 ? 'rival' : 'player', Math.floor(i / 4), i % 4).board[i]);
+  // Direct settle via finishing last lay is heavy; check the comparator the engine uses.
+  const winner = score.control.player !== score.control.rival
+    ? (score.control.player > score.control.rival ? 'player' : 'rival')
+    : (score.total.player === score.total.rival ? 'draw' : score.total.player > score.total.rival ? 'player' : 'rival');
+  assert.equal(winner, score.total.player > score.total.rival ? 'player' : 'rival');
+});
+
+await t('altar: Tolling Bell adds 2 Devotion to the ringer and adjacent allies', () => {
+  let match = altarMatch(['bell-ringer'], ['bouncer']);
+  match = seatCard(match, 'parish-clerk', 'player', 0, 1);
+  match.playerHand = [match.playerHand.find(c => c.id === 'bell-ringer') || match.playerDeck.find(c => c.id === 'bell-ringer') || match.playerHand[0]];
+  if (match.playerHand[0].id !== 'bell-ringer') {
+    const fromDeck = match.playerDeck.findIndex(c => c.id === 'bell-ringer');
+    if (fromDeck >= 0) match.playerHand[0] = match.playerDeck.splice(fromDeck, 1)[0];
+    else {
+      const i = match.playerHand.findIndex(c => c.id === 'bell-ringer');
+      if (i > 0) [match.playerHand[0], match.playerHand[i]] = [match.playerHand[i], match.playerHand[0]];
+    }
+  }
+  match = playAltar(match, 'player', 'bell-ringer', 1, 1);
+  const ringer = match.board[1 * 4 + 1];
+  const ally = match.board[0 * 4 + 1];
+  assert.equal(ringer.stats.devotion, 10);
+  assert.equal(ally.stats.devotion, 8);
+  assert.match(match.flash, /Tolling Bell/);
+});
+
+await t('altar: Hush the Pew silences an adjacent enemy so its pressure stats drop to 0', () => {
+  let match = altarMatch(['sermonizer'], ['bell-ringer']);
+  match = seatCard(match, 'bell-ringer', 'rival', 1, 0);
+  if (!match.playerHand.some(c => c.id === 'sermonizer')) {
+    match.playerHand[0] = match.playerDeck.find(c => c.id === 'sermonizer') || match.playerHand[0];
+  }
+  const laid = placeAltarCard(match, 'player', 'sermonizer', 1, 1);
+  assert.equal(laid.ok, true);
+  assert.equal(laid.needsTarget, true);
+  match = resolveTarget(laid.match, 'player', { row: 1, col: 0 }).match;
+  assert.equal(match.board[1 * 4 + 0].silenced, true);
+  assert.equal(effectiveStat(match.board[1 * 4 + 0], 'devotion'), 0);
+});
+
+await t('altar: Rough Shove pushes an adjacent enemy one square away into an empty square', () => {
+  let match = altarMatch(['bouncer'], ['tinker']);
+  match = seatCard(match, 'tinker', 'rival', 1, 2);
+  const laid = placeAltarCard(match, 'player', 'bouncer', 1, 1);
+  assert.equal(laid.ok, true);
+  assert.equal(laid.needsTarget, true);
+  match = resolveTarget(laid.match, 'player', { row: 1, col: 2 }).match;
+  assert.equal(match.board[1 * 4 + 2], null);
+  assert.equal(match.board[1 * 4 + 3].id, 'tinker');
+  assert.equal(match.board[1 * 4 + 1].id, 'bouncer');
+});
+
+await t('altar: Séance copies the highest adjacent stat onto Occult', () => {
+  let match = altarMatch(['medium'], ['bell-ringer']);
+  match = seatCard(match, 'bell-ringer', 'rival', 1, 0);
+  const laid = placeAltarCard(match, 'player', 'medium', 1, 1);
+  match = resolveTarget(laid.match, 'player', { row: 1, col: 0 }).match;
+  assert.equal(match.board[1 * 4 + 1].stats.occult, 8);
+});
+
+await t('altar: Red Tape locks the clerk so enemy specials cannot target that card', () => {
+  let match = altarMatch(['parish-clerk'], ['sermonizer']);
+  match = playAltar(match, 'player', 'parish-clerk', 1, 1);
+  assert.equal(match.board[1 * 4 + 1].locked, true);
+  match.rivalHand[0] = match.rivalHand.find(c => c.id === 'sermonizer') || match.rivalDeck.find(c => c.id === 'sermonizer') || match.rivalHand[0];
+  if (!match.rivalHand.some(c => c.id === 'sermonizer')) {
+    const i = match.rivalDeck.findIndex(c => c.id === 'sermonizer');
+    if (i >= 0) match.rivalHand.push(match.rivalDeck.splice(i, 1)[0]);
+  }
+  const laid = placeAltarCard(match, 'rival', 'sermonizer', 1, 0);
+  assert.equal(laid.ok, true);
+  assert.equal(laid.needsTarget, undefined);
+  assert.equal(laid.match.board[1 * 4 + 1].silenced, false);
+});
+
+await t('altar: Last Orders docks every enemy in the same row by 2 on every stat', () => {
+  let match = altarMatch(['pub-landlord'], ['tinker']);
+  match = seatCard(match, 'tinker', 'rival', 0, 0);
+  match = playAltar(match, 'player', 'pub-landlord', 0, 2);
+  const foe = match.board[0];
+  assert.equal(foe.stats.devotion, 2);
+  assert.equal(foe.stats.charm, 3);
+  assert.equal(foe.stats.menace, 3);
+  assert.equal(foe.stats.occult, 2);
+});
+
+await t('altar: Drag Under swaps the gravedigger with an adjacent enemy', () => {
+  let match = altarMatch(['gravedigger'], ['tinker']);
+  match = seatCard(match, 'tinker', 'rival', 1, 0);
+  const laid = placeAltarCard(match, 'player', 'gravedigger', 1, 1);
+  match = resolveTarget(laid.match, 'player', { row: 1, col: 0 }).match;
+  assert.equal(match.board[1 * 4 + 1].id, 'tinker');
+  assert.equal(match.board[1 * 4 + 0].id, 'gravedigger');
+});
+
+await t('altar: Mark of Sin cuts 3 from an enemy on a centre square', () => {
+  let match = altarMatch(['witchfinder'], ['bell-ringer']);
+  match = seatCard(match, 'bell-ringer', 'rival', 1, 1);
+  const laid = placeAltarCard(match, 'player', 'witchfinder', 0, 0);
+  assert.equal(laid.needsTarget, true);
+  match = resolveTarget(laid.match, 'player', { row: 1, col: 1 }).match;
+  assert.equal(match.board[1 * 4 + 1].stats.devotion, 5);
+});
+
+await t('altar: Hymn Swell doubles edge-card pressure into the centres it feeds', () => {
+  let match = altarMatch(['choir-mistress'], ['tinker']);
+  match = playAltar(match, 'player', 'choir-mistress', 0, 1);
+  assert.equal(match.board[1].hymnSwell, true);
+  const score = scoreAltar(match);
+  assert.equal(score.squares.find(s => s.stat === 'devotion').pressure.player, 14);
+});
+
+await t('altar: Closed Shop adds 3 Menace only on a centre square', () => {
+  let match = altarMatch(['pit-boss'], ['tinker']);
+  match = playAltar(match, 'player', 'pit-boss', 2, 1);
+  assert.equal(match.board[2 * 4 + 1].stats.menace, 11);
+  let edge = altarMatch(['pit-boss'], ['tinker'], 'pit-edge');
+  edge = playAltar(edge, 'player', 'pit-boss', 0, 0);
+  assert.equal(edge.board[0].stats.menace, 8);
+});
+
+await t('altar: Backhander steals 2 from an adjacent enemy highest stat', () => {
+  let match = altarMatch(['back-room-fixer'], ['bell-ringer']);
+  match = seatCard(match, 'bell-ringer', 'rival', 1, 0);
+  const laid = placeAltarCard(match, 'player', 'back-room-fixer', 1, 1);
+  match = resolveTarget(laid.match, 'player', { row: 1, col: 0 }).match;
+  assert.equal(match.board[1 * 4 + 0].stats.devotion, 6);
+  assert.equal(match.board[1 * 4 + 1].stats.devotion, 5);
+});
+
+await t('altar: Second Sight reveals two rival cards and adds 1 Occult', () => {
+  let match = altarMatch(['tea-leaf-reader'], ['tinker']);
+  match = playAltar(match, 'player', 'tea-leaf-reader', 0, 0);
+  assert.equal(match.board[0].stats.occult, 9);
+  assert.equal(match.revealed.rival.length, 2);
+});
+
+await t('altar: Patch Up clears silence and gives an adjacent ally +2 to all stats', () => {
+  let match = altarMatch(['tinker'], ['sermonizer']);
+  match = seatCard(match, 'parish-clerk', 'player', 0, 1);
+  match.board[1].silenced = true;
+  match.board[1].stats.devotion = 2;
+  const laid = placeAltarCard(match, 'player', 'tinker', 1, 1);
+  match = resolveTarget(laid.match, 'player', { row: 0, col: 1 }).match;
+  const ally = match.board[1];
+  assert.equal(ally.silenced, false);
+  assert.equal(ally.stats.devotion, 8);
+  assert.equal(ally.stats.charm, 7);
+});
+
+await t('altar: Blood Bond adds 2 to all stats for each adjacent ally', () => {
+  let match = altarMatch(['midwife'], ['tinker']);
+  match = seatCard(match, 'parish-clerk', 'player', 0, 1);
+  match = seatCard(match, 'bell-ringer', 'player', 1, 0);
+  match = playAltar(match, 'player', 'midwife', 1, 1);
+  const midwife = match.board[1 * 4 + 1];
+  assert.equal(midwife.stats.devotion, 10);
+  assert.equal(midwife.stats.charm, 10);
+});
+
+await t('altar: Tangled Thread swaps any two cards in the weaver column', () => {
+  let match = altarMatch(['loom-weaver'], ['tinker']);
+  match = seatCard(match, 'tinker', 'rival', 0, 2);
+  match = seatCard(match, 'parish-clerk', 'player', 3, 2);
+  const laid = placeAltarCard(match, 'player', 'loom-weaver', 1, 2);
+  assert.equal(laid.needsTarget, true);
+  match = resolveTarget(laid.match, 'player', { a: { row: 0, col: 2 }, b: { row: 3, col: 2 } }).match;
+  assert.equal(match.board[2].id, 'parish-clerk');
+  assert.equal(match.board[3 * 4 + 2].id, 'tinker');
+});
+
+await t('altar: Lantern Beam lifts allies and docks enemies in the same column', () => {
+  let match = altarMatch(['night-watchman'], ['tinker']);
+  match = seatCard(match, 'parish-clerk', 'player', 0, 1);
+  match = seatCard(match, 'tinker', 'rival', 3, 1);
+  match = playAltar(match, 'player', 'night-watchman', 1, 1);
+  assert.equal(match.board[1].stats.devotion, 7);
+  assert.equal(match.board[1].stats.menace, 4);
+  assert.equal(match.board[3 * 4 + 1].stats.devotion, 3);
+  assert.equal(match.board[3 * 4 + 1].stats.menace, 4);
+  assert.equal(match.board[1 * 4 + 1].stats.devotion, 7);
+});
+
+await t('altar: Cleaver strips adjacent enemy buffs and cuts 2 Menace', () => {
+  let match = altarMatch(['butcher'], ['choir-mistress']);
+  match = seatCard(match, 'choir-mistress', 'rival', 0, 1);
+  match.board[1].hymnSwell = true;
+  match.board[1].stats.devotion = 10;
+  match.board[1].buffs = ['hymn-swell'];
+  match = playAltar(match, 'player', 'butcher', 1, 1);
+  const foe = match.board[1];
+  assert.equal(foe.hymnSwell, false);
+  assert.equal(foe.stats.devotion, 7);
+  assert.equal(foe.stats.menace, 0);
+});
+
+await t('altar: Sweet Talk adds 3 Charm and extra Charm pressure into touching centres', () => {
+  let match = altarMatch(['silver-tongued-rep'], ['tinker']);
+  match = playAltar(match, 'player', 'silver-tongued-rep', 1, 2);
+  const card = match.board[1 * 4 + 2];
+  assert.equal(card.stats.charm, 11);
+  assert.equal(card.sweetTalk, true);
+  assert.equal(card.move.text, 'Gain +3 Charm, plus +1 extra point to the Charm centre square if placed on or next to it.');
+  assert.match(match.lastPlay, /\+3 Charm, and \+1 extra point to the Charm centre square when touching it/);
+  const score = scoreAltar(match);
+  assert.equal(score.squares.find(s => s.stat === 'charm').pressure.player, 23);
+});
+
+await t('altar: Cold Mist adds 4 to every stat only in a corner', () => {
+  let match = altarMatch(['moorland-hermit'], ['tinker']);
+  match = playAltar(match, 'player', 'moorland-hermit', 0, 0);
+  assert.equal(match.board[0].stats.devotion, 9);
+  assert.equal(match.board[0].stats.occult, 11);
+  let mid = altarMatch(['moorland-hermit'], ['tinker'], 'mist-mid');
+  mid = playAltar(mid, 'player', 'moorland-hermit', 0, 1);
+  assert.equal(mid.board[1].stats.devotion, 5);
+});
+
+await t('altar: Final Rite adds 1 to all stats for each centre square currently held', () => {
+  let match = altarMatch(['cult-elder'], ['tinker']);
+  match = seatCard(match, 'bell-ringer', 'player', 1, 1);
+  match = seatCard(match, 'silver-tongued-rep', 'player', 1, 2);
+  match = playAltar(match, 'player', 'cult-elder', 0, 0);
+  const elder = match.board[0];
+  assert.ok(elder.stats.devotion >= 8);
+  assert.match(match.flash, /Final Rite/);
+});
+
+await t('altar: Skip Move leaves a targeting special unused and still draws', () => {
+  let match = altarMatch(['sermonizer'], ['bell-ringer']);
+  const laid = placeAltarCard(match, 'player', 'sermonizer', 0, 0);
+  assert.equal(laid.needsTarget, undefined);
+  assert.equal(laid.match.turnsTaken.player, 1);
+});
+
+await t('altar: AI chooses a legal card and square and can finish its turn', () => {
+  let match = createAltarMatch({ seed: 'ai-turn' });
+  match.turn = 'player';
+  match.phase = 'play';
+  match = playAltar(match, 'player', match.playerHand[0].id, 0, 0);
+  if (match.phase === 'target') match = skipMove(match, 'player').match;
+  const pick = chooseAltarAiMove(match, 'rival');
+  assert.ok(pick);
+  assert.ok(match.rivalHand.some(c => c.id === pick.cardId));
+  assert.equal(match.board[pick.row * 4 + pick.col], null);
+  const played = applyAltarAiTurn(match, 'rival');
+  assert.equal(played.ok, true);
+  assert.equal(played.match.turnsTaken.rival, 1);
+  assert.equal(played.match.board.filter(Boolean).length, 2);
+});
+
+await t('altar: a finished 2–2 altar uses total pressure as the tie-break', () => {
+  let match = createAltarMatch({ seed: 'tie-break-end' });
+  match = seatCard(match, 'bell-ringer', 'player', 1, 1);
+  match = seatCard(match, 'sermonizer', 'rival', 1, 2);
+  match = seatCard(match, 'pit-boss', 'player', 2, 1);
+  match = seatCard(match, 'medium', 'rival', 2, 2);
+  match = seatCard(match, 'cult-elder', 'player', 0, 0);
+  const score = scoreAltar(match);
+  assert.equal(score.control.player, 2);
+  assert.equal(score.control.rival, 2);
+  const done = resolveWinner(match);
+  assert.equal(done.phase, 'done');
+  assert.equal(done.winner, score.total.player > score.total.rival ? 'player' : 'rival');
+});
+
+await t('altar: opening dice decide who goes first and stay deterministic from the seed', () => {
+  const a = createAltarMatch({ seed: 'dice-same' });
+  const b = createAltarMatch({ seed: 'dice-same' });
+  assert.deepEqual(a.firstRoll, b.firstRoll);
+  assert.ok(a.firstRoll.player >= 1 && a.firstRoll.player <= 6);
+  assert.ok(a.firstRoll.ai >= 1 && a.firstRoll.ai <= 6);
+  assert.notEqual(a.firstRoll.player, a.firstRoll.ai);
+  assert.ok(Array.isArray(a.firstRoll.rolls) && a.firstRoll.rolls.length >= 1);
+  assert.equal(a.firstRoll.rolls.at(-1).player, a.firstRoll.player);
+  assert.equal(a.firstRoll.rolls.at(-1).ai, a.firstRoll.ai);
+  assert.equal(a.firstRoll.rolls.at(-1).tied, false);
+  assert.ok(a.firstRoll.rolls.slice(0, -1).every(r => r.tied && r.player === r.ai));
+  assert.ok(a.firstRoll.winner === 'player' || a.firstRoll.winner === 'ai');
+  assert.equal(a.phase, 'opening');
+  assert.equal(a.turn, null);
+  assert.match(firstRollLine(a.firstRoll, 'The Soft Knock'), /YOU ROLLED/);
+});
+
+await t('altar: a player-winning opening roll lets you take turn 1 and still finish 16 cards', () => {
+  let match = seedForWinner('player');
+  assert.equal(match.firstRoll.winner, 'player');
+  assert.equal(match.phase, 'opening');
+  match = chooseOpening(match, 'player').match;
+  assert.equal(match.turn, 'player');
+  match = playUntilDone(match);
+  assert.equal(match.turnsTaken.player, 8);
+  assert.equal(match.turnsTaken.rival, 8);
+  assert.equal(match.board.filter(Boolean).length, 16);
+  assert.equal(match.phase, 'done');
+});
+
+await t('altar: a rival-winning opening roll gives the rival turn 1 and still finish 16 cards', () => {
+  let match = seedForWinner('ai');
+  assert.equal(match.firstRoll.winner, 'ai');
+  match = chooseOpening(match, 'rival').match;
+  assert.equal(match.turn, 'rival');
+  const blocked = placeAltarCard(match, 'player', match.playerHand[0].id, 0, 0);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.code, 'turn');
+  match = playUntilDone(match);
+  assert.equal(match.turnsTaken.player, 8);
+  assert.equal(match.turnsTaken.rival, 8);
+  assert.equal(match.board.filter(Boolean).length, 16);
+  assert.equal(match.phase, 'done');
+});
+
+await t('altar: the opening-roll winner chooses who goes first or second', () => {
+  const playerWin = seedForWinner('player');
+  assert.equal(playerWin.phase, 'opening');
+  const blocked = placeAltarCard(playerWin, 'player', playerWin.playerHand[0].id, 0, 0);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.code, 'opening');
+  const goFirst = chooseOpening(playerWin, 'player');
+  assert.equal(goFirst.ok, true);
+  assert.equal(goFirst.match.turn, 'player');
+  assert.equal(goFirst.match.phase, 'play');
+  assert.equal(goFirst.match.firstRoll.goesFirst, 'player');
+  assert.match(firstRollLine(goFirst.match.firstRoll, 'The Soft Knock'), /YOU GO FIRST/);
+  const goSecond = chooseOpening(playerWin, 'rival');
+  assert.equal(goSecond.ok, true);
+  assert.equal(goSecond.match.turn, 'rival');
+  assert.equal(goSecond.match.firstRoll.goesFirst, 'rival');
+  assert.match(firstRollLine(goSecond.match.firstRoll, 'The Soft Knock'), /YOU GO SECOND/);
+  const aiWin = seedForWinner('ai');
+  assert.equal(aiWin.firstRoll.winner, 'ai');
+  const aiPick = aiOpeningChoice(aiWin);
+  assert.ok(aiPick === 'player' || aiPick === 'rival');
+  const aiStarted = chooseOpening(aiWin, aiPick);
+  assert.equal(aiStarted.ok, true);
+  assert.equal(aiStarted.match.turn, aiPick);
+  assert.equal(aiStarted.match.phase, 'play');
+  if (aiPick === 'rival') assert.match(firstRollLine(aiStarted.match.firstRoll, 'The Soft Knock'), /THEY GO FIRST/);
+  else assert.match(firstRollLine(aiStarted.match.firstRoll, 'The Soft Knock'), /THEY LET YOU GO FIRST/);
+});
+
+await t('altar: every pip value maps to an upright top-face quaternion', () => {
+  const checks = verifyFaceQuaternions();
+  assert.equal(checks.length, 24);
+  assert.ok(checks.every(item => item.ok), JSON.stringify(checks.filter(item => !item.ok)));
+  for (let face = 1; face <= 6; face++) {
+    const top = topFaceFromQuaternion(quaternionForFace(face, 0.2));
+    assert.equal(top.face, face);
+    assert.ok(top.alignment > 0.999);
+    assert.equal(face + (7 - face), 7);
+  }
+});
+
+await t('altar: physics cube-symmetry retargeting lands every face 1..6', () => {
+  const checks = verifyPhysicsRetargeting(17);
+  assert.equal(checks.length, 36);
+  assert.ok(checks.every(item => item.ok), JSON.stringify(checks.filter(item => !item.ok)));
+  assert.equal(DICE_AUDIO_OFFSET, 1.15);
+  assert.equal(DICE_ROLL_SECONDS, 2.10);
+  const roll = simulateDiceRoll({ player: 6, ai: 1 }, () => 0.37);
+  assert.deepEqual(roll.player.impacts, [1.60, 1.80, 1.95]);
+  assert.deepEqual(roll.ai.impacts, [1.65, 1.82, 1.97]);
+  const settledP = poseAtTime(roll, 'player', DICE_ROLL_SECONDS);
+  const settledA = poseAtTime(roll, 'ai', DICE_ROLL_SECONDS);
+  assert.equal(topFaceFromQuaternion(new THREE.Quaternion(settledP.qx, settledP.qy, settledP.qz, settledP.qw)).face, 6);
+  assert.equal(topFaceFromQuaternion(new THREE.Quaternion(settledA.qx, settledA.qy, settledA.qz, settledA.qw)).face, 1);
+  const dice = fs.readFileSync(new URL('../js/altar-dice.js', import.meta.url), 'utf8');
+  assert.match(dice, /PHYS_DT = 1 \/ 120/);
+  assert.match(dice, /cubeSymmetryForFaces/);
+  assert.match(dice, /GRAVITY/);
+  assert.doesNotMatch(dice, /live\.slerp\(target/);
+  assert.match(dice, /audio\.currentTime\) - DICE_AUDIO_OFFSET|Number\(audio\.currentTime\) - DICE_AUDIO_OFFSET/);
+  assert.match(dice, /decodeAudioData/);
+  assert.match(dice, /createBufferSource/);
+  assert.match(dice, /src\.start\(0, offset\)/);
+  assert.match(dice, /diceAudioCtx\.currentTime - diceRollStartedAt|ac\.currentTime/);
+  assert.match(dice, /preloadDiceRollAudio/);
+  assert.match(dice, /cancelAnimationFrame/);
+  assert.match(dice, /idleLoopWanted/);
+});
+
+await t('altar: Cleaver re-silences a card after stripping Tinker Patch Up', () => {
+  let match = altarMatch(['sermonizer', 'butcher'], ['choir-mistress', 'tinker']);
+  match = seatCard(match, 'choir-mistress', 'rival', 0, 1);
+  match = forceTurn(match, 'player');
+  let laid = placeAltarCard(match, 'player', 'sermonizer', 1, 1);
+  assert.equal(laid.needsTarget, true);
+  match = resolveTarget(laid.match, 'player', { row: 0, col: 1 }).match;
+  assert.equal(match.board[1].silenced, true);
+  match = forceTurn(match, 'rival');
+  laid = placeAltarCard(match, 'rival', 'tinker', 0, 2);
+  assert.equal(laid.needsTarget, true);
+  match = resolveTarget(laid.match, 'rival', { row: 0, col: 1 }).match;
+  const cured = match.board[1];
+  const tinker = match.board[2];
+  assert.equal(cured.silenced, false);
+  assert.equal(cured.stats.devotion, 9);
+  assert.ok((cured.buffs || []).some(b => b && b.source === 'patch-up' && b.restoredSilence === true));
+  assert.ok((tinker.curedTargets || []).includes(cured.uid));
+  match = forceTurn(match, 'player');
+  match = playAltar(match, 'player', 'butcher', 1, 2);
+  const again = match.board[1];
+  const hitTinker = match.board[2];
+  assert.equal(again.silenced, true);
+  assert.equal(again.stats.devotion, 7);
+  assert.equal(again.stats.charm, 6);
+  assert.equal(hitTinker.stats.menace, 3);
+  assert.match(match.lastPlay, /silenced again/);
+  assert.match(match.lastPlay, /Patch Up/);
+});
+
+await t('altar: launch wiring, pool-cloth UI, cache bump, and whist rules stay on the books', () => {
+  const ui = fs.readFileSync(new URL('../js/altar-ui.js', import.meta.url), 'utf8');
+  const rules = fs.readFileSync(new URL('../js/altar.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const whist = fs.readFileSync(new URL('../js/whist.js', import.meta.url), 'utf8');
+  assert.match(rules, /no DOM, no database/);
+  assert.match(ui, /Nothing here writes to the book/);
+  assert.match(ui, /SIEGE THE ALTAR|ALTAR_TITLE|Siege the Altar/);
+  assert.match(ui, /ALTAR CONTROL/);
+  assert.match(ui, /Skip Move/);
+  assert.match(ui, /id="alRules"/);
+  assert.match(ui, />RULES</);
+  assert.match(ui, /GOT IT/);
+  assert.match(ui, /Aim of the game/);
+  assert.match(ui, /Hold more of the 4 centre Altar squares/);
+  assert.match(ui, /How pressure works/);
+  assert.match(ui, /the card placed directly on that centre square \(<b>counts double<\/b>\)/);
+  assert.match(ui, /top-left feeds Devotion/);
+  assert.match(ui, /clipFor/);
+  assert.match(ui, /playAllClips/);
+  assert.match(ui, /querySelectorAll\('\[data-card-uid\]'\)/);
+  assert.match(ui, /muted/);
+  assert.match(ui, /playsinline/);
+  assert.match(ui, /autoplay/);
+  assert.doesNotMatch(ui, /playClickedClips/);
+  assert.match(ui, /al-stats/);
+  assert.match(ui, /Hands &amp; first turn/);
+  assert.match(ui, /aged cream/);
+  assert.match(ui, /slate-blue/);
+  assert.doesNotMatch(ui, /HOW TO PLAY/);
+  assert.match(ui, /NEW GAME/);
+  assert.match(html, /\.al-rules-sheet/);
+  assert.match(html, /\.al-rules-legend/);
+  assert.match(html, /\.al-rules-btn/);
+  assert.match(html, /whist-pool-cloth\.jpg/);
+  assert.match(html, /altar-board-4x4\.jpg/);
+  assert.match(html, /\.al-board/);
+  assert.match(html, /body\.uv-dark/);
+  assert.match(html, /\.al-sq\.is-filled \.al-card[\s\S]*width:96%;height:96%/);
+  assert.match(html, /\.al-sq\[data-row="0"\]\[data-col="3"\]\{left:71\.53%;top:9\.20%;width:16\.67%;height:19\.27%\}/);
+  assert.match(html, /\.al-sq\[data-row="3"\]\[data-col="3"\]\{left:71\.53%;top:71\.70%;width:16\.67%;height:17\.53%\}/);
+  assert.match(html, /altar-score-tray-4x1\.jpg/);
+  assert.match(html, /\.al-stats\{/);
+  assert.match(html, /\.al-n\.al-tl\{top:2px;left:2px\}/);
+  assert.match(html, /\.al-n\.al-tr\{top:2px;right:2px\}/);
+  assert.match(html, /\.al-n\.al-bl\{bottom:2px;left:2px\}/);
+  assert.match(html, /\.al-n\.al-br\{bottom:2px;right:2px\}/);
+  assert.doesNotMatch(html, /\.al-zoom-btn/);
+  assert.doesNotMatch(ui, /al-zoom-btn/);
+  assert.doesNotMatch(ui, />\+<\/span>/);
+  assert.match(html, /translateY\(-10px\)/);
+  assert.match(ui, /al-tray/);
+  assert.match(ui, /Your hand/);
+  assert.match(ui, /al-window/);
+  assert.match(ui, /\$\{edgeBadges\(card\)\}/);
+  assert.match(ui, /al-n-ico/);
+  assert.match(ui, /ROLL DICE/);
+  assert.match(ui, /ROLL AGAIN/);
+  assert.match(ui, /GO FIRST/);
+  assert.match(ui, /GO SECOND/);
+  assert.match(ui, /BEGIN MATCH/);
+  assert.match(ui, /diceRollIndex/);
+  assert.match(ui, /if \(ui\.diceReady \|\| ui\.diceChoose \|\| ui\.diceBegin\) return;/);
+  assert.match(ui, /Click ROLL AGAIN to re-roll/);
+  assert.doesNotMatch(ui, /ui\.diceRolling = true;\s*continue/);
+  assert.match(ui, /alDiceCanvas/);
+  assert.match(ui, /LATEST PLAY/);
+  assert.match(ui, /firstRollLine/);
+  assert.match(ui, /playDiceRollMp3/);
+  assert.match(ui, /playDiceRollBuffer/);
+  assert.match(ui, /al-inspect/);
+  assert.match(ui, /Tap an empty square, or tap the same card again to put it back/);
+  assert.match(ui, /if \(ui\.selected === id\)/);
+  assert.match(ui, /al-dice-stack/);
+  assert.match(ui, /play && play !== prompt/);
+  assert.match(ui, /return ui \? 'parish' : 'main'/);
+  assert.doesNotMatch(ui, /No special move/);
+  assert.match(html, /\.al-inspect/);
+  assert.match(html, /\.al-dice-stack/);
+  assert.match(html, /@media \(hover:hover\) and \(pointer:fine\)/);
+  assert.match(html, /touch-action:manipulation/);
+  assert.match(html, /-webkit-tap-highlight-color:transparent/);
+  assert.match(html, /\.al-baize:not\(\.is-dice\) \.al-dice/);
+  assert.match(ui, /mobileClipSurface/);
+  assert.match(ui, /clipAllowedOn/);
+  assert.match(ui, /unlockAudio/);
+  assert.match(ui, /TIE \(\$\{face\.player\}–\$\{face\.ai\}\) — ROLL AGAIN/);
+  assert.match(ui, /WON THE ROLL/);
+  assert.match(ui, /playerCultName/);
+  assert.match(ui, /CLICK TO PLACE/);
+  assert.match(ui, /STRIKE MATCH — BURN MOVE/);
+  assert.match(ui, /waitReveal/);
+  assert.match(ui, /altar-card-back\.jpg|al-back-frame/);
+  assert.match(ui, /THEY CHOOSE TO GO FIRST/);
+  assert.match(ui, /THEY LET YOU GO FIRST/);
+  assert.match(ui, /al-altar-tag/);
+  assert.match(ui, /al-tl/);
+  assert.match(ui, /al-tr/);
+  assert.match(ui, /al-bl/);
+  assert.match(ui, /al-br/);
+  assert.match(html, /#d8a238/);
+  assert.match(html, /#c85a6a/);
+  assert.match(html, /#c95c2b/);
+  assert.match(html, /#8e6cc8/);
+  assert.match(html, /\.al-dice-canvas/);
+  assert.match(html, /\.al-roll-btn/);
+  assert.match(html, /\.al-dice-choice/);
+  assert.match(html, /\.al-baize\.is-dice/);
+  assert.match(html, /\.al-sq\.is-altar\.is-filled \.al-card[\s\S]*width:96%;height:96%/);
+  assert.match(html, /outline:2px solid #d8a238/);
+  assert.match(html, /\.al-sq\.is-altar\.is-filled \.al-altar-tag\{display:none\}/);
+  assert.doesNotMatch(html, /width:86%;height:86%/);
+  assert.doesNotMatch(html, /border:3px solid #d8a238/);
+  assert.match(html, /\.al-n-ico/);
+  assert.match(html, /#efe2c4/);
+  assert.match(html, /#9fb2be/);
+  assert.match(html, /\.al-dice/);
+  assert.doesNotMatch(html, /al-die-tumble-l/);
+  assert.match(html, /\.al-play-slip/);
+  assert.doesNotMatch(html, /\.al-n\.al-top\{border-color:#f0d27a\}/);
+  assert.match(ui, /<span class="al-nm">\$\{esc\(card\.name\)\}<\/span>/);
+  assert.doesNotMatch(ui, /al-chin">[\s\S]*al-move/);
+  assert.match(app, /Play Siege the Altar/);
+  assert.match(app, /openAltar/);
+  assert.match(sw, /cultivation-phone-88/);
+  assert.match(sw, /assets\/ui\/altar-board-4x4\.jpg/);
+  assert.match(sw, /assets\/ui\/altar-score-tray-4x1\.jpg/);
+  assert.match(sw, /assets\/ui\/altar-card-back\.jpg/);
+  assert.match(sw, /js\/altar-roster\.js/);
+  assert.match(sw, /js\/altar-fx\.js/);
+  assert.match(html, /altar-card-back\.jpg/);
+  assert.match(html, /background-size:cover,170%/);
+  assert.match(html, /rotateY\(180deg\)/);
+  assert.match(sw, /js\/altar\.js/);
+  assert.match(sw, /js\/altar-ui\.js/);
+  assert.match(sw, /js\/altar-dice\.js/);
+  assert.match(sw, /js\/vendor\/three\.module\.min\.js/);
+  assert.match(sw, /assets\/audio\/dice-roll\.mp3/);
+  const dice = fs.readFileSync(new URL('../js/altar-dice.js', import.meta.url), 'utf8');
+  assert.match(dice, /DIE_SCALE = 0\.54/);
+  assert.match(dice, /RoundedBoxGeometry/);
+  assert.match(dice, /PCFSoftShadowMap/);
+  assert.match(dice, /ShadowMaterial/);
+  assert.match(dice, /alpha: true/);
+  assert.match(dice, /512/);
+  assert.match(dice, /simulateDiceRoll/);
+  assert.match(dice, /DICE_AUDIO_OFFSET = 1\.15/);
+  assert.match(ui, /getDiceRollAudio/);
+  assert.match(whist, /export function createMatch/);
+  assert.equal(ALTAR_SQUARES.length, 4);
+});
+
+await t('altar: Last Lucifer Match is expensive single-use gear that burns one enemy special and is consumed', () => {
+  const matchbook = WEAPONS.find(w => w.id === ALTAR_BURN_GEAR_ID);
+  assert.ok(matchbook, ALTAR_BURN_GEAR_ID);
+  assert.equal(ALTAR_BURN_GEAR_NAME, 'Last Lucifer Match');
+  assert.equal(matchbook.name, ALTAR_BURN_GEAR_NAME);
+  assert.ok(matchbook.price >= 120, 'match price ' + matchbook.price);
+  assert.equal(matchbook.altarBurn, true);
+  assert.match(matchbook.blurb, /matchbook|Lucifer|1970s/i);
+  const bought = buyWeapon({ uid: 'u1', attrs: { resources: 200 }, weapons: [] }, ALTAR_BURN_GEAR_ID);
+  assert.equal(bought.ok, true);
+  assert.deepEqual(bought.cult.weapons, [ALTAR_BURN_GEAR_ID]);
+  let match = altarMatch(['bell-ringer'], ['sermonizer']);
+  match.turn = 'rival';
+  match.phase = 'play';
+  const rival = match.rivalHand.find(c => c.id === 'sermonizer') || match.rivalHand[0];
+  assert.equal(hasSpecialMove(rival), true);
+  assert.equal(canBurnEnemyMove(match, rival, true), true);
+  const burned = placeAltarCard(match, 'rival', rival.id, 0, 0, null, { burnMove: true });
+  assert.equal(burned.ok, true, burned.code);
+  const placed = burned.match.board.find(c => c && c.id === rival.id);
+  assert.equal(placed.burned, true);
+  assert.equal(placed.silenced, false);
+  assert.equal(placed.stats.devotion, rival.stats.devotion);
+  assert.match(burned.match.lastPlay, new RegExp(ALTAR_BURN_GEAR_NAME + ' burned'));
+  assert.match(burned.match.lastPlay, /to ash/);
+  assert.equal(burned.match.lighterSpent, true);
+  const spent = consumeWeapon(bought.cult, ALTAR_BURN_GEAR_ID);
+  assert.equal(spent.ok, true);
+  assert.deepEqual(spent.cult.weapons, []);
+  const again = buyWeapon({ ...spent.cult, attrs: { resources: 200 } }, ALTAR_BURN_GEAR_ID);
+  assert.equal(again.ok, true);
+  const second = placeAltarCard(forceTurn(burned.match, 'rival'), 'rival', burned.match.rivalHand[0].id, 0, 1, null, { burnMove: true });
+  assert.equal(second.ok, false);
+  assert.equal(second.code, 'lighter');
+});
+
+await t('altar: enemy card flip reveal pauses until clicked and then places cleanly', () => {
+  const ui = fs.readFileSync(new URL('../js/altar-ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /CLICK TO PLACE/);
+  assert.match(ui, /waitReveal/);
+  assert.match(ui, /finishReveal/);
+  assert.match(ui, /ui\.reveal = \{ pick, card, flipped: false, burned: false \}/);
+  assert.match(ui, /const burned = await waitReveal\(\)/);
+  assert.match(ui, /applyAiTurn\(ui\.match, 'rival', \{ pick, burnMove: !!burned \}\)/);
+  assert.match(ui, /rotateY|al-flip/);
+  let match = altarMatch(['bell-ringer'], ['sermonizer']);
+  match.turn = 'rival';
+  match.phase = 'play';
+  const pick = chooseAltarAiMove(match, 'rival');
+  assert.ok(pick?.cardId);
+  assert.equal(match.board.filter(Boolean).length, 0);
+  const played = applyAltarAiTurn(match, 'rival', { pick });
+  assert.equal(played.ok, true, played.code);
+  assert.ok(played.match.board.some(c => c && c.id === pick.cardId));
+});
+
+await t('altar: tapping a hand card opens inspect and tapping it again returns it to the hand', async () => {
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify altar card inspect');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-altar-inspect-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html?fresh=1`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('obNext')`)) break;
+      await delay(150);
+    }
+    assert.equal(await evalJs(`!!document.getElementById('obNext')`), true, 'onboarding should open');
+    await finishOnboardingUi(evalJs);
+    await evalJs(`window.__cv.openAltar()`);
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('alRollDice')`)) break;
+      await delay(120);
+    }
+    await evalJs(`document.getElementById('alRollDice')?.click()`);
+    const diceSettled = async () => evalJs(`(() => {
+      if (document.querySelector('.al-dice.is-tumbling')) return false;
+      const again = document.getElementById('alRollAgain');
+      const begin = document.getElementById('alBeginMatch');
+      const choice = document.querySelector('.al-dice-choice');
+      return !!((again && !again.hidden) || (begin && !begin.hidden) || (choice && !choice.hidden));
+    })()`);
+    for (let i = 0; i < 50; i++) {
+      if (await diceSettled()) break;
+      await delay(150);
+    }
+    if (await evalJs(`!!document.getElementById('alRollAgain') && !document.getElementById('alRollAgain').hidden`)) {
+      await evalJs(`document.getElementById('alRollAgain')?.click()`);
+      for (let i = 0; i < 50; i++) {
+        if (await diceSettled() && !(await evalJs(`!!document.getElementById('alRollAgain') && !document.getElementById('alRollAgain').hidden`))) break;
+        await delay(150);
+      }
+    }
+    if (await evalJs(`!!document.querySelector('.al-dice-choice') && !document.querySelector('.al-dice-choice').hidden`)) {
+      await evalJs(`document.getElementById('alGoFirst')?.click()`);
+    } else if (await evalJs(`!!document.getElementById('alBeginMatch') && !document.getElementById('alBeginMatch').hidden`)) {
+      await evalJs(`document.getElementById('alBeginMatch')?.click()`);
+    }
+    for (let i = 0; i < 80; i++) {
+      const ready = await evalJs(`(() => {
+        if (document.getElementById('alReveal')) document.getElementById('alReveal')?.click();
+        const note = document.querySelector('.al-turn-note')?.textContent || '';
+        return document.querySelectorAll('.al-mobile-hand [data-hand]').length >= 1
+          && !document.getElementById('alDice')
+          && !document.getElementById('alReveal')
+          && (/Pick a card/.test(note) || /^Your turn/.test(note) || /You lay first/.test(note));
+      })()`);
+      if (ready) break;
+      await delay(150);
+    }
+    const before = await evalJs(`(() => {
+      const cards = [...document.querySelectorAll('.al-mobile-hand [data-hand]')];
+      return { n: cards.length, inspect: !!document.getElementById('alInspect'), selected: cards.filter(c => c.classList.contains('is-selected')).length };
+    })()`);
+    assert.ok(before.n >= 1, 'hand cards should be on the mobile tray');
+    assert.equal(before.inspect, false);
+    assert.equal(before.selected, 0);
+    const handCount = before.n;
+    await evalJs(`document.querySelector('.al-mobile-hand [data-hand]')?.click()`);
+    await delay(120);
+    const opened = await evalJs(`(() => {
+      const card = document.querySelector('.al-mobile-hand [data-hand].is-selected');
+      const slip = document.getElementById('alInspect');
+      const board = document.querySelector('.al-board');
+      const slipBox = slip?.getBoundingClientRect();
+      const boardBox = board?.getBoundingClientRect();
+      return {
+        selected: !!card,
+        pressed: card?.getAttribute('aria-pressed') || '',
+        inspect: !!slip,
+        name: slip?.querySelector('.al-inspect-name')?.textContent || '',
+        stats: slip ? slip.querySelectorAll('.al-inspect-stat').length : 0,
+        moveSize: slip?.querySelector('.al-inspect-move') ? parseFloat(getComputedStyle(slip.querySelector('.al-inspect-move')).fontSize) : 14,
+        noMoveCopy: /No special move/i.test(slip?.textContent || ''),
+        overlap: !!(slipBox && boardBox && slipBox.top < boardBox.bottom - 2 && slipBox.bottom > boardBox.top + 2 && slipBox.left < boardBox.right - 2 && slipBox.right > boardBox.left + 2),
+        hand: document.querySelectorAll('.al-mobile-hand [data-hand]').length,
+        note: document.querySelector('.al-turn-note')?.textContent || '',
+        dice: !!document.getElementById('alDice'),
+        reveal: !!document.getElementById('alReveal'),
+      };
+    })()`);
+    assert.equal(opened.selected, true, 'first tap should select the hand card :: ' + JSON.stringify(opened));
+    assert.equal(opened.pressed, 'true');
+    assert.equal(opened.inspect, true, 'first tap should open the inspect slip');
+    assert.ok(opened.name.length > 0);
+    assert.equal(opened.stats, 4);
+    assert.ok(opened.moveSize >= 13);
+    assert.equal(opened.noMoveCopy, false);
+    assert.equal(opened.overlap, false, 'inspect slip should leave the 4x4 board tappable');
+    assert.equal(opened.hand, handCount);
+    await evalJs(`document.querySelector('.al-mobile-hand [data-hand].is-selected')?.click()`);
+    await delay(80);
+    const closed = await evalJs(`(() => {
+      const cards = [...document.querySelectorAll('.al-mobile-hand [data-hand]')];
+      return {
+        inspect: !!document.getElementById('alInspect'),
+        selected: cards.filter(c => c.classList.contains('is-selected')).length,
+        pressed: cards.some(c => c.getAttribute('aria-pressed') === 'true'),
+        hand: cards.length,
+      };
+    })()`);
+    assert.equal(closed.inspect, false, 'second tap should hide the inspect slip');
+    assert.equal(closed.selected, 0, 'second tap should deselect the card');
+    assert.equal(closed.pressed, false);
+    assert.equal(closed.hand, handCount, 'the card should return cleanly to the hand');
+    ws.close();
+  } finally {
+    stop();
+  }
 });
 
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+

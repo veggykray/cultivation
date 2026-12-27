@@ -14,6 +14,10 @@ export function isLiving(m) {
   return !!m && m.status !== 'deceased' && m.status !== 'retired';
 }
 
+export function isAwayOnJob(m) {
+  return !!m && !!m.jobId;
+}
+
 export function livingMembers(members) {
   return (members || []).filter(isLiving);
 }

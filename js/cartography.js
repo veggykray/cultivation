@@ -185,6 +185,15 @@ export const AMBIENT_LANDMARKS = [
   { id: 'lm-dewsbury-yard', name: 'Dewsbury Cemetery', kind: 'graveyard', E: 423103, N: 421115 },
   { id: 'lm-hagg-wood', name: 'Hagg Wood', kind: 'woods', E: 414862, N: 410515 },
   { id: 'lm-honley-wood', name: 'Honley Wood', kind: 'woods', E: 412034, N: 411640 },
+  { id: 'lm-bradford-cathedral', name: 'Bradford Cathedral', kind: 'church', E: 416707, N: 433265 },
+  { id: 'lm-bradford-hall', name: 'Bradford City Hall', kind: 'parish', E: 416349, N: 432916 },
+  { id: 'lm-wool-exchange', name: 'Wool Exchange', kind: 'parish', E: 416407, N: 433134 },
+  { id: 'lm-st-georges-hall', name: "St George's Hall", kind: 'parish', E: 416493, N: 432955 },
+  { id: 'lm-listers-mill', name: "Lister's Mill", kind: 'mill', E: 414644, N: 434779 },
+  { id: 'lm-salts-mill', name: 'Salts Mill', kind: 'mill', E: 414055, N: 438083 },
+  { id: 'lm-undercliffe', name: 'Undercliffe Cemetery', kind: 'graveyard', E: 417373, N: 434245 },
+  { id: 'lm-bradford-masonic', name: 'Bradford Masonic Hall', kind: 'masonic', E: 416051, N: 433714 },
+  { id: 'lm-bolling-hall', name: 'Bolling Hall', kind: 'manor', E: 417303, N: 431426 },
 ];
 
 export const WATERWAYS = [
@@ -210,6 +219,15 @@ export const WATERWAYS = [
   { id: 'colne', name: 'River Colne', kind: 'river', pts: [
     [410151, 414173], [412400, 415200], [414311, 416520], [416200, 418200], [417469, 420648],
   ]},
+  { id: 'aire', name: 'River Aire', kind: 'river', pts: [
+    [412800, 438400], [414055, 438083], [415400, 437200], [416800, 436400],
+  ]},
+  { id: 'bradford-beck', name: 'Bradford Beck', kind: 'river', pts: [
+    [414644, 434779], [415600, 433900], [416440, 433152], [417200, 432400],
+  ]},
+  { id: 'leeds-liverpool', name: 'Leeds and Liverpool Canal', kind: 'canal', pts: [
+    [413200, 438200], [414055, 438083], [414774, 437439], [416200, 436100],
+  ]},
   { id: 'broad', name: 'Huddersfield Broad Canal', kind: 'canal', pts: [
     [414971, 416856], [416200, 418400], [417489, 420614],
   ]},
@@ -234,4 +252,7 @@ export const LAND_WASHES = [
   { kind: 'woods', E: 423754, N: 421165, r: 480 },
   { kind: 'woods', E: 426083, N: 408830, r: 700 },
   { kind: 'water', E: 412146, N: 406734, r: 260 },
+  { kind: 'woods', E: 417303, N: 431426, r: 420 },
+  { kind: 'water', E: 414055, N: 438083, r: 280 },
+  { kind: 'moor', E: 410183, N: 430195, r: 640 },
 ];

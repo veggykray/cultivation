@@ -40,11 +40,18 @@ def point_in_rings(E, N, rings):
     return inside
 
 
+def playable_rings(geo):
+    regions = geo['regions']
+    return (regions.get('calderdale') or []) + (regions.get('hudFootprint') or []) + (regions.get('bradford') or [])
+
+
 def district_of(E, N, geo):
     if point_in_rings(E, N, geo['regions']['calderdale']):
         return 'Calderdale'
     if point_in_rings(E, N, geo['regions']['hudFootprint']):
         return 'Kirklees'
+    if point_in_rings(E, N, geo['regions'].get('bradford') or []):
+        return 'Bradford'
     return None
 
 
@@ -58,7 +65,7 @@ def match_settlement(town, E, N, district, settlements):
 
 
 def build_anchors(geo, buildings, pois=None):
-    region = geo['regions']['calderdale'] + geo['regions']['hudFootprint']
+    region = playable_rings(geo)
     anchors = []
     rows = [(b, 'b-', 'Historic England / verified pre-1940 landmark') for b in buildings]
     for p in pois or []:
@@ -69,7 +76,7 @@ def build_anchors(geo, buildings, pois=None):
         if not point_in_rings(E, N, region):
             raise SystemExit(f"{b['id']} ({E},{N}) sits outside the playable polygons")
         district = district_of(E, N, geo)
-        if district not in ('Calderdale', 'Kirklees'):
+        if district not in ('Calderdale', 'Kirklees', 'Bradford'):
             raise SystemExit(f"{b['id']} has no district")
         sett = match_settlement(b['town'], E, N, district, geo['settlements'])
         kind = b['category']
@@ -100,7 +107,7 @@ def build_anchors(geo, buildings, pois=None):
 def load_osm_lines(path, classify, simplify_m, min_len=40):
     from shapely.geometry import LineString, box
     geo = json.load(open(GEO_PATH))
-    pts = [p for ring in geo['regions']['calderdale'] + geo['regions']['hudFootprint'] for p in ring]
+    pts = [p for ring in playable_rings(geo) for p in ring]
     xs = [p[0] for p in pts]
     ys = [p[1] for p in pts]
     bb = box(min(xs) - 400, min(ys) - 400, max(xs) + 400, max(ys) + 400)
