@@ -95,6 +95,10 @@ export function wgs84ToBng(lat, lon) {
   const Δλ = λ - λ0;
   return { N: I + II * Δλ ** 2 + III * Δλ ** 4 + IIIA * Δλ ** 6, E: E0 + IV * Δλ + V * Δλ ** 3 + VI * Δλ ** 5 };
 }
+export function playableRings(geo) {
+  const r = geo?.regions || {};
+  return [...(r.calderdale || []), ...(r.hudFootprint || []), ...(r.bradford || [])];
+}
 export function pointInRings(E, N, rings) {
   let inside = false;
   for (const ring of rings) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {

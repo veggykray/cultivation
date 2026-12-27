@@ -82,6 +82,7 @@ export const CONFIG = {
     zone6: { spots: 8, followers: 18 },
     zone7: { seats: 2, spots: 10 },
     zone8: { seats: 2, spots: 12, followers: 22 },
+    zone9: { seats: 3, spots: 14, followers: 24 },
   },
   margin: { narrow: 0.15, solid: 0.35 },
   transfersByTier: { draw: 0, narrow: 1, solid: 2, decisive: 3 },

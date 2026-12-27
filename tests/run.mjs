@@ -49,7 +49,8 @@ import {
 import { CULT_LEADERS, leaderById } from '../js/leaders.js';
 import { occupancy, livingCap, canAdmit, bedsFor } from '../js/halls.js';
 import { PROPERTIES, buyProperty, sellProperty, migrateCultProperties, propertyBonuses, propertyLivingCap, setActiveProperty, cooledHeat } from '../js/properties.js';
-import { TOWN_ZONES, zoneIdForAnchor, zoneIdForHq, neighbourOrder, evaluateTownUnlocks, milestoneForZoneIndex, zoneBounds } from '../js/towns.js';
+import { TOWN_ZONES, zoneIdForAnchor, zoneIdForHq, neighbourOrder, evaluateTownUnlocks, milestoneForZoneIndex, zoneBounds, startingTownZones, campaignBossZone } from '../js/towns.js';
+import { campaignChapters, campaignBoss } from '../js/campaign.js';
 import { townControl } from '../js/turf.js';
 import { landmarkTier, SEAT_IDS, classifyAll, landmarkPerk } from '../js/landmarks.js';
 import { isPriest, qualifyPromotion } from '../js/orders.js';
@@ -103,7 +104,7 @@ async function t(name, fn) { try { await fn(); pass++; results.push('PASS ' + na
 let now = Date.UTC(2026, 11, 18, 12);
 const clock = () => now;
 const REFS = [[53.72,-1.86,409336.2,424852.4],[53.645,-1.78,414641.2,416521.5],[53.74,-2.1,393501.6,427073.2]];
-const regionRings = [...geo.regions.calderdale, ...geo.regions.hudFootprint];
+const regionRings = [...geo.regions.calderdale, ...geo.regions.hudFootprint, ...(geo.regions.bradford || [])];
 
 await t('geo: NHLE smoke records inside pilot region, correct districts', () => {
   const by = Object.fromEntries(geo.heritage.map(h => [h.nhle, h]));
@@ -114,10 +115,10 @@ await t('geo: future expansion sites are inactive and absent from anchors', () =
   assert.ok(geo.futureTests.every(f => f.status === 'future-inactive'));
   assert.ok(!geo.anchors.some(a => /Riddlesden|Kirkstall|Pontefract/.test(a.near)));
 });
-await t('geo: all anchors are the 190 verified historic spots inside the region', () => {
-  assert.equal(geo.anchors.length, 190);
-  assert.equal(realBuildings.buildings.length, 141);
-  assert.equal(realPois.pois.length, 49);
+await t('geo: all anchors are the 200 verified historic spots inside the region', () => {
+  assert.equal(geo.anchors.length, 200);
+  assert.equal(realBuildings.buildings.length, 150);
+  assert.equal(realPois.pois.length, 50);
   const cats = { church: 0, mill: 0, town_hall: 0, graveyard: 0, masonic: 0, woods: 0, castle: 0, manor: 0 };
   const ids = new Set();
   for (const a of geo.anchors) {
@@ -132,13 +133,13 @@ await t('geo: all anchors are the 190 verified historic spots inside the region'
     assert.equal(a.kind, a.category);
     assert.ok(a.name && a.town && a.built && a.note && a.near);
     assert.ok(!/Near |Road|Street|Lane/.test(a.near) || /Church|Mill|Hall|Graveyard|Masonic|Woods|Castle|Manor/.test(a.near), a.near);
-    assert.ok(a.district === 'Calderdale' || a.district === 'Kirklees');
+    assert.ok(a.district === 'Calderdale' || a.district === 'Kirklees' || a.district === 'Bradford');
     assert.equal(a.radius, 100);
     assert.ok(geo.settlements.some(s => s.id === a.settlement), a.settlement);
     assert.ok(!/^a-\d+-\d+$/.test(a.id));
     assert.notEqual(a.kind, 'road');
   }
-  assert.deepEqual(cats, { church: 78, mill: 31, town_hall: 16, graveyard: 11, masonic: 5, woods: 20, castle: 10, manor: 19 });
+  assert.deepEqual(cats, { church: 79, mill: 34, town_hall: 19, graveyard: 12, masonic: 6, woods: 20, castle: 10, manor: 20 });
 });
 await t('geo: building and POI lat/lng convert to stored BNG and sit near their towns', () => {
   const by = Object.fromEntries(geo.anchors.map(a => [a.id, a]));
@@ -168,7 +169,7 @@ await t('geo: close landmark pairs keep unique ids', () => {
     if (d < 60) pairs.push([geo.anchors[i].id, geo.anchors[j].id, d]);
   }
   assert.ok(pairs.length >= 6, 'expected the close Todmorden / Heptonstall / Hebden / Lockwood pairs');
-  assert.equal(new Set(geo.anchors.map(a => a.id)).size, 190);
+  assert.equal(new Set(geo.anchors.map(a => a.id)).size, 200);
 });
 await t('geo: rival home towns have enough real buildings to seed turf', () => {
   for (const hq of ['halifax-calderdale', 'hebden-bridge-calderdale', 'huddersfield-kirklees', 'elland-calderdale']) {
@@ -183,6 +184,8 @@ await t('geo: waterways and roads are present as light background lines', () => 
   assert.ok(geo.waterways.some(w => /Calder/.test(w.name) && w.pts.some(p => p[0] > 420000)), 'Calder should continue east of Cooper Bridge');
   assert.ok(geo.roads.some(r => r.pts.some(p => p[1] < 410000)), 'roads should reach the Holme Valley');
   assert.ok(geo.roads.some(r => r.pts.some(p => p[0] > 422000)), 'roads should reach Dewsbury and Batley');
+  assert.ok(geo.roads.some(r => r.pts.some(p => p[1] > 432000 && p[0] > 414000)), 'roads should reach Bradford');
+  assert.ok(geo.waterways.some(w => /Aire/.test(w.name)), 'River Aire should appear on the Bradford sheet');
   assert.ok(geo.railways?.length >= 20);
   assert.ok(geo.railways.some(r => /Penistone/.test(r.name)));
   assert.ok(geo.waterways.some(w => /Hebble/.test(w.name)));
@@ -190,7 +193,10 @@ await t('geo: waterways and roads are present as light background lines', () => 
   assert.ok(geo.roads.some(r => r.class === 'main'));
   assert.ok(geo.roads.some(r => r.class === 'minor'));
 });
-await t('geo: point outside region (Bradford city centre-ish grid) is rejected', () => { assert.ok(!E.pointInRings(416500, 433000, regionRings)); });
+await t('geo: Bradford city centre sits inside the broadened region, and Leeds stays outside', () => {
+  assert.ok(E.pointInRings(416500, 433000, regionRings));
+  assert.ok(!E.pointInRings(430000, 434000, regionRings));
+});
 await t('geo: every building town with a matching settlement sits near that settlement or a neighbour', () => {
   for (const a of geo.anchors) {
     const s = geo.settlements.find(x => x.id === a.settlement);
@@ -1992,10 +1998,10 @@ await t('faiths: all 30 catalogue entries are complete, bounded, and playable', 
     assert.ok(f.fictional);
   }
 });
-await t('landmarks: all 190 spots keep their records and fall into three tiers', () => {
+await t('landmarks: all 200 spots keep their records and fall into three tiers', () => {
   const rows = classifyAll(geo.anchors);
-  assert.equal(rows.length, 190);
-  assert.equal(new Set(rows.map(r => r.id)).size, 190);
+  assert.equal(rows.length, 200);
+  assert.equal(new Set(rows.map(r => r.id)).size, 200);
   for (const id of SEAT_IDS) {
     const a = geo.anchors.find(x => x.id === id);
     assert.ok(a, id);
@@ -2004,15 +2010,15 @@ await t('landmarks: all 190 spots keep their records and fall into three tiers',
   }
   assert.ok(rows.some(r => r.tier === 'parish'));
   assert.ok(rows.some(r => r.tier === 'stronghold'));
-  assert.equal(rows.filter(r => r.tier === 'seat').length, 10);
+  assert.equal(rows.filter(r => r.tier === 'seat').length, 11);
   for (const a of geo.anchors) {
     assert.ok(a.E && a.N && a.name && a.town && a.category && a.built);
   }
 });
-await t('towns: every spot belongs to one of nine zones, and milestones unlock neighbours', async () => {
-  assert.equal(TOWN_ZONES.length, 9);
+await t('towns: every spot belongs to one of ten zones, and milestones unlock neighbours', async () => {
+  assert.equal(TOWN_ZONES.length, 10);
   const zones = new Set(geo.anchors.map(zoneIdForAnchor));
-  assert.equal(zones.size, 9);
+  assert.equal(zones.size, 10);
   for (const a of geo.anchors) assert.ok(TOWN_ZONES.some(z => z.id === zoneIdForAnchor(a)), a.id + ' ' + a.town);
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann', startingZone: 'halifax', hq: 'halifax-calderdale' }, now);
@@ -2064,6 +2070,56 @@ await t('map: south and east expansion keeps old towns and opens Holmfirth, Denb
   assert.match(map, /clampView/);
   assert.match(map, /drawRails/);
   assert.match(map, /hudFootprint/);
+  assert.match(map, /bradford/);
+});
+await t('campaign: Bradford is the broadened boss town with pre-1940 landmarks', () => {
+  const pts = [...geo.regions.calderdale, ...geo.regions.hudFootprint, ...geo.regions.bradford].flat();
+  const maxN = Math.max(...pts.map(p => p[1]));
+  const maxE = Math.max(...pts.map(p => p[0]));
+  assert.ok(maxN >= 438000, 'map should reach Saltaire, got maxN ' + maxN);
+  assert.ok(maxE >= 420000, 'map should reach Undercliffe and east Bradford, got maxE ' + maxE);
+  const bradford = geo.anchors.filter(a => zoneIdForAnchor(a) === 'bradford');
+  assert.ok(bradford.length >= 10, 'Bradford needs its pre-1940 landmarks');
+  const boss = campaignBossZone();
+  assert.equal(boss.id, 'bradford');
+  assert.equal(boss.boss, true);
+  assert.equal(TOWN_ZONES[TOWN_ZONES.length - 1].id, 'bradford');
+  assert.equal(campaignBoss().id, 'bradford');
+  assert.equal(campaignChapters().at(-1).boss, true);
+  assert.equal(campaignChapters().length, 10);
+  assert.ok(!startingTownZones().some(z => z.id === 'bradford'));
+  assert.equal(neighbourOrder('halifax').at(-1), 'bradford');
+  assert.equal(neighbourOrder('todmorden').at(-1), 'bradford');
+  assert.equal(zoneIdForHq('bradford-bradford'), 'bradford');
+  const needed = [
+    'b-bradford-cathedral', 'b-bradford-city-hall', 'b-bradford-wool-exchange', 'b-listers-mill-manningham',
+    'p-bolling-hall', 'b-salts-mill-saltaire', 'b-undercliffe-cemetery', 'b-st-georges-hall-bradford',
+    'b-little-germany-bradford', 'b-bradford-masonic-hall',
+  ];
+  const yearOf = built => {
+    const text = String(built || '');
+    const century = text.match(/(\d+)(?:st|nd|rd|th) century/i);
+    if (century) return Number(century[1]) * 100;
+    const years = [...text.matchAll(/\b(1[0-9]{3}|20[0-9]{2})\b/g)].map(m => Number(m[1]));
+    if (years.length) return Math.min(...years);
+    if (/medieval|ancient|historic|victorian|19th|1850s/i.test(text)) return 1899;
+    return null;
+  };
+  for (const id of needed) {
+    const a = geo.anchors.find(x => x.id === id);
+    assert.ok(a, id);
+    assert.ok(Number.isFinite(a.E) && Number.isFinite(a.N), id + ' coords');
+    assert.ok(E.pointInRings(a.E, a.N, regionRings), id + ' inside map');
+    assert.equal(zoneIdForAnchor(a), 'bradford', id);
+    const year = yearOf(a.built);
+    assert.ok(year && year < 1940, id + ' built ' + a.built);
+  }
+  assert.equal(landmarkTier(geo.anchors.find(a => a.id === 'b-bradford-cathedral')), 'seat');
+  assert.ok(zoneBounds(geo.anchors, 'bradford').E > 414000);
+  assert.ok(zoneBounds(geo.anchors, 'bradford').N > 432000);
+  const map = fs.readFileSync(new URL('../js/map.js', import.meta.url), 'utf8');
+  assert.match(map, /drawBossTown/);
+  assert.match(map, /BOSS/);
 });
 await t('balance: Priest is reachable from ordinary career XP without weeks of grind', () => {
   const need = CONFIG.career.xp[CONFIG.career.priestRank];
@@ -3668,7 +3724,7 @@ await t('garages: nine town garages hide eighteen motors until the party arrives
   assert.equal(TOWN_GARAGES.length, 9);
   assert.equal(GARAGE_VEHICLES.length, 18);
   assert.equal(new Set(TOWN_GARAGES.map(g => g.zoneId)).size, 9);
-  for (const zone of TOWN_ZONES) {
+  for (const zone of TOWN_ZONES.filter(z => !z.boss)) {
     const garage = TOWN_GARAGES.find(g => g.zoneId === zone.id);
     assert.ok(garage, zone.id);
     assert.equal(garage.vehicleIds.length, 2);
@@ -6444,8 +6500,8 @@ await t('hidden spots: stay off the sheet below Master of the Map, appear at tha
   assert.equal(hiddenSpotsRevealed({}, other), false);
   assert.equal(hiddenSpotsRevealed({}, high), true);
   assert.equal(hiddenSpotsRevealed({ hiddenSpotsFound: true }, low), true);
-  assert.equal(knownAnchors(geo.anchors, {}, low).length, 190);
-  assert.equal(knownAnchors(geo.anchors, {}, high).length, 200);
+  assert.equal(knownAnchors(geo.anchors, {}, low).length, 200);
+  assert.equal(knownAnchors(geo.anchors, {}, high).length, 210);
   assert.ok(!knownAnchors(geo.anchors, {}, low).some(a => isHiddenSpot(a)));
   assert.ok(knownAnchors(geo.anchors, {}, high).some(a => a.id === 'h-bankfield-halifax'));
 
@@ -6489,7 +6545,7 @@ await t('hidden spots: stay off the sheet below Master of the Map, appear at tha
   const cult = await G.getCult(db, 'u1');
   assert.equal(cult.hiddenSpotsFound, true);
   const after = await G.membersOf(db, 'u1');
-  assert.equal(knownAnchors(geo.anchors, cult, after).length, 200);
+  assert.equal(knownAnchors(geo.anchors, cult, after).length, 210);
   const opened = await G.openEncounter(db, 'u1', hidden, { E: hidden.E, N: hidden.N, accuracy: 8, at: now }, now);
   assert.ok(opened.ok, opened.msg);
 
@@ -6508,7 +6564,7 @@ await t('hidden spots: stay off the sheet below Master of the Map, appear at tha
   assert.ok(mig.ok);
   const saved = await G.getCult(legacy, 'legacy');
   assert.equal(saved.hiddenSpotsFound, false);
-  assert.equal(knownAnchors(geo.anchors, saved, []).length, 190);
+  assert.equal(knownAnchors(geo.anchors, saved, []).length, 200);
 });
 
 await t('kit: preaching, occult, survey, disguise, carry, walk, care and Ouija all change the rules they name', async () => {
@@ -7179,8 +7235,8 @@ await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Set
   assert.match(html, /html\[data-theme="uv"\] \.mode-card/);
   assert.doesNotMatch(html, /id="uvBtn"/);
   assert.doesNotMatch(html, /id="musicBtn"/);
-  assert.match(app, /Coming soon/);
-  assert.match(app, /filing cabinet in Halifax/);
+  assert.match(app, /Open the papers/);
+  assert.match(app, /Bradford, the last boss town/);
   assert.match(app, /not wired for other players|multiplayerNotice/);
   assert.match(app, /id="menuContinue"/);
   assert.match(app, /id="menuVsAi"/);
@@ -7247,7 +7303,9 @@ await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Set
     assert.equal(menu.open, true, 'Menu should open on launch');
     assert.match(menu.vs, /Vs AI/i);
     assert.match(menu.multi, /Multiplayer/i);
-    assert.match(menu.campaign, /Coming soon/i);
+    assert.match(menu.campaign, /Campaign/i);
+    assert.match(menu.campaign, /Bradford/i);
+    assert.doesNotMatch(menu.campaign, /Coming soon/i);
     assert.equal(menu.settings, true);
     assert.equal(menu.headerMenu, true);
     assert.equal(menu.headerSettings, true);

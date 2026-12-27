@@ -12,6 +12,7 @@ export const SEAT_IDS = [
   'b-huddersfield-st-peter',
   'b-dewsbury-minster',
   'p-emley-moor-transmitting-station',
+  'b-bradford-cathedral',
 ];
 
 export const SEAT_PERKS = {
@@ -78,6 +79,13 @@ export const SEAT_PERKS = {
     name: 'The Moor Mast',
     text: 'While you hold Emley Moor Transmitting Station, nearby spots are harder for rivals to take.',
     turfDefence: 0.08,
+  },
+  'b-bradford-cathedral': {
+    id: 'bradford-bells',
+    name: 'The Cathedral Bells',
+    text: 'While you hold Bradford Cathedral, ordaining a Priest is easier and the hall gains +1 Faith each day.',
+    dailyFaith: 1,
+    priestEase: true,
   },
 };
 

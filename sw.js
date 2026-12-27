@@ -36,6 +36,7 @@ const CORE = [
   './js/vendor/RoundedBoxGeometry.js',
   './js/halls.js',
   './js/towns.js',
+  './js/campaign.js',
   './js/landmarks.js',
   './js/orders.js',
   './js/faiths.js',
