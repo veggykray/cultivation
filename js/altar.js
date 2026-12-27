@@ -1,7 +1,7 @@
 // Siege the Altar — 4×4 stat-pressure Polaroid match.
 // Pure and deterministic from its inputs: no DOM, no database.
 import { STAT_KEYS, STAT_LABELS } from './config.js';
-import { rng } from './engine.js';
+import { rng, hash, memberStats, lifeState } from './engine.js';
 import { CARD_POOL } from './altar-roster.js';
 import { ALTAR_BURN_GEAR_NAME } from './weapons.js';
 import {
@@ -15,6 +15,8 @@ export const DECK_SIZE = 10;
 export const HAND_SIZE = 10;
 export const TURNS_EACH = 8;
 export const TITLE = 'Siege the Altar';
+export const SIEGE_MIN_FOLLOWERS = 8;
+export const SIEGE_WEAK_MSG = "You're not strong enough — you need at least 8 followers.";
 
 export const ALTAR_SQUARES = [
   { row: 1, col: 1, stat: 'devotion', label: 'DEVOTION', corner: { row: 0, col: 0 } },
@@ -93,6 +95,8 @@ function instantiate(def, owner) {
     burned: false,
     portrait: src.portrait,
     portraitPath: src.portraitPath,
+    portraitProvider: src.portraitProvider,
+    memberId: src.memberId || null,
     rarity: src.rarity,
     silenced: false,
     locked: false,
@@ -278,6 +282,64 @@ function pickMixedDeck(rand, used) {
   return shuffle(picked, rand);
 }
 
+export function siegeEligible(member, day = 0) {
+  if (!member) return false;
+  if (member.status === 'deceased' || member.status === 'retired') return false;
+  if (lifeState(member, day).dead) return false;
+  return true;
+}
+
+export function siegeMoveFor(member) {
+  const rarity = member?.rarity || 'common';
+  const pool = CARD_POOL.filter(c => c.rarity === rarity && c.move?.id);
+  if (!pool.length) return null;
+  const key = String(member?.id || member?.seed || member?.name || 'follower');
+  return { ...pool[hash('siege-move:' + key) % pool.length].move };
+}
+
+export function cardFromFollower(member) {
+  const stats = memberStats(member);
+  return {
+    id: member.id,
+    memberId: member.id,
+    name: member.name,
+    person: member.name,
+    stats,
+    move: siegeMoveFor(member),
+    portrait: member.portrait,
+    portraitPath: member.portraitPath,
+    portraitProvider: member.portraitProvider,
+    rarity: member.rarity || 'common',
+  };
+}
+
+export function siegeBonusLine(member) {
+  const move = siegeMoveFor(member);
+  if (!move) return 'Siege card: no special move';
+  return `Siege card: ${move.name} — ${move.text}`;
+}
+
+export function buildSiegeDeck(members, { day = 0, pad = false, seed = 'siege-deck' } = {}) {
+  const living = (members || []).filter(m => siegeEligible(m, day));
+  living.sort((a, b) => {
+    const pa = STAT_KEYS.reduce((n, k) => n + (memberStats(a)[k] || 0), 0);
+    const pb = STAT_KEYS.reduce((n, k) => n + (memberStats(b)[k] || 0), 0);
+    return pb - pa || String(a.id).localeCompare(String(b.id));
+  });
+  const cards = living.slice(0, DECK_SIZE).map(cardFromFollower);
+  if (pad && cards.length < SIEGE_MIN_FOLLOWERS) {
+    const used = new Set(cards.map(c => c.id));
+    const rand = rng(seed);
+    const pool = CARD_POOL.filter(c => !used.has(c.id));
+    while (cards.length < SIEGE_MIN_FOLLOWERS && pool.length) {
+      const i = Math.floor(rand() * pool.length);
+      const pick = pool.splice(i, 1)[0];
+      cards.push(pick);
+    }
+  }
+  return cards;
+}
+
 export function createMatch({ seed = 'altar', playerDeck, rivalDeck, rivalName = 'The rival' } = {}) {
   const rand = rng(seed);
   let pSrc;
@@ -312,7 +374,8 @@ export function createMatch({ seed = 'altar', playerDeck, rivalDeck, rivalName =
     placed: 0,
     lighterSpent: false,
   };
-  for (let i = 0; i < HAND_SIZE; i++) {
+  const deal = Math.min(HAND_SIZE, match.playerDeck.length, match.rivalDeck.length);
+  for (let i = 0; i < deal; i++) {
     drawOne(match, 'player');
     drawOne(match, 'rival');
   }
@@ -427,10 +490,28 @@ export function scoreAltar(match) {
 }
 
 export function trayShown(square, owner) {
-  if (!square || square.owner === 'tied' || square.owner !== owner) {
-    return { value: 0, lit: false, tied: !square || square.owner === 'tied' };
-  }
-  return { value: square.pressure[owner] || 0, lit: true, tied: false };
+  const you = square?.pressure?.player ?? 0;
+  const them = square?.pressure?.rival ?? 0;
+  const tied = !square || square.owner === 'tied';
+  const value = owner === 'rival' ? them : you;
+  return {
+    value,
+    you,
+    them,
+    lit: !tied && square.owner === owner,
+    tied,
+    leading: square?.owner || 'tied',
+  };
+}
+
+export function siegeCashDiff(score) {
+  return Math.abs((score?.total?.player || 0) - (score?.total?.rival || 0));
+}
+
+export function siegeStealWanted(score, winner) {
+  if (winner !== 'player') return 0;
+  if ((score?.control?.player || 0) === 4 && (score?.control?.rival || 0) === 0) return 2;
+  return 1;
 }
 
 export function trayTooltip(square) {

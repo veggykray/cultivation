@@ -1,14 +1,14 @@
 // Canvas parish survey drawn from bundled open data (BNG metres). No tile server needed.
 import { tierPath } from './art.js';
 import {
-  WATERWAYS, LAND_WASHES, classifySurveySymbol, closeZoomAlpha,
+  WATERWAYS, LAND_WASHES, AMBIENT_LANDMARKS, classifySurveySymbol, closeZoomAlpha,
 } from './cartography.js';
 import { zoneIdForAnchor, campaignBossZone } from './towns.js';
 import { pointRevealed, START_ZOOM } from './fog.js';
 
 const INK = '#2a2118';
 const INK_SOFT = '#4a3b2a';
-const VELLUM = '#f0e2bc';
+const VELLUM = '#f3e6c8';
 const OCHRE = '#b8862e';
 const TEAL_WASH = '#2a7a72';
 
@@ -18,9 +18,290 @@ function uvMap() {
 function mapInk() { return uvMap() ? '#f0ecfa' : INK; }
 function mapInkSoft() { return uvMap() ? '#d5d0e6' : INK_SOFT; }
 function mapVellum() { return uvMap() ? '#15131d' : VELLUM; }
-function mapPaper() { return uvMap() ? '#15131d' : '#f0e2bc'; }
-function mapHalo() { return uvMap() ? '#100e18' : '#f0e2bc'; }
+function mapPaper() { return uvMap() ? '#15131d' : '#f3e6c8'; }
+function mapHalo() { return uvMap() ? '#100e18' : '#f3e6c8'; }
 function mapTone(light, dark) { return uvMap() ? dark : light; }
+
+function hash32(n) {
+  n = Math.imul(n ^ (n >>> 16), 2246822507);
+  n = Math.imul(n ^ (n >>> 13), 3266489909);
+  return (n ^ (n >>> 16)) >>> 0;
+}
+function hashStr(str) {
+  let h = 2166136261;
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function hashXY(x, y) {
+  return hash32(Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263));
+}
+function mulberry(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function pictorialPal() {
+  if (uvMap()) {
+    return {
+      paper: '#15131d', ink: '#e8e4f6', inkSoft: '#b7b3cc', inkFaded: 'rgba(196,192,220,.56)',
+      stone: '#6a6780', stoneSide: '#555268', stoneFaded: 'rgba(132,128,154,.52)',
+      roof: '#4e5a72', roofSide: '#3e485c', roofFaded: 'rgba(118,130,156,.46)',
+      terra: '#7a5460', terraFaded: 'rgba(148,104,112,.44)',
+      water: 'rgba(92,118,150,.42)', waterDeep: 'rgba(70,96,128,.5)', bank: 'rgba(186,182,210,.38)',
+      roadFill: 'rgba(118,108,92,.42)', roadInk: 'rgba(206,200,224,.48)',
+      moor: 'rgba(92,96,78,.34)', woods: 'rgba(70,96,78,.36)', valley: 'rgba(110,96,72,.22)',
+      heather: 'rgba(96,78,98,.24)', tree: 'rgba(120,140,128,.48)', shadow: 'rgba(8,6,14,.28)',
+      halo: 'rgba(232,228,246,.55)', mill: '#5a5868',
+    };
+  }
+  return {
+    paper: '#f3e6c8', ink: '#2c2218', inkSoft: '#5a4634', inkFaded: 'rgba(70,52,34,.68)',
+    stone: '#d8c8a4', stoneSide: '#c4b08a', stoneFaded: 'rgba(176,156,120,.72)',
+    roof: '#8d8a84', roofSide: '#74716c', roofFaded: 'rgba(112,108,102,.62)',
+    terra: '#b88870', terraFaded: 'rgba(156,110,90,.58)',
+    water: 'rgba(122,150,164,.46)', waterDeep: 'rgba(96,126,142,.52)', bank: 'rgba(74,62,46,.42)',
+    roadFill: 'rgba(186,148,96,.92)', roadInk: 'rgba(72,50,30,.78)',
+    moor: 'rgba(158,156,108,.42)', woods: 'rgba(112,136,96,.42)', valley: 'rgba(188,158,104,.28)',
+    heather: 'rgba(164,140,132,.26)', tree: 'rgba(86,104,72,.52)', shadow: 'rgba(70,50,28,.16)',
+    halo: 'rgba(243,230,200,.82)', mill: '#c8b48c',
+  };
+}
+function pictorialScale(s) {
+  return Math.max(0.52, Math.min(1.42, 0.48 + s * 6.4));
+}
+function zoomBucket(s) {
+  if (s < 0.018) return 0;
+  if (s < 0.04) return 1;
+  if (s < 0.09) return 2;
+  return 3;
+}
+function featureBox(pts) {
+  let minE = Infinity, maxE = -Infinity, minN = Infinity, maxN = -Infinity;
+  for (const [E, N] of pts) {
+    if (E < minE) minE = E; if (E > maxE) maxE = E;
+    if (N < minN) minN = N; if (N > maxN) maxN = N;
+  }
+  return { minE, maxE, minN, maxN };
+}
+function boxHitsView(box, view, w, h, pad = 80) {
+  const x0 = (box.minE - view.E) * view.s + w / 2;
+  const x1 = (box.maxE - view.E) * view.s + w / 2;
+  const y0 = -(box.maxN - view.N) * view.s + h / 2;
+  const y1 = -(box.minN - view.N) * view.s + h / 2;
+  return !(x1 < -pad || x0 > w + pad || y1 < -pad || y0 > h + pad);
+}
+function wobblePoint(x, y, amp, seed) {
+  const h = hashXY(Math.round(x * 3) + seed, Math.round(y * 3) - seed);
+  return [x + ((h & 255) / 255 - 0.5) * amp, y + (((h >>> 8) & 255) / 255 - 0.5) * amp];
+}
+function traceScreen(view, w, h, pts, amp = 0, seed = 1) {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const x = (pts[i][0] - view.E) * view.s + w / 2;
+    const y = -(pts[i][1] - view.N) * view.s + h / 2;
+    out.push(amp ? wobblePoint(x, y, amp, seed + i * 17) : [x, y]);
+  }
+  return out;
+}
+function strokePoly(g, pts) {
+  if (pts.length < 2) return;
+  g.beginPath();
+  pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+  g.stroke();
+}
+function hatchPoly(g, x, y, w, h, ink, step = 3.2) {
+  g.save();
+  g.beginPath(); g.rect(x, y, w, h); g.clip();
+  g.strokeStyle = ink; g.lineWidth = 0.6;
+  for (let i = -h; i < w + h; i += step) {
+    g.beginPath(); g.moveTo(x + i, y); g.lineTo(x + i + h, y + h); g.stroke();
+  }
+  g.restore();
+}
+function drawPitchedHouse(g, x, y, w, h, pal, seed, faded) {
+  const rnd = mulberry(seed);
+  const ink = faded ? pal.inkFaded : pal.ink;
+  const wall = faded ? pal.stoneFaded : pal.stone;
+  const side = faded ? pal.stoneFaded : pal.stoneSide;
+  const roof = (seed & 1) ? (faded ? pal.roofFaded : pal.roof) : (faded ? pal.terraFaded : pal.terra);
+  const roofSide = faded ? pal.roofFaded : pal.roofSide;
+  const lean = (rnd() - 0.5) * w * 0.06;
+  g.save();
+  g.translate(x + lean, y);
+  g.fillStyle = pal.shadow;
+  g.beginPath(); g.ellipse(w * 0.08, h * 0.42, w * 0.58, h * 0.14, 0, 0, 7); g.fill();
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  g.lineWidth = faded ? 0.7 : 1.25;
+  g.strokeStyle = ink;
+  g.fillStyle = wall;
+  g.beginPath();
+  g.moveTo(-w * 0.5, h * 0.34); g.lineTo(-w * 0.5, -h * 0.04);
+  g.lineTo(w * 0.46, -h * 0.04); g.lineTo(w * 0.46, h * 0.34); g.closePath();
+  g.fill(); g.stroke();
+  g.fillStyle = side;
+  g.beginPath();
+  g.moveTo(w * 0.46, -h * 0.04); g.lineTo(w * 0.46 + w * 0.28, -h * 0.18);
+  g.lineTo(w * 0.46 + w * 0.28, h * 0.2); g.lineTo(w * 0.46, h * 0.34); g.closePath();
+  g.fill(); g.stroke();
+  g.fillStyle = roof;
+  g.beginPath();
+  g.moveTo(-w * 0.56, -h * 0.02); g.lineTo(-w * 0.02, -h * 0.52); g.lineTo(w * 0.5, -h * 0.02); g.closePath();
+  g.fill(); g.stroke();
+  g.fillStyle = roofSide;
+  g.beginPath();
+  g.moveTo(w * 0.5, -h * 0.02); g.lineTo(-w * 0.02, -h * 0.52);
+  g.lineTo(w * 0.26, -h * 0.64); g.lineTo(w * 0.78, -h * 0.16); g.closePath();
+  g.fill(); g.stroke();
+  if (!faded || w > 9) {
+    g.strokeStyle = faded ? pal.inkFaded : pal.inkSoft;
+    g.lineWidth = 0.55;
+    for (let i = 0; i < 3; i++) {
+      const yy = -h * 0.08 - i * h * 0.1;
+      g.beginPath(); g.moveTo(-w * 0.28 + i, yy); g.lineTo(w * 0.22, yy - h * 0.04); g.stroke();
+    }
+  }
+  g.fillStyle = faded ? pal.inkFaded : pal.ink;
+  const winW = Math.max(1.1, w * 0.12), winH = Math.max(1.4, h * 0.16);
+  g.fillRect(-w * 0.28, h * 0.04, winW, winH);
+  g.fillRect(w * 0.08, h * 0.04, winW, winH);
+  if (h > 10) g.fillRect(-w * 0.06, h * 0.16, winW * 0.9, h * 0.18);
+  if (rnd() > 0.62) {
+    g.fillStyle = faded ? pal.stoneFaded : pal.stoneSide;
+    g.fillRect(w * 0.22, -h * 0.58, Math.max(1.4, w * 0.1), h * 0.28);
+    g.strokeRect(w * 0.22, -h * 0.58, Math.max(1.4, w * 0.1), h * 0.28);
+  }
+  g.restore();
+}
+function drawTerraceRow(g, x, y, n, w, h, pal, seed, faded) {
+  for (let i = 0; i < n; i++) drawPitchedHouse(g, x + i * w * 0.78, y + (i % 2) * 0.6, w, h, pal, seed + i * 19, faded);
+}
+function drawTreeMark(g, x, y, s, pal, seed) {
+  const rnd = mulberry(seed);
+  g.save(); g.translate(x, y);
+  g.strokeStyle = pal.inkFaded; g.fillStyle = pal.tree; g.lineWidth = 0.7;
+  g.beginPath(); g.moveTo(0, s * 0.42); g.lineTo(0, s * 0.08); g.stroke();
+  const blobs = 2 + Math.floor(rnd() * 2);
+  for (let i = 0; i < blobs; i++) {
+    const dx = (rnd() - 0.5) * s * 0.28, dy = -s * (0.08 + rnd() * 0.22);
+    g.beginPath(); g.ellipse(dx, dy, s * (0.22 + rnd() * 0.1), s * (0.18 + rnd() * 0.08), rnd(), 0, 7);
+    g.fill(); g.stroke();
+  }
+  g.restore();
+}
+function drawBridgeMark(g, x, y, ang, pal, scale) {
+  g.save(); g.translate(x, y); g.rotate(ang);
+  const w = 11 * scale, h = 6 * scale;
+  g.fillStyle = pal.stone; g.strokeStyle = pal.inkSoft; g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(-w, h * 0.2); g.lineTo(-w, -h * 0.15);
+  g.quadraticCurveTo(0, -h * 1.15, w, -h * 0.15);
+  g.lineTo(w, h * 0.2); g.closePath();
+  g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(-w * 0.7, -h * 0.05); g.quadraticCurveTo(0, -h * 0.85, w * 0.7, -h * 0.05); g.stroke();
+  g.restore();
+}
+function drawLandmarkArt(g, kind, pal, crisp) {
+  const ink = crisp ? pal.ink : pal.inkFaded;
+  const wall = crisp ? pal.stone : pal.stoneFaded;
+  const roof = crisp ? pal.roof : pal.roofFaded;
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  g.strokeStyle = ink; g.fillStyle = wall;
+  g.lineWidth = crisp ? 1.45 : 0.85;
+  if (kind === 'church') {
+    g.fillStyle = pal.shadow; g.beginPath(); g.ellipse(1, 11, 13, 3.4, 0, 0, 7); g.fill();
+    g.fillStyle = wall; g.strokeStyle = ink;
+    g.fillRect(-11, -1, 16, 12); g.strokeRect(-11, -1, 16, 12);
+    g.fillStyle = roof;
+    g.beginPath(); g.moveTo(-12.5, -1); g.lineTo(-3, -9); g.lineTo(6.5, -1); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = wall; g.fillRect(-4.2, -12, 7.2, 12); g.strokeRect(-4.2, -12, 7.2, 12);
+    g.fillStyle = roof;
+    g.beginPath(); g.moveTo(-5.4, -12); g.lineTo(-0.6, -22); g.lineTo(4.2, -12); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(-0.6, -22); g.lineTo(-0.6, -26); g.moveTo(-2.6, -24.2); g.lineTo(1.4, -24.2); g.stroke();
+    g.fillStyle = ink; g.fillRect(-8.4, 3, 2.2, 3.2); g.fillRect(-1.2, 4.4, 2.4, 6.4);
+    hatchPoly(g, -11.4, -8.4, 8, 7, crisp ? 'rgba(44,34,24,.28)' : pal.inkFaded, 2.4);
+  } else if (kind === 'masonic') {
+    g.fillStyle = pal.shadow; g.beginPath(); g.ellipse(0, 11, 12, 3.2, 0, 0, 7); g.fill();
+    g.fillStyle = wall; g.fillRect(-10, -2, 20, 13); g.strokeRect(-10, -2, 20, 13);
+    g.fillStyle = roof;
+    g.beginPath(); g.moveTo(-12, -2); g.lineTo(0, -12); g.lineTo(12, -2); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(-6, 11); g.lineTo(-6, 3); g.lineTo(6, 3); g.lineTo(6, 11); g.stroke();
+    g.beginPath(); g.arc(0, -3.2, 3.4, Math.PI, 0); g.stroke();
+    g.fillStyle = ink; g.fillRect(-1.2, 5.2, 2.4, 5.6);
+  } else if (kind === 'graveyard') {
+    g.fillStyle = pal.shadow; g.beginPath(); g.ellipse(0, 10, 12, 3, 0, 0, 7); g.fill();
+    g.strokeStyle = ink;
+    for (const [dx, ht] of [[-7, 9], [0, 12], [7, 8]]) {
+      g.fillStyle = wall; g.fillRect(dx - 2.1, 8 - ht, 4.2, ht); g.strokeRect(dx - 2.1, 8 - ht, 4.2, ht);
+      g.beginPath(); g.arc(dx, 8 - ht, 2.1, Math.PI, 0); g.stroke();
+    }
+  } else if (kind === 'parish' || kind === 'town_hall') {
+    g.fillStyle = pal.shadow; g.beginPath(); g.ellipse(1, 12, 14, 3.4, 0, 0, 7); g.fill();
+    g.fillStyle = wall; g.fillRect(-13, -2, 24, 13); g.strokeRect(-13, -2, 24, 13);
+    g.fillStyle = roof;
+    g.beginPath(); g.moveTo(-14.5, -2); g.lineTo(-1, -10); g.lineTo(12.5, -2); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = wall; g.fillRect(-3.4, -16, 6.8, 14); g.strokeRect(-3.4, -16, 6.8, 14);
+    g.fillStyle = roof; g.beginPath(); g.moveTo(-4.4, -16); g.lineTo(0, -22); g.lineTo(4.4, -16); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.arc(0, -10.5, 2.1, 0, 7); g.stroke();
+    g.fillStyle = ink; g.fillRect(-9, 2, 2.4, 3); g.fillRect(6.4, 2, 2.4, 3); g.fillRect(-1.3, 4, 2.6, 7);
+  } else if (kind === 'mill') {
+    g.fillStyle = pal.shadow; g.beginPath(); g.ellipse(1, 12, 15, 3.4, 0, 0, 7); g.fill();
+    g.fillStyle = crisp ? pal.mill : pal.stoneFaded;
+    g.fillRect(-14, -4, 22, 15); g.strokeRect(-14, -4, 22, 15);
+    g.fillStyle = roof;
+    g.beginPath(); g.moveTo(-15, -4); g.lineTo(-3, -11); g.lineTo(9, -4); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = wall; g.fillRect(8.2, -20, 4.2, 22); g.strokeRect(8.2, -20, 4.2, 22);
+    g.fillStyle = ink;
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) g.fillRect(-12 + c * 4.4, -1.4 + r * 3.6, 2, 2.2);
+  } else if (kind === 'canal') {
+    g.strokeStyle = pal.waterDeep; g.lineWidth = 3.2;
+    g.beginPath(); g.moveTo(-12, -3); g.lineTo(12, -3); g.moveTo(-12, 5); g.lineTo(12, 5); g.stroke();
+    g.strokeStyle = ink; g.lineWidth = crisp ? 1.3 : 0.8;
+    g.strokeRect(-3.4, -8, 6.8, 16);
+    g.beginPath(); g.moveTo(-8, 1); g.lineTo(8, 1); g.stroke();
+  } else if (kind === 'woods') {
+    g.fillStyle = pal.shadow; g.beginPath(); g.ellipse(0, 10, 12, 3, 0, 0, 7); g.fill();
+    drawTreeMark(g, -6, 4, 14, pal, 11);
+    drawTreeMark(g, 5, 5, 16, pal, 29);
+    drawTreeMark(g, 0, 2, 18, pal, 47);
+  } else if (kind === 'castle') {
+    g.fillStyle = pal.shadow; g.beginPath(); g.ellipse(0, 12, 13, 3.2, 0, 0, 7); g.fill();
+    g.fillStyle = wall; g.fillRect(-9, -4, 18, 15); g.strokeRect(-9, -4, 18, 15);
+    for (const dx of [-9, -2.2, 4.6]) { g.fillRect(dx, -9, 4.4, 6); g.strokeRect(dx, -9, 4.4, 6); }
+    g.fillStyle = ink; g.fillRect(-1.6, 4, 3.2, 7);
+    g.beginPath(); g.moveTo(-5, 1); g.lineTo(-5, 4); g.moveTo(5, 1); g.lineTo(5, 4); g.stroke();
+  } else if (kind === 'manor') {
+    g.fillStyle = pal.shadow; g.beginPath(); g.ellipse(1, 12, 14, 3.3, 0, 0, 7); g.fill();
+    g.fillStyle = wall; g.fillRect(-12, -1, 22, 12); g.strokeRect(-12, -1, 22, 12);
+    g.fillStyle = roof;
+    g.beginPath(); g.moveTo(-13.5, -1); g.lineTo(-1, -11); g.lineTo(11.5, -1); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = wall; g.fillRect(6.2, -12, 3.2, 6); g.strokeRect(6.2, -12, 3.2, 6);
+    g.fillStyle = ink; g.fillRect(-8, 3, 2.4, 2.8); g.fillRect(4.4, 3, 2.4, 2.8); g.fillRect(-1.4, 4.2, 2.8, 6.6);
+  } else if (kind === 'stone') {
+    g.fillStyle = pal.shadow; g.beginPath(); g.ellipse(0, 11, 8, 2.6, 0, 0, 7); g.fill();
+    g.fillStyle = wall;
+    g.beginPath(); g.moveTo(-3.4, 10); g.lineTo(-2.2, -14); g.lineTo(2.8, -12.4); g.lineTo(4.2, 10); g.closePath();
+    g.fill(); g.stroke();
+    hatchPoly(g, -2.4, -10, 5, 16, crisp ? 'rgba(44,34,24,.3)' : pal.inkFaded, 2.2);
+  } else {
+    g.beginPath(); g.arc(0, 0, 6, 0, 7); g.stroke();
+  }
+}
+function makeStamp(kind, pal, crisp, size) {
+  const c = document.createElement('canvas');
+  const pad = 8;
+  c.width = size + pad * 2; c.height = size + pad * 2;
+  const g = c.getContext('2d');
+  g.translate(c.width / 2, c.height / 2 + size * 0.08);
+  const sc = size / 32;
+  g.scale(sc, sc);
+  drawLandmarkArt(g, kind, pal, crisp);
+  return c;
+}
 
 export class MapView {
   constructor(canvas, geo, hooks) {
@@ -29,11 +310,18 @@ export class MapView {
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.paper = null; this.userMoved = false; this._fitBox = null; this.hover = null;
     this.fogLayer = null; this._fogKey = null;
+    this._pict = null; this._geoIndex = null;
+    this._layer = null; this._layerKey = null;
     const ro = new ResizeObserver(() => this.resize()); ro.observe(canvas);
     document.addEventListener('cv-theme', () => {
       this.paper = this.makePaper();
       this.fogLayer = null;
       this._fogKey = null;
+      this._fogView = null;
+      this._fogPad = 0;
+      this._pict = null;
+      this._layer = null;
+      this._layerKey = null;
       this.dirty = true;
     });
     canvas.addEventListener('pointerdown', e => this.down(e));
@@ -44,7 +332,12 @@ export class MapView {
     canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0016)); }, { passive: false });
     canvas.tabIndex = 0;
     canvas.addEventListener('keydown', e => { const k = { ArrowLeft: [-60, 0], ArrowRight: [60, 0], ArrowUp: [0, -60], ArrowDown: [0, 60] }[e.key]; if (k) { this.pan(-k[0], -k[1]); e.preventDefault(); } if (e.key === '+' || e.key === '=') this.zoomAt(this.w / 2, this.h2 / 2, 1.4); if (e.key === '-') this.zoomAt(this.w / 2, this.h2 / 2, 1 / 1.4); });
-    const loop = t => { this.t = t; if (this.dirty || (!this.reduced && this.anim)) this.draw(); requestAnimationFrame(loop); };
+    const loop = t => {
+      this.t = t;
+      const shown = this.c.getClientRects().length > 0;
+      if (shown && (this.dirty || (!this.reduced && this.anim))) this.draw();
+      requestAnimationFrame(loop);
+    };
     requestAnimationFrame(loop);
   }
   resize() {
@@ -52,6 +345,8 @@ export class MapView {
     this.dpr = Math.min(2, devicePixelRatio || 1); this.w = r.width; this.h2 = r.height;
     this.c.width = r.width * this.dpr; this.c.height = r.height * this.dpr;
     this.paper = this.makePaper();
+    this._layer = null;
+    this._layerKey = null;
     if (this.w < 80 || this.h2 < 60) { this.dirty = true; return; }
     const grew = this._fitBox && (this.w > this._fitBox.w + 48 || this.h2 > this._fitBox.h + 48);
     if (!this.view || this.view.s <= 0 || (!this.userMoved && grew)) this.homeView();
@@ -69,9 +364,10 @@ export class MapView {
     for (let y = 0, i = 0; y < c.height; y++) for (let x = 0; x < c.width; x++, i += 4) {
       const n = Math.imul(x + 19, 374761393) ^ Math.imul(y + 7, 668265263);
       const grain = ((n >>> 16) & 255) - 128;
-      d[i] = Math.max(0, Math.min(255, d[i] + grain * (uv ? 0.045 : 0.07)));
-      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + grain * (uv ? 0.04 : 0.055) - (uv ? 1 : 2)));
-      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + grain * (uv ? 0.06 : 0.04) + (uv ? 4 : -8)));
+      const fibre = Math.imul(x * 3 + y, 1597334677) >>> 24;
+      d[i] = Math.max(0, Math.min(255, d[i] + grain * (uv ? 0.045 : 0.08) + (uv ? 0 : (fibre - 128) * 0.03)));
+      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + grain * (uv ? 0.04 : 0.06) - (uv ? 1 : 3)));
+      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + grain * (uv ? 0.06 : 0.035) + (uv ? 4 : -10)));
     }
     g.putImageData(img, 0, 0);
     if (uv) {
@@ -95,12 +391,12 @@ export class MapView {
       }
       g.globalCompositeOperation = 'source-over';
     } else {
-      g.globalAlpha = 0.07;
-      for (let i = 0; i < 14; i++) {
+      g.globalAlpha = 0.11;
+      for (let i = 0; i < 18; i++) {
         const x = ((i * 97) % 100) / 100 * c.width, y = ((i * 53) % 100) / 100 * c.height;
         const rad = (50 + (i * 17) % 110) * dpr;
         const grd = g.createRadialGradient(x, y, 4, x, y, rad);
-        grd.addColorStop(0, i % 2 ? '#c4a46a33' : '#a7844a2e'); grd.addColorStop(1, '#0000');
+        grd.addColorStop(0, i % 3 ? '#c4a46a33' : i % 2 ? '#8a9a7240' : '#a7844a2e'); grd.addColorStop(1, '#0000');
         g.fillStyle = grd; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
       }
       g.globalAlpha = 1;
@@ -194,7 +490,7 @@ export class MapView {
     if (hit) this.h.onAnchor(hit.a); else this.h.onEmpty?.(this.toWorld(e.offsetX, e.offsetY));
   }
   hit(x, y) {
-    let best = null, bd = 22;
+    let best = null, bd = 26;
     for (const m of this.markers) { const d = Math.hypot(m.x - x, m.y - y); if (d < bd) { bd = d; best = m; } }
     return best;
   }
@@ -207,49 +503,308 @@ export class MapView {
   waterways() {
     return (this.geo.waterways && this.geo.waterways.length) ? this.geo.waterways : WATERWAYS;
   }
+  ensureGeoIndex() {
+    if (this._geoIndex) return this._geoIndex;
+    const roads = (this.geo.roads || []).map(r => ({ ...r, box: r.pts?.length ? featureBox(r.pts) : null }));
+    const waters = this.waterways().map(w => ({ ...w, box: w.pts?.length ? featureBox(w.pts) : null }));
+    const rails = (this.geo.railways || []).map(r => ({ ...r, box: r.pts?.length ? featureBox(r.pts) : null }));
+    const cell = 90;
+    const waterCells = new Map();
+    const key = (E, N) => Math.floor(E / cell) + ',' + Math.floor(N / cell);
+    for (const w of waters) {
+      if (!w.pts) continue;
+      for (let i = 1; i < w.pts.length; i++) {
+        const [e0, n0] = w.pts[i - 1], [e1, n1] = w.pts[i];
+        const steps = Math.max(1, Math.ceil(Math.hypot(e1 - e0, n1 - n0) / 40));
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps, E = e0 + (e1 - e0) * t, N = n0 + (n1 - n0) * t;
+          const k = key(E, N);
+          const arr = waterCells.get(k) || [];
+          arr.push([E, N]); waterCells.set(k, arr);
+        }
+      }
+    }
+    const bridges = [];
+    const seen = [];
+    for (const r of roads) {
+      if (!r.pts || r.pts.length < 2) continue;
+      if ((r.class || 'minor') !== 'main' && hashStr(r.name || '') % 3) continue;
+      for (let i = 1; i < r.pts.length; i++) {
+        const [e0, n0] = r.pts[i - 1], [e1, n1] = r.pts[i];
+        const mx = (e0 + e1) / 2, my = (n0 + n1) / 2;
+        const cx = Math.floor(mx / cell), cy = Math.floor(my / cell);
+        let hit = false;
+        for (let dx = -1; dx <= 1 && !hit; dx++) for (let dy = -1; dy <= 1 && !hit; dy++) {
+          const pts = waterCells.get((cx + dx) + ',' + (cy + dy)) || [];
+          for (const [E, N] of pts) if (Math.hypot(E - mx, N - my) < 38) { hit = true; break; }
+        }
+        if (!hit) continue;
+        if (seen.some(p => Math.hypot(p[0] - mx, p[1] - my) < 70)) continue;
+        seen.push([mx, my]);
+        bridges.push({ E: mx, N: my, ang: Math.atan2(-(n1 - n0), e1 - e0) });
+      }
+    }
+    const towns = (this.geo.settlements || []).map(t => {
+      const seed = hashStr(t.id || t.name);
+      const rnd = mulberry(seed);
+      const n = t.streets > 400 ? 48 : t.streets > 120 ? 38 : t.streets > 40 ? 28 : t.streets > 12 ? 18 : 12;
+      const reach = t.streets > 200 ? 460 : t.streets > 40 ? 300 : 180;
+      const segs = [];
+      for (const r of roads) {
+        if (!r.pts || r.pts.length < 2 || !r.box) continue;
+        if (t.E < r.box.minE - reach || t.E > r.box.maxE + reach || t.N < r.box.minN - reach || t.N > r.box.maxN + reach) continue;
+        for (let i = 1; i < r.pts.length; i++) {
+          const [e0, n0] = r.pts[i - 1], [e1, n1] = r.pts[i];
+          if (Math.hypot((e0 + e1) / 2 - t.E, (n0 + n1) / 2 - t.N) <= reach) segs.push([e0, n0, e1, n1]);
+        }
+      }
+      const houses = [];
+      const core = Math.min(n, t.streets > 80 ? 16 : 10);
+      for (let i = 0; i < core; i++) {
+        const a = rnd() * Math.PI * 2;
+        const d = 28 + rnd() * (t.streets > 80 ? 168 : 96);
+        const E = t.E + Math.cos(a) * d, N = t.N + Math.sin(a) * d * 0.72;
+        houses.push({
+          E, N,
+          dx: (E - t.E) * 0.22, dy: -(N - t.N) * 0.22,
+          w: 11 + rnd() * 6, h: 12 + rnd() * 6,
+          terrace: rnd() > 0.42 ? 2 + Math.floor(rnd() * 3) : 1,
+          mill: t.streets > 80 && i === 0,
+          seed: seed + i * 31,
+        });
+      }
+      for (let i = core; i < n; i++) {
+        let E = t.E, N = t.N;
+        if (segs.length) {
+          const seg = segs[Math.floor(rnd() * segs.length)];
+          const u = 0.12 + rnd() * 0.76;
+          const dx = seg[2] - seg[0], dy = seg[3] - seg[1], len = Math.hypot(dx, dy) || 1;
+          const side = rnd() > 0.5 ? 1 : -1;
+          const off = 14 + rnd() * 20;
+          E = seg[0] + dx * u + (-dy / len) * off * side;
+          N = seg[1] + dy * u + (dx / len) * off * side;
+        } else {
+          const a = rnd() * Math.PI * 2;
+          const d = 18 + rnd() * (t.streets > 80 ? 90 : 55);
+          E = t.E + Math.cos(a) * d;
+          N = t.N + Math.sin(a) * d * 0.75;
+        }
+        houses.push({
+          E, N,
+          dx: (E - t.E) * 0.22, dy: -(N - t.N) * 0.22,
+          w: 11 + rnd() * 6, h: 12 + rnd() * 6,
+          terrace: rnd() > 0.48 ? 2 + Math.floor(rnd() * 3) : 1,
+          mill: false,
+          seed: seed + i * 31,
+        });
+      }
+      const trees = [];
+      for (let i = 0; i < 4 + (n >> 2); i++) {
+        const a = rnd() * Math.PI * 2, d = 50 + rnd() * 110;
+        const E = t.E + Math.cos(a) * d, N = t.N + Math.sin(a) * d * 0.75;
+        trees.push({ E, N, dx: (E - t.E) * 0.16, dy: -(N - t.N) * 0.16, seed: seed + 90 + i });
+      }
+      return { ...t, seed, houses, trees };
+    });
+    const woods = LAND_WASHES.filter(w => w.kind === 'woods' || w.kind === 'moor').map((w, i) => {
+      const rnd = mulberry(hashStr('wash-' + i + w.E));
+      const trees = [];
+      const n = w.kind === 'woods' ? 11 : 5;
+      for (let k = 0; k < n; k++) {
+        trees.push({
+          E: w.E + (rnd() - 0.5) * w.r * 1.3,
+          N: w.N + (rnd() - 0.5) * w.r * 1.1,
+          seed: hashStr('t' + i + '-' + k),
+        });
+      }
+      return { ...w, trees };
+    });
+    this._geoIndex = { roads, waters, rails, bridges, towns, woods };
+    return this._geoIndex;
+  }
+  ensurePictorial() {
+    const pal = pictorialPal();
+    const bucket = zoomBucket(this.view.s);
+    const key = (uvMap() ? 'uv' : 'day') + ':' + bucket;
+    if (this._pict?.key === key) return this._pict;
+    const kinds = ['church', 'masonic', 'graveyard', 'parish', 'town_hall', 'mill', 'canal', 'woods', 'castle', 'manor', 'stone'];
+    const spotSize = bucket >= 3 ? 64 : bucket === 2 ? 52 : 40;
+    const fadeSize = bucket >= 2 ? 24 : 18;
+    const spots = {}, faded = {};
+    for (const kind of kinds) {
+      spots[kind] = makeStamp(kind, pal, true, spotSize);
+      faded[kind] = makeStamp(kind, pal, false, fadeSize);
+    }
+    const townStamps = new Map();
+    const sc = pictorialScale(this.view.s);
+    this._pict = { key, pal, spots, faded, townStamps, spotSize, fadeSize, sc };
+    return this._pict;
+  }
+  townStamp(t) {
+    const pict = this.ensurePictorial();
+    const id = t.id || t.name;
+    const hit = pict.townStamps.get(id);
+    if (hit) return hit;
+    const pal = pict.pal, sc = pict.sc;
+    const c = document.createElement('canvas');
+    const dim = Math.round(360 * sc);
+    c.width = dim; c.height = dim;
+    const g = c.getContext('2d');
+    g.translate(dim / 2, dim / 2);
+    g.globalAlpha = 0.92;
+    for (const h of t.houses) {
+      const hx = h.dx * sc * 0.95, hy = h.dy * sc * 0.95;
+      if (h.mill) {
+        g.save(); g.translate(hx, hy); g.scale(sc * 0.72, sc * 0.72);
+        drawLandmarkArt(g, 'mill', pal, false);
+        g.restore();
+      } else if (h.terrace > 1) drawTerraceRow(g, hx, hy, h.terrace, h.w * sc * 0.92, h.h * sc * 0.92, pal, h.seed, true);
+      else drawPitchedHouse(g, hx, hy, h.w * sc, h.h * sc, pal, h.seed, true);
+    }
+    for (const tr of t.trees) drawTreeMark(g, tr.dx * sc * 0.7, tr.dy * sc * 0.7, 11 * sc, pal, tr.seed);
+    pict.townStamps.set(id, c);
+    return c;
+  }
   drawWater() {
-    const g = this.g, s = this.view.s;
+    const g = this.g, s = this.view.s, pal = pictorialPal();
+    const idx = this.ensureGeoIndex();
     g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
-    for (const w of this.waterways()) {
-      if (!w.pts?.length) continue;
-      g.beginPath();
-      w.pts.forEach(([E, N], i) => { const [x, y] = this.toScreen(E, N); i ? g.lineTo(x, y) : g.moveTo(x, y); });
-      g.strokeStyle = w.kind === 'canal' ? '#5d7380' : '#4e6a78';
-      g.lineWidth = Math.max(0.85, Math.min(2.1, s * (w.kind === 'canal' ? 10 : 13)));
-      g.globalAlpha = w.kind === 'canal' ? 0.34 : 0.4;
-      g.stroke();
+    for (const w of idx.waters) {
+      if (!w.pts?.length || (w.box && !boxHitsView(w.box, this.view, this.w, this.h2, 40))) continue;
+      const pts = traceScreen(this.view, this.w, this.h2, w.pts, Math.min(1.4, 0.4 + s * 4), hashStr(w.id || w.name));
+      const width = Math.max(2.1, Math.min(w.kind === 'canal' ? 6.2 : 8.4, s * (w.kind === 'canal' ? 22 : 28)));
+      g.globalAlpha = 0.92;
+      g.strokeStyle = pal.water; g.lineWidth = width; strokePoly(g, pts);
+      g.strokeStyle = pal.waterDeep; g.lineWidth = Math.max(0.8, width * 0.4); g.globalAlpha = 0.62; strokePoly(g, pts);
+      g.globalAlpha = 0.78; g.strokeStyle = pal.bank; g.lineWidth = Math.max(0.7, Math.min(1.35, s * 5.5));
+      const left = [], right = [];
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+        const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+        const ox = -dy / len * (width * 0.55), oy = dx / len * (width * 0.55);
+        left.push([pts[i][0] + ox, pts[i][1] + oy]);
+        right.push([pts[i][0] - ox, pts[i][1] - oy]);
+      }
+      strokePoly(g, left); strokePoly(g, right);
+      if (s > 0.035) {
+        g.globalAlpha = 0.38; g.strokeStyle = pal.bank; g.lineWidth = 0.6;
+        for (let i = 1; i < pts.length; i++) {
+          const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+          const dist = Math.hypot(x1 - x0, y1 - y0);
+          const n = Math.min(5, Math.floor(dist / 14));
+          for (let k = 1; k <= n; k++) {
+            const t = k / (n + 1), x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+            g.beginPath(); g.moveTo(x - 2.2, y); g.quadraticCurveTo(x, y + 1.3, x + 2.2, y); g.stroke();
+          }
+        }
+      }
     }
     g.restore();
   }
   drawRails() {
-    const rails = this.geo.railways; if (!rails?.length) return;
+    const rails = this.ensureGeoIndex().rails; if (!rails?.length) return;
     const g = this.g, s = this.view.s;
     g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
-    g.strokeStyle = mapTone('#3a2a18','#c9d4ee'); g.globalAlpha = s > 0.04 ? 0.38 : 0.22;
-    g.lineWidth = Math.max(0.7, Math.min(1.5, s * 7));
+    g.strokeStyle = mapTone('#5a4634','#c9d4ee'); g.globalAlpha = s > 0.04 ? 0.28 : 0.16;
+    g.lineWidth = Math.max(0.6, Math.min(1.3, s * 6));
     g.setLineDash(s > 0.05 ? [5, 3] : [3, 2]);
     for (const r of rails) {
-      if (!r.pts?.length) continue;
-      g.beginPath();
-      r.pts.forEach(([E, N], i) => { const [x, y] = this.toScreen(E, N); i ? g.lineTo(x, y) : g.moveTo(x, y); });
-      g.stroke();
+      if (!r.pts?.length || (r.box && !boxHitsView(r.box, this.view, this.w, this.h2, 30))) continue;
+      strokePoly(g, traceScreen(this.view, this.w, this.h2, r.pts, 0.4, 3));
     }
     g.setLineDash([]);
     g.restore();
   }
   drawRoads() {
-    const roads = this.geo.roads; if (!roads?.length) return;
-    const g = this.g, s = this.view.s;
+    const idx = this.ensureGeoIndex(); if (!idx.roads?.length) return;
+    const g = this.g, s = this.view.s, pal = pictorialPal();
     g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
     for (const pass of ['minor', 'main']) {
-      g.strokeStyle = pass === 'main' ? mapTone('#8a6840','#b7c4e0') : mapTone('#a08058','#8f9fbe');
-      g.globalAlpha = pass === 'main' ? (s > 0.05 ? 0.34 : 0.24) : (s > 0.05 ? 0.2 : 0.13);
-      g.lineWidth = pass === 'main' ? Math.max(0.8, Math.min(1.7, s * 8)) : Math.max(0.55, Math.min(1.15, s * 5.5));
-      for (const r of roads) {
+      const main = pass === 'main';
+      const fillW = main ? Math.max(2.1, Math.min(5.6, s * 20)) : Math.max(1.2, Math.min(3.2, s * 12));
+      const inkW = main ? Math.max(0.85, Math.min(1.55, s * 5.5)) : Math.max(0.6, Math.min(1.15, s * 4));
+      for (const r of idx.roads) {
         if ((r.class || 'minor') !== pass || !r.pts?.length) continue;
-        g.beginPath();
-        r.pts.forEach(([E, N], i) => { const [x, y] = this.toScreen(E, N); i ? g.lineTo(x, y) : g.moveTo(x, y); });
-        g.stroke();
+        if (r.box && !boxHitsView(r.box, this.view, this.w, this.h2, 24)) continue;
+        if (!main && s < 0.012) continue;
+        const pts = traceScreen(this.view, this.w, this.h2, r.pts, main ? 0.85 : 0.55, hashStr(r.name || pass));
+        g.globalAlpha = main ? 0.88 : 0.62;
+        g.strokeStyle = pal.roadFill; g.lineWidth = fillW; strokePoly(g, pts);
+        g.globalAlpha = main ? 0.82 : 0.58;
+        g.strokeStyle = pal.roadInk; g.lineWidth = inkW;
+        const left = [], right = [];
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+          const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+          const ox = -dy / len * (fillW * 0.48), oy = dx / len * (fillW * 0.48);
+          left.push([pts[i][0] + ox, pts[i][1] + oy]);
+          right.push([pts[i][0] - ox, pts[i][1] - oy]);
+        }
+        strokePoly(g, left); strokePoly(g, right);
+      }
+    }
+    g.restore();
+  }
+  drawBridges() {
+    const idx = this.ensureGeoIndex();
+    const g = this.g, pal = pictorialPal(), sc = pictorialScale(this.view.s);
+    if (this.view.s < 0.02) return;
+    g.save(); g.globalAlpha = 0.62;
+    for (const b of idx.bridges) {
+      const [x, y] = this.toScreen(b.E, b.N);
+      if (x < -16 || y < 40 || x > this.w + 16 || y > this.h2 - 30) continue;
+      drawBridgeMark(g, x, y, b.ang, pal, sc);
+    }
+    g.restore();
+  }
+  drawTownClusters() {
+    const pict = this.ensurePictorial();
+    const idx = this.ensureGeoIndex();
+    const g = this.g, s = this.view.s, pal = pict.pal;
+    g.save();
+    for (const t of idx.towns) {
+      const minS = t.streets > 200 ? 0 : t.streets > 40 ? 0.01 : t.streets > 8 ? 0.022 : 0.045;
+      if (s < minS) continue;
+      const [x, y] = this.toScreen(t.E, t.N);
+      if (s >= 0.045) {
+        const px = Math.max(12, Math.min(26, 11 + s * 48));
+        g.globalAlpha = t.streets > 80 ? 0.88 : 0.78;
+        if (x < -340 || y < -140 || x > this.w + 340 || y > this.h2 + 140) continue;
+        for (const h of t.houses) {
+          const [hx, hy] = this.toScreen(h.E, h.N);
+          if (hx < -24 || hy < 8 || hx > this.w + 24 || hy > this.h2 + 24) continue;
+          if (h.mill) {
+            g.save(); g.translate(hx, hy); g.scale(px / 16, px / 16);
+            drawLandmarkArt(g, 'mill', pal, false);
+            g.restore();
+          } else if (h.terrace > 1) drawTerraceRow(g, hx, hy, h.terrace, px * 0.92, px * 1.02, pal, h.seed, true);
+          else drawPitchedHouse(g, hx, hy, px, px * 1.08, pal, h.seed, true);
+        }
+        for (const tr of t.trees) {
+          const [tx, ty] = this.toScreen(tr.E, tr.N);
+          if (tx < 2 || ty < 20 || tx > this.w - 2 || ty > this.h2 - 16) continue;
+          drawTreeMark(g, tx, ty, Math.max(8, px * 0.9), pal, tr.seed);
+        }
+        continue;
+      }
+      const stamp = this.townStamp(t);
+      if (!stamp) continue;
+      if (x < -stamp.width || y < 20 || x > this.w + stamp.width || y > this.h2 + stamp.height) continue;
+      g.globalAlpha = t.streets > 80 ? 0.8 : 0.68;
+      g.drawImage(stamp, x - stamp.width / 2, y - stamp.height / 2);
+    }
+    g.restore();
+  }
+  drawWashTrees() {
+    const idx = this.ensureGeoIndex();
+    const g = this.g, pal = pictorialPal(), s = this.view.s;
+    if (s < 0.018) return;
+    g.save(); g.globalAlpha = 0.45;
+    for (const w of idx.woods) {
+      for (const tr of w.trees) {
+        const [x, y] = this.toScreen(tr.E, tr.N);
+        if (x < 4 || y < 50 || x > this.w - 4 || y > this.h2 - 36) continue;
+        drawTreeMark(g, x, y, Math.max(7, Math.min(13, 8 + s * 18)), pal, tr.seed);
       }
     }
     g.restore();
@@ -269,28 +824,36 @@ export class MapView {
     return pts;
   }
   drawWashes() {
-    const g = this.g, s = this.view.s;
+    const g = this.g, s = this.view.s, pal = pictorialPal();
     for (const w of LAND_WASHES) {
       const [x, y] = this.toScreen(w.E, w.N); const r = Math.max(10, w.r * s);
       if (x < -r || y < -r || x > this.w + r || y > this.h2 + r) continue;
       g.beginPath(); g.ellipse(x, y, r, r * 0.72, 0.3, 0, 7);
-      g.fillStyle = w.kind === 'water' ? '#6a8a8a55' : w.kind === 'moor' ? '#8a7a4a44' : '#5d6e3e55';
+      g.fillStyle = w.kind === 'water' ? pal.water : w.kind === 'moor' ? pal.moor : pal.woods;
       g.fill();
-      if (w.kind !== 'water' && s > 0.03) {
-        g.strokeStyle = w.kind === 'moor' ? '#6a5a3288' : '#3f4e2a88'; g.lineWidth = 1; g.stroke();
+      if (w.kind !== 'water' && s > 0.025) {
+        g.save();
+        g.beginPath(); g.ellipse(x, y, r, r * 0.72, 0.3, 0, 7); g.clip();
+        g.strokeStyle = w.kind === 'moor' ? pal.inkFaded : pal.tree; g.lineWidth = 0.7; g.globalAlpha = 0.28;
+        for (let i = -r; i < r; i += 7) {
+          g.beginPath(); g.moveTo(x - r, y + i * 0.35); g.quadraticCurveTo(x, y + i * 0.35 - 4, x + r, y + i * 0.28); g.stroke();
+        }
+        g.restore();
       }
     }
+    g.save(); g.globalAlpha = 0.16;
+    for (const t of this.geo.settlements || []) {
+      if ((t.streets || 0) < 40) continue;
+      const [x, y] = this.toScreen(t.E, t.N);
+      const r = Math.max(16, (t.streets > 200 ? 520 : 280) * s);
+      if (x < -r || y < -r || x > this.w + r || y > this.h2 + r) continue;
+      g.beginPath(); g.ellipse(x, y, r, r * 0.7, 0.2, 0, 7);
+      g.fillStyle = pal.valley; g.fill();
+    }
+    g.restore();
   }
   drawGrid() {
-    const s = this.view.s; if (s < 0.03) return;
-    const g = this.g; const step = s > 0.12 ? 500 : 1000;
-    const a = this.toWorld(0, 0), b = this.toWorld(this.w, this.h2);
-    const e0 = Math.floor(Math.min(a.E, b.E) / step) * step, e1 = Math.ceil(Math.max(a.E, b.E) / step) * step;
-    const n0 = Math.floor(Math.min(a.N, b.N) / step) * step, n1 = Math.ceil(Math.max(a.N, b.N) / step) * step;
-    g.save(); g.strokeStyle = mapTone('#6a543844','#8aa4d844'); g.lineWidth = 0.8;
-    for (let E = e0; E <= e1; E += step) { const [x] = this.toScreen(E, 0); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, this.h2); g.stroke(); }
-    for (let N = n0; N <= n1; N += step) { const [, y] = this.toScreen(0, N); g.beginPath(); g.moveTo(0, y); g.lineTo(this.w, y); g.stroke(); }
-    g.restore();
+    // Pictorial sheets keep the paper clear of survey grid lines.
   }
   drawCreases() {
     const g = this.g;
@@ -311,77 +874,30 @@ export class MapView {
   glyph(kind, x, y, size, ink = mapInk()) {
     const g = this.g; g.save(); g.translate(x, y); g.strokeStyle = ink; g.fillStyle = ink;
     g.lineWidth = Math.max(1.1, size * 0.09); g.lineJoin = 'round'; g.lineCap = 'round';
-    const s = size;
-    if (kind === 'church') {
-      g.fillStyle = mapPaper(); g.fillRect(-s * 0.4, -s * 0.02, s * 0.8, s * 0.52); g.strokeRect(-s * 0.4, -s * 0.02, s * 0.8, s * 0.52);
-      g.fillRect(-s * 0.16, -s * 0.38, s * 0.32, s * 0.38); g.strokeRect(-s * 0.16, -s * 0.38, s * 0.32, s * 0.38);
-      g.beginPath(); g.moveTo(0, -s * 0.78); g.lineTo(0, -s * 0.38); g.moveTo(-s * 0.18, -s * 0.6); g.lineTo(s * 0.18, -s * 0.6); g.stroke();
-    } else if (kind === 'masonic') {
-      g.strokeRect(-s * 0.34, -s * 0.02, s * 0.68, s * 0.46);
-      g.beginPath(); g.moveTo(-s * 0.42, s * 0.4); g.lineTo(0, -s * 0.5); g.lineTo(s * 0.42, s * 0.4); g.stroke();
-      g.beginPath(); g.arc(0, -s * 0.08, s * 0.28, 0.2, Math.PI - 0.2); g.stroke();
-    } else if (kind === 'graveyard') {
-      for (const [dx, dy, h] of [[-s * 0.28, s * 0.08, 0.72], [0, -s * 0.04, 0.9], [s * 0.3, s * 0.12, 0.64]]) {
-        g.beginPath(); g.moveTo(dx, dy + s * 0.28); g.lineTo(dx, dy - s * h * 0.42); g.moveTo(dx - s * 0.12, dy - s * h * 0.22); g.lineTo(dx + s * 0.12, dy - s * h * 0.22); g.stroke();
-      }
-    } else if (kind === 'parish') {
-      g.strokeRect(-s * 0.48, -s * 0.18, s * 0.96, s * 0.62);
-      g.beginPath(); g.moveTo(-s * 0.48, -s * 0.18); g.lineTo(0, -s * 0.52); g.lineTo(s * 0.48, -s * 0.18); g.stroke();
-      g.strokeRect(-s * 0.1, s * 0.08, s * 0.2, s * 0.36);
-    } else if (kind === 'mill') {
-      g.beginPath(); g.arc(0, 0, s * 0.16, 0, 7); g.stroke();
-      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4; g.beginPath(); g.moveTo(Math.cos(a) * s * 0.16, Math.sin(a) * s * 0.16); g.lineTo(Math.cos(a) * s * 0.52, Math.sin(a) * s * 0.52); g.stroke(); }
-      g.strokeRect(-s * 0.28, s * 0.18, s * 0.56, s * 0.34);
-    } else if (kind === 'town_hall' || kind === 'parish') {
-      g.fillStyle = mapPaper(); g.fillRect(-s * 0.42, -s * 0.08, s * 0.84, s * 0.5); g.strokeRect(-s * 0.42, -s * 0.08, s * 0.84, s * 0.5);
-      g.beginPath(); g.moveTo(-s * 0.5, -s * 0.08); g.lineTo(0, -s * 0.48); g.lineTo(s * 0.5, -s * 0.08); g.closePath(); g.stroke();
-      g.strokeRect(-s * 0.08, s * 0.12, s * 0.16, s * 0.3);
-      g.beginPath(); g.moveTo(-s * 0.28, s * 0.08); g.lineTo(-s * 0.28, s * 0.42); g.moveTo(s * 0.28, s * 0.08); g.lineTo(s * 0.28, s * 0.42); g.stroke();
-    } else if (kind === 'canal') {
-      g.beginPath(); g.moveTo(-s * 0.5, -s * 0.18); g.lineTo(s * 0.5, -s * 0.18); g.moveTo(-s * 0.5, s * 0.22); g.lineTo(s * 0.5, s * 0.22); g.stroke();
-      g.strokeRect(-s * 0.12, -s * 0.34, s * 0.24, s * 0.72);
-    } else if (kind === 'woods') {
-      g.beginPath(); g.moveTo(0, -s * 0.52); g.lineTo(s * 0.26, s * 0.02); g.lineTo(-s * 0.26, s * 0.02); g.closePath(); g.stroke();
-      g.beginPath(); g.moveTo(0, s * 0.02); g.lineTo(0, s * 0.28); g.stroke();
-      g.beginPath(); g.moveTo(-s * 0.28, -s * 0.22); g.lineTo(-s * 0.06, s * 0.16); g.lineTo(-s * 0.5, s * 0.16); g.closePath(); g.stroke();
-      g.beginPath(); g.moveTo(-s * 0.28, s * 0.16); g.lineTo(-s * 0.28, s * 0.36); g.stroke();
-      g.beginPath(); g.moveTo(s * 0.28, -s * 0.16); g.lineTo(s * 0.5, s * 0.2); g.lineTo(s * 0.06, s * 0.2); g.closePath(); g.stroke();
-      g.beginPath(); g.moveTo(s * 0.28, s * 0.2); g.lineTo(s * 0.28, s * 0.38); g.stroke();
-    } else if (kind === 'castle') {
-      g.fillStyle = mapPaper();
-      g.fillRect(-s * 0.3, -s * 0.18, s * 0.6, s * 0.58); g.strokeRect(-s * 0.3, -s * 0.18, s * 0.6, s * 0.58);
-      for (const dx of [-s * 0.3, -s * 0.08, s * 0.14]) {
-        g.fillRect(dx, -s * 0.4, s * 0.16, s * 0.24); g.strokeRect(dx, -s * 0.4, s * 0.16, s * 0.24);
-      }
-      g.strokeRect(-s * 0.08, s * 0.12, s * 0.16, s * 0.28);
-      g.beginPath(); g.moveTo(-s * 0.18, s * 0.02); g.lineTo(-s * 0.18, s * 0.12); g.moveTo(s * 0.18, s * 0.02); g.lineTo(s * 0.18, s * 0.12); g.stroke();
-    } else if (kind === 'manor') {
-      g.fillStyle = mapPaper();
-      g.fillRect(-s * 0.42, -s * 0.02, s * 0.84, s * 0.46); g.strokeRect(-s * 0.42, -s * 0.02, s * 0.84, s * 0.46);
-      g.beginPath(); g.moveTo(-s * 0.48, -s * 0.02); g.lineTo(0, -s * 0.5); g.lineTo(s * 0.48, -s * 0.02); g.closePath(); g.stroke();
-      g.strokeRect(s * 0.16, -s * 0.42, s * 0.1, s * 0.22);
-      g.strokeRect(-s * 0.08, s * 0.16, s * 0.16, s * 0.28);
-      g.strokeRect(-s * 0.32, s * 0.08, s * 0.14, s * 0.12);
-      g.strokeRect(s * 0.18, s * 0.08, s * 0.14, s * 0.12);
-    } else if (kind === 'stone') {
-      g.beginPath(); g.moveTo(-s * 0.16, s * 0.4); g.lineTo(-s * 0.1, -s * 0.42); g.lineTo(s * 0.14, -s * 0.36); g.lineTo(s * 0.2, s * 0.4); g.closePath(); g.stroke();
+    const pal = pictorialPal();
+    const stampKind = kind === 'parish' ? 'town_hall' : kind;
+    if (kind === 'church' || kind === 'masonic' || kind === 'graveyard' || kind === 'parish' || kind === 'mill' || kind === 'town_hall' || kind === 'canal' || kind === 'woods' || kind === 'castle' || kind === 'manor' || kind === 'stone') {
+      g.scale(size / 22, size / 22);
+      drawLandmarkArt(g, stampKind, pal, true);
     } else {
-      g.beginPath(); g.arc(0, 0, s * 0.22, 0, 7); g.stroke();
-      g.beginPath(); g.moveTo(-s * 0.34, 0); g.lineTo(s * 0.34, 0); g.moveTo(0, -s * 0.34); g.lineTo(0, s * 0.34); g.stroke();
+      g.beginPath(); g.arc(0, 0, size * 0.22, 0, 7); g.stroke();
+      g.beginPath(); g.moveTo(-size * 0.34, 0); g.lineTo(size * 0.34, 0); g.moveTo(0, -size * 0.34); g.lineTo(0, size * 0.34); g.stroke();
     }
     g.restore();
   }
   drawAmbient(alpha, occupied = []) {
     if (alpha <= 0.02) return;
     const g = this.g, s = this.view.s; const placed = occupied.slice();
-    g.save(); g.globalAlpha = alpha;
+    const pict = this.ensurePictorial();
+    g.save(); g.globalAlpha = Math.min(0.42, alpha * 0.42);
     for (const lm of AMBIENT_LANDMARKS) {
       const [x, y] = this.toScreen(lm.E, lm.N);
       if (x < 10 || y < 64 || x > this.w - 10 || y > this.h2 - 48) continue;
-      g.beginPath(); g.arc(x, y, s > 0.16 ? 11 : 9, 0, 7); g.fillStyle = mapTone('#f0e2bcc8','#1a1826c8'); g.fill();
-      this.glyph(lm.kind, x, y, s > 0.16 ? 16 : 13);
+      const stamp = pict.faded[lm.kind] || pict.faded.church;
+      g.drawImage(stamp, x - stamp.width / 2, y - stamp.height / 2);
       const nearTown = occupied.some(b => x > b[0] - 18 && x < b[2] + 18 && y > b[1] - 18 && y < b[3] + 22);
       if (s > 0.13 && !nearTown) {
+        g.globalAlpha = Math.min(0.5, alpha * 0.5);
         g.font = 'italic 11px "IM Fell English", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'top';
         const label = lm.name; const wd = g.measureText(label).width;
         const hits = box => placed.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]));
@@ -391,29 +907,60 @@ export class MapView {
         if (box) {
           placed.push(box); g.lineWidth = 3; g.strokeStyle = mapPaper();
           const ty = box === below ? y + 15 : y - 27;
-          g.strokeText(label, x, ty); g.fillStyle = mapInk(); g.fillText(label, x, ty);
+          g.strokeText(label, x, ty); g.fillStyle = mapInkSoft(); g.fillText(label, x, ty);
         }
+        g.globalAlpha = Math.min(0.42, alpha * 0.42);
       }
     }
     g.restore();
   }
-  draw() {
-    if (!this.view || !this.w) return;
-    this.dirty = false; const g = this.g, st = this.h.state(), s = this.view.s;
-    const closeA = closeZoomAlpha(s);
-    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+  pictorialLayerKey() {
+    const v = this.view;
+    return [v.E.toFixed(2), v.N.toFixed(2), v.s.toFixed(5), this.w, this.h2, this.dpr || 1, uvMap() ? 1 : 0].join('|');
+  }
+  buildPictorialLayer() {
+    const dpr = this.dpr || 1;
+    const c = document.createElement('canvas');
+    c.width = Math.max(2, Math.round(this.w * dpr));
+    c.height = Math.max(2, Math.round(this.h2 * dpr));
+    const g = c.getContext('2d');
+    const prev = this.g;
+    this.g = g;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.paper) g.drawImage(this.paper, 0, 0, this.w, this.h2);
     else { g.fillStyle = mapVellum(); g.fillRect(0, 0, this.w, this.h2); }
     g.lineWidth = 1.2;
-    this.ring(this.geo.regions.kirklees, mapTone('#cbb89233','#2a283844'), mapTone('#6a5438','#9aadd4'), [3, 4]);
-    this.ring(this.geo.regions.calderdale, mapTone('#dcc89a55','#2e2a3c55'), mapTone('#3a2a18','#c9d4ee'));
-    this.ring(this.geo.regions.hudFootprint, mapTone('#d4c09444','#2a283844'), mapTone('#3a2a18','#c9d4ee'), [6, 3]);
-    if (this.geo.regions.bradford) this.ring(this.geo.regions.bradford, mapTone('#d8c49a44','#2c283844'), mapTone('#3a2a18','#c9d4ee'), [5, 3]);
+    this.ensureGeoIndex();
+    this.ensurePictorial();
+    this.ring(this.geo.regions.kirklees, mapTone('#d8c8a028','#2a283844'), mapTone('#6a543866','#9aadd4'), [3, 4]);
+    this.ring(this.geo.regions.calderdale, mapTone('#e4d2a838','#2e2a3c55'), mapTone('#3a2a1866','#c9d4ee'));
+    this.ring(this.geo.regions.hudFootprint, mapTone('#dcc8a02c','#2a283844'), mapTone('#3a2a1866','#c9d4ee'), [6, 3]);
+    if (this.geo.regions.bradford) this.ring(this.geo.regions.bradford, mapTone('#e0d0a42c','#2c283844'), mapTone('#3a2a1866','#c9d4ee'), [5, 3]);
     this.drawWashes();
+    this.drawWashTrees();
+    this.drawWater();
     this.drawRoads();
     this.drawRails();
-    this.drawWater();
+    this.drawBridges();
+    this.drawTownClusters();
+    this.drawAmbient(Math.max(0.35, closeZoomAlpha(this.view.s)), []);
     this.drawGrid();
+    this.g = prev;
+    return c;
+  }
+  draw() {
+    if (!this.view || !this.w) return;
+    if (!this.c.getClientRects().length) { this.dirty = true; return; }
+    this.dirty = false; const g = this.g, st = this.h.state(), s = this.view.s;
+    const closeA = closeZoomAlpha(s);
+    const layerKey = this.pictorialLayerKey();
+    if (this._layerKey !== layerKey || !this._layer) {
+      this._layer = this.buildPictorialLayer();
+      this._layerKey = layerKey;
+    }
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    g.drawImage(this._layer, 0, 0, this.w, this.h2);
+    g.lineWidth = 1.2;
     this.drawOpenZones(st.zones || []);
     this.drawBossTown(st.zones || []);
     g.textAlign = 'center'; g.textBaseline = 'middle'; const placed = [];
@@ -444,7 +991,7 @@ export class MapView {
     } else {
       const raw = [];
       for (const a of list) { const [x, y] = this.toScreen(a.E, a.N); if (x > -20 && y > 56 && x < this.w + 20 && y < this.h2 - 48) raw.push({ a, x, y }); }
-      for (const m of this.spreadMarks(raw, s > 0.08 ? 24 : 18)) { this.marker(m.a, m.x, m.y, closeA); labelled.push(m); }
+      for (const m of this.spreadMarks(raw, s > 0.08 ? 42 : 32)) { this.marker(m.a, m.x, m.y, closeA); labelled.push(m); }
     }
     this.drawBuildingLabels(labelled, placed, st.focus);
     this.drawSettlementLabels(placed, fogOn ? fog : null, st.pos);
@@ -606,7 +1153,7 @@ export class MapView {
       const wd = g.measureText(t.name).width; const box = [x - wd / 2 - 4, y - fs, x + wd / 2 + 4, y + fs];
       if (placed.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) continue;
       placed.push([box[0] - 8, box[1] - 8, box[2] + 8, box[3] + 10]); g.lineWidth = 3; g.strokeStyle = mapPaper(); g.strokeText(t.name, x, y);
-      g.fillStyle = t.confidence === 'low' ? mapTone('#4a3b2acc','#c4bfd6cc') : mapInk(); g.fillText(t.name, x, y);
+      g.fillStyle = t.confidence === 'low' ? mapTone('#4a3b2a99','#c4bfd699') : mapTone('#3a2e22b8','#d5d0e6b8'); g.fillText(t.name, x, y);
     }
     g.restore();
   }
@@ -716,19 +1263,42 @@ export class MapView {
     g.filter = 'none';
     return out;
   }
+  fogPad() { return 108; }
+  beginPad(pad) {
+    this._savedW = this.w; this._savedH = this.h2;
+    this.w = this._savedW + pad * 2;
+    this.h2 = this._savedH + pad * 2;
+  }
+  endPad() {
+    this.w = this._savedW; this.h2 = this._savedH;
+  }
+  fogPadHit(key) {
+    if (!this.fogLayer || this._fogKey !== key || !this._fogView) return false;
+    const pad = this._fogPad || 0;
+    const dx = Math.abs((this._fogView.E - this.view.E) * this.view.s);
+    const dy = Math.abs((this._fogView.N - this.view.N) * this.view.s);
+    return dx <= pad - 6 && dy <= pad - 6;
+  }
+  blitFogLayer() {
+    const g = this.g;
+    const pad = this._fogPad || 0;
+    const dx = this._fogView ? (this._fogView.E - this.view.E) * this.view.s : 0;
+    const dy = this._fogView ? -(this._fogView.N - this.view.N) * this.view.s : 0;
+    g.drawImage(this.fogLayer, -pad + dx, -pad + dy, this.w + pad * 2, this.h2 + pad * 2);
+  }
   fogCacheKey(zones) {
     const v = this.view;
     const ids = zones.filter(z => z.bounds).map(z => `${z.id}:${z.sealed ? 1 : 0}`).join(',');
-    return [v.E.toFixed(2), v.N.toFixed(2), v.s.toFixed(5), this.w, this.h2, this.dpr, ids].join('|');
+    return [v.s.toFixed(5), this.w, this.h2, this.dpr, ids].join('|');
   }
   warFogKey(st) {
     const v = this.view;
     const patches = (st.fog?.fogPatches || []).map(p => `${Math.round(p.E)},${Math.round(p.N)},${Math.round(p.r)}`).join(';');
     const pos = st.pos ? `${Math.round(st.pos.E)},${Math.round(st.pos.N)}` : '';
-    return [v.E.toFixed(2), v.N.toFixed(2), v.s.toFixed(5), this.w, this.h2, this.dpr, uvMap() ? 1 : 0, patches, pos].join('|');
+    return [v.s.toFixed(5), this.w, this.h2, this.dpr, uvMap() ? 1 : 0, patches, pos].join('|');
   }
   buildFogLayer(zones) {
-    const dpr = this.dpr || 1;
+    const dpr = Math.max(0.5, (this.dpr || 1) * 0.5);
     const w = Math.max(2, Math.round(this.w * dpr));
     const h = Math.max(2, Math.round(this.h2 * dpr));
     const sealed = zones.filter(z => z.sealed && z.bounds);
@@ -880,18 +1450,23 @@ export class MapView {
   drawSealedFog(zones) {
     if (!zones.some(z => z.sealed && z.bounds)) return;
     const key = this.fogCacheKey(zones);
-    if (this._fogKey !== key || !this.fogLayer) {
+    if (!this.fogPadHit(key)) {
+      const pad = this.fogPad();
+      this.beginPad(pad);
       this.fogLayer = this.buildFogLayer(zones);
+      this.endPad();
       this._fogKey = key;
+      this._fogPad = pad;
+      this._fogView = { E: this.view.E, N: this.view.N };
     }
     const g = this.g;
     g.save();
     g.globalAlpha = 0.60;
-    g.drawImage(this.fogLayer, 0, 0, this.w, this.h2);
+    this.blitFogLayer();
     g.restore();
   }
   buildWarFogLayer(st) {
-    const dpr = this.dpr || 1;
+    const dpr = Math.max(0.5, (this.dpr || 1) * 0.5);
     const w = Math.max(2, Math.round(this.w * dpr));
     const h = Math.max(2, Math.round(this.h2 * dpr));
     const uv = uvMap();
@@ -963,15 +1538,20 @@ export class MapView {
   }
   drawWarFog(st) {
     const key = this.warFogKey(st);
-    if (this._fogKey !== key || !this.fogLayer) {
+    if (!this.fogPadHit(key)) {
+      const pad = this.fogPad();
+      this.beginPad(pad);
       this.fogLayer = this.buildWarFogLayer(st);
+      this.endPad();
       this._fogKey = key;
+      this._fogPad = pad;
+      this._fogView = { E: this.view.E, N: this.view.N };
     }
     const g = this.g;
     g.save();
     g.globalAlpha = 1;
-    g.drawImage(this.fogLayer, 0, 0, this.w, this.h2);
-    g.drawImage(this.fogLayer, 0, 0, this.w, this.h2);
+    this.blitFogLayer();
+    this.blitFogLayer();
     g.restore();
   }
   drawSealedLabels(zones, fog = null) {
@@ -1009,54 +1589,54 @@ export class MapView {
   }
   marker(a, x, y, closeA = 0) {
     const g = this.g; const t = a.st.tier;
-    const kind = classifySurveySymbol(a);
+    const kind = classifySurveySymbol(a) || 'church';
+    const pict = this.ensurePictorial();
+    const pal = pict.pal;
     if (a.sealed) g.globalAlpha = 0.38;
+    const size = a.st.ready ? 18 + a.st.tierIndex * 1.5 : 16;
+    g.beginPath(); g.ellipse(x, y + 12, size + 14, size * 0.42, 0, 0, 7);
+    g.fillStyle = pal.halo; g.fill();
+    g.beginPath(); g.ellipse(x + 1, y + 13, size + 8, 4.2, 0, 0, 7);
+    g.fillStyle = pal.shadow; g.fill();
     if (a.hold) {
       const wash = a.hold.mine ? TEAL_WASH : (a.hold.color || '#7a3040');
-      g.beginPath(); g.arc(x, y, a.st.ready ? 22 : 18, 0, 7);
+      g.beginPath(); g.ellipse(x, y + 8, size + 10, size * 0.38, 0, 0, 7);
       g.fillStyle = wash + '33'; g.fill();
-      g.beginPath(); g.arc(x, y, a.st.ready ? 18 : 14, 0, 7);
-      g.setLineDash([4, 3]); g.strokeStyle = wash; g.lineWidth = a.hold.mine ? 2.8 : 2.2; g.stroke(); g.setLineDash([]);
-      g.fillStyle = wash; g.fillRect(x + 8, y - 20, 2, 11); g.fillRect(x + 9, y - 20, 8, 5);
+      g.beginPath(); g.ellipse(x, y + 8, size + 8, size * 0.32, 0, 0, 7);
+      g.setLineDash([4, 3]); g.strokeStyle = wash; g.lineWidth = a.hold.mine ? 2.6 : 2.1; g.stroke(); g.setLineDash([]);
+      g.fillStyle = wash; g.fillRect(x + 12, y - 24, 2, 12); g.fillRect(x + 13, y - 24, 8, 5);
     }
-    const size = a.st.ready ? 9 + a.st.tierIndex * 1.1 : 8;
-    g.beginPath(); g.arc(x, y, size + 6, 0, 7);
-    g.fillStyle = mapTone('#f0e2bcc8','#1a1826c8'); g.fill();
     if (a.st.ready) {
       const pulse = a.st.tierIndex >= 4 && !this.reduced ? (Math.sin((this.t || 0) / 400) + 1) / 2 : 0; if (a.st.tierIndex >= 4) this.anim = true;
-      g.beginPath(); g.arc(x, y, size + 6 + pulse * 3, 0, 7);
-      g.strokeStyle = mapInk(); g.lineWidth = 1.5; g.stroke();
-      g.beginPath(); g.arc(x, y, size + 4, 0, 7);
-      g.strokeStyle = OCHRE; g.globalAlpha = 0.4 + pulse * 0.35; g.lineWidth = 1.3; g.stroke(); g.globalAlpha = 1;
-    } else {
-      g.strokeStyle = mapInkSoft(); g.lineWidth = 1.2; g.stroke();
+      g.beginPath(); g.ellipse(x, y + 10, size + 11 + pulse * 2, 5.4 + pulse, 0, 0, 7);
+      g.strokeStyle = OCHRE; g.globalAlpha = 0.55 + pulse * 0.3; g.lineWidth = 1.5; g.stroke(); g.globalAlpha = 1;
     }
-    g.save(); g.globalAlpha = a.st.ready ? 1 : 0.72;
-    this.glyph(kind || 'church', x, y, size + 5, mapInk());
+    const stamp = pict.spots[kind] || pict.spots.church;
+    g.save(); g.globalAlpha = a.sealed ? 0.38 : (a.st.ready ? 1 : 0.94);
+    g.drawImage(stamp, x - stamp.width / 2, y - stamp.height / 2 - 2);
     g.restore();
     if (a.st.ready) {
-      g.fillStyle = t.color; g.beginPath(); g.arc(x + size + 6, y - size - 5, 2.7, 0, 7); g.fill();
+      g.fillStyle = t.color; g.beginPath(); g.arc(x + size + 8, y - size - 8, 3.2, 0, 7); g.fill();
     }
     if (a.happening) {
       this.anim = true;
       const pulse = this.reduced ? 0.4 : (Math.sin((this.t || 0) / 420) + 1) / 2;
-      g.beginPath(); g.arc(x, y, 15 + pulse * 6, 0, 7);
+      g.beginPath(); g.arc(x, y, 20 + pulse * 6, 0, 7);
       g.strokeStyle = pulse > 0.5 ? '#8a2a22' : '#b86a22'; g.lineWidth = 2; g.setLineDash([3, 3]); g.stroke(); g.setLineDash([]);
-      g.save(); g.translate(x, y - (a.st.ready ? 18 : 15));
+      g.save(); g.translate(x, y - (a.st.ready ? 24 : 20));
       g.beginPath(); g.moveTo(0, -5); g.lineTo(1.6, -1.4); g.lineTo(5.2, -1.4); g.lineTo(2.3, 0.8); g.lineTo(3.4, 4.6); g.lineTo(0, 2.2); g.lineTo(-3.4, 4.6); g.lineTo(-2.3, 0.8); g.lineTo(-5.2, -1.4); g.lineTo(-1.6, -1.4); g.closePath();
       g.fillStyle = '#8a2a22'; g.fill(); g.restore();
     }
     if (a.landmarkTier === 'seat') {
-      g.beginPath(); g.arc(x, y, size + 11, 0, 7); g.strokeStyle = '#8a6230'; g.lineWidth = 2.2; g.stroke();
-      g.beginPath(); g.arc(x, y, size + 15, 0, 7); g.strokeStyle = '#c4963a'; g.lineWidth = 1.4; g.stroke();
-      g.beginPath(); g.moveTo(x, y - size - 20); g.lineTo(x - 5, y - size - 13); g.lineTo(x + 5, y - size - 13); g.closePath();
-      g.fillStyle = '#c4963a'; g.fill(); g.strokeStyle = mapInk(); g.lineWidth = 1; g.stroke();
+      g.beginPath(); g.moveTo(x, y - size - 24); g.lineTo(x - 6, y - size - 16); g.lineTo(x + 6, y - size - 16); g.closePath();
+      g.fillStyle = '#c4963a'; g.fill(); g.strokeStyle = mapInk(); g.lineWidth = 1.1; g.stroke();
+      g.beginPath(); g.moveTo(x - 7, y - size - 16); g.lineTo(x + 7, y - size - 16); g.strokeStyle = '#8a6230'; g.lineWidth = 1.4; g.stroke();
     } else if (a.landmarkTier === 'stronghold') {
-      g.beginPath(); g.arc(x, y, size + 10, 0, 7); g.strokeStyle = mapTone('#6a5438','#9aadd4'); g.lineWidth = 1.6; g.stroke();
+      g.beginPath(); g.ellipse(x, y + 10, size + 10, 5, 0, 0, 7); g.strokeStyle = mapTone('#6a5438','#9aadd4'); g.lineWidth = 1.5; g.stroke();
     }
-    if (a.unreviewed) { g.beginPath(); g.arc(x + 8, y - 8, 3, 0, 7); g.fillStyle = '#a34a28'; g.fill(); }
+    if (a.unreviewed) { g.beginPath(); g.arc(x + 12, y - 12, 3, 0, 7); g.fillStyle = '#a34a28'; g.fill(); }
     g.globalAlpha = 1;
-    if (a.vehicleLocked) this.drawVehicleLock(x + size + 7, y + size - 1);
+    if (a.vehicleLocked) this.drawVehicleLock(x + size + 8, y + size);
     this.markers.push({ x, y, a });
   }
 }
