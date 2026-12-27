@@ -2,6 +2,13 @@
 // Pure and deterministic from its inputs: no DOM, no database.
 import { STAT_KEYS, STAT_LABELS } from './config.js';
 import { rng } from './engine.js';
+import { CARD_POOL } from './altar-roster.js';
+import { ALTAR_BURN_GEAR_NAME } from './weapons.js';
+import {
+  PAIR_MOVES, fxNeedsTarget, isFxMove, validFxTargets, fxTargetPrompt, applyFxMove,
+} from './altar-fx.js';
+
+export { CARD_POOL, PAIR_MOVES };
 
 export const BOARD_SIZE = 4;
 export const DECK_SIZE = 10;
@@ -18,37 +25,15 @@ export const ALTAR_SQUARES = [
 
 const ORTHO = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
-export const CARD_POOL = [
-  cardDef('bell-ringer', 'The Bell-Ringer', 'Harold Sutcliffe', { devotion: 8, charm: 3, menace: 4, occult: 5 }, 'tolling-bell', 'Tolling Bell', '+2 Devotion to this card and all orthogonally adjacent allies.', 'rare-037', 'rare', 'assets/portraits/rare/rare-037.webp'),
-  cardDef('sermonizer', 'Sermonizer', 'Ivor Garside', { devotion: 7, charm: 4, menace: 3, occult: 6 }, 'hush-the-pew', 'Hush the Pew', 'Silence one adjacent enemy card. Its stats drop to 0 for pressure.', 'epic-038', 'epic', 'assets/portraits/epic/epic-038.webp'),
-  cardDef('bouncer', 'Bouncer', 'Mick Helliwell', { devotion: 3, charm: 4, menace: 8, occult: 3 }, 'rough-shove', 'Rough Shove', 'Push one adjacent enemy card 1 square away into an empty square.', 'uncommon-034', 'uncommon', 'assets/portraits/uncommon/uncommon-034.webp'),
-  cardDef('medium', 'The Medium', 'Enid Broadbent', { devotion: 4, charm: 5, menace: 2, occult: 8 }, 'seance', 'Séance', "Copy the highest single stat of an adjacent card onto this card's Occult.", 'rare-036', 'rare', 'assets/portraits/rare/rare-036.webp'),
-  cardDef('parish-clerk', 'Parish Clerk', 'Clifford Armitage', { devotion: 6, charm: 5, menace: 3, occult: 4 }, 'red-tape', 'Red Tape', 'Lock this square. Enemy special moves cannot target or move this card.', 'uncommon-024', 'uncommon', 'assets/portraits/uncommon/uncommon-024.webp'),
-  cardDef('pub-landlord', 'Pub Landlord', 'Brenda Womersley', { devotion: 4, charm: 7, menace: 6, occult: 3 }, 'last-orders', 'Last Orders', 'All enemy cards in the same row lose 2 from every stat.', 'common-017', 'common', 'assets/portraits/common/common-017.webp'),
-  cardDef('gravedigger', 'The Gravedigger', 'Albert Dyson', { devotion: 5, charm: 2, menace: 7, occult: 6 }, 'drag-under', 'Drag Under', 'Swap positions with any adjacent enemy card.', 'rare-009', 'rare', 'assets/portraits/rare/rare-009.webp'),
-  cardDef('witchfinder', 'Witchfinder', 'Stanley Crabtree', { devotion: 6, charm: 3, menace: 7, occult: 5 }, 'mark-of-sin', 'Mark of Sin', "Pick an enemy card on a centre square. It loses 3 from that square's stat.", 'rare-038', 'rare', 'assets/portraits/rare/rare-038.webp'),
-  cardDef('choir-mistress', 'Choir Mistress', 'Mavis Earnshaw', { devotion: 7, charm: 6, menace: 2, occult: 4 }, 'hymn-swell', 'Hymn Swell', "If placed on an outer edge, double this card's pressure into any centre square.", 'rare-046', 'rare', 'assets/portraits/rare/rare-046.webp'),
-  cardDef('pit-boss', 'Pit Boss', 'Ronnie Ackroyd', { devotion: 3, charm: 4, menace: 8, occult: 4 }, 'closed-shop', 'Closed Shop', '+3 Menace if this card is placed directly on a centre square.', 'common-011', 'common', 'assets/portraits/common/common-011.webp'),
-  cardDef('back-room-fixer', 'Back-Room Fixer', 'Terry Bairstow', { devotion: 3, charm: 6, menace: 6, occult: 5 }, 'backhander', 'Backhander', "Steal 2 from an adjacent enemy's highest stat and add 2 to this card's matching stat.", 'common-010', 'common', 'assets/portraits/common/common-010.webp'),
-  cardDef('tea-leaf-reader', 'Tea-Leaf Reader', 'Doris Pickles', { devotion: 4, charm: 5, menace: 2, occult: 8 }, 'second-sight', 'Second Sight', "Reveal 2 cards from the rival's hand and gain +1 Occult.", 'legendary-031', 'legendary', 'assets/portraits/legendary/legendary-031.webp'),
-  cardDef('tinker', 'Tinker', 'Keith Priestley', { devotion: 4, charm: 5, menace: 5, occult: 4 }, 'patch-up', 'Patch Up', 'Remove silence and debuffs from an adjacent ally and give it +2 to all stats.', 'rare-047', 'rare', 'assets/portraits/rare/rare-047.webp'),
-  cardDef('midwife', 'The Midwife', 'Jean Greenwood', { devotion: 6, charm: 6, menace: 3, occult: 4 }, 'blood-bond', 'Blood Bond', 'Gain +2 to all stats for each orthogonally adjacent ally.', 'uncommon-051', 'uncommon', 'assets/portraits/uncommon/uncommon-051.webp'),
-  cardDef('loom-weaver', 'Loom Weaver', 'Sylvia Haigh', { devotion: 5, charm: 4, menace: 4, occult: 6 }, 'tangled-thread', 'Tangled Thread', 'Swap any two cards in the same column.', 'epic-036', 'epic', 'assets/portraits/epic/epic-036.webp'),
-  cardDef('night-watchman', 'Night Watchman', 'Norman Clegg', { devotion: 6, charm: 3, menace: 6, occult: 4 }, 'lantern-beam', 'Lantern Beam', 'All cards in this column: allies +1 Devotion and +1 Menace, enemies −1.', 'uncommon-009', 'uncommon', 'assets/portraits/uncommon/uncommon-009.webp'),
-  cardDef('butcher', 'The Butcher', 'Geoff Battye', { devotion: 2, charm: 3, menace: 9, occult: 4 }, 'cleaver', 'Cleaver', 'Strip special-move buffs from adjacent enemies and inflict −2 Menace on them.', 'epic-015', 'epic', 'assets/portraits/epic/epic-015.webp'),
-  cardDef('silver-tongued-rep', 'Silver-Tongued Rep', 'Pauline Sykes', { devotion: 3, charm: 8, menace: 3, occult: 5 }, 'sweet-talk', 'Sweet Talk', 'Gain +3 Charm, plus +1 extra point to the Charm centre square if placed on or next to it.', 'uncommon-033', 'uncommon', 'assets/portraits/uncommon/uncommon-033.webp'),
-  cardDef('moorland-hermit', 'Moorland Hermit', 'Walter Illingworth', { devotion: 5, charm: 2, menace: 4, occult: 7 }, 'cold-mist', 'Cold Mist', 'If placed in a corner square, gain +4 to all four stats.', 'rare-049', 'rare', 'assets/portraits/rare/rare-049.webp'),
-  cardDef('cult-elder', 'Cult Elder', 'Edna Hirst', { devotion: 6, charm: 5, menace: 5, occult: 7 }, 'final-rite', 'Final Rite', 'Gain +1 to all stats for every centre square you currently control.', 'legendary-032', 'legendary', 'assets/portraits/legendary/legendary-032.webp'),
-];
+const LEGACY_TARGET_MOVES = new Set(['hush-the-pew', 'rough-shove', 'seance', 'drag-under', 'mark-of-sin', 'backhander', 'patch-up', 'tangled-thread']);
 
-const TARGET_MOVES = new Set(['hush-the-pew', 'rough-shove', 'seance', 'drag-under', 'mark-of-sin', 'backhander', 'patch-up', 'tangled-thread']);
+export function hasSpecialMove(card) {
+  return !!(card?.move?.id);
+}
 
-function cardDef(id, name, person, stats, moveId, moveName, moveText, portrait, rarity, portraitPath) {
-  return {
-    id, name, person, stats: { ...stats },
-    move: { id: moveId, name: moveName, text: moveText },
-    portrait, rarity, portraitPath,
-  };
+function needsTarget(card) {
+  const id = card?.move?.id;
+  return !!id && (LEGACY_TARGET_MOVES.has(id) || fxNeedsTarget(id));
 }
 
 export function cloneMatch(match) {
@@ -104,7 +89,8 @@ function instantiate(def, owner) {
     owner,
     stats,
     baseStats: { ...stats },
-    move: { ...src.move },
+    move: src.move ? { ...src.move } : null,
+    burned: false,
     portrait: src.portrait,
     portraitPath: src.portraitPath,
     rarity: src.rarity,
@@ -135,23 +121,25 @@ export function rollOpening(rand) {
   return { player, ai, winner: player > ai ? 'player' : 'ai', rolls };
 }
 
-export function firstRollLine(firstRoll, rivalName = 'The rival') {
+export function firstRollLine(firstRoll, rivalName = 'The rival', playerName = 'You') {
   if (!firstRoll) return '';
   const them = rivalName || 'The rival';
-  const rolled = `YOU ROLLED ${firstRoll.player} · ${String(them).toUpperCase()} ROLLED ${firstRoll.ai}`;
+  const you = String(playerName || 'You').trim() || 'You';
+  const YOU = you.toUpperCase();
+  const rolled = `${YOU} ROLLED ${firstRoll.player} · ${String(them).toUpperCase()} ROLLED ${firstRoll.ai}`;
   if (!firstRoll.goesFirst) {
-    if (firstRoll.winner === 'player') return `${rolled} — YOU WON THE ROLL`;
+    if (firstRoll.winner === 'player') return `${rolled} — ${YOU} WON THE ROLL`;
     if (firstRoll.winner === 'ai') return `${rolled} — THEY WON THE ROLL`;
     return rolled;
   }
   if (firstRoll.goesFirst === 'player') {
     return firstRoll.winner === 'player'
-      ? `${rolled} — YOU GO FIRST`
+      ? `${rolled} — ${YOU} GO FIRST`
       : `${rolled} — THEY LET YOU GO FIRST`;
   }
   return firstRoll.winner === 'ai'
     ? `${rolled} — THEY GO FIRST`
-    : `${rolled} — YOU GO SECOND`;
+    : `${rolled} — ${YOU} GO SECOND`;
 }
 
 export function aiOpeningChoice(match) {
@@ -257,6 +245,39 @@ export function seatCard(match, cardId, owner, row, col) {
   return next;
 }
 
+function pickMixedDeck(rand, used) {
+  const want = [
+    { rarities: ['common'], n: 3 },
+    { rarities: ['uncommon'], n: 2 },
+    { rarities: ['rare'], n: 2 },
+    { rarities: ['epic'], n: 2 },
+    { rarities: ['legendary', 'mythic'], n: 1 },
+  ];
+  const picked = [];
+  for (const slot of want) {
+    const pool = shuffle(CARD_POOL.filter(c => slot.rarities.includes(c.rarity) && !used.has(c.id)), rand);
+    for (const card of pool.slice(0, slot.n)) {
+      picked.push(card);
+      used.add(card.id);
+    }
+  }
+  while (picked.length < DECK_SIZE) {
+    const rest = shuffle(CARD_POOL.filter(c => !used.has(c.id)), rand);
+    if (!rest.length) break;
+    picked.push(rest[0]);
+    used.add(rest[0].id);
+  }
+  for (let i = 0; i < picked.length && picked.filter(c => c.move).length < 4; i++) {
+    if (picked[i].move) continue;
+    const swap = shuffle(CARD_POOL.filter(c => c.move && !used.has(c.id)), rand)[0];
+    if (!swap) break;
+    used.delete(picked[i].id);
+    used.add(swap.id);
+    picked[i] = swap;
+  }
+  return shuffle(picked, rand);
+}
+
 export function createMatch({ seed = 'altar', playerDeck, rivalDeck, rivalName = 'The rival' } = {}) {
   const rand = rng(seed);
   let pSrc;
@@ -265,9 +286,9 @@ export function createMatch({ seed = 'altar', playerDeck, rivalDeck, rivalName =
     pSrc = playerDeck;
     rSrc = rivalDeck;
   } else {
-    const shuffled = shuffle(CARD_POOL, rand);
-    pSrc = shuffled.slice(0, DECK_SIZE);
-    rSrc = shuffled.slice(DECK_SIZE, DECK_SIZE * 2);
+    const used = new Set();
+    pSrc = pickMixedDeck(rand, used);
+    rSrc = pickMixedDeck(rand, used);
   }
   const firstRoll = rollOpening(rand);
   const match = {
@@ -289,6 +310,7 @@ export function createMatch({ seed = 'altar', playerDeck, rivalDeck, rivalName =
     winner: null,
     result: null,
     placed: 0,
+    lighterSpent: false,
   };
   for (let i = 0; i < HAND_SIZE; i++) {
     drawOne(match, 'player');
@@ -458,7 +480,9 @@ function adjacentCards(match, row, col, pred) {
 
 export function validTargets(match, owner, placed) {
   const moveId = placed?.move?.id;
-  if (!placed || !TARGET_MOVES.has(moveId)) return [];
+  if (!placed || !moveId) return [];
+  if (fxNeedsTarget(moveId)) return validFxTargets(match, owner, placed);
+  if (!LEGACY_TARGET_MOVES.has(moveId)) return [];
   const { row, col } = placed;
   if (moveId === 'hush-the-pew' || moveId === 'backhander') {
     return adjacentCards(match, row, col, c => c.owner !== owner && enemyCanAffect(c)).map(c => ({ row: c.row, col: c.col }));
@@ -526,6 +550,14 @@ function logMove(match, owner, text) {
 }
 
 function applyAutoMove(match, placed) {
+  if (!hasSpecialMove(placed) || placed.burned) {
+    logMove(match, placed.owner, `${placed.name} has no special move to play.`);
+    return;
+  }
+  if (isFxMove(placed.move.id)) {
+    applyFxMove(match, placed, null);
+    return;
+  }
   const owner = placed.owner;
   const { row, col } = placed;
   const id = placed.move.id;
@@ -674,6 +706,11 @@ function applyAutoMove(match, placed) {
 }
 
 function applyTargetMove(match, placed, target) {
+  if (!hasSpecialMove(placed) || placed.burned) {
+    logMove(match, placed.owner, `${placed.name} has no special move to play.`);
+    return { ok: true };
+  }
+  if (isFxMove(placed.move.id)) return applyFxMove(match, placed, target);
   const owner = placed.owner;
   const id = placed.move.id;
   if (!target) {
@@ -826,7 +863,7 @@ function takeFromHand(match, owner, cardId) {
   return hand.splice(i, 1)[0];
 }
 
-export function placeCard(match, owner, cardId, row, col, target = null) {
+export function placeCard(match, owner, cardId, row, col, target = null, opts = {}) {
   const next = cloneMatch(match);
   if (next.phase === 'done') return { ok: false, code: 'done', match };
   if (next.phase === 'opening') return { ok: false, code: 'opening', match };
@@ -837,7 +874,26 @@ export function placeCard(match, owner, cardId, row, col, target = null) {
   if (!card) return { ok: false, code: 'card', match };
   const before = snapshotScore(next);
   setCard(next, row, col, card);
-  const needs = TARGET_MOVES.has(card.move.id);
+  if (opts.burnMove || opts.negateMove) {
+    if (opts.burnMove) {
+      if (next.lighterSpent) return { ok: false, code: 'lighter', match };
+      next.lighterSpent = true;
+    }
+    card.burned = true;
+    const burned = opts.burnMove
+      ? `${ALTAR_BURN_GEAR_NAME} burned ${card.name}'s ${card.move?.name || 'special move'} to ash!`
+      : `${card.name}'s special move was burned to ash.`;
+    logMove(next, owner, burned);
+    recordPlay(next, owner, card, row, col, before, burned);
+    finishTurn(next, owner);
+    return { ok: true, match: next, burned: true };
+  }
+  if (!hasSpecialMove(card)) {
+    recordPlay(next, owner, card, row, col, before, '');
+    finishTurn(next, owner);
+    return { ok: true, match: next };
+  }
+  const needs = needsTarget(card);
   if (needs) {
     const targets = validTargets(next, owner, card);
     if (!targets.length) {
@@ -893,6 +949,8 @@ export function skipMove(match, owner) {
 
 export function targetPrompt(card) {
   const id = card?.move?.id;
+  if (!id) return 'This card has no special move.';
+  if (isFxMove(id)) return fxTargetPrompt(card);
   if (id === 'hush-the-pew') return 'Hush the Pew: pick an adjacent enemy to silence.';
   if (id === 'rough-shove') return 'Rough Shove: pick an adjacent enemy to push into an empty square.';
   if (id === 'seance') return 'Séance: pick an adjacent card to copy.';
@@ -920,7 +978,7 @@ function targetKey(target) {
 }
 
 function enumerateTargets(targets, moveId) {
-  if (moveId === 'tangled-thread') return targets;
+  if (PAIR_MOVES.has(moveId)) return targets;
   return targets;
 }
 
@@ -957,16 +1015,20 @@ export function chooseAiMove(match, owner = 'rival') {
   return best;
 }
 
-export function applyAiTurn(match, owner = 'rival') {
-  const pick = chooseAiMove(match, owner);
+export function applyAiTurn(match, owner = 'rival', opts = {}) {
+  const pick = opts.pick || chooseAiMove(match, owner);
   if (!pick) return { ok: false, code: 'none', match };
-  const placed = placeCard(match, owner, pick.cardId, pick.row, pick.col, pick.target);
+  const placed = placeCard(match, owner, pick.cardId, pick.row, pick.col, pick.target, opts);
   if (!placed.ok) return placed;
   if (placed.needsTarget) {
     if (pick.target) return resolveTarget(placed.match, owner, pick.target);
     return skipMove(placed.match, owner);
   }
   return placed;
+}
+
+export function canBurnEnemyMove(match, card, ownsLighter) {
+  return !!(ownsLighter && match && !match.lighterSpent && hasSpecialMove(card));
 }
 
 export function resolveWinner(match) {

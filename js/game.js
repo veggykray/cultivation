@@ -12,7 +12,7 @@ import { DEPARTMENTS, departmentById, defaultCareerFields, qualifyPromotion, qua
 import { faithById, faithEffects, unalignedLabel } from './faiths.js';
 import { CASH_SCHEMA, CASH_UNIT, addCash, buyVehicle as purchaseVehicle, sellVehicle as disposeVehicle, formatCash, migrateCultCash, vehicleBonuses } from './vehicles.js';
 import { discoverGarage, migrateCultGarages } from './garages.js';
-import { buyWeapon as purchaseWeapon, sellWeapon as disposeWeapon, effectiveLeaderStats, gearPitchBonus, gearSummary, heatChronicle, migrateCultWeapons, ownedWeaponIds, speakerWithGear, weaponBonuses, weaponHeat, shownNotoriety } from './weapons.js';
+import { buyWeapon as purchaseWeapon, sellWeapon as disposeWeapon, consumeWeapon as spendWeapon, effectiveLeaderStats, gearPitchBonus, gearSummary, heatChronicle, migrateCultWeapons, ownedWeaponIds, speakerWithGear, weaponBonuses, weaponHeat, shownNotoriety } from './weapons.js';
 import { foundSpiritIds, makeSpiritMember, migrateCultSpirits, refreshedSpiritFields, sitOuijaPlan, spiritBonuses, spiritById, spiritNeedsRefresh } from './spirits.js';
 import { buyProperty as purchaseProperty, sellProperty as disposeProperty, setActiveProperty as chooseActiveProperty, cooledHeat, defaultPropertyFields, migrateCultProperties, propertySummary } from './properties.js';
 import {
@@ -1602,6 +1602,15 @@ export async function sitHallOuija(db, uid, now) {
   await db.doc(`cults/${uid}`).update(patch);
   await chronicle(db, uid, now, plan.found ? `${plan.spirit.name} came through the Ouija board and took a place in the hall.` : plan.msg, 'ouija');
   return { ok: true, found: plan.found, spirit: plan.spirit, member, chance: plan.chance, roll: plan.roll, msg: plan.msg };
+}
+
+export async function consumeHallWeapon(db, uid, weaponId, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const spent = spendWeapon(cult, weaponId);
+  if (!spent.ok) return err(spent.code, spent.msg);
+  await db.doc(`cults/${uid}`).update({ weapons: spent.cult.weapons });
+  await chronicle(db, uid, now, `${spent.weapon.name} was spent at the altar table. Another can be bought for the boot.`, 'yard');
+  return { ok: true, weapon: spent.weapon };
 }
 
 export async function sellHallWeapon(db, uid, weaponId, now) {

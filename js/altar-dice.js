@@ -27,7 +27,7 @@ const PIPS = {
   6: [[-0.46, -0.52], [0.46, -0.52], [-0.46, 0], [0.46, 0], [-0.46, 0.52], [0.46, 0.52]],
 };
 
-const DIE_SCALE = 0.625;
+const DIE_SCALE = 0.54;
 const DIE_SIZE = 0.78 * DIE_SCALE;
 const HALF = DIE_SIZE * 0.5;
 const REST_Y = HALF;
@@ -134,14 +134,15 @@ function paintWear(ctx, size, base, speck, ivory) {
     const n = (Math.sin(i * 0.017) * 43758.5453) % 1;
     const m = (Math.sin(i * 0.041 + 2.2) * 23421.631) % 1;
     const wear = (n * 0.55 + m * 0.45);
-    const lift = ivory ? (wear - 0.5) * 18 : (wear - 0.5) * 14;
-    data[i] = Math.max(0, Math.min(255, br + lift));
-    data[i + 1] = Math.max(0, Math.min(255, bg + lift * 0.86));
-    data[i + 2] = Math.max(0, Math.min(255, bb + lift * 0.7));
+    const lift = ivory ? (wear - 0.5) * 22 : (wear - 0.5) * 16;
+    const grime = ivory ? 10 : 8;
+    data[i] = Math.max(0, Math.min(255, br + lift - grime * (0.35 + wear * 0.4)));
+    data[i + 1] = Math.max(0, Math.min(255, bg + lift * 0.86 - grime * 0.28));
+    data[i + 2] = Math.max(0, Math.min(255, bb + lift * 0.7 - grime * 0.18));
   }
   ctx.putImageData(img, 0, 0);
   ctx.fillStyle = speck;
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 140; i++) {
     const x = ((i * 97) % size);
     const y = ((i * 53) % size);
     ctx.globalAlpha = 0.08 + (i % 5) * 0.02;
@@ -149,10 +150,29 @@ function paintWear(ctx, size, base, speck, ivory) {
     ctx.arc(x, y, 1.2 + (i % 3), 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.strokeStyle = ivory ? 'rgba(92,68,36,0.28)' : 'rgba(210,220,228,0.18)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 28; i++) {
+    const x = (i * 73) % size;
+    const y = (i * 41 + 19) % size;
+    ctx.globalAlpha = 0.18 + (i % 4) * 0.05;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 18 + (i % 11), y + ((i % 5) - 2) * 3);
+    ctx.stroke();
+  }
   ctx.globalAlpha = 1;
+  ctx.fillStyle = ivory ? 'rgba(70,48,24,0.22)' : 'rgba(8,10,14,0.28)';
+  for (let i = 0; i < 10; i++) {
+    const x = i % 2 === 0 ? 6 + (i * 17) % 28 : size - 10 - (i * 13) % 26;
+    const y = 8 + (i * 47) % (size - 16);
+    ctx.beginPath();
+    ctx.ellipse(x, y, 5 + (i % 3), 2.4, i * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
   const edge = ctx.createRadialGradient(size * 0.5, size * 0.42, size * 0.18, size * 0.5, size * 0.5, size * 0.72);
   edge.addColorStop(0, 'rgba(255,255,255,0)');
-  edge.addColorStop(1, ivory ? 'rgba(92,68,36,0.22)' : 'rgba(8,12,18,0.28)');
+  edge.addColorStop(1, ivory ? 'rgba(92,68,36,0.32)' : 'rgba(8,12,18,0.36)');
   ctx.fillStyle = edge;
   ctx.fillRect(0, 0, size, size);
 }
@@ -193,8 +213,24 @@ function makeFaceMaps(kind, face) {
   paintWear(dctx, size, base, speck, ivory);
   bctx.fillStyle = '#d8d8d8';
   bctx.fillRect(0, 0, size, size);
-  rctx.fillStyle = ivory ? '#575757' : '#424242';
+  rctx.fillStyle = ivory ? '#6a6a6a' : '#545454';
   rctx.fillRect(0, 0, size, size);
+  bctx.strokeStyle = '#9a9a9a';
+  bctx.lineWidth = 1.2;
+  rctx.strokeStyle = ivory ? '#9a9a9a' : '#7a7a7a';
+  rctx.lineWidth = 1.4;
+  for (let i = 0; i < 22; i++) {
+    const x = (i * 67) % size;
+    const y = (i * 39 + 11) % size;
+    bctx.beginPath();
+    bctx.moveTo(x, y);
+    bctx.lineTo(x + 16, y + ((i % 3) - 1) * 4);
+    bctx.stroke();
+    rctx.beginPath();
+    rctx.moveTo(x, y);
+    rctx.lineTo(x + 16, y + ((i % 3) - 1) * 4);
+    rctx.stroke();
+  }
   const pipR = size * 0.078;
   for (const [u, v] of PIPS[face]) {
     const x = size * 0.5 + u * size * 0.34;
