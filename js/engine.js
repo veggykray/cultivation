@@ -125,6 +125,16 @@ export const namePool = tier => NAMES[tier] || [];
 export function canonicalStat(k) { return OLD_STAT[k] || k; }
 export function statCapFor(rarity) { return CONFIG.statCap[rarity] ?? CONFIG.statCap.common; }
 
+export const SIEGE_MIN_FOLLOWERS = 8;
+export const SIEGE_WEAK_MSG = "You're not strong enough — you need at least 8 followers.";
+
+export function siegeEligibleMember(m, day) {
+  if (!m) return false;
+  if (m.status === 'deceased' || m.status === 'retired') return false;
+  if (lifeState(m, day).dead) return false;
+  return true;
+}
+
 export function memberStats(m) {
   const raw = m?.stats || {};
   const out = {};

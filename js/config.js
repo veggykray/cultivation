@@ -145,6 +145,8 @@ export const CONFIG = {
     homeDefence: 1.12,
     fortifyDefence: 1.28,
     rivalHome: 1.08,
+    hexDefence: 0.8,
+    hexMs: 3 * 60 * 60 * 1000,
     reachM: 25000,
   },
   // Shared-clock daylight. One budget for the cult, reset with the same world day as approaches.

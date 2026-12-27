@@ -4,7 +4,7 @@ import { CONFIG, ARCHETYPES } from './config.js';
 import { LEADER_PORTRAIT_PROVIDER, leaderById, leaderByName, defaultLeaderStats, resolveLeaderStyle, leaderStyleMeta } from './leaders.js';
 import * as E from './engine.js';
 import { assignPortraitAsync, collectUsedPortraitIds } from './portraits.js';
-import { planRivalSync, applyContest, applyFortify } from './rivals.js';
+import { planRivalSync, applyContest, applyFortify, applySiegeCash, applySiegeSteal } from './rivals.js';
 import { occupancy, canAdmit, slotForLiving, defaultHallFields, accountDoc, livingMembers, nextHallTier, hallIdOf, isLiving, isAwayOnJob, oldHallLivingCap } from './halls.js';
 import { zoneIdForHq, zoneIdForAnchor, zoneOpen, evaluateTownUnlocks, zoneById } from './towns.js';
 import { landmarkTier, claimDcBonus, heldLandmarkEffects } from './landmarks.js';
@@ -1230,7 +1230,10 @@ async function persistRivalWorld(db, before, after, now, playerUid) {
     if (uid === playerUid) {
       const patch = {};
       for (const k of PLAYER_RIVAL_FIELDS) if (cult[k] !== prev[k]) patch[k] = cult[k] ?? null;
-      if ((cult.attrs?.resources ?? null) !== (prev.attrs?.resources ?? null)) patch.attrs = { resources: cult.attrs?.resources ?? 0 };
+      if ((cult.attrs?.resources ?? null) !== (prev.attrs?.resources ?? null) || (cult.attrs?.mystery ?? null) !== (prev.attrs?.mystery ?? null)) {
+        patch.attrs = { resources: cult.attrs?.resources ?? 0, mystery: cult.attrs?.mystery ?? 0 };
+      }
+      if ((cult.xp ?? 0) !== (prev.xp ?? 0)) patch.xp = cult.xp ?? 0;
       if (Object.keys(patch).length) await db.doc('cults/' + uid).update(patch);
     } else if (cult.ai) await db.doc('cults/' + uid).set(cult);
   }
@@ -1285,6 +1288,44 @@ export async function contestTurf(db, playerUid, anchor, intent, handIds, now) {
     await chronicle(db, playerUid, now, res.text, 'contest');
     const { world, ...out } = res;
     return out;
+  }));
+}
+
+export async function settleSiegeCash(db, playerUid, rivalUid, winner, score, now) {
+  return withLease(db.doc('config/rivals'), playerUid, () => withLease(db.doc('cults/' + playerUid), playerUid, async () => {
+    const before = await loadRivalWorld(db);
+    const res = applySiegeCash(before, { playerUid, rivalUid, winner, score });
+    if (!res.ok) return res;
+    await persistRivalWorld(db, before, res.world, now, playerUid);
+    const cult = res.world.cults[playerUid];
+    if (cult) {
+      await db.doc('cults/' + playerUid).update({
+        attrs: { ...(cult.attrs || {}), resources: cult.attrs?.resources ?? 0 },
+      });
+    }
+    const rival = res.world.cults[rivalUid];
+    const who = winner === 'player' ? 'You' : winner === 'rival' ? (rival?.name || 'They') : 'Nobody';
+    const text = winner === 'draw'
+      ? 'The altar stayed split. No Cash changed hands.'
+      : `${who} took ${formatCash(res.cash)} after Siege the Altar, the pressure difference of ${res.diff}.`;
+    await chronicle(db, playerUid, now, text, 'siege');
+    return { ok: true, cash: res.cash, diff: res.diff, winner, text };
+  }));
+}
+
+export async function stealSiegeFollowers(db, playerUid, rivalUid, memberIds, now) {
+  return withLease(db.doc('config/rivals'), playerUid, () => withLease(db.doc('cults/' + playerUid), playerUid, async () => {
+    const before = await loadRivalWorld(db);
+    const res = applySiegeSteal(before, { playerUid, rivalUid, memberIds, now });
+    if (!res.ok) return res;
+    await persistRivalWorld(db, before, res.world, now, playerUid);
+    const names = res.stolen.map(s => s.name).join(' and ');
+    const overflow = res.stolen.filter(s => s.slot === 'pending');
+    const text = res.stolen.length
+      ? `${names} came over after Siege the Altar.${overflow.length ? ' The hall was full, so they wait as overflow.' : ''}`
+      : 'Nobody changed cults.';
+    if (res.stolen.length) await chronicle(db, playerUid, now, text, 'siege');
+    return { ok: true, stolen: res.stolen, text };
   }));
 }
 

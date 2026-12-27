@@ -9,8 +9,9 @@ import { sigilSVG, tierIconSVG, SIGILS, SIGIL_LIBRARY, EMBLEM_PALETTE, cultEmble
 import { portraitHTML, loadManifest } from './portraits.js';
 import { clipFor, watchLivingPlates, restLivingPlates } from './animated.js';
 import { renderAdmin, adminClick, adminChange } from './admin.js';
-import { TURF_INTENTS, RIVAL_CULTS, groupScore, hostilityLabel, leanStat, rosterPower } from './rivals.js';
+import { TURF_INTENTS, RIVAL_CULTS, groupScore, hostilityLabel, leanStat, rosterPower, FORTIFY_RULES } from './rivals.js';
 import { bindAltar, openAltar, openParishBoard } from './altar-ui.js';
+import { siegeBonusLine, SIEGE_MIN_FOLLOWERS, SIEGE_WEAK_MSG, siegeEligible } from './altar.js';
 import { parishTrickFor } from './parish.js';
 import { buildingSubtitle, buildingTypeLabel, spotPlace, spotSceneKey } from './cartography.js';
 import { migrateSavedAnchors, migrateSavedCash } from './migrate.js';
@@ -1245,8 +1246,9 @@ function zoneSheet(z) {
   sheet(`<h2>${esc(zone.name)}</h2><p>${esc(zone.blurb || '')}</p><p class="banner">${esc(reason)}</p>${ctrl ? `<p class="small town-status">${esc(townStatusLine(ctrl))}</p>` : ''}<p class="small mute">Sealed towns stay on the map so you can see what is still to come. They open when the milestone is met. A town is held with most of its spots and its Seat of Power.</p>`);
 }
 function contestIntentOf(el) {
-  const btn = el?.closest?.('[data-contest], [data-intent]');
+  const btn = el?.closest?.('[data-contest], [data-intent], [data-fortify-tip], #fortBtn, [data-fort]');
   if (!btn) return null;
+  if (btn.matches?.('[data-fortify-tip], #fortBtn, [data-fort]')) return { rules: FORTIFY_RULES };
   return TURF_INTENTS[btn.dataset.contest || btn.dataset.intent] || null;
 }
 function ensureContestTip() {
@@ -1281,7 +1283,7 @@ function showContestTip(btn) {
   tip.style.top = `${top}px`;
 }
 function bindContestTips() {
-  const btnOf = e => e.target.closest?.('[data-contest], [data-intent]');
+  const btnOf = e => e.target.closest?.('[data-contest], [data-intent], [data-fortify-tip], #fortBtn, [data-fort]');
   document.addEventListener('pointerover', e => {
     const btn = btnOf(e);
     if (btn) showContestTip(btn);
@@ -1360,7 +1362,7 @@ function anchorSheet(a) {
     ${wordsBlocked ? `<p class="banner visit-block" id="visitBlock">${esc(P.APPROACHES_EMPTY)}</p>` : ''}
     ${hallBlocked && st.ready && !rival ? `<p class="banner visit-block" id="hallFullWarn">${esc(hallWarn)}</p>` : ''}
     ${!locked && shortHours ? `<p class="banner daylight-lock visit-block" id="travelHoursWarn">${esc(daylightMessage(S.cult))}</p><div class="row"><button type="button" class="journey" data-yard-motors="1">The Yard → Motors</button></div>` : ''}
-    ${locked ? '' : rival ? `<div class="actions contest-acts">${Object.values(TURF_INTENTS).map(intent => `<button type="button" class="act" data-contest="${intent.id}" aria-describedby="contestTip" ${shortHours ? 'disabled' : ''}><b>${intent.label}</b></button>`).join('')}</div><div class="row" style="margin-top:8px">${inRange ? '' : `<button class="primary journey" id="walkBtn" ${shortHours ? 'disabled' : ''}>${esc(label)}</button>`}<button id="centerBtn">Centre map</button><button id="scoutHere">Scout this cult</button></div>` : `<div class="row">${inRange ? '' : `<button class="primary journey" id="walkBtn" ${shortHours ? 'disabled' : ''}>${esc(label)}</button>`}${inRange && st.ready ? `<button class="primary grow journey" id="discBtn">${esc(enterLabel)}</button>` : ''}${hold?.mine ? '<button id="fortBtn">Fortify this spot</button>' : ''}<button id="centerBtn">Centre map</button></div>`}`);
+    ${locked ? '' : rival ? `<div class="actions contest-acts">${Object.values(TURF_INTENTS).map(intent => `<button type="button" class="act" data-contest="${intent.id}" aria-describedby="contestTip" ${shortHours ? 'disabled' : ''}><b>${intent.label}</b></button>`).join('')}</div>${siegeSpotHTML(a, rival, inRange)}<div class="row" style="margin-top:8px">${inRange ? '' : `<button class="primary journey" id="walkBtn" ${shortHours ? 'disabled' : ''}>${esc(label)}</button>`}<button id="centerBtn">Centre map</button><button id="scoutHere">Scout this cult</button></div>` : `<div class="row">${inRange ? '' : `<button class="primary journey" id="walkBtn" ${shortHours ? 'disabled' : ''}>${esc(label)}</button>`}${inRange && st.ready ? `<button class="primary grow journey" id="discBtn">${esc(enterLabel)}</button>` : ''}${hold?.mine ? '<button id="fortBtn" data-fortify-tip="1" aria-describedby="contestTip">Fortify this spot</button>' : ''}<button id="centerBtn">Centre map</button></div>`}`);
   $('centerBtn') && ($('centerBtn').onclick = () => { map.centerOn(a.E, a.N, Math.max(map.view.s, 0.12)); });
   if ($('walkBtn')) $('walkBtn').onclick = () => ($('walkBtn').disabled ? null : startTravel(a, () => anchorSheet(a)));
   if ($('fortBtn')) $('fortBtn').onclick = () => garrison(a);
@@ -1403,11 +1405,30 @@ function anchorSheet(a) {
     if (e.target.closest('[data-yard-motors]')) { openYardMotors(); return; }
     const scout = e.target.closest('[data-scout-rival]');
     if (scout) { openScout(scout.dataset.scoutRival); return; }
+    const siegeBtn = e.target.closest('[data-siege-stakes]');
+    if (siegeBtn) { launchStakedSiege(a, siegeBtn.dataset.siegeStakes); return; }
+    const travelSiege = e.target.closest('[data-siege-travel]');
+    if (travelSiege) { startTravel(a, () => launchStakedSiege(a, travelSiege.dataset.siegeTravel)); return; }
     const b = e.target.closest('[data-contest]');
     if (!b || b.disabled) return;
     if (!arrivedAt(S.pos, a)) { startTravel(a, () => openContest(a, b.dataset.contest)); return; }
     openContest(a, b.dataset.contest);
   };
+}
+function siegeReadyCount() {
+  return living().filter(m => siegeEligible(m, today())).length;
+}
+function siegeSpotHTML(a, rival, inRange) {
+  if (!rival) return '';
+  if (!inRange) return `<p class="banner siege-travel-cue">Travel onto ${esc(rival.name)}'s territory to play Siege the Altar for stakes.</p><p class="small"><button type="button" class="primary" data-siege-travel="${esc(rival.uid)}">Travel there for Siege the Altar</button></p>`;
+  if (siegeReadyCount() < SIEGE_MIN_FOLLOWERS) return `<p class="banner" id="siegeWeak">${esc(SIEGE_WEAK_MSG)}</p>`;
+  return `<p class="small" style="margin-top:10px"><button type="button" class="primary" data-siege-stakes="${esc(rival.uid)}">Siege the Altar</button></p><p class="tiny mute">Staked match on their ground. The winner takes the pressure difference in Cash, and a win can take followers.</p>`;
+}
+async function launchStakedSiege(anchor, rivalUid) {
+  if (siegeReadyCount() < SIEGE_MIN_FOLLOWERS) { toast(SIEGE_WEAK_MSG); return; }
+  if (!arrivedAt(S.pos, anchor)) { startTravel(anchor, () => launchStakedSiege(anchor, rivalUid)); return; }
+  closeSheet();
+  openAltar(rivalUid, { stakes: true, anchorId: anchor.id });
 }
 async function ensureStanding(a) {
   if (!S.cult) { toast('Create your cult first.'); return false; }
@@ -1745,7 +1766,8 @@ function cardHTML(m, o = {}) {
   ${m.lock ? '<span class="lockb pill" style="background:#000a">Promised</span>' : isAwayOnJob(m) ? '<span class="lockb pill" style="background:#000a">Away</span>' : S.favs.has(m.id) ? '<span class="lockb pill" style="background:#000a">★</span>' : ''}
   <span class="meta"><span class="nm">${esc(m.name)}</span><br><span class="tiny mute">${esc(m.role)} · ${esc(careerTitle(m))} · ${life.dead ? 'Deceased' : m.status === 'retired' ? 'Retired' : isAwayOnJob(m) ? jobAwayLine(m, S.cult, today()) : life.label}${m.protected ? ' · Kept' : ''}</span>
   <span class="perkline tiny">${perkLine(m)}</span>
-  <span class="stats">${statLine(m)}</span></span></button>`;
+  <span class="stats">${statLine(m)}</span>
+  <span class="siege-bonus tiny">${esc(siegeBonusLine(m))}</span></span></button>`;
 }
 function sortMembers(list, how) {
   const f = { power: (a, b) => E.power(b) - E.power(a), rarity: (a, b) => E.rarityIndex(b.rarity) - E.rarityIndex(a.rarity) || E.power(b) - E.power(a), role: (a, b) => a.role.localeCompare(b.role), name: (a, b) => a.name.localeCompare(b.name), life: (a, b) => E.lifeState(a, today()).left - E.lifeState(b, today()).left, newest: (a, b) => (b.acquiredAt || 0) - (a.acquiredAt || 0) }[how];
@@ -1862,6 +1884,7 @@ async function memberDetail(id, { keepScroll = false } = {}) {
   <div class="row small">${m.spirit ? `<span class="pill spirit-pill">Spirit</span> ${tierIconSVG(t, 18)} ${t.name}` : `${tierIconSVG(t, 18)} ${t.name}`} ${esc(m.role)} · Total stats ${E.power(m)} <span class="tiny mute">(cap ${E.statCapFor(m.rarity)} a stat)</span></div>
   ${m.spirit ? `<p class="small spirit-note">A very special cult member, found with the Ouija board. ${esc(SPIRIT_CAP_NOTE)}</p>` : ''}
   ${statBars(m)}
+  <div class="box siege-bonus-box" style="margin-top:10px"><b>Siege card bonus</b><p class="small" style="margin:6px 0 0">${esc(siegeBonusLine(m))}</p></div>
   ${perks}
   ${trickBlock}
   <p class="small"><b>Stands out at:</b> ${esc(bestName(m))} · <b>Goes quiet at:</b> ${esc(worstName(m))}<br><b>Manner:</b> ${esc((m.personality || []).join(', '))}<br><b>Quirk:</b> ${esc(m.quirk)}</p>
@@ -2225,7 +2248,8 @@ function renderCult() {
       <p class="tiny mute">${faith ? esc(faith.name) : esc(priests.length ? 'Independent' : unalignedLabel())}${priests.length ? ` · Priest: ${esc(priests[0].name)}` : ''}</p>
       ${nextHall ? `<p class="small"><button id="expandHall" ${c.attrs.resources < nextHall.cost ? 'disabled' : ''}>Expand the hall to ${nextHall.to} (${formatCash(nextHall.cost)})</button></p>` : ''}
       <p class="small"><button type="button" class="primary wh-hallbtn" data-whist="1">Play Siege the Altar</button></p>
-      <p class="tiny mute">Eight turns on the 4×4 altar. Practice only: nothing is taken.</p>
+      <p class="tiny mute">Practice table. Eight turns on the 4×4 altar. Nothing is taken. Staked Siege is played on a rival's territory.</p>
+      ${siegeReadyCount() < SIEGE_MIN_FOLLOWERS ? `<p class="banner" id="siegeWeakHall">${esc(SIEGE_WEAK_MSG)}</p>` : ''}
       <div class="tiny">Rank ${rank} · ${c.xp} XP${nextXp ? ` · ${nextXp - c.xp} to rank ${rank + 1}` : ''}</div><div class="bar"><i style="width:${nextXp ? Math.min(100, (c.xp - CONFIG.rankXp[rank]) / (nextXp - CONFIG.rankXp[rank]) * 100) : 100}%"></i></div>
     </div>
   </div>
@@ -2284,7 +2308,7 @@ $('cultBody').addEventListener('click', async e => {
   }
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.id === 'expandHall') { const r = await G.expandHall(S.db, S.uid, now()); toast(r.ok ? `The hall now holds ${r.next.to}.` : r.msg); return; }
-  if (b.dataset.whist) { openAltar(); return; }
+  if (b.dataset.whist) { if (siegeReadyCount() < SIEGE_MIN_FOLLOWERS) { toast(SIEGE_WEAK_MSG); return; } openAltar(); return; }
   if (b.id === 'layLowWords' || b.id === 'layLowErrand') {
     b.disabled = true;
     const r = await G.layLow(S.db, S.uid, b.id === 'layLowErrand' ? 'errand' : 'words', now());
@@ -2646,7 +2670,7 @@ function standCard(c) {
         ${host == null ? '' : `<span class="host-stamp">${esc(hostilityLabel(host))}</span>`}
       </div>
       ${recent}
-      <div class="acts">${mine ? `<button data-fort="1">Fortify</button><button data-rt="board">Standings</button><button id="standMap">Map</button>` : `<button data-scout="${esc(c.uid)}">Scout</button><button class="primary" data-qcontest="${esc(c.uid)}">Contest</button><button data-whist="${esc(c.uid)}">Siege the Altar</button><button data-showhall="${esc(c.uid)}">On the map</button>`}</div>
+      <div class="acts">${mine ? `<button data-fort="1" data-fortify-tip="1" aria-describedby="contestTip">Fortify</button><button data-rt="board">Standings</button><button id="standMap">Map</button>` : `<button data-scout="${esc(c.uid)}">Scout</button><button class="primary" data-qcontest="${esc(c.uid)}">Contest</button><button data-whist="${esc(c.uid)}">Practice Siege</button><button data-showhall="${esc(c.uid)}">On the map</button>`}</div>
     </div>
   </article>`;
 }
@@ -2662,14 +2686,14 @@ function renderRivals() {
     <h3>You sent</h3>${out.map(c => `<div class="row"><span class="grow">To ${esc(cultName(c.to))} · ${c.ranked ? 'ranked, up to ' + c.stake : 'practice'} · goes cold in ${fmtDur(c.expiresAt - now())}</span><button data-cancel="${c.id}">Withdraw</button></div>`).join('') || '<p class="mute">No challenges sent.</p>'}`;
   else if (S.rivalsTab === 'history') body = `<div class="list">${hist.map(c => { const R = c.result; const won = R?.winner === S.uid, lost = R?.loser === S.uid; return `<div class="row"><span class="grow"><b>${esc(cultName(c.from === S.uid ? c.to : c.from))}</b> · ${c.ranked ? 'ranked' : 'practice'}<br><span class="tiny mute">${new Date(c.createdAt).toLocaleString('en-GB')} · ${c.status}${R ? ` · ${won ? 'you won' : lost ? 'you lost' : 'draw'} (${R.tier})${R.transfers.length ? ` · ${R.transfers.length} changed cults` : ''}` : ''}</span></span>${R ? `<button data-battle="${c.id}">The result</button>` : ''}</div>`; }).join('') || '<p class="mute">No past battles yet.</p>'}</div>`;
   else { const all = Object.values(S.cults); const by = S.lbSort || 'anchorsHeld'; const lbLabels = { anchorsHeld: 'spots', roll: 'followers', notoriety: 'notoriety', rating: 'rating' }; body = `<div class="tabs2">${[['anchorsHeld', 'spots'], ['roll', 'followers'], ['notoriety', 'notoriety'], ['rating', 'rating']].map(([k, l]) => `<button data-lb="${k}" aria-pressed="${by === k}">${l}</button>`).join('')}</div><div class="scroll"><table><thead><tr><th>#</th><th>Cult</th><th>Town</th><th>${esc(lbLabels[by] || by)}</th></tr></thead><tbody>${all.sort((a, b) => ((b.uid === S.uid ? turfCount(b.uid) : b[by]) || 0) - ((a.uid === S.uid ? turfCount(a.uid) : a[by]) || 0)).map((c, i) => `<tr><td>${i + 1}</td><td><span class="stand-emblem">${cultEmblem(c, 22)}${esc(c.name)}${c.uid === S.uid ? ' (you)' : ''}</span></td><td>${esc(settName(c.hq))}</td><td>${c.uid === S.uid && by === 'anchorsHeld' ? turfCount(c.uid) : (by === 'roll' && c.uid === S.uid ? living().length : (c[by] || 0))}</td></tr>`).join('')}</tbody></table></div><p class="tiny mute">The town is the one the cult declared. It is never a player's real location.</p>`; }
-  $('rivalsBody').innerHTML = `${sceneBanner('alley')}<button type="button" class="primary pb-playbtn wh-playbtn" data-parish="1">Play Siege the Altar</button><p class="tiny mute" style="margin:-6px 0 12px">Practice match. No cooldown, and no follower changes cults.</p><h1>Rival Cults</h1><p class="small mute">Four rival cults are already active across the valley. They recruit followers, race you to landmarks, and will challenge any spot you leave undefended. They can't wipe out your followers while you're away.</p><div class="tabs2">${[['standings', 'Rival Cults'], ['inbox', `Challenges${inbox.length ? ' (' + inbox.length + ')' : ''}`], ['history', 'Past Battles'], ['board', 'Standings']].map(([k, l]) => `<button data-rt="${k}" aria-pressed="${S.rivalsTab === k}">${l}</button>`).join('')}</div>${body}`;
+  $('rivalsBody').innerHTML = `${sceneBanner('alley')}<button type="button" class="primary pb-playbtn wh-playbtn" data-parish="1">Play Siege the Altar</button><p class="tiny mute" style="margin:-6px 0 12px">Practice match. No cooldown, and no follower changes cults. Staked Siege the Altar is played on a rival-held spot.</p>${siegeReadyCount() < SIEGE_MIN_FOLLOWERS ? `<p class="banner">${esc(SIEGE_WEAK_MSG)}</p>` : ''}<h1>Rival Cults</h1><p class="small mute">Four rival cults are already active across the valley. They recruit followers, race you to landmarks, and will challenge any spot you leave undefended. They can't wipe out your followers while you're away.</p><div class="tabs2">${[['standings', 'Rival Cults'], ['inbox', `Challenges${inbox.length ? ' (' + inbox.length + ')' : ''}`], ['history', 'Past Battles'], ['board', 'Standings']].map(([k, l]) => `<button data-rt="${k}" aria-pressed="${S.rivalsTab === k}">${l}</button>`).join('')}</div>${body}`;
   bindSceneFades($('rivalsBody'));
   const sm = $('standMap'); if (sm) sm.onclick = () => go('map');
 }
 $('rivalsBody').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.parish) { openAltar(); return; }
-  if (d.whist) { openAltar(d.whist); return; }
+  if (d.parish) { if (siegeReadyCount() < SIEGE_MIN_FOLLOWERS) { toast(SIEGE_WEAK_MSG); return; } openAltar(); return; }
+  if (d.whist) { if (siegeReadyCount() < SIEGE_MIN_FOLLOWERS) { toast(SIEGE_WEAK_MSG); return; } openAltar(d.whist); return; }
   if (d.rt) { S.rivalsTab = d.rt; renderRivals(); }
   else if (d.lb) { S.lbSort = d.lb; renderRivals(); }
   else if (d.profile) rivalProfile(d.profile);
@@ -2706,7 +2730,7 @@ async function garrison(anchor) {
 function fortifyPicker() {
   const mine = rivalAnchors(S.uid);
   if (!mine.length) { toast('You do not hold a spot yet. Visit one, or take one.'); return; }
-  modal(`<h2>Fortify a spot</h2><p class="small mute">Costs ${formatCash(CONFIG.cash?.fortify || 25)}. Until the next rival turn, that spot is harder to take.</p><div class="list">${mine.map(({ a }) => `<button class="hit" data-fort-anchor="${esc(a.id)}"><span class="grow"><b>${esc(a.name)}</b><br><span class="tiny mute">${esc(spotLine(a))}</span></span></button>`).join('')}</div>`);
+  modal(`<h2>Fortify a spot</h2><p class="small mute">${esc(FORTIFY_RULES)}</p><div class="list">${mine.map(({ a }) => `<button class="hit" data-fort-anchor="${esc(a.id)}" data-fortify-tip="1" aria-describedby="contestTip"><span class="grow"><b>${esc(a.name)}</b><br><span class="tiny mute">${esc(spotLine(a))}</span></span></button>`).join('')}</div>`);
   $('modalBody').onclick = async e => { const b = e.target.closest('[data-fort-anchor]'); if (!b) return; b.disabled = true; await garrison(anchorById(b.dataset.fortAnchor) || { id: b.dataset.fortAnchor }); closeModal(); };
 }
 async function openScout(uid) {
@@ -2746,11 +2770,17 @@ async function openContest(anchor, intent) {
       <p class="small">Send up to ${seatCap}. Seats on this motor: ${seatsFor(S.cult)}. Contests take at most 6. Your contest score so far: <b>${previewTotal}</b>${gearBonus ? ` (gear ${gearBonus > 0 ? '+' : ''}${gearBonus})` : ''}. A small random swing still applies.</p>
       ${elig.length ? `<div class="grid2">${elig.slice(0, 12).map(m => cardHTML(m, { sel: sel.includes(m.id) })).join('')}</div>` : '<p class="banner">Nobody among the active followers can stand.</p>'}
       <div class="box" style="margin-top:12px"><button class="primary" id="contestGo" ${sel.length ? '' : 'disabled'}>Send ${sel.length || ''} </button> <span class="tiny mute">${sel.length} of ${seatCap} selected.</span></div>
-      <p class="small" style="margin-top:10px"><button type="button" id="contestWhist">Sit down to Siege the Altar</button></p>
-      <p class="tiny mute">A practice table against ${esc(cult.name)}. Nothing is taken.</p>`, { keepScroll: drawn });
+      <p class="small" style="margin-top:10px"><button type="button" class="primary" id="contestSiege">Siege the Altar</button></p>
+      <p class="tiny mute">Staked match on ${esc(cult.name)}'s territory. Practice tables stay in the Hall and Rivals tabs.</p>
+      ${siegeReadyCount() < SIEGE_MIN_FOLLOWERS ? `<p class="banner">${esc(SIEGE_WEAK_MSG)}</p>` : ''}`, { keepScroll: drawn });
     drawn = true;
     $('modalBody').onclick = async e => {
-      if (e.target.closest('#contestWhist')) { closeModal(); openAltar(cult.uid); return; }
+      if (e.target.closest('#contestSiege')) {
+        if (siegeReadyCount() < SIEGE_MIN_FOLLOWERS) { toast(SIEGE_WEAK_MSG); return; }
+        closeModal();
+        launchStakedSiege(anchor, cult.uid);
+        return;
+      }
       const intentBtn = e.target.closest('[data-intent]');
       if (intentBtn) { chosen = intentBtn.dataset.intent; draw(); return; }
       const card = e.target.closest('[data-mid]');
@@ -2760,7 +2790,7 @@ async function openContest(anchor, intent) {
         if (!arrivedAt(S.pos, anchor)) await travelTo(anchor);
         const r = await G.contestTurf(S.db, S.uid, { id: anchor.id, name: anchor.name, near: anchor.near, E: anchor.E, N: anchor.N }, chosen, sel.slice(), now());
         if (!r.ok) { toast(r.msg); e.target.disabled = false; e.target.textContent = 'Send them'; return; }
-        modal(`<h2>${r.win ? 'You won the contest' : 'They kept the spot'}</h2><p>${esc(r.text)}</p><p class="small mute">Your score ${r.atk?.total ?? '—'} · theirs ${r.def?.total ?? '—'} · ${esc(r.tier || '')}${r.poached ? ` · ${esc(r.poached.name)} came back with you` : ''}${r.nicked ? ` · Cash taken ${formatCash(r.nicked)}` : ''}${r.flipped ? ' · the spot changed hands' : ''}</p><button class="primary" id="contestDone">Back to the map</button>`);
+        modal(`<h2>${r.win ? 'You won the contest' : 'They kept the spot'}</h2><p>${esc(r.text)}</p><p class="small mute">Your score ${r.atk?.total ?? '—'} · theirs ${r.def?.total ?? '—'} · ${esc(r.tier || '')}${r.nicked ? ` · Cash taken ${formatCash(r.nicked)}` : ''}${r.flipped ? ' · the spot changed hands' : ''}${r.hexed ? ` · hexed · Mystery +${r.mysteryGain || 0} · XP +${r.xpGain || 0}` : ''}</p><button class="primary" id="contestDone">Back to the map</button>`);
         $('contestDone').onclick = () => { closeModal(); go('map'); };
       }
     };
