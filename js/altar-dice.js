@@ -343,8 +343,17 @@ function scheduleTick(stage, tick) {
   stage.rollTimer = setTimeout(run, 32);
 }
 
+function idleLoopWanted() {
+  if (typeof matchMedia !== 'function') return true;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  if (matchMedia('(pointer: coarse)').matches) return false;
+  return true;
+}
+
 function startIdle(stage) {
   stopLoop(stage);
+  renderStage(stage);
+  if (!idleLoopWanted()) return;
   stage.running = true;
   const loopId = stage.loopId;
   const tick = () => {
@@ -1012,7 +1021,161 @@ export function verifyPhysicsRetargeting(seed = 17) {
   return results;
 }
 
-function readRollClock(audio, started) {
+const DICE_ROLL_SRC = 'assets/audio/dice-roll.mp3';
+let diceAudioCtx = null;
+let diceRollBuffer = null;
+let diceRollLoad = null;
+let diceRollSource = null;
+let diceRollStartedAt = 0;
+let diceRollPlaying = false;
+
+function diceAudioContext() {
+  const Ctor = globalThis.AudioContext || globalThis.webkitAudioContext;
+  if (typeof Ctor !== 'function') return null;
+  try {
+    if (!diceAudioCtx || diceAudioCtx.state === 'closed') diceAudioCtx = new Ctor();
+    return diceAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
+function decodeDiceBuffer(ac, raw) {
+  return new Promise((resolve, reject) => {
+    try {
+      const copy = raw.slice(0);
+      try {
+        const ret = ac.decodeAudioData(copy);
+        if (ret && typeof ret.then === 'function') {
+          ret.then(resolve, reject);
+          return;
+        }
+      } catch {}
+      ac.decodeAudioData(copy, resolve, reject);
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
+export function unlockDiceRollAudio() {
+  const ac = diceAudioContext();
+  if (!ac) return null;
+  if (ac.state === 'suspended') {
+    try { ac.resume(); } catch {}
+  }
+  try {
+    const buf = ac.createBuffer(1, 1, ac.sampleRate || 22050);
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    src.connect(ac.destination);
+    src.start(0);
+  } catch {}
+  return ac;
+}
+
+export function preloadDiceRollAudio() {
+  if (diceRollBuffer) return Promise.resolve(diceRollBuffer);
+  if (diceRollLoad) return diceRollLoad;
+  const ac = diceAudioContext();
+  if (!ac || typeof fetch !== 'function') return Promise.resolve(null);
+  diceRollLoad = fetch(DICE_ROLL_SRC)
+    .then(res => {
+      if (!res.ok) throw new Error('dice-roll fetch failed');
+      return res.arrayBuffer();
+    })
+    .then(raw => decodeDiceBuffer(ac, raw))
+    .then(decoded => {
+      diceRollBuffer = decoded;
+      return decoded;
+    })
+    .catch(() => {
+      diceRollLoad = null;
+      return null;
+    });
+  return diceRollLoad;
+}
+
+export function stopDiceRollAudio() {
+  if (diceRollSource) {
+    try { diceRollSource.stop(); } catch {}
+    try { diceRollSource.disconnect(); } catch {}
+    diceRollSource = null;
+  }
+  diceRollPlaying = false;
+}
+
+export function diceRollClockSeconds() {
+  if (!diceRollPlaying || !diceAudioCtx) return null;
+  const t = diceAudioCtx.currentTime - diceRollStartedAt;
+  return Number.isFinite(t) ? Math.max(0, t) : null;
+}
+
+export function playDiceRollBuffer(options = {}) {
+  const startAt = Number.isFinite(options.startAt) ? options.startAt : DICE_AUDIO_OFFSET;
+  const result = {
+    played: false,
+    muted: false,
+    engine: 'webaudio',
+    src: DICE_ROLL_SRC,
+    startAt,
+    reason: '',
+  };
+  try {
+    if (options.muted) {
+      result.muted = true;
+      result.reason = 'muted';
+      return rememberDicePlay(result);
+    }
+    const ac = unlockDiceRollAudio();
+    if (!ac) {
+      result.reason = 'unavailable';
+      return rememberDicePlay(result);
+    }
+    if (!diceRollBuffer) {
+      preloadDiceRollAudio();
+      result.reason = 'loading';
+      return rememberDicePlay(result);
+    }
+    stopDiceRollAudio();
+    const src = ac.createBufferSource();
+    src.buffer = diceRollBuffer;
+    src.connect(ac.destination);
+    src.onended = () => {
+      if (diceRollSource === src) {
+        diceRollSource = null;
+        diceRollPlaying = false;
+      }
+    };
+    const offset = Math.max(0, Math.min(startAt, Math.max(0, diceRollBuffer.duration - 0.05)));
+    src.start(0, offset);
+    diceRollSource = src;
+    diceRollStartedAt = ac.currentTime;
+    diceRollPlaying = true;
+    result.played = true;
+    result.offset = offset;
+    result.ctxTime = diceRollStartedAt;
+    return rememberDicePlay(result);
+  } catch {
+    result.reason = 'error';
+    return rememberDicePlay(result);
+  }
+}
+
+function rememberDicePlay(result) {
+  try {
+    if (typeof window !== 'undefined') window.__cvDiceRollPlay = result;
+  } catch {}
+  return result;
+}
+
+function readRollClock(audio, started, clockFn) {
+  if (typeof clockFn === 'function') {
+    try {
+      const webT = clockFn();
+      if (Number.isFinite(webT)) return Math.max(0, webT);
+    } catch {}
+  }
   const wall = (performance.now() - started) / 1000;
   if (!audio) return wall;
   let audioT = NaN;
@@ -1048,6 +1211,7 @@ export function rollStage(stage, faces, options = {}) {
   const roll = simulateDiceRoll(faces, rng);
   stage.roll = roll;
   const audio = options.audio || null;
+  const clockFn = options.clock || diceRollClockSeconds;
   const started = performance.now();
   const hit = { player: 0, ai: 0 };
   stage.running = true;
@@ -1064,7 +1228,7 @@ export function rollStage(stage, faces, options = {}) {
         resolve(false);
         return;
       }
-      const t = Math.min(DICE_ROLL_SECONDS, readRollClock(audio, started));
+      const t = Math.min(DICE_ROLL_SECONDS, readRollClock(audio, started, clockFn));
       stage.timeline = t;
       try {
         if (typeof window !== 'undefined') window.__cvDiceClock = t;
