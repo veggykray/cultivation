@@ -105,7 +105,21 @@ export const SPIRITS = [
   },
 ];
 
-export const spiritById = id => SPIRITS.find(s => s.id === id) || null;
+export const STARTER_SPIRIT = {
+  id: 'lister-cellar',
+  name: 'The Cellar Damp',
+  role: 'Spirit',
+  rarity: 'rare',
+  gender: 'any',
+  photo: 'assets/portraits/epic/epic-027.webp',
+  quote: 'The mill kept the dark. I kept the stair.',
+  backstory: 'A cellar presence that walked out of Lister\'s Mill with you after the expulsion. Damp coat, sack-dark face, and a stair that still smells of wet stone. It takes a place in the hall, and it can sit a Siege the Altar hand.',
+  perk: { name: 'Walked out with you', text: 'Occult +2 while it is in the hall. The cellar still answers.' },
+  occult: 2,
+  stats: { devotion: 5, charm: 3, menace: 6, occult: 8 },
+};
+
+export const spiritById = id => SPIRITS.find(s => s.id === id) || (id === STARTER_SPIRIT.id ? STARTER_SPIRIT : null);
 
 export function livingSpirits(members) {
   return (members || []).filter(m => isLiving(m) && m.spirit);
@@ -223,7 +237,7 @@ export function makeSpiritMember(spirit, { uid, hallId, day, now, slot, allegian
     quirk: 'Does not eat the biscuits, and still takes a chair.',
     quote: spirit.quote,
     backstory: spirit.backstory,
-    loreSource: 'ouija',
+    loreSource: spirit.loreSource || 'ouija',
     ageYears: 0,
     bornDay: day,
     lifespan: 4000,
@@ -241,7 +255,7 @@ export function makeSpiritMember(spirit, { uid, hallId, day, now, slot, allegian
     departmentId: null,
     careerXp: 0,
     history: [{ owner: uid, at: now, how: 'found with the Ouija board' }],
-    origin: { kind: 'Ouija board', at: now },
+    origin: { kind: spirit.loreSource === 'campaign' ? 'Lister Mill cellar' : 'Ouija board', at: now },
   };
 }
 

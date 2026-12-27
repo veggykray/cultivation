@@ -28,7 +28,10 @@ import { occupancy, nextHallTier, isAwayOnJob } from './halls.js';
 import { PROPERTIES, activeProperty, ownedPropertyIds, ownsProperty, propertyById, propertySummary } from './properties.js';
 import * as P from './pace.js';
 import { TOWN_ZONES, zoneById, zoneIdForAnchor, zoneBounds, unlockedZonesOf, lockReason, startingZoneOf, startingTownZones } from './towns.js';
-import { campaignChapters, campaignBoss, isCampaignSave } from './campaign.js';
+import { campaignChapters, campaignBoss, isCampaignSave, EXPULSION_NOTICE, LISTER_MILL_DIRECTORATE, CAMPAIGN_START_ZONE, currentCampaignChapter, campaignPapersHTML } from './campaign.js';
+import { heatOf, heatBand, heatMeterHTML, inspectionDue, inspectorById, HEAT_BRIBE_COST } from './heat.js';
+import { activeTombolaEvents, venueById } from './tombola.js';
+import { SEANCE_SITES, seanceSiteById, seanceSiteForAnchor, seanceUnlocked } from './seance.js';
 import { landmarkTier, landmarkLabel, landmarkPerk, heldLandmarkEffects, claimDcBonus } from './landmarks.js';
 import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked, departmentById } from './orders.js';
 import { FAITHS, FAITH_GROUPS, faithById, faithEffects, faithSigilSVG, faithSignature, unalignedLabel } from './faiths.js';
@@ -583,7 +586,7 @@ function renderPaceSticker() {
   const band = P.notorietyBand(shownNotoriety(S.cult));
   const hours = travelNow();
   el.hidden = false;
-  el.innerHTML = `<span class="pace-words">${words.left} / ${words.budget} WORDS</span><span class="pace-travel">${formatTravelHours(hours.left)} / ${hours.budget}h TRAVEL</span><span class="heat-band${band.id === 'quiet' ? '' : ' hot'}">${esc(band.name)}</span>`;
+  el.innerHTML = `<span class="pace-words">${words.left} / ${words.budget} WORDS</span><span class="pace-travel">${formatTravelHours(hours.left)} / ${hours.budget}h TRAVEL</span><span class="heat-band${band.id === 'quiet' ? '' : ' hot'}">${esc(band.name)}</span>${heatMeterHTML(S.cult, esc)}`;
 }
 function renderHeader() {
   const c = S.cult; const b = [];
@@ -658,13 +661,158 @@ function renderChips() {
 $('chips').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.tier) { S.tiersOn.has(b.dataset.tier) ? S.tiersOn.delete(b.dataset.tier) : S.tiersOn.add(b.dataset.tier); } else S.readyOnly = !S.readyOnly; renderChips(); map.dirty = true; };
 $('filtersBtn')?.addEventListener('click', () => { S.filtersOpen = !S.filtersOpen; renderChips(); });
 $('keyBtn')?.addEventListener('click', () => { S.keyOpen = !S.keyOpen; renderLegend(); });
+function playableTombola() {
+  if (!S.cult) return [];
+  const open = openZoneIds();
+  return activeTombolaEvents(now(), { openZones: open }).filter(ev => !S.cult || spotClearOfFog(ev) || true);
+}
+function playableSeanceSites() {
+  const hidden = hiddenSpotsRevealed(S.cult, S.members);
+  return SEANCE_SITES.filter(site => {
+    if (site.anchorId && String(site.anchorId).startsWith('h-') && !hidden) return false;
+    if (S.cult && !openZoneIds().includes(site.zoneId) && site.zoneId !== 'bradford') return openZoneIds().includes(site.zoneId);
+    return !S.cult || spotClearOfFog(site);
+  }).map(site => ({ ...site, unlocked: seanceUnlocked(S.cult, site.id) }));
+}
+function expulsionNoticeHTML() {
+  const n = EXPULSION_NOTICE;
+  return `<article class="expulsion-notice" id="expulsionNotice">
+    <p class="expulsion-kicker">${esc(n.kicker)}</p>
+    <h1>${esc(n.title)}</h1>
+    <p class="expulsion-stamp">${esc(n.stamp)}</p>
+    <p class="expulsion-body">${esc(n.body)}</p>
+    <p class="small">${esc(n.crew)}</p>
+    <p class="tiny mute">Chapter 1 opens west of Halifax. The Bradford boss cult is ${esc(LISTER_MILL_DIRECTORATE)}.</p>
+  </article>`;
+}
+function openChapterBriefing() {
+  const ch = currentCampaignChapter(S.cult, S.cult?.unlockedZones);
+  const crew = living();
+  modal(`<div class="campaign-brief">
+    <p class="tiny mute">Campaign papers · Chapter ${ch.chapter}</p>
+    <h2>${esc(ch.title)}</h2>
+    <p>${esc(ch.briefing)}</p>
+    <p class="small">Rival: <b>${esc(ch.rival)}</b></p>
+    <div class="campaign-crew">${crew.map(m => `<div class="box"><b>${esc(m.name)}</b><p class="tiny mute">${m.spirit ? 'Cellar spirit' : 'Loyal follower'} · allegiance ${m.allegiance ?? 7}</p></div>`).join('')}</div>
+    <button type="button" class="primary" id="briefGo">Open the sheet</button>
+  </div>`);
+  $('briefGo')?.addEventListener('click', () => { closeModal(); go('map'); });
+}
+function heatPolaroidHTML(inspector) {
+  const who = inspector || inspectorById('bobby-sergeant');
+  return `<figure class="heat-polaroid">
+    <video muted autoplay loop playsinline poster="${esc(who.photo)}" aria-label="${esc(who.name)}">
+      <source src="${esc(who.clip)}" type="video/mp4">
+    </video>
+    <figcaption>${esc(who.role)} · ${esc(who.name)}</figcaption>
+  </figure>`;
+}
+async function maybeShowHeatInspection() {
+  if (!S.cult || !inspectionDue(S.cult, today())) return;
+  await openHeatInspectionModal();
+}
+async function openHeatInspectionModal() {
+  if (!S.cult) return;
+  const opened = await G.openHeatInspection(S.db, S.uid, now());
+  S.cult = await G.getCult(S.db, S.uid);
+  const inspector = opened.inspector || inspectorById(S.cult.heatInspectId);
+  const cash = S.cult.attrs?.resources || 0;
+  const words = wordsNow();
+  modal(`<div class="heat-inspect" id="heatInspectModal">
+    <p class="tiny mute">Bobby &amp; Parish Councillor Heat · ${heatOf(S.cult)}</p>
+    <h2>Inspection</h2>
+    ${heatPolaroidHTML(inspector)}
+    <div>
+    <p>${esc(inspector.line)}</p>
+    <div class="actions heat-choices">
+      <button type="button" class="act" data-heat-choice="bribe" ${cash < HEAT_BRIBE_COST ? 'disabled' : ''}><b>Slip a Fiver</b><span class="small mute">Bribe · £5 · drops Heat</span></button>
+      <button type="button" class="act" data-heat-choice="charm"><b>Charm Them</b><span class="small mute">Charm check</span></button>
+      <button type="button" class="act" data-heat-choice="menace"><b>Brass It Out</b><span class="small mute">Menace check · risky</span></button>
+      <button type="button" class="act" data-heat-choice="laylow" ${words.left < 2 ? 'disabled' : ''}><b>Lay Low</b><span class="small mute">Lose 2 approaches · cools Heat</span></button>
+    </div>
+    <p class="tiny mute" id="heatOutcome"></p>
+    </div>
+  </div>`, { wide: true });
+  $('modalBody').onclick = async e => {
+    const b = e.target.closest('[data-heat-choice]');
+    if (!b || b.disabled) return;
+    b.disabled = true;
+    const r = await G.resolveHeatVisit(S.db, S.uid, b.dataset.heatChoice, now());
+    const out = $('heatOutcome');
+    if (out) out.textContent = r.ok ? r.msg : r.msg;
+    toast(r.ok ? r.msg : r.msg);
+    S.cult = await G.getCult(S.db, S.uid);
+    await refreshHallMembers();
+    renderHeader();
+    if (r.ok) setTimeout(() => closeModal(), 700);
+    else b.disabled = false;
+  };
+}
+function openTombolaEvent(ev) {
+  const venue = venueById(ev?.id) || ev;
+  if (!venue) return;
+  if (S.cult && !spotClearOfFog(venue)) { toast('The fog still sits on that club. Walk or scout first.'); return; }
+  const price = ev.price || 10;
+  modal(`<div class="tombola-modal" id="tombolaModal">
+    <p class="tiny mute">Working men's club tombola</p>
+    <h2>${esc(venue.name)}</h2>
+    <p class="small">A stained drum, a cloakroom ticket, and a steward who has seen worse prizes than yours.</p>
+    <p>Ticket: <b>${formatCash(price)}</b></p>
+    <div class="tombola-drum" aria-hidden="true">DRUM</div>
+    <button type="button" class="primary" id="tombolaBuy">Buy a ticket</button>
+    <p class="tiny mute" id="tombolaResult"></p>
+  </div>`);
+  $('tombolaBuy')?.addEventListener('click', async () => {
+    const btn = $('tombolaBuy');
+    if (btn) btn.disabled = true;
+    const r = await G.drawPubTombola(S.db, S.uid, venue.id, now());
+    const out = $('tombolaResult');
+    if (out) out.textContent = r.ok ? r.msg : r.msg;
+    toast(r.ok ? r.msg : r.msg);
+    S.cult = await G.getCult(S.db, S.uid);
+    await refreshHallMembers();
+    renderHeader();
+  });
+}
+async function openSeanceSite(site) {
+  const row = seanceSiteById(site?.id) || site;
+  if (!row) return;
+  if (S.cult) {
+    await G.uncoverSeanceSite(S.db, S.uid, row.id);
+    S.cult = await G.getCult(S.db, S.uid);
+  }
+  const unlocked = seanceUnlocked(S.cult, row.id);
+  const pool = [{ id: 'leader', name: S.cult?.leader?.name || 'Leader', stats: effectiveLeaderStats(S.cult, living()) }, ...living()];
+  modal(`<div class="seance-modal" id="seanceModal">
+    <p class="tiny mute">Landmark seance · ${esc(row.town)}</p>
+    <h2>${esc(row.name)}</h2>
+    <p class="small">${esc(row.note)}</p>
+    ${unlocked ? `<p>Hold Seance is open. Pick a follower for an Occult check.</p>
+      <div class="list">${pool.map(m => `<button type="button" class="hit" data-seance-member="${esc(m.id)}"><span class="grow"><b>${esc(m.name)}</b><br><span class="tiny mute">Occult ${m.stats?.occult || 0}</span></span></button>`).join('')}</div>`
+      : '<p class="banner">Uncover this landmark on the sheet before a seance can be held.</p>'}
+    <p class="tiny mute" id="seanceResult"></p>
+  </div>`);
+  $('modalBody').onclick = async e => {
+    const b = e.target.closest('[data-seance-member]');
+    if (!b) return;
+    b.disabled = true;
+    const r = await G.holdLandmarkSeance(S.db, S.uid, row.id, b.dataset.seanceMember, now());
+    const out = $('seanceResult');
+    if (out) out.textContent = r.ok ? r.msg : r.msg;
+    toast(r.ok ? r.msg : r.msg);
+    S.cult = await G.getCult(S.db, S.uid);
+    await refreshHallMembers();
+    renderHeader();
+    if (r.ok && !r.success) maybeShowHeatInspection();
+  };
+}
 function mapState() {
   const hq = {};
   for (const c of Object.values(S.cults)) { const s = sett(c.hq); if (!s || (S.cult?.blocked || []).includes(c.uid)) continue; (hq[s.id] ||= { E: s.E, N: s.N, n: 0, ids: [], mine: false, color: c.color }); hq[s.id].n++; hq[s.id].ids.push(c.uid); if (c.uid === S.uid) { hq[s.id].mine = true; hq[s.id].color = c.color || '#d3a254'; } else if (!hq[s.id].mine && c.color) hq[s.id].color = c.color; }
   const odd = new Set(currentHappenings().map(h => h.anchorId));
   const open = new Set(openZoneIds());
   const zones = TOWN_ZONES.map(z => ({ ...z, sealed: S.cult ? !open.has(z.id) : false, bounds: zoneBounds(allAnchors(), z.id), lock: S.cult ? lockReason(S.cult, z.id, { heldAnchors: heldMineAnchors() }) : '' }));
-  return { anchors: visibleAnchors().map(a => { const hold = holdOf(a.id); const row = odd.has(a.id) ? { ...a, happening: true } : { ...a }; if (hold) row.hold = hold; return row; }), hiddenAnchors: hiddenSpotsRevealed(S.cult, S.members) ? HIDDEN_SPOTS.filter(a => spotClearOfFog(a)) : [], garages: playableGarages().filter(g => !g.fogged), hqs: Object.entries(hq).map(([id, h]) => ({ ...h, id })), pos: S.pos, travel: S.travel, focus: S.focus, zones, fog: cultFog(), fogOn: !!S.cult };
+  return { anchors: visibleAnchors().map(a => { const hold = holdOf(a.id); const row = odd.has(a.id) ? { ...a, happening: true } : { ...a }; if (hold) row.hold = hold; return row; }), hiddenAnchors: hiddenSpotsRevealed(S.cult, S.members) ? HIDDEN_SPOTS.filter(a => spotClearOfFog(a)) : [], garages: playableGarages().filter(g => !g.fogged), tombola: playableTombola(), seanceSites: playableSeanceSites(), hqs: Object.entries(hq).map(([id, h]) => ({ ...h, id })), pos: S.pos, travel: S.travel, focus: S.focus, zones, fog: cultFog(), fogOn: !!S.cult };
 }
 function hqFallback() {
   const hq = sett(S.cult?.hq);
@@ -1003,6 +1151,7 @@ function anchorSheet(a) {
     ${st.gate?.mythicLocked ? `<div class="banner mythic-lock">${esc(st.gate.hint || P.MYTHIC_HINT)}</div>` : ''}
     ${!locked && a.moorland ? `<p class="small moor-haul">${esc(MOOR_HAUL_NOTE)}</p>` : ''}
     ${!locked && a.hiddenSpot ? `<p class="small hidden-haul">${esc(HIDDEN_HAUL_NOTE)}</p>` : ''}
+    ${seanceSiteForAnchor(a.id) ? `<p class="small seance-line">${seanceUnlocked(S.cult, seanceSiteForAnchor(a.id).id) ? 'Hold Seance is open at this landmark.' : 'A seance site. Uncover it, then Hold Seance.'} <button type="button" id="holdSeanceBtn">Hold Seance</button></p>` : ''}
     ${st.ready ? `<p class="small">Left alone for ${st.weeks.toFixed(1)} weeks. ${st.nextTier ? `Rarity will rise to <b>${st.nextTier.name}</b> in ${fmtDur(st.nextIn)} if nobody visits.` : 'This is the highest rarity this spot can reach.'}</p>` : `<p class="small">${prev?.lastClaimBy ? `Last looked at by ${esc(prev.lastClaimBy === S.uid ? 'your cult' : cultName(prev.lastClaimBy))}.` : ''} Every cult sees the same wait.</p>`}
     ${words ? `<p class="small pace-words-line">Approaches: <b>${words.left} / ${words.budget}</b> today</p>` : ''}
     ${hours && !locked ? `<p class="small journey-cost">This journey: <b>${esc(label)}</b>${hours ? ` · ${formatTravelHours(hours.left)} left today` : ''}</p>` : ''}
@@ -1013,6 +1162,15 @@ function anchorSheet(a) {
   if ($('walkBtn')) $('walkBtn').onclick = () => ($('walkBtn').disabled ? null : startTravel(a, () => anchorSheet(a)));
   if ($('fortBtn')) $('fortBtn').onclick = () => garrison(a);
   if ($('scoutHere') && rival) $('scoutHere').onclick = () => openScout(rival.uid);
+  if ($('holdSeanceBtn')) $('holdSeanceBtn').onclick = async () => {
+    const site = seanceSiteForAnchor(a.id);
+    if (!site) return;
+    if (!(await ensureStanding(a))) { anchorSheet(a); return; }
+    await G.uncoverSeanceSite(S.db, S.uid, site.id);
+    S.cult = await G.getCult(S.db, S.uid);
+    closeSheet();
+    openSeanceSite(site);
+  };
   if ($('discBtn')) $('discBtn').onclick = async e => {
     e.target.disabled = true; e.target.textContent = 'Looking…';
     if (!(await ensureStanding(a))) { anchorSheet(a); return; }
@@ -1218,7 +1376,9 @@ async function doPitchRoll(reroll) {
   if (r.success) toast(`${r.member.name} is among the followers.`);
   else if (r.nearMiss) toast('They waver. One more word, or let them go.');
   else toast('They slipped off into the drizzle.');
+  S.cult = await G.getCult(S.db, S.uid);
   drawPitch();
+  maybeShowHeatInspection();
 }
 async function doPitchLeave() {
   const p = S.pitch; if (!p) return;
@@ -1696,6 +1856,8 @@ function parishBooksHTML(c) {
       <span class="heat-band${band.id === 'quiet' ? '' : ' hot'}">${esc(band.name)}</span>
       <span class="pace-words">${words.left} / ${words.budget} WORDS</span>
     </div>
+    ${heatMeterHTML(c, esc)}
+    ${inspectionDue(c, today()) ? '<p class="small"><button type="button" class="primary" id="openHeatInspect">Someone is at the door</button></p>' : ''}
     <h2 style="margin-top:14px">Weekly upkeep</h2>
     <p class="small mute">The shared week. ${esc(dueLabel(bill.daysUntil))}. Base rates, tea and biscuits, then fuel. Income is the week's take against that bill.</p>
     <div class="box upkeep-bill">
@@ -1785,7 +1947,7 @@ function townBoardHTML() {
   return `<section class="town-board" aria-label="Town turf">
     <h2 style="margin-top:20px">Town turf</h2>
     <p class="small mute">A town is held when you keep most of its spots and its Seat of Power. Mill towns bring Cash. Moorland towns bring Occult. Losing a spot can lose the town.</p>
-    ${S.campaign || isCampaignSave(S.cult) ? `<div class="box" style="margin:8px 0"><b>Campaign papers</b><p class="small mute">Chapter ${campaignChapters().length} is ${esc(campaignBoss().name)}, the boss town. The story pages are still blank.</p><p class="tiny">${campaignChapters().map(ch => `${ch.chapter}. ${esc(ch.name)}${ch.boss ? ' · BOSS' : ''}`).join(' · ')}</p></div>` : ''}
+    ${S.campaign || isCampaignSave(S.cult) ? `<div class="box campaign-papers-box" style="margin:8px 0"><b>Campaign papers</b>${campaignPapersHTML(S.cult, esc)}<p class="tiny mute">The last chapter is ${esc(campaignBoss().name)}. The Bradford boss cult is ${esc(LISTER_MILL_DIRECTORATE)}.</p></div>` : ''}
     <div class="town-grid">${rows.map(r => `<div class="town-chip${r.heldTown ? ' is-held' : ''}" data-town="${esc(r.id)}"><b>${esc(r.name)}${TOWN_ZONES.find(z => z.id === r.id)?.boss ? ' · BOSS' : ''}</b><span class="tiny">${esc(townStatusLine(r))}</span></div>`).join('')}</div>
     ${held.length ? `<p class="tiny mute">${held.length} town${held.length === 1 ? '' : 's'} held.</p>` : ''}
     ${(S.cult.parishHints || []).length ? `<div class="box" style="margin-top:8px">${(S.cult.parishHints || []).map(h => `<p class="small">${esc(h.text || h.name || '')}</p>`).join('')}</div>` : ''}
@@ -1919,6 +2081,7 @@ $('cultBody').addEventListener('click', async e => {
     renderHeader();
     return;
   }
+  if (b.id === 'openHeatInspect') { openHeatInspectionModal(); return; }
   if (b.id === 'editBadge') return openEmblemEditor();
   if (b.id === 'openYard') { go('yard'); return; }
   if (b.id === 'openBases') { S.yardTab = 'bases'; go('yard'); return; }
@@ -2145,6 +2308,8 @@ async function runAction(kind, opts) {
   if (!r.ok) { toast(r.msg); renderCult(); return; }
   S.lastResult = r.res.text + ' ' + r.res.effects.map(([k, v]) => k === 'resources' ? `Cash ${v > 0 ? '+' : '-'}${formatCash(Math.abs(v))}` : `${k} ${v > 0 ? '+' : ''}${v}`).join(', ');
   closeModal(); if (r.recruited) reveal(r.recruited);
+  S.cult = await G.getCult(S.db, S.uid);
+  if (kind === 'ritual') maybeShowHeatInspection();
 }
 function faithFxLabel(fx) {
   const names = { dailyFaithBonus: 'Faith', researchMysteryBonus: 'Mystery', trainingCareerXpBonus: 'career XP', recruitmentPitchBonus: 'pitch', resourceGatherBonus: 'Cash', careAllegianceBonus: 'allegiance', turfDefenceBonus: 'defence', chaosDelta: 'Chaos', roomCostDelta: 'room cost', researchCostDelta: 'research cost' };
@@ -2561,7 +2726,7 @@ function menuHTML() {
       </article>
       <article class="mode-card" id="modeCampaign">
         <h2>Campaign</h2>
-        <p>The parish papers are out of the filing cabinet. Ten chapters, from the Calder towns through to Bradford, the last boss town. The story pages can wait.</p>
+        <p>The parish papers are out of the filing cabinet. Ten chapters, east from the Calder Valley to Bradford, where ${LISTER_MILL_DIRECTORATE} still keeps the mill.</p>
         <div class="row"><button type="button" class="primary" id="menuCampaign">${S.cult && isCampaignSave(S.cult) ? 'Continue the papers' : 'Open the papers'}</button></div>
       </article>
     </div>
@@ -2711,7 +2876,15 @@ function bindFrontDesk() {
       S.campaign = true;
       ls.set('campaign', true);
       S.menuNote = '';
-      enterHall();
+      if (S.cult && isCampaignSave(S.cult)) { enterHall(); return; }
+      if (S.cult && !isCampaignSave(S.cult)) {
+        modal(`<h2>Open the campaign papers?</h2><p>This hall was not founded on the campaign papers. Wipe it and start the expulsion, or go back to the hall.</p><button class="wine" id="campaignFresh">Wipe and open the papers</button>`);
+        $('campaignFresh').onclick = () => { closeModal(); wipeHallAndRestart(); S.campaign = true; ls.set('campaign', true); };
+        return;
+      }
+      closeMenu();
+      S.enteredHall = true;
+      onboarding();
       return;
     }
     if (b.id === 'menuSettings') { openSettings(); return; }
@@ -2816,7 +2989,8 @@ function onboarding() {
     step: 0, leaderId: CULT_LEADERS[0].id, leaderName: CULT_LEADERS[0].name,
     rolled: { devotion: false, charm: false, menace: false, occult: false, cash: false },
     rerollStat: null, name: '', sigil: 0, sigilBg: '#8b1e1e', sigilFg: '#f6f1e3', color: '#8b1e1e', bio: '', lore: '',
-    hq: 'halifax-calderdale', startingZone: 'halifax', doctrine: 'knowledge',
+    hq: S.campaign ? 'todmorden-calderdale' : 'halifax-calderdale', startingZone: S.campaign ? CAMPAIGN_START_ZONE : 'halifax', doctrine: 'knowledge',
+    noticeAck: !S.campaign,
   };
   const draw = ({ keepScroll = false } = {}) => {
     const leader = leaderById(st.leaderId) || CULT_LEADERS[0];
@@ -2837,7 +3011,7 @@ function onboarding() {
       </div>`;
     }).join('');
     const steps = [
-      `<h1>Cultivation</h1><p style="font-family:'IM Fell English',serif;font-size:21px">Rain on the streets. Mill chimneys against a sky the colour of a used tea towel. Calderdale and Huddersfield, about 1974, and a lot of people who will not quite say what they do on a Tuesday.</p>
+      S.campaign ? expulsionNoticeHTML() : `<h1>Cultivation</h1><p style="font-family:'IM Fell English',serif;font-size:21px">Rain on the streets. Mill chimneys against a sky the colour of a used tea towel. Calderdale and Huddersfield, about 1974, and a lot of people who will not quite say what they do on a Tuesday.</p>
        <p>You will lead a cult. You will visit historic spots, notice when a place has gone odd, recruit uneasy locals, and contest rival cults for the spots worth keeping. Four rival cults are already out there. They do not wait.</p>
        <p class="small mute">You start alone, on foot, on your home patch. Only the nearest places are clear. The rest of the sheet sits under fog until you walk or scout. Tap a clear spot and the party walks or rides there. Recruiting with a window notice still works, on the Hall tab.</p>
        ${S.mode === 'demo' ? '<p class="banner">This is a single-device demo. Nothing here is shared with another player.</p>' : ''}`,
@@ -2845,7 +3019,7 @@ function onboarding() {
        <div class="leader-grid">${CULT_LEADERS.map(l => leaderCardHTML(l, l.id === st.leaderId)).join('')}</div>
        <div class="box" style="margin-top:12px"><b>${esc(leader.name)}</b><p class="small" style="margin:6px 0 0">${esc(leader.bio)}</p><p class="tiny mute">${esc(leader.flavour)}${leader.mugshot ? ` Custody ref ${esc(leader.mugshot)}.` : ''}</p><p class="small leader-play" style="margin:8px 0 0"><b>${esc(leader.styleName || 'Leader')}</b> — ${esc(leader.play || '')}</p></div>`,
       `<h2>Roll the leader</h2>
-       <p class="small mute">Five attributes, one at a time. ${esc(leader.shortName)} starts alone. You get exactly one reroll, on any single stat, including Starting Cash.</p>
+       <p class="small mute">Five attributes, one at a time. ${S.campaign ? `${esc(leader.shortName)} starts with a cellar spirit and one loyal follower.` : `${esc(leader.shortName)} starts alone.`} You get exactly one reroll, on any single stat, including Starting Cash.</p>
        <p class="banner reroll-state" id="rerollState">${rerollLeft ? '1 reroll left' : 'Reroll used'}</p>
        <div class="found-stats">${rollRows}</div>
        ${allRolled ? `<p class="tiny mute">Locked numbers: Devotion ${rolls.devotion.value}, Charm ${rolls.charm.value}, Menace ${rolls.menace.value}, Occult ${rolls.occult.value}, Starting Cash ${formatCash(rolls.cash.value)}.</p>` : `<p class="tiny mute">Roll ${esc(foundingStatLabel(nextStat))} next.</p>`}`,
@@ -2882,7 +3056,16 @@ function onboarding() {
         st.campaign = !!S.campaign;
         const r = await G.createCult(S.db, S.uid, st, now());
         if (!r.ok) { toast(r.msg); b.disabled = false; return; }
-        S.enteredHall = true; $('modalX').hidden = false; closeModal(); toast(`${st.name} is founded. ${leader.shortName} starts alone, with ${formatCash(r.cult.attrs.resources)} in the tin.`); go('cult');
+        S.enteredHall = true; $('modalX').hidden = false; closeModal();
+        S.cult = r.cult;
+        S.members = await G.membersOf(S.db, S.uid);
+        if (st.campaign) {
+          toast(`${st.name} is founded west of Halifax, with a cellar spirit and one loyal follower.`);
+          openChapterBriefing();
+        } else {
+          toast(`${st.name} is founded. ${leader.shortName} starts alone, with ${formatCash(r.cult.attrs.resources)} in the tin.`);
+        }
+        go('cult');
       }
     };
   };
@@ -3012,6 +3195,8 @@ async function tick() {
     if (S.cult?.hiddenSpotsFound && !S.cult?.hiddenNoticeAck) renderTicker();
     if (r?.towns?.cash) toast(`Held mill towns brought ${formatCash(r.towns.cash)}.`);
     if (r?.jobs?.returned?.length) toast(r.jobs.returned[r.jobs.returned.length - 1].line);
+    S.cult = await G.getCult(S.db, S.uid);
+    maybeShowHeatInspection();
     await G.sweepExpired(S.db, S.uid, now());
   } catch (e) { console.warn(e); }
 }
@@ -3060,7 +3245,7 @@ async function syncRivalsSafe() {
   preloadBackdrops();
   setScene('moor');
   refreshSettlementList();
-  map = new MapView($('mapc'), S.geo, { state: mapState, startView: mapStartView, onAnchor: goToAnchor, onGarage: goToGarage, onHq: goToHq, onZone: zoneSheet, onEmpty: () => {} });
+  map = new MapView($('mapc'), S.geo, { state: mapState, startView: mapStartView, onAnchor: goToAnchor, onGarage: goToGarage, onTombola: openTombolaEvent, onSeance: openSeanceSite, onHq: goToHq, onZone: zoneSheet, onEmpty: () => {} });
   renderChips(); renderLegend();
   $('hSub').textContent = 'Loading other cults…';
   await connect();
@@ -3077,7 +3262,7 @@ async function syncRivalsSafe() {
   initTheme();
   syncThemeToggles();
   bindFrontDesk();
-  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, openWhist: openAltar, openAltar, ensurePartyPos, renderYard, renderCult, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings };
+  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, openWhist: openAltar, openAltar, ensurePartyPos, renderYard, renderCult, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings, openTombolaEvent, openSeanceSite, openHeatInspectionModal, expulsionNoticeHTML, openChapterBriefing, maybeShowHeatInspection };
   go(location.hash.slice(1) || 'map');
   if (freshStart) { S.enteredHall = true; if (!S.cult && S.cultsLoaded) onboarding(); }
   else openMenu();

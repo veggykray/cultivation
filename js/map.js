@@ -188,6 +188,8 @@ export class MapView {
     if (hit?.cluster) { this.zoomAt(e.offsetX, e.offsetY, 2.6); return; }
     if (hit?.hq) { this.h.onHq?.(hit.hq); return; }
     if (hit?.garage) { this.h.onGarage?.(hit.garage); return; }
+    if (hit?.tombola) { this.h.onTombola?.(hit.tombola); return; }
+    if (hit?.seance) { this.h.onSeance?.(hit.seance); return; }
     if (hit?.zone) { this.h.onZone?.(hit.zone); return; }
     if (hit) this.h.onAnchor(hit.a); else this.h.onEmpty?.(this.toWorld(e.offsetX, e.offsetY));
   }
@@ -455,6 +457,8 @@ export class MapView {
       this.markers.push({ x, y: y - 26, hq });
     }
     this.drawGarages(st, seen);
+    this.drawTombola(st, seen);
+    this.drawSeanceSites(st, seen);
     if (st.travel?.from && st.travel?.to) {
       const [x0, y0] = this.toScreen(st.pos?.E ?? st.travel.from.E, st.pos?.N ?? st.travel.from.N);
       const [x1, y1] = this.toScreen(st.travel.to.E, st.travel.to.N);
@@ -522,6 +526,60 @@ export class MapView {
         g.restore();
       }
       this.markers.push({ x, y, garage });
+    }
+  }
+  drawTombola(st, seen) {
+    const g = this.g, s = this.view.s;
+    for (const ev of st.tombola || []) {
+      if (!seen(ev.E, ev.N)) continue;
+      const [x, y] = this.toScreen(ev.E, ev.N);
+      if (x < -20 || y < 56 || x > this.w + 20 || y > this.h2 - 48) continue;
+      g.save();
+      g.translate(x, y);
+      g.rotate(-0.18);
+      g.fillStyle = mapTone('#f3e2a8', '#d8c48a');
+      g.strokeStyle = mapInk();
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(-9, -7); g.lineTo(8, -8); g.lineTo(10, 7); g.lineTo(-8, 8); g.closePath();
+      g.fill(); g.stroke();
+      g.setLineDash([2, 2]);
+      g.beginPath(); g.moveTo(-6, 0); g.lineTo(6, -0.4); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = '#8a2a22';
+      g.font = '700 8px "Special Elite", monospace';
+      g.textAlign = 'center';
+      g.fillText('TICKET', 0, 2);
+      g.restore();
+      if (s > 0.045) {
+        g.save();
+        g.font = '600 11px "IM Fell English",serif';
+        g.textAlign = 'center';
+        g.lineWidth = 3;
+        g.strokeStyle = mapPaper();
+        g.strokeText('Tombola', x, y + 18);
+        g.fillStyle = mapInk();
+        g.fillText('Tombola', x, y + 18);
+        g.restore();
+      }
+      this.markers.push({ x, y, tombola: ev });
+    }
+  }
+  drawSeanceSites(st, seen) {
+    const g = this.g;
+    for (const site of st.seanceSites || []) {
+      if (!seen(site.E, site.N)) continue;
+      const [x, y] = this.toScreen(site.E, site.N);
+      if (x < -20 || y < 56 || x > this.w + 20 || y > this.h2 - 48) continue;
+      g.save();
+      g.beginPath(); g.arc(x, y, 13, 0, 7);
+      g.strokeStyle = site.unlocked ? '#6a3a78' : mapTone('#6a5438', '#9aadd4');
+      g.lineWidth = site.unlocked ? 2.2 : 1.3;
+      g.setLineDash(site.unlocked ? [] : [3, 3]);
+      g.stroke();
+      g.setLineDash([]);
+      g.restore();
+      this.markers.push({ x, y, seance: site });
     }
   }
   shortBuildingName(a) {
