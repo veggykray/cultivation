@@ -601,7 +601,7 @@ export function speakerStats(speaker) {
   };
 }
 
-export function conversationChance({ speaker, cult, stranger, approach, cashOffered = 0, pitchBonus = 0, followUp = false, tension = 0, menacePitch = 0 }) {
+export function conversationChance({ speaker, cult, stranger, approach, cashOffered = 0, pitchBonus = 0, followUp = false, tension = 0, menacePitch = 0, occultPitch = 0 }) {
   const stats = speakerStats(speaker);
   const lean = prospectLean(stranger);
   const rarity = stranger?.rarity || 'common';
@@ -617,6 +617,7 @@ export function conversationChance({ speaker, cult, stranger, approach, cashOffe
     const key = STAT_KEYS.includes(approach) ? approach : 'charm';
     pct += Math.max(0, stats[key] || 0) * 5;
     if (key === 'menace') pct += Math.max(0, Number(menacePitch) || 0) * 5;
+    if (key === 'occult') pct += Math.max(0, Number(occultPitch) || 0) * 5;
     if (!lean.even && key === lean.worst) pct += 14;
     if (!lean.even && key === lean.best) pct -= 12;
   }

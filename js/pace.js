@@ -9,6 +9,7 @@ import { ownedVehicleIds, vehicleById, formatCash } from './vehicles.js';
 import { effectiveLeaderStats, heaviestWeapon, ownedWeaponIds, shownNotoriety, weaponBonuses } from './weapons.js';
 import { spiritBonuses } from './spirits.js';
 import { leaderPlay } from './leaders.js';
+import { approachBonus } from './boons.js';
 import { resolveGetaway } from './crew.js';
 import { watchRaidDrop } from './output.js';
 import { townKind } from './turf.js';
@@ -94,8 +95,7 @@ export function outreachApproachBonus(members) {
 }
 
 export function approachesBudget(cult, members) {
-  void cult;
-  return APPROACHES_BASE + outreachApproachBonus(members);
+  return APPROACHES_BASE + outreachApproachBonus(members) + approachBonus(cult);
 }
 
 export function approachesState(cult, members, day) {

@@ -213,11 +213,12 @@ export const SYNERGIES = [
 ];
 
 export const DOCTRINES = [
-  { id: 'knowledge', name: 'Doctrine of the Margin Note', text: 'Research yields +1 Mystery.' },
+  { id: 'knowledge', name: 'Doctrine of the Margin Note', text: 'Research yields +1 Mystery. Landmark seances and Occult pitches gain +2.' },
   { id: 'unity', name: 'Doctrine of the Shared Cup', text: 'Rites steady 1 extra Doubt and settle one wavering soul.' },
-  { id: 'secrecy', name: 'Doctrine of the Shut Gate', text: 'Chaos rises 1 less from every daily action.' },
+  { id: 'secrecy', name: 'Doctrine of the Shut Gate', text: 'Chaos rises 1 less from every daily action. Bobby and Councillor Heat climbs 35% slower.' },
   { id: 'craft', name: 'Doctrine of the Good Shed', text: 'Gathering yields +£25 Cash.' },
   { id: 'veil', name: 'Doctrine of the Watched Road', text: 'Visiting a spot grants +5 extra cult XP.' },
+  { id: 'open-mile', name: 'Doctrine of the Open Mile', text: '+2 Travel Hours every day.' },
 ];
 
 export const ROOMS = [

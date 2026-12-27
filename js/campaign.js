@@ -14,9 +14,16 @@ export const EXPULSION_NOTICE = {
   kicker: 'West Yorkshire Constabulary of the Unquiet · File copy',
   title: 'Notice of Expulsion',
   stamp: 'STRUCK OFF',
+  photo: 'assets/campaign-expulsion-cellar.jpg',
+  caption: 'Beneath Lister\'s Mill, midnight',
   body: 'During a midnight ritual in the damp cellar beneath Lister\'s Mill in Bradford, the thing in the dark spoke to you instead of the Grand Warden. Your name was struck off the register in red ink and you were banished west of Halifax — but you didn\'t leave empty-handed.',
   crew: 'One cellar spirit walked out with you, and one loyal follower who would not stay behind.',
 };
+
+export function expulsionAddress(leaderName) {
+  const who = String(leaderName || 'You').trim() || 'You';
+  return `${who}, you are hereby notified that you have been struck off the register and expelled from ${LISTER_MILL_DIRECTORATE}.`;
+}
 
 const CHAPTERS = [
   {

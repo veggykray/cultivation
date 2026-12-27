@@ -482,6 +482,15 @@ export class MapView {
       if (s > 0.05) { g.beginPath(); g.arc(x, y, 100 * s, 0, 7); g.setLineDash([4, 4]); g.strokeStyle = '#8a623088'; g.lineWidth = 1.2; g.stroke(); g.setLineDash([]); }
     }
     if (st.focus) { const [x, y] = this.toScreen(st.focus.E, st.focus.N); g.beginPath(); g.arc(x, y, 20, 0, 7); g.strokeStyle = OCHRE; g.lineWidth = 2; g.stroke(); }
+    if (st.walkTarget && Number.isFinite(st.walkTarget.E) && Number.isFinite(st.walkTarget.N)) {
+      const [x, y] = this.toScreen(st.walkTarget.E, st.walkTarget.N);
+      g.save();
+      g.beginPath(); g.arc(x, y, 16, 0, 7);
+      g.setLineDash([5, 4]); g.strokeStyle = '#8a2a22'; g.lineWidth = 2.2; g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.moveTo(x, y - 11); g.lineTo(x + 4, y); g.lineTo(x, y + 11); g.lineTo(x - 4, y); g.closePath();
+      g.fillStyle = '#b3231c'; g.fill(); g.strokeStyle = mapInk(); g.lineWidth = 1.2; g.stroke();
+      g.restore();
+    }
     this.drawSealedLabels(st.zones || [], fogOn ? fog : null);
     if (fogOn) this.drawWarFog(st);
     else this.drawSealedFog(st.zones || []);
