@@ -75,6 +75,7 @@ export const S = {
   lastResult: null, adminState: { sett: '' }, deptPicker: null,
   filtersOpen: false, keyOpen: false, statsOpen: false, dispatchOpen: false, dispatchIndex: 0, dispatchDismissed: new Set(),
   enteredHall: false, menuOpen: false, settingsOpen: false, menuNote: '', campaign: ls.get('campaign', false),
+  hallSubpage: 'hub',
 };
 export const now = () => Date.now() + S.clockDays * E.DAY;
 export const today = () => E.worldDay(now());
@@ -2098,7 +2099,6 @@ function parishBooksHTML(c) {
       <div class="row"><span class="grow">The bill</span><b>${formatCash(bill.total)}</b></div>
       <div class="row upkeep-net"><span class="grow">Left after the bill</span><b>${formatCash(net)}</b></div>
     </div>
-    ${oddJobsHTML(c)}
     <h2 style="margin-top:16px">Keeping your head down</h2>
     <p class="small mute">${laid ? 'Heads are already down today.' : 'Lay low once a day: two approaches, or today\'s errand. Or a quiet cheque to the vicar.'}</p>
     <div class="actions">
@@ -2129,7 +2129,7 @@ function oddJobsHTML(c) {
     </article>`;
   }).join('');
   return `<section class="odd-jobs" aria-label="Weird jobs">
-    <h2 style="margin-top:16px">Weird jobs</h2>
+    <h2>Odd Jobs</h2>
     <p class="small mute">Odd work from the valley. Send one follower for a day or four. They are out until they come back with the cash, and they cannot speak, train, or keep a department desk while they are gone. The leader stays in the hall.</p>
     <div class="job-grid">${cards}</div>
   </section>`;
@@ -2167,7 +2167,7 @@ function townBoardHTML() {
   const rows = TOWN_ZONES.map(z => townControl(z.id, { anchors, turf, uid: S.uid }));
   const held = rows.filter(r => r.heldTown);
   return `<section class="town-board" aria-label="Town turf">
-    <h2 style="margin-top:20px">Town turf</h2>
+    <h2>Turf &amp; Strongholds</h2>
     <p class="small mute">A town is held when you keep most of its spots and its Seat of Power. Mill towns bring Cash. Moorland towns bring Occult. Losing a spot can lose the town.</p>
     ${S.campaign || isCampaignSave(S.cult) ? `<div class="box campaign-papers-box" style="margin:8px 0"><b>Campaign papers</b>${campaignPapersHTML(S.cult, esc)}<p class="tiny mute">The last chapter is ${esc(campaignBoss().name)}. The Bradford boss cult is ${esc(LISTER_MILL_DIRECTORATE)}.</p></div>` : ''}
     <div class="town-grid">${rows.map(r => `<div class="town-chip${r.heldTown ? ' is-held' : ''}" data-town="${esc(r.id)}"><b>${esc(r.name)}${TOWN_ZONES.find(z => z.id === r.id)?.boss ? ' · BOSS' : ''}</b><span class="tiny">${esc(townStatusLine(r))}</span></div>`).join('')}</div>
@@ -2205,17 +2205,36 @@ function gatherPicker() {
   };
   draw();
 }
-function renderCult() {
-  const c = S.cult; if (!c) { $('cultBody').innerHTML = ''; return; }
-  const day = today(), used = c.lastActionDay === day, rank = E.rankOf(c.xp), cap = E.capacity(c);
-  const nextXp = CONFIG.rankXp[rank + 1]; const ev = E.eventFor(c, day);
-  const act = (k, title, text, dis) => `<button class="act" data-act="${k}" ${used || dis ? 'disabled' : ''}><b>${title}</b><span class="small mute">${text}</span></button>`;
+const HALL_SUBPAGES = ['hub', 'followers', 'jobs', 'turf', 'rites', 'kit', 'books'];
+const HALL_SUBNAV = [
+  ['hub', 'Hall'],
+  ['followers', 'Followers'],
+  ['jobs', 'Odd Jobs'],
+  ['turf', 'Turf'],
+  ['rites', 'Rites'],
+  ['kit', 'Kit'],
+  ['books', 'Books'],
+];
+let hallPainted = '';
+function hallSubpage() {
+  return HALL_SUBPAGES.includes(S.hallSubpage) ? S.hallSubpage : 'hub';
+}
+function hallTurfRows() {
+  const anchors = allAnchors();
+  const turf = Object.entries(S.turf || {}).map(([anchorId, t]) => ({ anchorId, ...t }));
+  return TOWN_ZONES.map(z => townControl(z.id, { anchors, turf, uid: S.uid }));
+}
+function hallHeldSpots() {
+  return hallTurfRows().reduce((n, r) => n + (r.held || 0), 0);
+}
+function hallHeadHTML(c, { compact = false } = {}) {
+  const rank = E.rankOf(c.xp);
+  const nextXp = CONFIG.rankXp[rank + 1];
   const faith = c.faithId ? faithById(c.faithId) : null;
   const priests = priestsOf(living());
-  const nextHall = nextHallTier(c);
   const statsNow = effectiveLeaderStats(c, living());
   const town = zoneById(startingZoneOf(c)).name;
-  $('cultBody').innerHTML = `${hallBanner(c)}<div class="hall-head">
+  return `<div class="hall-head${compact ? ' is-compact' : ''}">
     <div class="hall-leader">${portraitHTML({ name: c.leader.name, rarity: c.leader.rarity || 'uncommon', portrait: c.leader.portrait, portraitPath: c.leader.portraitPath, portraitProvider: c.leader.portraitProvider, gender: c.leader.gender }, { eager: true, living: true })}</div>
     <div class="hall-head-copy">
       <div class="row hall-badge-row">${cultEmblem(c, 36)}<h1 style="margin:0">${esc(c.name)}</h1><button type="button" class="hall-edit-badge" id="editBadge">Edit badge</button></div>
@@ -2223,39 +2242,146 @@ function renderCult() {
       ${c.leader.stats ? `<div class="hall-stats" aria-label="Leader stats">${hallStatHTML('devotion', statsNow.devotion)}${hallStatHTML('charm', statsNow.charm)}${hallStatHTML('menace', statsNow.menace)}${hallStatHTML('occult', statsNow.occult)}</div>` : ''}
       ${hallCapHTML(c, living())}
       <p class="tiny mute">${faith ? esc(faith.name) : esc(priests.length ? 'Independent' : unalignedLabel())}${priests.length ? ` · Priest: ${esc(priests[0].name)}` : ''}</p>
-      ${nextHall ? `<p class="small"><button id="expandHall" ${c.attrs.resources < nextHall.cost ? 'disabled' : ''}>Expand the hall to ${nextHall.to} (${formatCash(nextHall.cost)})</button></p>` : ''}
-      <p class="small"><button type="button" class="primary wh-hallbtn" data-whist="1">Play Siege the Altar</button></p>
-      <p class="tiny mute">Eight turns on the 4×4 altar. Practice only: nothing is taken.</p>
       <div class="tiny">Rank ${rank} · ${c.xp} XP${nextXp ? ` · ${nextXp - c.xp} to rank ${rank + 1}` : ''}</div><div class="bar"><i style="width:${nextXp ? Math.min(100, (c.xp - CONFIG.rankXp[rank]) / (nextXp - CONFIG.rankXp[rank]) * 100) : 100}%"></i></div>
     </div>
-  </div>
-  ${hallShowcaseHTML(c)}
-  <div class="box" style="margin-top:14px">${Object.keys(ATTR_HELP).map(k => `<div class="attr"><span class="small">${k === 'resources' ? 'Cash' : k[0].toUpperCase() + k.slice(1)}</span><span class="bar" title="${ATTR_HELP[k]}"><i style="width:${Math.min(100, k === 'resources' ? (c.attrs[k] || 0) / 25 : c.attrs[k] * 2.5)}%;background:${['chaos', 'doubt'].includes(k) ? 'var(--wine)' : 'var(--brass)'}"></i></span><b>${k === 'resources' ? formatCash(c.attrs[k]) : c.attrs[k]}</b></div>`).join('')}</div>
-  ${parishBooksHTML(c)}
-  <h2 style="margin-top:20px">Today's daily action</h2>
-  <p class="small mute">${used ? 'Spent. Another is available after midnight.' : 'One daily action a day. Visiting a spot on the map is separate, and does not spend it.'}</p>
-  ${S.lastResult ? `<div class="box small" style="margin-bottom:10px;border-color:var(--brass)">${esc(S.lastResult)}</div>` : ''}
-  <div class="actions">${act('ritual', 'Hold a rite', 'Raises Faith, settles one wavering follower, lowers Doubt')}${act('recruit', 'Recruit with a notice', `Costs ${formatCash(G.hallRecruitCost(c))} · ${Math.round(Math.min(CONFIG.recruit.cap, CONFIG.recruit.base + CONFIG.recruit.perPoint * c.attrs.recruitment) * 100)}% chance someone answers`, c.attrs.resources < G.hallRecruitCost(c))}${act('research', 'Research', 'Raises Mystery, and a little XP')}${act('train', 'Train a follower', `Costs ${formatCash(CONFIG.cash?.train || 25)} · +1 to a stat, up to their cap`, c.attrs.resources < (CONFIG.cash?.train || 25))}${act('gather', 'Collect cash', `Gathering trip. ${seatsFor(c)} seat${seatsFor(c) === 1 ? '' : 's'}, boot holds ${formatCash(bootCashCap(c))}`)}
-  <button class="act" data-act="event" ${used ? 'disabled' : ''}><b>${esc(ev.title)}</b><span class="small mute">Today's event: ${esc(ev.body)}</span></button></div>
-  <h2 style="margin-top:20px">Departments</h2>
-  <p class="small mute">Tap a department to staff it.</p>
-  ${departmentsHTML()}
-  <h2 style="margin-top:20px">Faith</h2>
-  <p class="small">${faith ? esc(faith.lore) : priests.length ? 'A Priest is ordained. Hold the First Convocation to adopt a faith, or remain Independent.' : 'Religion is earned through the priesthood. New halls start unaligned.'}</p>
-  ${c.convocationPending || (priests.length && !c.faithId && c.faithState !== 'independent') ? '<button class="primary" id="openConv">Open the First Convocation</button>' : ''}
-  ${faith || c.faithState === 'independent' ? '<button id="openFaiths">Faith directory</button>' : ''}
-  ${faith && faithSignature(faith.id) ? `<div class="box faith-sig" style="margin-top:10px"><b>${esc(faithSignature(faith.id).name)}</b><p class="small" style="margin:6px 0">${esc(faithSignature(faith.id).text)}</p><button type="button" class="primary" id="faithSig" ${c.faithActionDay === today() ? 'disabled' : ''}>${c.faithActionDay === today() ? 'Kept today' : 'Keep the signature action'}</button></div>` : ''}
-  ${townBoardHTML()}
-  <h2 style="margin-top:20px">The rooms</h2><p class="small mute">Building work spends the day's daily action as well. Watch your Cash.</p>
-  <div class="actions">${ROOMS.map(r => { const lvl = (c.rooms || {})[r.id] || 0, cost = CONFIG.roomCost(lvl), max = lvl >= CONFIG.roomMaxLevel; return `<div class="box"><b style="font-family:'IM Fell English',serif;font-size:19px">${r.name}</b> <span class="pill">Level ${lvl}</span><p class="small mute" style="margin:4px 0 8px">${r.text}</p><button data-room="${r.id}" ${used || max || c.attrs.resources < cost ? 'disabled' : ''}>${max ? 'Complete' : `Build (${formatCash(cost)})`}</button></div>`; }).join('')}</div>
-  <h2 style="margin-top:20px">What you hold to</h2><p class="small mute">${(c.doctrines || []).length} of ${cap.doctrineSlots} kept. More slots open as the cult rises in rank.</p>
-  <div class="list">${DOCTRINES.map(d => { const on = c.doctrines.includes(d.id); return `<div class="row"><span class="grow"><b>${d.name}</b><br><span class="small mute">${d.text}</span></span>${on ? '<span class="pill">Held</span>' : `<button data-doc="${d.id}" ${c.doctrines.length >= cap.doctrineSlots ? 'disabled' : ''}>Adopt</button>`}</div>`; }).join('')}</div>
-  ${c.lore ? `<p class="small"><b>In our own words:</b> ${esc(c.lore)} <span class="mute">(said, not scored)</span></p>` : ''}
-  <h2 style="margin-top:20px">How you stand</h2><div class="row small"><span class="pill">Rating ${c.rating}</span><span class="pill">${c.wins || 0} won · ${c.losses || 0} lost · ${c.draws || 0} drawn</span><span class="pill">${c.discoveries || 0} spots visited</span><span class="pill">Reputation ${c.reputation || 0}</span></div>
-  <label class="row" style="margin-top:12px"><input type="checkbox" id="chOff" style="width:auto;min-height:0" ${c.challengesOff ? '' : 'checked'}> Accept challenges from other cults</label>`;
-  bindSceneFades($('cultBody'));
+  </div>`;
 }
+function hallHubCard({ id, title, line, stamp }) {
+  return `<button type="button" class="hall-hub-card" data-hall-sub="${esc(id)}">
+    <span class="hall-hub-top"><b>${esc(title)}</b><span class="hall-stamp">${esc(stamp)}</span></span>
+    <span class="small mute">${esc(line)}</span>
+  </button>`;
+}
+function hallHubHTML(c) {
+  const L = living();
+  const jobs = jobsOf(c);
+  const spots = hallHeldSpots();
+  const towns = hallTurfRows().filter(r => r.heldTown).length;
+  const used = c.lastActionDay === today();
+  const hq = activeProperty(c);
+  const motors = ownedVehicleIds(c).length;
+  const gear = ownedWeaponIds(c).length;
+  const band = P.notorietyBand(shownNotoriety(c));
+  const staffed = DEPARTMENTS.filter(d => L.some(m => m.departmentId === d.id)).length;
+  return `${hallBanner(c)}${hallHeadHTML(c, { compact: true })}
+  <p class="small mute hall-hub-lead">The hall book, cut into pages. Tap a card.</p>
+  <div class="hall-hub-grid" role="navigation" aria-label="Hall sections">
+    ${hallHubCard({ id: 'followers', title: 'Followers', stamp: `${L.length} follower${L.length === 1 ? '' : 's'}`, line: staffed ? `${staffed} department${staffed === 1 ? '' : 's'} staffed` : 'Nobody is on a desk yet' })}
+    ${hallHubCard({ id: 'jobs', title: 'Odd Jobs', stamp: `${jobs.length} active job${jobs.length === 1 ? '' : 's'}`, line: jobs.length ? 'Someone is out on valley work' : 'The board is quiet' })}
+    ${hallHubCard({ id: 'turf', title: 'Turf & Strongholds', stamp: `${spots} spot${spots === 1 ? '' : 's'} held`, line: towns ? `${towns} town${towns === 1 ? '' : 's'} held` : 'No town is held yet' })}
+    ${hallHubCard({ id: 'rites', title: 'Rites & Actions', stamp: used ? 'Action spent' : 'Action ready', line: used ? 'Another daily action after midnight' : 'One daily action still in hand' })}
+    ${hallHubCard({ id: 'kit', title: 'Kit & Base', stamp: hq ? hq.name : 'No base yet', line: `${motors} motor${motors === 1 ? '' : 's'} · ${gear} piece${gear === 1 ? '' : 's'} of gear` })}
+    ${hallHubCard({ id: 'books', title: 'Parish Books', stamp: band.name, line: 'Upkeep, doctrines, and how the hall stands' })}
+  </div>`;
+}
+function hallSubnavHTML(page) {
+  return `<div class="hall-subnav-wrap">
+    <button type="button" class="hall-back" data-hall-sub="hub">← Hall</button>
+    <div class="tabs2 hall-subnav" role="tablist" aria-label="Hall pages">
+      ${HALL_SUBNAV.map(([id, label]) => `<button type="button" data-hall-sub="${id}" aria-pressed="${page === id}">${label}</button>`).join('')}
+    </div>
+  </div>`;
+}
+function hallFollowersHTML() {
+  const L = living();
+  const occ = occupancy(S.cult || {}, L);
+  const roster = L.length
+    ? `<div class="hall-roster">${L.map(m => `<button type="button" class="hall-roster-row" data-mid="${esc(m.id)}">
+        <span class="hall-roster-plate">${portraitHTML(m, { zoom: false, eager: true })}</span>
+        <span class="grow"><b>${esc(m.name)}</b><br><span class="tiny mute">${esc(m.role)} · ${m.slot === 'active' ? 'Active' : m.slot === 'reserve' ? 'Reserve' : esc(m.slot || 'Hall')}${isAwayOnJob(m) ? ' · Away on odd work' : ''}</span></span>
+      </button>`).join('')}</div>`
+    : `<p class="small mute">Nobody in the hall yet. Recruit on the map, then come back.</p>`;
+  return `<section class="hall-followers" aria-label="Followers">
+    <h2>Followers</h2>
+    <p class="small mute">${L.length} living · ${esc(occ.label)}. Tap a plate, or staff a department.</p>
+    <p class="small"><button type="button" id="openFollowersTab">Open the Followers book</button></p>
+    ${roster}
+    <h2 style="margin-top:20px">Departments</h2>
+    <p class="small mute">Tap a department to staff it.</p>
+    ${departmentsHTML()}
+  </section>`;
+}
+function hallRitesHTML(c) {
+  const day = today(), used = c.lastActionDay === day, ev = E.eventFor(c, day);
+  const act = (k, title, text, dis) => `<button class="act" data-act="${k}" ${used || dis ? 'disabled' : ''}><b>${title}</b><span class="small mute">${text}</span></button>`;
+  const faith = c.faithId ? faithById(c.faithId) : null;
+  const priests = priestsOf(living());
+  return `<section class="hall-rites" aria-label="Rites and actions">
+    <h2>Today's daily action</h2>
+    <p class="small mute">${used ? 'Spent. Another is available after midnight.' : 'One daily action a day. Visiting a spot on the map is separate, and does not spend it.'}</p>
+    ${S.lastResult ? `<div class="box small" style="margin-bottom:10px;border-color:var(--brass)">${esc(S.lastResult)}</div>` : ''}
+    <div class="actions">${act('ritual', 'Hold a rite', 'Raises Faith, settles one wavering follower, lowers Doubt')}${act('recruit', 'Recruit with a notice', `Costs ${formatCash(G.hallRecruitCost(c))} · ${Math.round(Math.min(CONFIG.recruit.cap, CONFIG.recruit.base + CONFIG.recruit.perPoint * c.attrs.recruitment) * 100)}% chance someone answers`, c.attrs.resources < G.hallRecruitCost(c))}${act('research', 'Research', 'Raises Mystery, and a little XP')}${act('train', 'Train a follower', `Costs ${formatCash(CONFIG.cash?.train || 25)} · +1 to a stat, up to their cap`, c.attrs.resources < (CONFIG.cash?.train || 25))}${act('gather', 'Collect cash', `Gathering trip. ${seatsFor(c)} seat${seatsFor(c) === 1 ? '' : 's'}, boot holds ${formatCash(bootCashCap(c))}`)}
+    <button class="act" data-act="event" ${used ? 'disabled' : ''}><b>${esc(ev.title)}</b><span class="small mute">Today's event: ${esc(ev.body)}</span></button></div>
+    <h2 style="margin-top:20px">Faith</h2>
+    <p class="small">${faith ? esc(faith.lore) : priests.length ? 'A Priest is ordained. Hold the First Convocation to adopt a faith, or remain Independent.' : 'Religion is earned through the priesthood. New halls start unaligned.'}</p>
+    ${c.convocationPending || (priests.length && !c.faithId && c.faithState !== 'independent') ? '<button class="primary" id="openConv">Open the First Convocation</button>' : ''}
+    ${faith || c.faithState === 'independent' ? '<button id="openFaiths">Faith directory</button>' : ''}
+    ${faith && faithSignature(faith.id) ? `<div class="box faith-sig" style="margin-top:10px"><b>${esc(faithSignature(faith.id).name)}</b><p class="small" style="margin:6px 0">${esc(faithSignature(faith.id).text)}</p><button type="button" class="primary" id="faithSig" ${c.faithActionDay === today() ? 'disabled' : ''}>${c.faithActionDay === today() ? 'Kept today' : 'Keep the signature action'}</button></div>` : ''}
+    <h2 style="margin-top:20px">Siege the Altar</h2>
+    <p class="small"><button type="button" class="primary wh-hallbtn" data-whist="1">Play Siege the Altar</button></p>
+    <p class="tiny mute">Eight turns on the 4×4 altar. Practice only: nothing is taken.</p>
+  </section>`;
+}
+function hallKitHTML(c) {
+  const nextHall = nextHallTier(c);
+  const used = c.lastActionDay === today();
+  return `${hallBanner(c)}
+  <h2>Kit &amp; Base</h2>
+  ${nextHall ? `<p class="small"><button id="expandHall" ${c.attrs.resources < nextHall.cost ? 'disabled' : ''}>Expand the hall to ${nextHall.to} (${formatCash(nextHall.cost)})</button></p>` : ''}
+  ${hallShowcaseHTML(c)}
+  <h2 style="margin-top:20px">The rooms</h2><p class="small mute">Building work spends the day's daily action as well. Watch your Cash.</p>
+  <div class="actions">${ROOMS.map(r => { const lvl = (c.rooms || {})[r.id] || 0, cost = CONFIG.roomCost(lvl), max = lvl >= CONFIG.roomMaxLevel; return `<div class="box"><b style="font-family:'IM Fell English',serif;font-size:19px">${r.name}</b> <span class="pill">Level ${lvl}</span><p class="small mute" style="margin:4px 0 8px">${r.text}</p><button data-room="${r.id}" ${used || max || c.attrs.resources < cost ? 'disabled' : ''}>${max ? 'Complete' : `Build (${formatCash(cost)})`}</button></div>`; }).join('')}</div>`;
+}
+function hallBooksHTML(c) {
+  const cap = E.capacity(c);
+  return `<section class="hall-books" aria-label="Parish books">
+    <h2>Parish Books</h2>
+    <div class="box" style="margin-top:14px">${Object.keys(ATTR_HELP).map(k => `<div class="attr"><span class="small">${k === 'resources' ? 'Cash' : k[0].toUpperCase() + k.slice(1)}</span><span class="bar" title="${ATTR_HELP[k]}"><i style="width:${Math.min(100, k === 'resources' ? (c.attrs[k] || 0) / 25 : c.attrs[k] * 2.5)}%;background:${['chaos', 'doubt'].includes(k) ? 'var(--wine)' : 'var(--brass)'}"></i></span><b>${k === 'resources' ? formatCash(c.attrs[k]) : c.attrs[k]}</b></div>`).join('')}</div>
+    ${parishBooksHTML(c)}
+    <h2 style="margin-top:20px">What you hold to</h2><p class="small mute">${(c.doctrines || []).length} of ${cap.doctrineSlots} kept. More slots open as the cult rises in rank.</p>
+    <div class="list">${DOCTRINES.map(d => { const on = c.doctrines.includes(d.id); return `<div class="row"><span class="grow"><b>${d.name}</b><br><span class="small mute">${d.text}</span></span>${on ? '<span class="pill">Held</span>' : `<button data-doc="${d.id}" ${c.doctrines.length >= cap.doctrineSlots ? 'disabled' : ''}>Adopt</button>`}</div>`; }).join('')}</div>
+    ${c.lore ? `<p class="small"><b>In our own words:</b> ${esc(c.lore)} <span class="mute">(said, not scored)</span></p>` : ''}
+    <h2 style="margin-top:20px">How you stand</h2><div class="row small"><span class="pill">Rating ${c.rating}</span><span class="pill">${c.wins || 0} won · ${c.losses || 0} lost · ${c.draws || 0} drawn</span><span class="pill">${c.discoveries || 0} spots visited</span><span class="pill">Reputation ${c.reputation || 0}</span></div>
+    <label class="row" style="margin-top:12px"><input type="checkbox" id="chOff" style="width:auto;min-height:0" ${c.challengesOff ? '' : 'checked'}> Accept challenges from other cults</label>
+  </section>`;
+}
+function hallPageHTML(c, page) {
+  if (page === 'followers') return hallFollowersHTML();
+  if (page === 'jobs') return oddJobsHTML(c);
+  if (page === 'turf') return townBoardHTML();
+  if (page === 'rites') return hallRitesHTML(c);
+  if (page === 'kit') return hallKitHTML(c);
+  if (page === 'books') return hallBooksHTML(c);
+  return hallHubHTML(c);
+}
+function renderCult() {
+  const c = S.cult; if (!c) { $('cultBody').innerHTML = ''; hallPainted = ''; return; }
+  const view = $('v-cult');
+  const page = hallSubpage();
+  const keep = hallPainted === page;
+  const y = keep && view ? view.scrollTop : 0;
+  const body = page === 'hub' ? hallHubHTML(c) : `${hallSubnavHTML(page)}${hallPageHTML(c, page)}`;
+  $('cultBody').innerHTML = `<div class="hall-shell" data-hall-page="${esc(page)}">${body}</div>`;
+  hallPainted = page;
+  bindSceneFades($('cultBody'));
+  if (view) {
+    view.scrollTop = y;
+    if (keep) requestAnimationFrame(() => { view.scrollTop = y; });
+  }
+}
+function renderHall() { return renderCult(); }
 $('cultBody').addEventListener('click', async e => {
+  const hallJump = e.target.closest('[data-hall-sub]');
+  if (hallJump) {
+    const next = hallJump.dataset.hallSub;
+    S.hallSubpage = HALL_SUBPAGES.includes(next) ? next : 'hub';
+    renderCult();
+    const view = $('v-cult');
+    if (view) view.scrollTop = 0;
+    return;
+  }
+  const roster = e.target.closest('.hall-roster-row[data-mid]');
+  if (roster) { memberDetail(roster.dataset.mid); return; }
   const yardJump = e.target.closest('[data-hall-yard]');
   if (yardJump) {
     const tab = yardJump.dataset.hallYard;
@@ -2305,6 +2431,7 @@ $('cultBody').addEventListener('click', async e => {
   }
   if (b.id === 'openHeatInspect') { openHeatInspectionModal(); return; }
   if (b.id === 'editBadge') return openEmblemEditor();
+  if (b.id === 'openFollowersTab') { go('cards'); return; }
   if (b.id === 'openYard') { go('yard'); return; }
   if (b.id === 'openBases') { S.yardTab = 'bases'; go('yard'); return; }
   if (b.id === 'openConv' || b.id === 'openFaiths') return openFaithDirectory(b.id === 'openConv');
@@ -3323,6 +3450,7 @@ export function showOnMap(a) { go('map'); requestAnimationFrame(() => { map.resi
 const TABS = ['map', 'cult', 'yard', 'cards', 'rivals', 'chronicle', 'admin'];
 function go(tab) {
   if (!TABS.includes(tab) || (tab === 'admin' && !S.owner)) tab = 'map';
+  if (tab === 'cult') S.hallSubpage = 'hub';
   S.tab = tab; S.statsOpen = false; if (location.hash.slice(1) !== tab) history.replaceState(null, '', '#' + tab);
   document.body.dataset.tab = tab;
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + tab));
@@ -3509,7 +3637,7 @@ async function syncRivalsSafe() {
   initTheme();
   syncThemeToggles();
   bindFrontDesk();
-  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, walkToPoint, walkSheet, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, openWhist: openAltar, openAltar, ensurePartyPos, renderYard, renderCult, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings, openTombolaEvent, openSeanceSite, openHeatInspectionModal, expulsionNoticeHTML, openChapterBriefing, maybeShowHeatInspection };
+  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, walkToPoint, walkSheet, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, openWhist: openAltar, openAltar, ensurePartyPos, renderYard, renderCult, renderHall, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings, openTombolaEvent, openSeanceSite, openHeatInspectionModal, expulsionNoticeHTML, openChapterBriefing, maybeShowHeatInspection };
   go(location.hash.slice(1) || 'map');
   if (freshStart) { S.enteredHall = true; if (!S.cult && S.cultsLoaded) onboarding(); }
   else openMenu();

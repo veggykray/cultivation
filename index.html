@@ -908,6 +908,34 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .lightbox-card figcaption b{display:block;font-size:26px;font-weight:700}
 .lightbox-card figcaption span{display:block;margin-top:4px;color:#221e18;font-weight:700;font-family:"Courier Prime",monospace;text-transform:capitalize}
 .cap-meter{margin:12px 0;padding:10px 12px;border:2px solid #17140f;border-radius:0;background:#f6f1e3;color:#0e0c0a}
+.hall-shell{min-width:0;max-width:100%}
+.hall-hub-lead{margin:4px 0 10px}
+.hall-hub-grid{display:grid;grid-template-columns:1fr;gap:14px;margin:8px 0 4px;overflow:visible}
+.hall-hub-card{display:grid;gap:6px;width:100%;text-align:left;padding:18px 12px 14px;min-height:108px;text-transform:none;letter-spacing:0;font-family:"Courier Prime",monospace;background-color:#e4d7b6;background-image:var(--grain),var(--paper-tint),var(--paper-1);background-repeat:repeat,no-repeat,no-repeat;background-size:auto,cover,cover;border:0;box-shadow:2px 3px 8px rgba(0,0,0,.35);cursor:pointer;position:relative;overflow:visible}
+.hall-hub-card:nth-child(even){background-image:var(--grain),var(--paper-tint),var(--paper-2)}
+.hall-hub-card:nth-child(odd){transform:rotate(-.55deg)}
+.hall-hub-card:nth-child(even){transform:rotate(.5deg)}
+.hall-hub-card:before{content:"";position:absolute;top:-8px;left:50%;width:54px;height:16px;margin-left:-27px;background:var(--tape);box-shadow:0 1px 2px rgba(0,0,0,.25);transform:rotate(-5deg);z-index:3;pointer-events:none}
+.hall-hub-card:nth-child(even):before{transform:rotate(4deg);width:46px;margin-left:-23px}
+.hall-hub-card:hover,.hall-hub-card:focus-visible{outline:3px solid #9e1e18;outline-offset:1px}
+.hall-hub-top{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.hall-hub-top b{font-family:"IM Fell English",serif;font-size:22px;font-weight:400;line-height:1.05}
+.hall-stamp{flex:none;max-width:46%;padding:3px 7px;border:2px solid #9e1e18;color:#9e1e18;font:700 11px/1.2 "Special Elite",monospace;letter-spacing:.04em;text-transform:uppercase;transform:rotate(-6deg);background:rgba(246,241,227,.55);box-shadow:1px 1px 0 rgba(158,30,24,.25);overflow-wrap:anywhere}
+.hall-subnav-wrap{display:grid;gap:8px;margin:0 0 12px}
+.hall-back{justify-self:start;min-height:44px}
+.hall-subnav{margin:0}
+.hall-subnav button{flex:1 1 auto;min-width:0}
+.hall-roster{display:grid;gap:10px;margin:8px 0 4px}
+.hall-roster-row{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:center;width:100%;text-align:left;padding:14px 8px 8px;min-height:72px;text-transform:none;letter-spacing:0;font-family:"Courier Prime",monospace;background-color:#e4d7b6;background-image:var(--grain),var(--paper-tint),var(--paper-1);background-repeat:repeat,no-repeat,no-repeat;background-size:auto,cover,cover;border:0;box-shadow:2px 3px 8px rgba(0,0,0,.35);position:relative;overflow:visible}
+.hall-roster-row:nth-child(even){background-image:var(--grain),var(--paper-tint),var(--paper-2);transform:rotate(.4deg)}
+.hall-roster-row:nth-child(odd){transform:rotate(-.4deg)}
+.hall-roster-plate .polaroid{width:56px;padding:3px 3px 12px}
+.hall-roster-plate .polaroid img,.hall-roster-plate .plate-lost{width:50px;height:66px;aspect-ratio:3/4;object-fit:cover;object-position:center 18%}
+.hall-head.is-compact{margin-bottom:8px}
+.hall-shell[data-hall-page="hub"] .scene-banner{height:clamp(84px,16vw,120px);margin-bottom:8px}
+.hall-head.is-compact .hall-stat{min-height:52px;padding:8px 3px 6px}
+.hall-head.is-compact .hall-stats{margin-bottom:6px}
+.hall-head.is-compact .hall-kept{margin:2px 0 6px}
 .hall-head{display:grid;grid-template-columns:108px minmax(0,1fr);gap:12px;align-items:start;margin:4px 0 14px}
 .hall-leader{width:108px;align-self:start;height:fit-content}
 .hall-leader .polaroid{width:100%;height:auto;padding:6px 6px 18px}
@@ -953,7 +981,7 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .hall-plate-empty{display:block;width:100%;max-width:280px;min-height:148px;padding:10px;background:transparent;border:0;box-shadow:none;text-transform:none;letter-spacing:0}
 .hall-empty-frame{display:flex;align-items:center;justify-content:center;min-height:128px;padding:16px;border:2px dashed #6b5f4b;background-color:#e4d7b6;background-image:var(--grain),var(--paper-tint),var(--paper-1);background-repeat:repeat,no-repeat,no-repeat;background-size:auto,cover,cover;color:#1f1b16;font-family:"Caveat",cursive;font-size:22px;font-weight:700;text-align:center;text-transform:none;box-shadow:2px 3px 8px rgba(0,0,0,.35);position:relative;transform:rotate(-.8deg)}
 .hall-empty-frame:before{content:"";position:absolute;top:-9px;left:50%;width:52px;height:16px;margin-left:-26px;background:var(--tape);transform:rotate(-5deg)}
-.veh-card:before,.dept-card:before,.town-chip:before,.dept-pick-row:before,.hall-thumb:before,.spot-rival:before{content:"";position:absolute;top:-8px;left:50%;width:54px;height:16px;margin-left:-27px;background:var(--tape);box-shadow:0 1px 2px rgba(0,0,0,.25);transform:rotate(-5deg);z-index:3;pointer-events:none}
+.veh-card:before,.dept-card:before,.town-chip:before,.dept-pick-row:before,.hall-thumb:before,.spot-rival:before,.hall-roster-row:before{content:"";position:absolute;top:-8px;left:50%;width:54px;height:16px;margin-left:-27px;background:var(--tape);box-shadow:0 1px 2px rgba(0,0,0,.25);transform:rotate(-5deg);z-index:3;pointer-events:none}
 .veh-card:nth-child(even):before,.dept-card:nth-child(even):before,.town-chip:nth-child(even):before,.dept-pick-row:nth-child(even):before,.hall-thumb:nth-child(even):before{transform:rotate(4deg);width:46px;margin-left:-23px}
 .veh-card:nth-child(3n):before,.dept-card:nth-child(3n):before,.town-chip:nth-child(3n):before{transform:rotate(-2deg);left:46%}
 .veh-card:nth-child(odd),.dept-card:nth-child(odd),.town-chip:nth-child(odd),.dept-pick-row:nth-child(odd),.hall-thumb:nth-child(odd){transform:rotate(-.55deg)}
@@ -990,6 +1018,7 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .dept-pick-copy{display:grid;gap:4px}
 .dept-pick-row button{min-width:92px}
 @media(min-width:700px){
+  .hall-hub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .hall-head{grid-template-columns:132px minmax(0,1fr);gap:16px}
   .hall-leader{width:132px}
   .hall-kit-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -998,6 +1027,9 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
   .hall-kit-block:first-child{grid-row:span 2}
 }
 @media(max-width:560px){
+  .hall-shell[data-hall-page="hub"] .scene-banner{height:78px}
+  .hall-head.is-compact{grid-template-columns:76px minmax(0,1fr);gap:8px}
+  .hall-head.is-compact .hall-leader{width:76px}
   .hall-head{grid-template-columns:92px minmax(0,1fr);gap:10px}
   .hall-leader{width:92px}
   .hall-stats{gap:5px}
@@ -1008,8 +1040,8 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
   .dept-pick-copy{grid-area:copy}
   .dept-pick-row button{grid-area:action;width:100%}
 }
-.dept-card::after,.hall-plate-empty::after,.hall-thumb::after,.hall-cap-help::after{content:none}
-.dept-card,.hall-plate-empty,.hall-thumb,.hall-cap-help{margin-top:0}
+.dept-card::after,.hall-plate-empty::after,.hall-thumb::after,.hall-cap-help::after,.hall-hub-card::after,.hall-roster-row::after{content:none}
+.dept-card,.hall-plate-empty,.hall-thumb,.hall-cap-help,.hall-hub-card,.hall-roster-row{margin-top:0}
 .faith-grid{display:grid;gap:10px;margin-top:10px}
 .faith-card{text-align:left;display:grid;gap:6px;padding:12px;min-height:0;background:#f6f1e3;color:#0e0c0a;text-transform:none;letter-spacing:0;font-family:"Courier Prime",monospace}
 .faith-card:nth-child(odd){transform:rotate(-.4deg)}
@@ -1025,6 +1057,10 @@ button.dept-card:nth-child(odd){transform:rotate(-.55deg)}
 button.dept-card:nth-child(even){transform:rotate(.5deg)}
 button.hall-thumb:nth-child(odd){transform:rotate(-.55deg)}
 button.hall-thumb:nth-child(even){transform:rotate(.5deg)}
+button.hall-hub-card:nth-child(odd){transform:rotate(-.55deg)}
+button.hall-hub-card:nth-child(even){transform:rotate(.5deg)}
+button.hall-roster-row:nth-child(odd){transform:rotate(-.4deg)}
+button.hall-roster-row:nth-child(even){transform:rotate(.4deg)}
 button.spot-rival{transform:rotate(-.4deg)}
 .stand button,.card,.faith-card{ }
 #cultBody h1,#yardBody h1,#cardsBody h1,#rivalsBody h1,#chronBody h1,#adminBody h1{margin-top:8px}
@@ -1130,7 +1166,7 @@ button.journey{text-transform:none;font-family:"Special Elite","Courier New",mon
   #resBar{gap:2px}
 }
 /* Photographic filthy newsprint. One crop per surface, never tiled. */
-.newsprint,header,nav,.view:not(#v-map) .wrap,.sheet,.modal .inner,.box,.card,.stand,.mini,.banner,.act,.faith-card,.stats-pop,.chips,.legend,.dispatch-card,.toast,.mapbar input,.mapbar button,.fab button,#keyBtn,.res,.cap-meter,pre,.pb-shell:not(.play),.pb-rival,.pb-toss,.pb-inspect,.pb-result,.lightbox-card,.map-attr,.veh-card,.dept-card,.town-chip,.dept-pick-row,.hall-thumb,.spot-rival,.travel-badge,.hall-kit-badge,.hall-kit-perk,.job-card,.access-badge,.talk-tell{
+.newsprint,header,nav,.view:not(#v-map) .wrap,.sheet,.modal .inner,.box,.card,.stand,.mini,.banner,.act,.faith-card,.stats-pop,.chips,.legend,.dispatch-card,.toast,.mapbar input,.mapbar button,.fab button,#keyBtn,.res,.cap-meter,pre,.pb-shell:not(.play),.pb-rival,.pb-toss,.pb-inspect,.pb-result,.lightbox-card,.map-attr,.veh-card,.dept-card,.town-chip,.dept-pick-row,.hall-thumb,.spot-rival,.travel-badge,.hall-kit-badge,.hall-kit-perk,.job-card,.access-badge,.talk-tell,.hall-hub-card,.hall-roster-row{
   color:var(--ink);
   font-weight:700;
   text-shadow:var(--paper-halo);
@@ -1179,7 +1215,7 @@ nav{transform:none}
 .stand:nth-child(odd){transform:rotate(-.7deg)}
 .stand:nth-child(even){transform:rotate(.65deg)}
 .polaroid{background-color:#e8dcc0;background-image:var(--grain),linear-gradient(180deg,#efe4c8,#dccba6);filter:sepia(.18) contrast(1.04);transform:rotate(-.6deg)}
-.polaroid:before,header:before,.stand:before,.scene-banner:before,.lightbox-card:before,.hall-stat:before,.hall-cap:before,.hall-empty-frame:before,.veh-card:before,.dept-card:before,.town-chip:before,.dept-pick-row:before,.hall-thumb:before,.spot-rival:before,.talk-tell:before{
+.polaroid:before,header:before,.stand:before,.scene-banner:before,.lightbox-card:before,.hall-stat:before,.hall-cap:before,.hall-empty-frame:before,.veh-card:before,.dept-card:before,.town-chip:before,.dept-pick-row:before,.hall-thumb:before,.spot-rival:before,.talk-tell:before,.hall-hub-card:before,.hall-roster-row:before{
   background-color:rgba(176,142,64,.8);
   background-image:repeating-linear-gradient(90deg,rgba(255,236,180,.16) 0 1px,transparent 1px 4px),linear-gradient(180deg,rgba(90,60,20,.12),transparent 40%,rgba(60,40,16,.16));
   clip-path:polygon(2% 18%,8% 0,94% 8%,100% 28%,97% 100%,6% 92%,0 70%);
@@ -1202,7 +1238,7 @@ nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expan
 .view:not(#v-map) .wrap,.stand,.stand .acts,.actions,.row,.pitch-actions,.modal .inner{overflow:visible}
 .parish .pb-shell:not(.play){overflow-x:hidden;overflow-y:auto;overflow-anchor:none}
 .sheet{overflow-x:hidden;overflow-y:auto}
-.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help),
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help):not(.hall-hub-card):not(.hall-roster-row),
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
 .sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.spot-rival),
 .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.pb-card):not(.wh-card):not(.wh-bid):not(.wh-rival):not(.wh-back):not(.al-sq):not(.al-card):not(.x){
@@ -1219,8 +1255,8 @@ nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expan
   text-shadow:none;
   box-shadow:0 1px 1px rgba(10,6,3,0.65),2px 4px 7px rgba(12,8,4,0.48);
 }
-.view:not(#v-map) button.primary:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help),
-.view:not(#v-map) button.wine:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help),
+.view:not(#v-map) button.primary:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help):not(.hall-hub-card):not(.hall-roster-row),
+.view:not(#v-map) button.wine:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help):not(.hall-hub-card):not(.hall-roster-row),
 .modal button.primary:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
 .modal button.wine:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
 .sheet button.primary:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
@@ -1232,22 +1268,22 @@ nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expan
   color:#f5eedc;
   text-shadow:0 1px 0 rgba(20,8,6,.35);
 }
-.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help):nth-child(3n+1),
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help):not(.hall-hub-card):not(.hall-roster-row):nth-child(3n+1),
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n+1),
 .sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.spot-rival):nth-child(3n+1),
 .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.pb-card):not(.wh-card):not(.wh-bid):not(.wh-rival):not(.wh-back):not(.al-sq):not(.al-card):not(.x):nth-child(3n+1),
 .stand .acts button:nth-child(3n+1){transform:rotate(-0.6deg)}
-.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help):nth-child(3n+2),
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help):not(.hall-hub-card):not(.hall-roster-row):nth-child(3n+2),
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n+2),
 .sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.spot-rival):nth-child(3n+2),
 .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.pb-card):not(.wh-card):not(.wh-bid):not(.wh-rival):not(.wh-back):not(.al-sq):not(.al-card):not(.x):nth-child(3n+2),
 .stand .acts button:nth-child(3n+2){transform:rotate(0.4deg)}
-.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help):nth-child(3n),
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help):not(.hall-hub-card):not(.hall-roster-row):nth-child(3n),
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n),
 .sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.spot-rival):nth-child(3n),
 .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.pb-card):not(.wh-card):not(.wh-bid):not(.wh-rival):not(.wh-back):not(.al-sq):not(.al-card):not(.x):nth-child(3n),
 .stand .acts button:nth-child(3n){transform:rotate(-0.3deg)}
-.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help)::after,
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help):not(.hall-hub-card):not(.hall-roster-row)::after,
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button)::after,
 .sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.spot-rival)::after,
 .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.pb-card):not(.wh-card):not(.wh-bid):not(.wh-rival):not(.wh-back):not(.al-sq):not(.al-card):not(.x)::after{
@@ -1264,17 +1300,17 @@ nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expan
   transform:rotate(-2deg);
   filter:drop-shadow(0 1px 1.5px rgba(0,0,0,0.35));
 }
-.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help):nth-child(3n+2)::after,
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help):not(.hall-hub-card):not(.hall-roster-row):nth-child(3n+2)::after,
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n+2)::after,
 .sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.spot-rival):nth-child(3n+2)::after,
 .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.pb-card):not(.wh-card):not(.wh-bid):not(.wh-rival):not(.wh-back):not(.al-sq):not(.al-card):not(.x):nth-child(3n+2)::after,
 .stand .acts button:nth-child(3n+2)::after{transform:rotate(1.5deg)}
-.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help):nth-child(3n)::after,
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help):not(.hall-hub-card):not(.hall-roster-row):nth-child(3n)::after,
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):nth-child(3n)::after,
 .sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.spot-rival):nth-child(3n)::after,
 .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.pb-card):not(.wh-card):not(.wh-bid):not(.wh-rival):not(.wh-back):not(.al-sq):not(.al-card):not(.x):nth-child(3n)::after,
 .stand .acts button:nth-child(3n)::after{transform:rotate(-1deg)}
-.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help),
+.view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.pb-playbtn):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help):not(.hall-hub-card):not(.hall-roster-row),
 .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
 .sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.spot-rival),
 .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.pb-card):not(.wh-card):not(.wh-bid):not(.wh-rival):not(.wh-back):not(.al-sq):not(.al-card):not(.x){
@@ -1480,6 +1516,8 @@ html[data-theme="uv"] .map-attr,
 html[data-theme="uv"] .hall-stat,
 html[data-theme="uv"] .hall-cap,
 html[data-theme="uv"] .hall-empty-frame,
+html[data-theme="uv"] .hall-hub-card,
+html[data-theme="uv"] .hall-roster-row,
 html[data-theme="uv"] .found-stat,
 html[data-theme="uv"] .talk-tell,
 html[data-theme="uv"] .ouija-card,
@@ -1690,7 +1728,7 @@ html[data-theme="uv"] .spirit-pill,
 html[data-theme="uv"] .dev{background-image:none;background-color:#6a1816;color:#f6f1e8;border-color:#c9d4ee}
 html[data-theme="uv"] .card .rk .pill:not(.spirit-pill),
 html[data-theme="uv"] .card .lockb.pill{background-image:none;background-color:#000a;color:#f6f1e8}
-html[data-theme="uv"] .view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help),
+html[data-theme="uv"] .view:not(#v-map) button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help):not(.hall-hub-card):not(.hall-roster-row),
 html[data-theme="uv"] .modal button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
 html[data-theme="uv"] .sheet button:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.spot-rival),
 html[data-theme="uv"] .parish button:not(.pb-sq):not(.pb-rival):not(.pb-back):not(.pb-card):not(.wh-card):not(.wh-bid):not(.wh-rival):not(.wh-back):not(.al-sq):not(.al-hand-card):not(.al-card):not(.x),
@@ -1699,8 +1737,8 @@ html[data-theme="uv"] .tabs2 button{
   background-image:var(--card-manila);
   color:#ece8f8;
 }
-html[data-theme="uv"] .view:not(#v-map) button.primary:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help),
-html[data-theme="uv"] .view:not(#v-map) button.wine:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help),
+html[data-theme="uv"] .view:not(#v-map) button.primary:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help):not(.hall-hub-card):not(.hall-roster-row),
+html[data-theme="uv"] .view:not(#v-map) button.wine:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button):not(.pb-rival):not(.pb-sq):not(.pb-back):not(.dept-card):not(.hall-plate-empty):not(.hall-thumb):not(.hall-cap-help):not(.hall-hub-card):not(.hall-roster-row),
 html[data-theme="uv"] .modal button.primary:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
 html[data-theme="uv"] .modal button.wine:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
 html[data-theme="uv"] .sheet button.primary:not(.hit):not(.card):not(.faith-card):not(.x):not(.tabs2 button),
@@ -1773,7 +1811,10 @@ html[data-theme="uv"] .job-card{color:#ece8f8;border-color:#c9d4ee}
 html[data-theme="uv"] .job-card.is-out{outline:2px solid #f0a8a0;outline-offset:1px}
 html[data-theme="uv"] .leader-card.is-on{background:#221f30}
 html[data-theme="uv"] .dept-card:hover,
-html[data-theme="uv"] .dept-card:focus-visible{outline:3px solid #f0a8a0;outline-offset:1px}
+html[data-theme="uv"] .dept-card:focus-visible,
+html[data-theme="uv"] .hall-hub-card:hover,
+html[data-theme="uv"] .hall-hub-card:focus-visible{outline:3px solid #f0a8a0;outline-offset:1px}
+html[data-theme="uv"] .hall-stamp{color:#f0a8a0;border-color:#f0a8a0;background:rgba(20,18,28,.55)}
 html[data-theme="uv"] #modalBody .promo-box button#promoteBtn:disabled{background-color:#2a2834;color:#c5c1d6}
 html[data-theme="uv"] .mapbar input::placeholder{color:#c5c1d6}
 html[data-theme="uv"] .fab button.on{background:#1a1826;color:#f0a8a0;border-color:#f0a8a0}
