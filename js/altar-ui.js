@@ -289,7 +289,7 @@ function polaroidFace(card) {
       ${edgeBadges(card)}
     </span>
     <span class="al-chin">
-      <span class="al-nm">${esc(card.name)}</span>
+      <span class="al-nm">${esc(card.person || card.name)}</span>
     </span>
     ${badges(card)}
   </span>`;
@@ -361,7 +361,7 @@ function inspectHTML() {
     </span>
     <div class="al-inspect-copy">
       <p class="al-inspect-rarity">${esc(rarity.toUpperCase())}</p>
-      <b class="al-inspect-name">${esc(card.name)}</b>
+      <b class="al-inspect-name">${esc(card.person || card.name)}</b>
       <div class="al-inspect-stats">${statBits}</div>
       ${inspectMoveHTML(card)}
       <p class="al-inspect-hint">${esc(hint)}</p>
@@ -375,8 +375,8 @@ function turnPrompt(match) {
   if (match.phase === 'target') return match.flash || targetPrompt(cardAt(match, match.pending.row, match.pending.col));
   if (ui.busy) return ui.flash || 'They are laying a Polaroid.';
   if (match.turn === 'rival') return `${rivalLabel()} takes this turn.`;
-  if (!ui.selected) return 'Pick a card, then an empty square.';
-  return 'Tap an empty square, or tap the same card again to put it back.';
+  if (!ui.selected) return 'Your turn — place a card. Pick a card, then an empty square.';
+  return 'Pick a square to place your card, or tap the same card again to put it back.';
 }
 
 function feedHTML(match) {
@@ -638,11 +638,11 @@ function revealHTML() {
       </div>
       <div class="al-reveal-copy">
         <p class="al-reveal-kicker">${esc(String(card.rarity || '').toUpperCase())}</p>
-        <b>${esc(card.name)}</b>
-        <span>${esc(card.person || '')}</span>
+        <b>${esc(card.person || card.name)}</b>
+        <span>${esc(card.move?.name || '')}</span>
         <p>Devotion ${stats.devotion} · Charm ${stats.charm} · Menace ${stats.menace} · Occult ${stats.occult}</p>
         ${moveLine}
-        <p class="al-reveal-slip">CLICK TO PLACE</p>
+        <p class="al-reveal-slip">${esc(rivalLabel())} plays</p>
         ${canBurn ? '<button type="button" class="al-burn-btn" id="alBurnMove">STRIKE MATCH — BURN MOVE</button>' : ''}
       </div>
     </div>
@@ -848,8 +848,8 @@ function popHTML(card) {
   return `<div class="al-pop-card">
     <span class="al-window">${portraitHTML(card, { eager: true, zoom: false })}</span>
     <div class="al-pop-copy">
-      <b>${esc(card.name)}</b>
-      <span class="tiny">${esc(card.person || '')}</span>
+      <b>${esc(card.person || card.name)}</b>
+      <span class="tiny">${esc(card.move?.name || '')}</span>
       <p class="al-pop-stats">Devotion ${stats.devotion} · Charm ${stats.charm} · Menace ${stats.menace} · Occult ${stats.occult}</p>
       ${card.move?.name ? `<p class="al-pop-move"><b>${esc(card.move.name)}</b> — ${esc(card.move.text)}</p>` : ''}
     </div>
@@ -985,8 +985,8 @@ function zoomHTML(card) {
     <div class="al-zoom-panel">
       ${cardFace(card)}
       <div class="al-zoom-copy">
-        <b>${esc(card.name)}</b>
-        <span>${esc(card.person || '')}</span>
+        <b>${esc(card.person || card.name)}</b>
+        <span>${esc(card.move?.name || '')}</span>
         <p>Devotion ${stats.devotion} · Charm ${stats.charm} · Menace ${stats.menace} · Occult ${stats.occult}</p>
         ${card.move?.name ? `<p class="al-zoom-move"><b>${esc(card.move.name)}</b></p><p>${esc(card.move.text || '')}</p>` : ''}
         <p class="tiny">Click anywhere or press Esc to close.</p>
@@ -1223,7 +1223,7 @@ async function runAi() {
   }
   const card = ui.match.rivalHand.find(c => c.id === pick.cardId || c.uid === pick.cardId);
   ui.reveal = { pick, card, flipped: false, burned: false };
-  ui.prompt = 'They turned a Polaroid. Read it, then click to place.';
+  ui.prompt = `${rivalLabel()} turned a Polaroid. Tap for ${rivalLabel()}'s play.`;
   paint();
   if (!reduced()) await sleep(40);
   if (ui?.reveal) {
@@ -1237,7 +1237,7 @@ async function runAi() {
   if (played.ok) {
     ui.match = played.match;
     ui.flash = ui.match.lastPlay || ui.match.flash;
-    ui.prompt = ui.match.phase === 'done' ? resultLabel(ui.match.winner) : 'Your turn.';
+    ui.prompt = ui.match.phase === 'done' ? resultLabel(ui.match.winner) : 'Your turn — place a card.';
   }
   ui.busy = false;
   paint();

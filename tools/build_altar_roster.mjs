@@ -7,26 +7,26 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const plates = JSON.parse(fs.readFileSync(path.join(root, 'data/portraits.json'), 'utf8'));
 
 const FEATURED = [
-  { id: 'bell-ringer', name: 'The Bell-Ringer', person: 'Harold Sutcliffe', stats: { devotion: 8, charm: 3, menace: 4, occult: 5 }, move: { id: 'tolling-bell', name: 'Tolling Bell', text: '+2 Devotion to this card and all orthogonally adjacent allies.' }, portrait: 'rare-037', rarity: 'rare' },
-  { id: 'sermonizer', name: 'Sermonizer', person: 'Ivor Garside', stats: { devotion: 7, charm: 4, menace: 3, occult: 6 }, move: { id: 'hush-the-pew', name: 'Hush the Pew', text: 'Silence one adjacent enemy card. Its stats drop to 0 for pressure.' }, portrait: 'epic-038', rarity: 'epic' },
-  { id: 'bouncer', name: 'Bouncer', person: 'Mick Helliwell', stats: { devotion: 3, charm: 4, menace: 8, occult: 3 }, move: { id: 'rough-shove', name: 'Rough Shove', text: 'Push one adjacent enemy card 1 square away into an empty square.' }, portrait: 'uncommon-034', rarity: 'uncommon' },
-  { id: 'medium', name: 'The Medium', person: 'Enid Broadbent', stats: { devotion: 4, charm: 5, menace: 2, occult: 8 }, move: { id: 'seance', name: 'Séance', text: "Copy the highest single stat of an adjacent card onto this card's Occult." }, portrait: 'rare-036', rarity: 'rare' },
-  { id: 'parish-clerk', name: 'Parish Clerk', person: 'Clifford Armitage', stats: { devotion: 6, charm: 5, menace: 3, occult: 4 }, move: { id: 'red-tape', name: 'Red Tape', text: 'Lock this square. Enemy special moves cannot target or move this card.' }, portrait: 'uncommon-024', rarity: 'uncommon' },
-  { id: 'pub-landlord', name: 'Pub Landlord', person: 'Brenda Womersley', stats: { devotion: 4, charm: 7, menace: 6, occult: 3 }, move: { id: 'last-orders', name: 'Last Orders', text: 'All enemy cards in the same row lose 2 from every stat.' }, portrait: 'epic-001', rarity: 'epic' },
-  { id: 'gravedigger', name: 'The Gravedigger', person: 'Albert Dyson', stats: { devotion: 5, charm: 2, menace: 7, occult: 6 }, move: { id: 'drag-under', name: 'Drag Under', text: 'Swap positions with any adjacent enemy card.' }, portrait: 'rare-009', rarity: 'rare' },
-  { id: 'witchfinder', name: 'Witchfinder', person: 'Stanley Crabtree', stats: { devotion: 6, charm: 3, menace: 7, occult: 5 }, move: { id: 'mark-of-sin', name: 'Mark of Sin', text: "Pick an enemy card on a centre square. It loses 3 from that square's stat." }, portrait: 'rare-038', rarity: 'rare' },
-  { id: 'choir-mistress', name: 'Choir Mistress', person: 'Mavis Earnshaw', stats: { devotion: 7, charm: 6, menace: 2, occult: 4 }, move: { id: 'hymn-swell', name: 'Hymn Swell', text: "If placed on an outer edge, double this card's pressure into any centre square." }, portrait: 'rare-046', rarity: 'rare' },
-  { id: 'pit-boss', name: 'Pit Boss', person: 'Ronnie Ackroyd', stats: { devotion: 3, charm: 4, menace: 8, occult: 4 }, move: { id: 'closed-shop', name: 'Closed Shop', text: '+3 Menace if this card is placed directly on a centre square.' }, portrait: 'rare-001', rarity: 'rare' },
-  { id: 'back-room-fixer', name: 'Back-Room Fixer', person: 'Terry Bairstow', stats: { devotion: 3, charm: 6, menace: 6, occult: 5 }, move: { id: 'backhander', name: 'Backhander', text: "Steal 2 from an adjacent enemy's highest stat and add 2 to this card's matching stat." }, portrait: 'rare-002', rarity: 'rare' },
-  { id: 'tea-leaf-reader', name: 'Tea-Leaf Reader', person: 'Doris Pickles', stats: { devotion: 4, charm: 5, menace: 2, occult: 8 }, move: { id: 'second-sight', name: 'Second Sight', text: "Reveal 2 cards from the rival's hand and gain +1 Occult." }, portrait: 'legendary-031', rarity: 'legendary' },
-  { id: 'tinker', name: 'Tinker', person: 'Keith Priestley', stats: { devotion: 4, charm: 5, menace: 5, occult: 4 }, move: { id: 'patch-up', name: 'Patch Up', text: 'Remove silence and debuffs from an adjacent ally and give it +2 to all stats.' }, portrait: 'rare-047', rarity: 'rare' },
-  { id: 'midwife', name: 'The Midwife', person: 'Jean Greenwood', stats: { devotion: 6, charm: 6, menace: 3, occult: 4 }, move: { id: 'blood-bond', name: 'Blood Bond', text: 'Gain +2 to all stats for each orthogonally adjacent ally.' }, portrait: 'uncommon-051', rarity: 'uncommon' },
-  { id: 'loom-weaver', name: 'Loom Weaver', person: 'Sylvia Haigh', stats: { devotion: 5, charm: 4, menace: 4, occult: 6 }, move: { id: 'tangled-thread', name: 'Tangled Thread', text: 'Swap any two cards in the same column.' }, portrait: 'epic-036', rarity: 'epic' },
-  { id: 'night-watchman', name: 'Night Watchman', person: 'Norman Clegg', stats: { devotion: 6, charm: 3, menace: 6, occult: 4 }, move: { id: 'lantern-beam', name: 'Lantern Beam', text: 'All cards in this column: allies +1 Devotion and +1 Menace, enemies −1.' }, portrait: 'uncommon-009', rarity: 'uncommon' },
-  { id: 'butcher', name: 'The Butcher', person: 'Geoff Battye', stats: { devotion: 2, charm: 3, menace: 9, occult: 4 }, move: { id: 'cleaver', name: 'Cleaver', text: 'Strip special-move buffs from adjacent enemies and inflict −2 Menace on them.' }, portrait: 'epic-015', rarity: 'epic' },
-  { id: 'silver-tongued-rep', name: 'Silver-Tongued Rep', person: 'Pauline Sykes', stats: { devotion: 3, charm: 8, menace: 3, occult: 5 }, move: { id: 'sweet-talk', name: 'Sweet Talk', text: 'Gain +3 Charm, plus +1 extra point to the Charm centre square if placed on or next to it.' }, portrait: 'uncommon-033', rarity: 'uncommon' },
-  { id: 'moorland-hermit', name: 'Moorland Hermit', person: 'Walter Illingworth', stats: { devotion: 5, charm: 2, menace: 4, occult: 7 }, move: { id: 'cold-mist', name: 'Cold Mist', text: 'If placed in a corner square, gain +4 to all four stats.' }, portrait: 'rare-049', rarity: 'rare' },
-  { id: 'cult-elder', name: 'Cult Elder', person: 'Edna Hirst', stats: { devotion: 6, charm: 5, menace: 5, occult: 7 }, move: { id: 'final-rite', name: 'Final Rite', text: 'Gain +1 to all stats for every centre square you currently control.' }, portrait: 'legendary-032', rarity: 'legendary' },
+  { id: 'bell-ringer', name: 'Harold Sutcliffe', person: 'Harold Sutcliffe', stats: { devotion: 8, charm: 3, menace: 4, occult: 5 }, move: { id: 'tolling-bell', name: 'Tolling Bell', text: '+2 Devotion to this card and all orthogonally adjacent allies.' }, portrait: 'rare-037', rarity: 'rare' },
+  { id: 'sermonizer', name: 'Ivor Garside', person: 'Ivor Garside', stats: { devotion: 7, charm: 4, menace: 3, occult: 6 }, move: { id: 'hush-the-pew', name: 'Hush the Pew', text: 'Silence one adjacent enemy card. Its stats drop to 0 for pressure.' }, portrait: 'epic-038', rarity: 'epic' },
+  { id: 'bouncer', name: 'Mick Helliwell', person: 'Mick Helliwell', stats: { devotion: 3, charm: 4, menace: 8, occult: 3 }, move: { id: 'rough-shove', name: 'Rough Shove', text: 'Push one adjacent enemy card 1 square away into an empty square.' }, portrait: 'uncommon-034', rarity: 'uncommon' },
+  { id: 'medium', name: 'Enid Broadbent', person: 'Enid Broadbent', stats: { devotion: 4, charm: 5, menace: 2, occult: 8 }, move: { id: 'seance', name: 'Séance', text: "Copy the highest single stat of an adjacent card onto this card's Occult." }, portrait: 'rare-036', rarity: 'rare' },
+  { id: 'parish-clerk', name: 'Clifford Armitage', person: 'Clifford Armitage', stats: { devotion: 6, charm: 5, menace: 3, occult: 4 }, move: { id: 'red-tape', name: 'Red Tape', text: 'Lock this square. Enemy special moves cannot target or move this card.' }, portrait: 'uncommon-024', rarity: 'uncommon' },
+  { id: 'pub-landlord', name: 'Wilf Womersley', person: 'Wilf Womersley', stats: { devotion: 4, charm: 7, menace: 6, occult: 3 }, move: { id: 'last-orders', name: 'Last Orders', text: 'All enemy cards in the same row lose 2 from every stat.' }, portrait: 'epic-001', rarity: 'epic' },
+  { id: 'gravedigger', name: 'Albert Dyson', person: 'Albert Dyson', stats: { devotion: 5, charm: 2, menace: 7, occult: 6 }, move: { id: 'drag-under', name: 'Drag Under', text: 'Swap positions with any adjacent enemy card.' }, portrait: 'rare-009', rarity: 'rare' },
+  { id: 'witchfinder', name: 'Stanley Crabtree', person: 'Stanley Crabtree', stats: { devotion: 6, charm: 3, menace: 7, occult: 5 }, move: { id: 'mark-of-sin', name: 'Mark of Sin', text: "Pick an enemy card on a centre square. It loses 3 from that square's stat." }, portrait: 'rare-038', rarity: 'rare' },
+  { id: 'choir-mistress', name: 'Mavis Earnshaw', person: 'Mavis Earnshaw', stats: { devotion: 7, charm: 6, menace: 2, occult: 4 }, move: { id: 'hymn-swell', name: 'Hymn Swell', text: "If placed on an outer edge, double this card's pressure into any centre square." }, portrait: 'rare-046', rarity: 'rare' },
+  { id: 'pit-boss', name: 'Rita Ackroyd', person: 'Rita Ackroyd', stats: { devotion: 3, charm: 4, menace: 8, occult: 4 }, move: { id: 'closed-shop', name: 'Closed Shop', text: '+3 Menace if this card is placed directly on a centre square.' }, portrait: 'rare-001', rarity: 'rare' },
+  { id: 'back-room-fixer', name: 'Vera Bairstow', person: 'Vera Bairstow', stats: { devotion: 3, charm: 6, menace: 6, occult: 5 }, move: { id: 'backhander', name: 'Backhander', text: "Steal 2 from an adjacent enemy's highest stat and add 2 to this card's matching stat." }, portrait: 'rare-002', rarity: 'rare' },
+  { id: 'tea-leaf-reader', name: 'Doris Pickles', person: 'Doris Pickles', stats: { devotion: 4, charm: 5, menace: 2, occult: 8 }, move: { id: 'second-sight', name: 'Second Sight', text: "Reveal 2 cards from the rival's hand and gain +1 Occult." }, portrait: 'legendary-031', rarity: 'legendary' },
+  { id: 'tinker', name: 'Keith Priestley', person: 'Keith Priestley', stats: { devotion: 4, charm: 5, menace: 5, occult: 4 }, move: { id: 'patch-up', name: 'Patch Up', text: 'Remove silence and debuffs from an adjacent ally and give it +2 to all stats.' }, portrait: 'rare-047', rarity: 'rare' },
+  { id: 'midwife', name: 'Jean Greenwood', person: 'Jean Greenwood', stats: { devotion: 6, charm: 6, menace: 3, occult: 4 }, move: { id: 'blood-bond', name: 'Blood Bond', text: 'Gain +2 to all stats for each orthogonally adjacent ally.' }, portrait: 'uncommon-051', rarity: 'uncommon' },
+  { id: 'loom-weaver', name: 'Sylvia Haigh', person: 'Sylvia Haigh', stats: { devotion: 5, charm: 4, menace: 4, occult: 6 }, move: { id: 'tangled-thread', name: 'Tangled Thread', text: 'Swap any two cards in the same column.' }, portrait: 'epic-036', rarity: 'epic' },
+  { id: 'night-watchman', name: 'Norman Clegg', person: 'Norman Clegg', stats: { devotion: 6, charm: 3, menace: 6, occult: 4 }, move: { id: 'lantern-beam', name: 'Lantern Beam', text: 'All cards in this column: allies +1 Devotion and +1 Menace, enemies −1.' }, portrait: 'uncommon-009', rarity: 'uncommon' },
+  { id: 'butcher', name: 'Geoff Battye', person: 'Geoff Battye', stats: { devotion: 2, charm: 3, menace: 9, occult: 4 }, move: { id: 'cleaver', name: 'Cleaver', text: 'Strip special-move buffs from adjacent enemies and inflict −2 Menace on them.' }, portrait: 'epic-015', rarity: 'epic' },
+  { id: 'silver-tongued-rep', name: 'Pauline Sykes', person: 'Pauline Sykes', stats: { devotion: 3, charm: 8, menace: 3, occult: 5 }, move: { id: 'sweet-talk', name: 'Sweet Talk', text: 'Gain +3 Charm, plus +1 extra point to the Charm centre square if placed on or next to it.' }, portrait: 'uncommon-033', rarity: 'uncommon' },
+  { id: 'moorland-hermit', name: 'Walter Illingworth', person: 'Walter Illingworth', stats: { devotion: 5, charm: 2, menace: 4, occult: 7 }, move: { id: 'cold-mist', name: 'Cold Mist', text: 'If placed in a corner square, gain +4 to all four stats.' }, portrait: 'rare-049', rarity: 'rare' },
+  { id: 'cult-elder', name: 'Eric Hirst', person: 'Eric Hirst', stats: { devotion: 6, charm: 5, menace: 5, occult: 7 }, move: { id: 'final-rite', name: 'Final Rite', text: 'Gain +1 to all stats for every centre square you currently control.' }, portrait: 'legendary-032', rarity: 'legendary' },
 ];
 
 const NEW_MOVES = {
@@ -112,12 +112,12 @@ function hash(str) {
   return h >>> 0;
 }
 
-function titleFromVibe(vibe, fallback) {
-  const words = String(vibe || fallback).replace(/[^a-zA-Z0-9' -]/g, ' ').split(/\s+/).filter(Boolean);
-  const skip = new Set(['a', 'an', 'the', 'with', 'and', 'in', 'of', 'on', 'at', 'to', 'from', 'caught', 'looking']);
-  const picked = words.filter(w => !skip.has(w.toLowerCase())).slice(0, 3);
-  const title = (picked.length ? picked : words.slice(0, 3)).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
-  return title || fallback;
+function inferGender(plate) {
+  if (plate?.gender === 'm' || plate?.gender === 'f') return plate.gender;
+  const vibe = String(plate?.vibe || '').toLowerCase();
+  if (/\b(woman|women|lady|girl|wife|mrs|miss|matriarch|nurse|mistress)\b/.test(vibe)) return 'f';
+  if (/\b(man|men|male|boy|lad|bloke|youth|vicar|priest|docker|clerk|watchman)\b/.test(vibe)) return 'm';
+  return 'any';
 }
 
 function statsFor(rarity, seed) {
@@ -137,7 +137,8 @@ function statsFor(rarity, seed) {
 }
 
 function personFor(plate, used) {
-  const pool = plate.gender === 'f' ? FIRST_F : plate.gender === 'm' ? FIRST_M : [...FIRST_M, ...FIRST_F];
+  const gender = inferGender(plate);
+  const pool = gender === 'f' ? FIRST_F : gender === 'm' ? FIRST_M : [...FIRST_M, ...FIRST_F];
   for (let i = 0; i < 80; i++) {
     const first = pool[hash(plate.id + 'f' + i) % pool.length];
     const last = SURNAMES[hash(plate.id + 's' + i) % SURNAMES.length];
@@ -178,10 +179,11 @@ const cards = FEATURED.map(card => ({
 
 for (const row of assigned) {
   const plate = row.plate;
+  const person = personFor(plate, usedPeople);
   cards.push({
     id: plate.id,
-    name: titleFromVibe(plate.vibe, plate.id),
-    person: personFor(plate, usedPeople),
+    name: person,
+    person,
     stats: statsFor(row.rarity, plate.id),
     move: row.move,
     portrait: plate.id,
@@ -192,10 +194,11 @@ for (const row of assigned) {
 
 for (const plate of plates) {
   if (usedPortraits.has(plate.id)) continue;
+  const person = personFor(plate, usedPeople);
   cards.push({
     id: plate.id,
-    name: titleFromVibe(plate.vibe, plate.id),
-    person: personFor(plate, usedPeople),
+    name: person,
+    person,
     stats: statsFor(plate.tier, plate.id),
     move: null,
     portrait: plate.id,
@@ -214,6 +217,7 @@ if (counts.common) throw new Error('common specials');
 const body = `// Siege the Altar roster — 264 Polaroid plates, 80 rarity-tiered special moves.
 // Generated by tools/build_altar_roster.mjs. Common cards carry no special move.
 export const CARD_POOL = ${JSON.stringify(cards, null, 2)};
+export const ALTAR_ROSTER = CARD_POOL;
 `;
 fs.writeFileSync(path.join(root, 'js/altar-roster.js'), body);
 console.log('wrote', cards.length, 'cards,', specials.length, 'specials', counts);

@@ -108,6 +108,23 @@ export function seanceUnlocked(cult, siteId) {
   return (cult?.seanceUnlocked || []).includes(siteId);
 }
 
+export function seanceMechanicalSummary(plan) {
+  if (!plan) return '';
+  if (!plan.ok) return plan.msg || '';
+  if (!plan.success) {
+    const who = plan.member?.name || 'the follower';
+    return `+18 Heat, and ${who} is rattled (−1 Allegiance)`;
+  }
+  const reward = plan.reward || {};
+  if (reward.kind === 'lead') return 'Mythic lead revealed on the parish papers';
+  if (reward.kind === 'blessing') return `+${reward.occult || 1} Occult and +${reward.devotion || 1} Devotion`;
+  if (reward.kind === 'gear') {
+    const name = reward.gearId === ALTAR_BURN_GEAR_ID ? 'Last Lucifer Match' : 'Pendulum and Black Candles';
+    return `${name} added to your gear (Yard)`;
+  }
+  return plan.msg || '';
+}
+
 export function occultCheck(seed, occult, dc = 10) {
   const r = rng(seed);
   const a = r.int(1, 6);

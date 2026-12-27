@@ -52,8 +52,8 @@ import { PROPERTIES, buyProperty, sellProperty, migrateCultProperties, propertyB
 import { TOWN_ZONES, zoneIdForAnchor, zoneIdForHq, neighbourOrder, evaluateTownUnlocks, milestoneForZoneIndex, zoneBounds, startingTownZones, campaignBossZone } from '../js/towns.js';
 import { campaignChapters, campaignBoss, LISTER_MILL_DIRECTORATE, EXPULSION_NOTICE, CAMPAIGN_START_ZONE, expulsionAddress } from '../js/campaign.js';
 import { heatOf, applyHeatGain, coolHeatDays, resolveInspection, inspectionDue, HEAT_THRESHOLD, HEAT_INSPECTORS } from '../js/heat.js';
-import { activeTombolaEvents, resolveTombolaDraw, ticketPrice, PUB_VENUES, TOMBOLA_TICKET_MIN, TOMBOLA_TICKET_MAX } from '../js/tombola.js';
-import { SEANCE_SITES, unlockSeanceSite, resolveSeance, seanceSiteById } from '../js/seance.js';
+import { activeTombolaEvents, resolveTombolaDraw, ticketPrice, PUB_VENUES, TOMBOLA_TICKET_MIN, TOMBOLA_TICKET_MAX, cloakroomTicketNumber, tombolaMechanicalSummary } from '../js/tombola.js';
+import { SEANCE_SITES, unlockSeanceSite, resolveSeance, seanceSiteById, seanceMechanicalSummary } from '../js/seance.js';
 import { STARTER_SPIRIT } from '../js/spirits.js';
 import { townControl } from '../js/turf.js';
 import { landmarkTier, SEAT_IDS, classifyAll, landmarkPerk } from '../js/landmarks.js';
@@ -1645,7 +1645,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /Trump Career/);
   assert.match(html, /\.wh-rival/);
   assert.match(html, /\.wh-trump-box/);
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
   assert.match(sw, /js\/whist\.js/);
   assert.match(sw, /js\/whist-ui\.js/);
 });
@@ -1658,7 +1658,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
@@ -1676,7 +1676,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2234,7 +2234,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2338,7 +2338,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.wh-corner/);
   assert.match(html, /parish-board\.jpg/);
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   assert.match(sw, /assets\/textures\/whist-pool-cloth\.jpg/);
@@ -2403,7 +2403,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2561,7 +2561,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2582,7 +2582,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openWhist[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2900,7 +2900,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -2942,6 +2942,10 @@ await t('ui: Find on the map notice jumps to the current happening and stays dis
     assert.equal(await evalJs(`!!document.getElementById('obNext')`), true, 'onboarding should open');
     await finishOnboardingUi(evalJs);
     assert.equal(await evalJs(`!!window.__cv?.S?.cult`), true, 'demo cult should be founded');
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!window.__cv?.S?.cult && !document.getElementById('modal')?.classList.contains('on')`)) break;
+      await delay(120);
+    }
 
     const readNotice = () => evalJs(`(() => {
       const ticker = document.getElementById('ticker');
@@ -2979,6 +2983,16 @@ await t('ui: Find on the map notice jumps to the current happening and stays dis
       await evalJs(`document.getElementById('dispatchBadge')?.click()`);
       await delay(200);
       notice = await readNotice();
+    }
+    for (let i = 0; i < 30 && !notice.findVisible; i++) {
+      await evalJs(`document.querySelector('[data-tab=map]')?.click()`);
+      await delay(150);
+      notice = await readNotice();
+      if (notice.badge || !notice.findVisible) {
+        await evalJs(`document.getElementById('dispatchBadge')?.click()`);
+        await delay(160);
+        notice = await readNotice();
+      }
     }
     assert.equal(notice.hidden, false, 'map notice should be showing');
     assert.match(notice.text, /Something's off/);
@@ -3106,6 +3120,10 @@ await t('ui: Rivals header Polaroid visibly renders its photo in headless Chrome
     assert.equal(await evalJs(`!!document.getElementById('obNext')`), true, 'onboarding should open');
     await finishOnboardingUi(evalJs);
     assert.equal(await evalJs(`!!window.__cv?.S?.cult`), true, 'demo cult should be founded');
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!window.__cv?.S?.cult && !document.getElementById('modal')?.classList.contains('on')`)) break;
+      await delay(120);
+    }
 
     const readBanner = () => evalJs(`(() => {
       const fig = document.querySelector('#v-rivals .scene-banner');
@@ -3129,6 +3147,12 @@ await t('ui: Rivals header Polaroid visibly renders its photo in headless Chrome
 
     await evalJs(`document.querySelector('[data-tab=rivals]')?.click()`);
     await delay(500);
+    for (let i = 0; i < 25; i++) {
+      const ready = await evalJs(`(() => { const img = document.querySelector('#v-rivals .scene-banner img'); const r = img?.getBoundingClientRect(); return !!(document.getElementById('v-rivals')?.classList.contains('on') && r && r.width > 40 && r.height > 40); })()`);
+      if (ready) break;
+      await evalJs(`document.querySelector('[data-tab=rivals]')?.click()`);
+      await delay(120);
+    }
     let banner = await readBanner();
     assert.equal(banner.caption, 'Rival cults on the streets');
     assert.match(banner.src, /assets\/backdrops\/yorkshire-alley\.jpg/);
@@ -3564,7 +3588,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -4245,7 +4269,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
     assert.ok(fs.existsSync(file), w.photo);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4449,6 +4473,10 @@ await t('ui: The Yard Gear shelf shows Polaroids, buys with Cash, and sells back
     assert.ok(gear.photos.includes('assets/weapons/ouija-board.jpg'));
     await evalJs(`document.querySelector('[data-buy-wep="snooker-cue"]')?.click()`);
     await delay(300);
+    for (let i = 0; i < 20; i++) {
+      if (await evalJs(`!!document.querySelector('[data-sell-wep="snooker-cue"]')`)) break;
+      await delay(120);
+    }
     const owned = await evalJs(`(() => {
       const sell = document.querySelector('[data-sell-wep="snooker-cue"]');
       return { label: sell?.textContent || '', stamp: document.querySelector('.yard-stamp')?.textContent || '', weapons: window.__cv.S.cult.weapons };
@@ -4526,7 +4554,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4784,7 +4812,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -5055,7 +5083,7 @@ await t('emblem: twenty-eight occult sigils render, and old colour-only saves ke
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -5258,7 +5286,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -5454,6 +5482,11 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
       await delay(80);
       await evalJs(`window.__cv.anchorSheet(${JSON.stringify(spot)})`);
       await delay(120);
+      for (let wait = 0; wait < 15; wait++) {
+        if (await evalJs(`!!document.getElementById('discBtn')`)) break;
+        await evalJs(`window.__cv.anchorSheet(${JSON.stringify(spot)})`);
+        await delay(80);
+      }
       const canVisit = await evalJs(`!!document.getElementById('discBtn')`);
       if (!canVisit) {
         await evalJs(`window.__cv.S.clockDays += 1`);
@@ -5461,6 +5494,10 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
       }
       await evalJs(`document.getElementById('discBtn')?.click()`);
       await delay(250);
+      for (let wait = 0; wait < 15; wait++) {
+        if (await evalJs(`!!document.querySelector('.pitch, .talk-line, .recruited-stamp')`)) break;
+        await delay(80);
+      }
       for (let line = 0; line < 6; line++) {
         const state = await evalJs(`(() => ({
           stamp: !!document.querySelector('.recruited-stamp'),
@@ -5836,7 +5873,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6155,7 +6192,7 @@ await t('ui: travel hours, locked spots, and Yard motor badges', async () => {
       };
     })()`);
     assert.match(foot.journey, /Walk · \d/);
-    assert.match(foot.button, /Walk · \d|Visit this spot/);
+    assert.match(foot.button, /Walk · \d|Enter|Visit this spot/);
     await evalJs(`(async () => {
       const cv = window.__cv;
       const day = cv.S.cult.travelHoursDay;
@@ -6900,7 +6937,7 @@ await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatter
     assert.match(sw, new RegExp(asset.replace(/\./g, '\\.')));
   }
   assert.match(sw, /js\/theme\.js/);
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
 });
 
 await t('fog: a new hall starts with a small clear patch and a zoomed-in home view', () => {
@@ -6933,7 +6970,7 @@ await t('fog: a new hall starts with a small clear patch and a zoomed-in home vi
   assert.match(html, /\.scout-fog-card/);
   assert.match(html, /masking-tape/);
   assert.match(sw, /js\/fog\.js/);
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
 });
 await t('fog: walking a route lifts the mist and opens the next ring of spots', () => {
   const home = TOWN_CENTRES.halifax;
@@ -7046,7 +7083,7 @@ await t('ui: newer Yard, department, turf, and pill slips keep the taped stick-o
   assert.match(html, /html\[data-theme="uv"\] \.dept-card/);
   assert.match(html, /html\[data-theme="uv"\] \.town-chip/);
   assert.match(html, /uv-spatter-1\.png/);
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
 });
 
 await t('gear: hall tags stay short, and long survey effects never become the Polaroid badge', () => {
@@ -7239,7 +7276,7 @@ await t('settings: music volume, sound effects, and moving Polaroids persist in 
   assert.match(music, /cv:musicVolume/);
   assert.match(music, /setVolume/);
   assert.match(sw, /js\/prefs\.js/);
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
 });
 
 await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Settings holds the wireless and UV Dark', async () => {
@@ -7265,7 +7302,7 @@ await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Set
   assert.match(app, /id="setSfx"/);
   assert.match(app, /id="setPolaroids"/);
   assert.match(app, /freshStart/);
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
 
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to open the Menu and Settings');
@@ -7864,6 +7901,37 @@ function forceTurn(match, owner) {
   return match;
 }
 
+await t('altar: every card shows a real West Yorkshire name, never a portrait description', () => {
+  const plates = JSON.parse(fs.readFileSync(new URL('../data/portraits.json', import.meta.url), 'utf8'));
+  const byId = Object.fromEntries(plates.map(p => [p.id, p]));
+  const banned = /\b(stocky|elderly|middle-aged|donkey|caribbean|pakistani|yorkshire man|woman|heavy-set|lanky|gaunt|wiry|pale|shifty|thin|young|old)\b/i;
+  const male = new Set(['Harold', 'Wilf', 'Arthur', 'Colin', 'Derek', 'Norman', 'Stanley', 'Walter', 'Eric', 'Frank', 'Albert', 'George', 'Kenneth', 'Raymond', 'Clive', 'Gordon', 'Maurice', 'Percy', 'Dennis', 'Malcolm', 'Mick', 'Ronnie', 'Terry', 'Keith', 'Geoff', 'Ivor', 'Clifford']);
+  const female = new Set(['Brenda', 'Mavis', 'Enid', 'Doris', 'Jean', 'Sylvia', 'Pauline', 'Edna', 'Hilda', 'Rita', 'Gladys', 'Nora', 'Vera', 'Joan', 'Edith', 'Maureen', 'Irene', 'Phyllis', 'Connie', 'Ada']);
+  assert.equal(CARD_POOL.length, 264);
+  const names = new Set();
+  for (const card of CARD_POOL) {
+    assert.ok(card.name && card.person, card.id);
+    assert.equal(card.name, card.person, card.id + ' name should be the character');
+    assert.match(card.name, /^[A-Z][a-z]+ [A-Z][a-z]+$/, card.id + ' ' + card.name);
+    assert.doesNotMatch(card.name, banned, card.id + ' ' + card.name);
+    assert.doesNotMatch(card.person, banned, card.id + ' ' + card.person);
+    assert.ok(!names.has(card.name), 'duplicate ' + card.name);
+    names.add(card.name);
+    const plate = byId[card.portrait];
+    const first = card.name.split(' ')[0];
+    const vibe = String(plate?.vibe || '').toLowerCase();
+    const gender = plate?.gender === 'm' || plate?.gender === 'f'
+      ? plate.gender
+      : (/\b(woman|women|lady|girl|matriarch|nurse)\b/.test(vibe) ? 'f' : /\b(man|men|male|boy|vicar|priest)\b/.test(vibe) ? 'm' : 'any');
+    if (gender === 'm') assert.ok(male.has(first), card.id + ' male portrait needs a male name, got ' + card.name);
+    if (gender === 'f') assert.ok(female.has(first), card.id + ' female portrait needs a female name, got ' + card.name);
+  }
+  const mythic = CARD_POOL.find(c => c.id === 'mythic-009');
+  assert.ok(mythic);
+  assert.doesNotMatch(mythic.name, /Stocky|Middle-aged|Man/);
+  assert.ok(male.has(mythic.name.split(' ')[0]), mythic.name);
+});
+
 await t('altar: pool has 20 unique special-move Polaroids with real portrait paths and stats in 2–9', () => {
   assert.equal(CARD_POOL.length, 264);
   const ids = new Set();
@@ -7967,9 +8035,9 @@ await t('altar: a card placed directly on a centre square contributes double its
   assert.equal(neighbour.amount, 4);
   assert.equal(menace.pressure.player, 16 + 8);
   assert.equal(menace.pressure.rival, 7 + 4);
-  assert.match(trayTooltip(menace), /Pit Boss \(centre ×2\): \+16/);
-  assert.match(trayTooltip(menace), /Bouncer: \+8/);
-  assert.match(trayTooltip(menace), /The Gravedigger: \+7/);
+  assert.match(trayTooltip(menace), /Rita Ackroyd \(centre ×2\): \+16/);
+  assert.match(trayTooltip(menace), /Mick Helliwell: \+8/);
+  assert.match(trayTooltip(menace), /Albert Dyson: \+7/);
   match.board[2 * 4 + 1].silenced = true;
   const hushed = scoreAltar(match).squares.find(s => s.stat === 'menace');
   assert.equal(hushed.parts.find(p => p.kind === 'on').amount, 0);
@@ -8022,7 +8090,7 @@ await t('altar: score trays show the owner pressure and zero the other tray, inc
   assert.deepEqual(trayShown(owned, 'player'), { value: 23, lit: true, tied: false });
   assert.deepEqual(trayShown(owned, 'rival'), { value: 0, lit: false, tied: false });
   assert.match(trayTooltip(owned), /^Devotion: You 23 – Them 9 \(Yours\)/);
-  assert.match(trayTooltip(owned), /The Bell-Ringer \(centre ×2\): \+16/);
+  assert.match(trayTooltip(owned), /Harold Sutcliffe \(centre ×2\): \+16/);
 });
 
 await t('altar: hover preview reports the exact centre feeds and amounts for a chosen square', () => {
@@ -8556,7 +8624,10 @@ await t('altar: launch wiring, pool-cloth UI, cache bump, and whist rules stay o
   assert.match(ui, /TIE \(\$\{face\.player\}–\$\{face\.ai\}\) — ROLL AGAIN/);
   assert.match(ui, /WON THE ROLL/);
   assert.match(ui, /playerCultName/);
-  assert.match(ui, /CLICK TO PLACE/);
+  assert.match(ui, /\$\{esc\(rivalLabel\(\)\)\} plays/);
+  assert.match(ui, /Tap for \$\{rivalLabel\(\)\}'s play/);
+  assert.doesNotMatch(ui, /CLICK TO PLACE/);
+  assert.doesNotMatch(ui, /click to place/);
   assert.match(ui, /STRIKE MATCH — BURN MOVE/);
   assert.match(ui, /waitReveal/);
   assert.match(ui, /altar-card-back\.jpg|al-back-frame/);
@@ -8587,11 +8658,11 @@ await t('altar: launch wiring, pool-cloth UI, cache bump, and whist rules stay o
   assert.doesNotMatch(html, /al-die-tumble-l/);
   assert.match(html, /\.al-play-slip/);
   assert.doesNotMatch(html, /\.al-n\.al-top\{border-color:#f0d27a\}/);
-  assert.match(ui, /<span class="al-nm">\$\{esc\(card\.name\)\}<\/span>/);
+  assert.match(ui, /<span class="al-nm">\$\{esc\(card\.person \|\| card\.name\)\}<\/span>/);
   assert.doesNotMatch(ui, /al-chin">[\s\S]*al-move/);
   assert.match(app, /Play Siege the Altar/);
   assert.match(app, /openAltar/);
-  assert.match(sw, /cultivation-phone-90/);
+  assert.match(sw, /cultivation-phone-91/);
   assert.match(sw, /assets\/ui\/altar-board-4x4\.jpg/);
   assert.match(sw, /assets\/ui\/altar-score-tray-4x1\.jpg/);
   assert.match(sw, /assets\/ui\/altar-card-back\.jpg/);
@@ -8657,7 +8728,7 @@ await t('altar: Last Lucifer Match is expensive single-use gear that burns one e
 
 await t('altar: enemy card flip reveal pauses until clicked and then places cleanly', () => {
   const ui = fs.readFileSync(new URL('../js/altar-ui.js', import.meta.url), 'utf8');
-  assert.match(ui, /CLICK TO PLACE/);
+  assert.match(ui, /\$\{esc\(rivalLabel\(\)\)\} plays/);
   assert.match(ui, /waitReveal/);
   assert.match(ui, /finishReveal/);
   assert.match(ui, /ui\.reveal = \{ pick, card, flipped: false, burned: false \}/);
@@ -8751,7 +8822,7 @@ await t('altar: tapping a hand card opens inspect and tapping it again returns i
         return document.querySelectorAll('.al-mobile-hand [data-hand]').length >= 1
           && !document.getElementById('alDice')
           && !document.getElementById('alReveal')
-          && (/Pick a card/.test(note) || /^Your turn/.test(note) || /You lay first/.test(note));
+          && (/Pick a card/.test(note) || /^Your turn/.test(note) || /You lay first/.test(note) || /place a card/.test(note));
       })()`);
       if (ready) break;
       await delay(150);
@@ -8860,9 +8931,27 @@ await t('tombola: ticket draw and prize resolution', () => {
   assert.ok(drawn.prize?.name);
   assert.ok(drawn.prize.kind === 'cash' || drawn.prize.kind === 'gear' || drawn.prize.kind === 'boost' || drawn.prize.kind === 'booby');
   assert.ok(drawn.cash <= 80 - price + 40);
+  assert.ok(drawn.ticketNumber >= 101 && drawn.ticketNumber <= 989);
+  assert.equal(drawn.ticketNumber, cloakroomTicketNumber(venue.id, venue.window, 1));
+  assert.ok(drawn.summary && drawn.summary.length > 8);
+  assert.equal(drawn.summary, tombolaMechanicalSummary(drawn.prize));
+  assert.match(drawn.summary, /added to the tin|Added to your gear \(Yard\)|Siege the Altar|Devotion|Allegiance|Worth nothing/);
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   const map = fs.readFileSync(new URL('../js/map.js', import.meta.url), 'utf8');
-  assert.match(app, /Buy a ticket/);
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(app, /BUY A TICKET/);
+  assert.match(app, /YOU WON/);
+  assert.match(app, /BOOBY PRIZE/);
+  assert.match(app, /bowling-club-tombola\.jpg/);
+  assert.match(app, /Back room · flat bitter, bent tickets/);
+  assert.doesNotMatch(app, /tombola-drum/);
+  assert.doesNotMatch(html, /\.tombola-drum/);
+  assert.match(html, /\.prize-stamp/);
+  assert.match(html, /\.cloak-ticket/);
+  assert.match(sw, /assets\/bowling-club-tombola\.jpg/);
+  assert.match(sw, /cultivation-phone-91/);
+  assert.ok(fs.existsSync(new URL('../assets/bowling-club-tombola.jpg', import.meta.url)));
   assert.match(map, /TICKET/);
 });
 
@@ -8926,8 +9015,16 @@ await t('seance: unlock on Stoodley Pike / stone circles and Occult resolution',
   assert.equal(fail.ok, true);
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(app, /Hold Seance/);
+  assert.match(app, /RUN SEANCE/);
+  assert.match(app, /THE DARK ANSWERED/);
+  assert.match(app, /SEANCE BOTCHED/);
+  assert.match(app, /data-seance-member/);
+  assert.match(app, /holdLandmarkSeance/);
+  assert.match(app, /getAttribute\('data-seance-member'\)/);
+  assert.equal(seanceMechanicalSummary(held).length > 8, true);
   assert.ok(SEANCE_SITES.some(s => /Stoodley Pike/.test(s.name)));
   assert.ok(SEANCE_SITES.some(s => /Bridestones|Twelve Apostles/.test(s.name)));
+  assert.ok(SEANCE_SITES.some(s => /Heptonstall/.test(s.name)));
 });
 
 await t('onboarding: eight leaders, custom rename and style, then a named Notice of Expulsion', async () => {
@@ -9228,6 +9325,213 @@ await t('boons: occult, travel, approaches, heat and fog styles and doctrines al
   assert.match(app, /Back-road walker|LEADER_STYLES/);
   assert.match(fs.readFileSync(new URL('../js/game.js', import.meta.url), 'utf8'), /occultPitch: useApproach === 'occult'/);
   assert.match(fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), /js\/boons\.js/);
+});
+
+await t('contest: intent buttons keep rules on a floating taped tooltip', () => {
+  assert.match(TURF_INTENTS.flip.rules, /Mostly Menace \(50%\) & Devotion \(25%\)/);
+  assert.match(TURF_INTENTS.nick.rules, /Mostly Charm \(45%\) & Menace \(25%\)/);
+  assert.match(TURF_INTENTS.poach.rules, /Mostly Charm \(45%\) & Occult \(25%\)/);
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(app, /bindContestTips/);
+  assert.match(app, /aria-describedby="contestTip"/);
+  assert.match(app, /showContestTip/);
+  assert.match(html, /\.contest-tip\{position:fixed/);
+  assert.doesNotMatch(app, /<span class="small mute">\$\{intent\.hint\}<\/span>/);
+});
+
+await t('visit: Enter when already at a spot, and a full hall never fails silently', () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(app, /enterLabel = waiting \? 'They are still waiting' : 'Enter'/);
+  assert.match(app, /Hall is full — clear a space in the Hall to recruit here/);
+  assert.match(app, /id="hallFullWarn"/);
+  assert.match(app, /id="discBtn"/);
+  assert.doesNotMatch(app, /id="discBtn"[^>]*>Visit this spot/);
+  assert.match(app, /enterLabel = waiting \? 'They are still waiting' : 'Enter'/);
+  assert.match(html, /\.toastbox\{position:fixed/);
+  assert.match(html, /z-index:90/);
+});
+
+await t('ui: seance follower click runs the sitting, and Enter opens a spot already underfoot', async () => {
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify seance clicks and Enter');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-seance-enter-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 50; i++) {
+      if (await evalJs(`!!document.getElementById('menuCampaign')`)) break;
+      await delay(150);
+    }
+    await evalJs(`document.getElementById('menuCampaign')?.click()`);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!document.querySelector('[data-leader="arthur-sutcliffe"]')`)) break;
+      await delay(120);
+    }
+    await evalJs(`document.querySelector('[data-leader="arthur-sutcliffe"]')?.click()`);
+    await delay(120);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(200);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(200);
+    for (const stat of ['devotion', 'charm', 'menace', 'occult', 'cash']) {
+      await evalJs(`document.querySelector('[data-roll="${stat}"]')?.click()`);
+      await delay(70);
+    }
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(200);
+    await evalJs(`(() => { const el = document.getElementById('cName'); if (el) el.value = 'The Damp Stair'; })()`);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(200);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    for (let i = 0; i < 50; i++) {
+      if (await evalJs(`!!window.__cv?.S?.cult && !!document.getElementById('briefGo')`)) break;
+      await delay(120);
+    }
+    await evalJs(`document.getElementById('briefGo')?.click()`);
+    await delay(300);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`(window.__cv?.S?.members || []).length >= 2 && !document.getElementById('briefGo')`)) break;
+      await delay(120);
+    }
+
+    const seanceOpen = await evalJs(`(async () => {
+      await window.__cv.openSeanceSite({ id: 'seance-heptonstall-old' });
+      const cards = [...document.querySelectorAll('[data-seance-member]')];
+      return {
+        n: cards.length,
+        run: cards[0]?.innerText || '',
+        polaroid: !!cards[0]?.querySelector('.polaroid'),
+        zoom: !!cards[0]?.querySelector('[data-photo-src]'),
+      };
+    })()`);
+    assert.ok(seanceOpen.n >= 1, 'seance modal should list sitters');
+    assert.match(seanceOpen.run, /RUN SEANCE/);
+    assert.equal(seanceOpen.polaroid, true);
+    assert.equal(seanceOpen.zoom, false, 'mini Polaroids must not steal the seance click');
+    const seanceHeld = await evalJs(`(async () => {
+      const card = document.querySelector('[data-seance-member]');
+      card?.click();
+      for (let i = 0; i < 40; i++) {
+        if (document.getElementById('seanceSlip')) break;
+        await new Promise(r => setTimeout(r, 80));
+      }
+      return {
+        held: window.__cv.S.cult?.seanceHeld || [],
+        slip: document.getElementById('seanceSlip')?.innerText || '',
+        stamp: document.querySelector('#seanceSlip .prize-stamp')?.textContent || '',
+      };
+    })()`);
+    assert.ok(seanceHeld.held.length >= 1, 'clicking a follower should execute holdLandmarkSeance');
+    assert.match(seanceHeld.stamp, /THE DARK ANSWERED|SEANCE BOTCHED/);
+    assert.match(seanceHeld.slip, /Occult check/);
+    await evalJs(`document.getElementById('modalX')?.click()`);
+    await delay(150);
+
+    const entered = await evalJs(`(async () => {
+      const cv = window.__cv;
+      cv.S.fastTravel = true;
+      const spots = cv.playableAnchors().filter(a => !a.sealed && !a.vehicleLocked && !a.fogged);
+      let chosen = null;
+      for (const a of spots) {
+        await cv.travelTo(a);
+        cv.anchorSheet(a);
+        const btn = document.getElementById('discBtn');
+        if (btn && /Enter|still waiting/.test(btn.textContent || '')) { chosen = { id: a.id, name: a.name, label: btn.textContent, here: document.getElementById('sheetBody')?.innerText || '' }; break; }
+      }
+      return chosen;
+    })()`);
+    assert.ok(entered, 'need a ready spot with the party already there');
+    assert.match(entered.label, /Enter|still waiting/);
+    assert.match(entered.here, /the party is here/);
+    assert.doesNotMatch(entered.label, /Visit this spot/);
+    const visit = await evalJs(`(async () => {
+      document.getElementById('discBtn')?.click();
+      for (let i = 0; i < 25; i++) {
+        if (document.querySelector('.pitch, .talk-line, .recruited-stamp, #pitchOut')) break;
+        await new Promise(r => setTimeout(r, 80));
+      }
+      return {
+        pitch: !!document.querySelector('.pitch, .talk-line, .recruited-plate'),
+        modal: document.getElementById('modalBody')?.innerText || '',
+        sheet: document.getElementById('sheet')?.classList.contains('on') || false,
+      };
+    })()`);
+    assert.equal(visit.pitch, true, 'Enter should open the encounter: ' + visit.modal.slice(0, 180));
+
+    await evalJs(`document.getElementById('modalX')?.click()`);
+    await delay(120);
+    const full = await evalJs(`(async () => {
+      const cv = window.__cv;
+      const uid = cv.S.uid;
+      const living = (cv.S.members || []).filter(m => m.status !== 'deceased' && m.status !== 'retired');
+      let n = living.length;
+      while (n < 6) {
+        const id = 'fill-' + n;
+        await cv.S.db.doc('members/' + id).set({
+          id, owner: uid, hallId: uid, name: 'Spare Pew ' + n, status: 'active', slot: 'reserve',
+          stats: { devotion: 3, charm: 3, menace: 3, occult: 3 }, allegiance: 7,
+        });
+        n++;
+      }
+      cv.S.members = await cv.S.db.collection('members').where('owner', '==', uid).get().then(q => q.docs.map(d => d.data()));
+      const spots = cv.playableAnchors().filter(a => !a.sealed && !a.vehicleLocked && !a.fogged);
+      let opened = null;
+      for (const a of spots) {
+        await cv.travelTo(a);
+        cv.anchorSheet(a);
+        if (document.getElementById('discBtn')) { opened = a; break; }
+      }
+      return {
+        opened: opened?.name || '',
+        warn: document.getElementById('hallFullWarn')?.textContent || '',
+        label: document.getElementById('discBtn')?.textContent || '',
+      };
+    })()`);
+    assert.ok(full.opened, 'need a ready spot after filling the hall');
+    assert.match(full.warn, /Hall is full/);
+    await evalJs(`document.getElementById('discBtn')?.click()`);
+    await delay(250);
+    const blocked = await evalJs(`(() => ({
+      warn: document.getElementById('hallFullWarn')?.textContent || '',
+      toast: [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | '),
+      pitch: !!document.querySelector('.pitch, .talk-line'),
+      sheet: document.getElementById('sheet')?.classList.contains('on') || false,
+    }))()`);
+    assert.match(blocked.warn + ' ' + blocked.toast, /Hall is full/);
+    assert.equal(blocked.pitch, false, 'a full hall must not open the encounter');
+    assert.equal(blocked.sheet, true, 'the spot sheet should stay open with the warning');
+    ws.close();
+  } finally {
+    stop();
+  }
 });
 
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

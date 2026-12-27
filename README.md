@@ -49,7 +49,7 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/landmarks.js` | Parish Spot, Stronghold, and Seat of Power tiers for all 200 real spots |
 | `js/campaign.js` | Campaign chapters, Lister Mill expulsion, with Bradford as the last boss town |
 | `js/heat.js` | Bobby and Parish Councillor Heat, inspections, and the four 1970s Polaroid clips |
-| `js/tombola.js` | Pub Tombola map events, ticket prices, and drum prizes |
+| `js/tombola.js` | Pub Tombola map events, cloakroom tickets, ticket prices, and prize slips |
 | `js/seance.js` | Landmark seances at Stoodley Pike, stone circles, Undercliffe, and ruined chapels |
 | `js/hidden.js` | Ten real pre-1940 hidden spots, kept off the sheet until Parish Survey reaches Master of the Map |
 | `js/fog.js` | Fog of war: a small clear home patch, walking and scouting to lift the mist, and save migration |
