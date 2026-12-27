@@ -13,9 +13,13 @@ import {
   applyAiTurn, chooseAiMove, scoreAltar, previewFeeds, targetPrompt,
   cardAt, resultLabel, trayShown, trayTooltip, firstRollLine,
   chooseOpening, aiOpeningChoice, PAIR_MOVES, hasSpecialMove, canBurnEnemyMove,
+  SIEGE_MIN_FOLLOWERS, SIEGE_WEAK_MSG, siegeEligible, buildSiegeDeck, siegeMoveFor,
+  siegeCashDiff, siegeStealWanted,
 } from './altar.js';
 import { ownsWeapon, ALTAR_BURN_GEAR_ID } from './weapons.js';
-import { consumeHallWeapon } from './game.js';
+import { consumeHallWeapon, membersOf, settleSiegeCash, stealSiegeFollowers, getCult } from './game.js';
+import { formatCash } from './vehicles.js';
+import { worldDay } from './engine.js';
 import { musicToggleHTML, setMusicScene, syncMusicToggles, unlockMusic } from './music.js';
 import { themeToggleHTML, syncThemeToggles, uvDarkOn } from './theme.js';
 
@@ -289,7 +293,7 @@ function polaroidFace(card) {
       ${edgeBadges(card)}
     </span>
     <span class="al-chin">
-      <span class="al-nm">${esc(card.name)}</span>
+      <span class="al-nm">${esc(card.person || card.name)}</span>
     </span>
     ${badges(card)}
   </span>`;
@@ -361,7 +365,7 @@ function inspectHTML() {
     </span>
     <div class="al-inspect-copy">
       <p class="al-inspect-rarity">${esc(rarity.toUpperCase())}</p>
-      <b class="al-inspect-name">${esc(card.name)}</b>
+      <b class="al-inspect-name">${esc(card.person || card.name)}</b>
       <div class="al-inspect-stats">${statBits}</div>
       ${inspectMoveHTML(card)}
       <p class="al-inspect-hint">${esc(hint)}</p>
@@ -375,8 +379,8 @@ function turnPrompt(match) {
   if (match.phase === 'target') return match.flash || targetPrompt(cardAt(match, match.pending.row, match.pending.col));
   if (ui.busy) return ui.flash || 'They are laying a Polaroid.';
   if (match.turn === 'rival') return `${rivalLabel()} takes this turn.`;
-  if (!ui.selected) return 'Pick a card, then an empty square.';
-  return 'Tap an empty square, or tap the same card again to put it back.';
+  if (!ui.selected) return 'Your turn — place a card. Pick a card, then an empty square.';
+  return 'Pick a square to place your card, or tap the same card again to put it back.';
 }
 
 function feedHTML(match) {
@@ -470,11 +474,16 @@ function trayHTML(match, score, owner) {
   const slots = TRAY_SLOTS.map((slot, i) => {
     const sq = score.squares.find(s => s.stat === slot.stat);
     const shown = trayShown(sq, owner);
-    const cls = ['al-tray-slot', shown.lit ? 'is-lit' : 'is-dim', shown.tied ? 'is-tied' : ''].filter(Boolean).join(' ');
+    const youLead = shown.leading === 'player';
+    const themLead = shown.leading === 'rival';
+    const cls = ['al-tray-slot', shown.tied ? 'is-tied' : '', youLead || themLead ? 'is-held' : ''].filter(Boolean).join(' ');
     return `<div class="${cls}" data-tray-slot="${i}" data-stat="${slot.stat}" title="${esc(trayTooltip(sq))}">
       <span class="al-tray-ico">${TRAY_ICONS[slot.stat]}</span>
       <span class="al-tray-lab">${esc(slot.label)}</span>
-      <b class="al-tray-n">${shown.value}</b>
+      <span class="al-tray-both">
+        <b class="al-tray-side is-you${youLead ? ' is-lead' : ''}">YOU ${shown.you}</b>
+        <b class="al-tray-side is-them${themLead ? ' is-lead' : ''}">THEM ${shown.them}</b>
+      </span>
     </div>`;
   }).join('');
   return `<div class="al-tray-block is-${owner}">
@@ -638,13 +647,36 @@ function revealHTML() {
       </div>
       <div class="al-reveal-copy">
         <p class="al-reveal-kicker">${esc(String(card.rarity || '').toUpperCase())}</p>
-        <b>${esc(card.name)}</b>
-        <span>${esc(card.person || '')}</span>
+        <b>${esc(card.person || card.name)}</b>
+        <span>${esc(card.move?.name || '')}</span>
         <p>Devotion ${stats.devotion} · Charm ${stats.charm} · Menace ${stats.menace} · Occult ${stats.occult}</p>
         ${moveLine}
-        <p class="al-reveal-slip">CLICK TO PLACE</p>
+        <p class="al-reveal-slip">${esc(rivalLabel())} plays</p>
         ${canBurn ? '<button type="button" class="al-burn-btn" id="alBurnMove">STRIKE MATCH — BURN MOVE</button>' : ''}
       </div>
+    </div>
+  </div>`;
+}
+
+function stealChoicesHTML() {
+  if (!ui?.stakes || ui.match?.winner !== 'player' || ui.stealDone) return '';
+  const want = ui.stealWanted || 0;
+  if (!want) return '';
+  const picked = new Set(ui.stealPick || []);
+  const cards = (ui.rivalFollowers || []).filter(m => siegeEligible(m, 0) && !m.protected);
+  return `<div class="al-steal" id="alSteal">
+    <p><b>Take ${want === 2 ? 'two followers' : 'one follower'} from ${esc(rivalLabel())}.</b> A 4–0 clean sweep takes two.</p>
+    <div class="al-steal-list">${cards.map(m => {
+      const move = siegeMoveFor(m);
+      const stats = m.stats || {};
+      return `<button type="button" class="al-steal-card${picked.has(m.id) ? ' is-picked' : ''}" data-steal="${esc(m.id)}">
+        <span class="al-steal-plate">${portraitHTML(m, { zoom: false, eager: true })}</span>
+        <span><b>${esc(m.name)}</b><br><span class="tiny">${esc((m.rarity || 'common').toUpperCase())} · D${stats.devotion || 0} C${stats.charm || 0} M${stats.menace || 0} O${stats.occult || 0}</span><br><span class="tiny">${esc(move ? move.name + ' — ' + move.text : 'No Siege special')}</span></span>
+      </button>`;
+    }).join('') || '<p class="tiny mute">They have nobody left who can change cults.</p>'}</div>
+    <div class="wh-summary-acts">
+      <button type="button" class="primary" id="alStealGo" ${picked.size ? '' : 'disabled'}>Take ${picked.size || ''} chosen</button>
+      <button type="button" id="alStealSkip">Skip — take Cash only</button>
     </div>
   </div>`;
 }
@@ -652,13 +684,26 @@ function revealHTML() {
 function resultHTML(match) {
   if (match.phase !== 'done') return '';
   const score = match.result?.score || scoreAltar(match);
+  const stakes = ui?.stakes;
+  const cash = ui?.stakesCash;
+  const stolen = ui?.stolen || [];
+  const cashLine = stakes
+    ? (match.winner === 'draw'
+      ? 'The altar stayed split. No Cash changed hands.'
+      : `${match.winner === 'player' ? 'You' : 'They'} took ${formatCash(cash?.cash || 0)} — the pressure difference of ${cash?.diff ?? siegeCashDiff(score)}.`)
+    : 'Practice match. No follower changed cults.';
+  const stealLine = stolen.length
+    ? `<p>${stolen.map(s => esc(s.name)).join(' and ')} changed cults${stolen.some(s => s.slot === 'pending') ? ', waiting as overflow because the hall was full' : ''}.</p>`
+    : (stakes && match.winner === 'player' && ui.stealDone ? '<p>You took Cash only. Nobody changed cults.</p>' : '');
   return `<div class="al-result" id="alResult">
     <span class="wh-tape" aria-hidden="true"></span>
     <span class="wh-stamp-mini">${esc(resultLabel(match.winner)).toUpperCase()}</span>
     <h2>${esc(resultLabel(match.winner))}</h2>
     <p class="al-control-n">${esc(playerCultTag())} ${score.control.player} — THEM ${score.control.rival}</p>
     <p>${esc(match.result?.reason || '')}</p>
-    <p class="tiny mute">Practice match. No follower changed cults.</p>
+    <p class="al-stakes-cash">${esc(cashLine)}</p>
+    ${stealLine}
+    ${stealChoicesHTML()}
     <div class="wh-summary-acts">
       <button type="button" class="primary" id="alAgain">Play again</button>
       <button type="button" id="alBack2">Back</button>
@@ -848,8 +893,8 @@ function popHTML(card) {
   return `<div class="al-pop-card">
     <span class="al-window">${portraitHTML(card, { eager: true, zoom: false })}</span>
     <div class="al-pop-copy">
-      <b>${esc(card.name)}</b>
-      <span class="tiny">${esc(card.person || '')}</span>
+      <b>${esc(card.person || card.name)}</b>
+      <span class="tiny">${esc(card.move?.name || '')}</span>
       <p class="al-pop-stats">Devotion ${stats.devotion} · Charm ${stats.charm} · Menace ${stats.menace} · Occult ${stats.occult}</p>
       ${card.move?.name ? `<p class="al-pop-move"><b>${esc(card.move.name)}</b> — ${esc(card.move.text)}</p>` : ''}
     </div>
@@ -985,8 +1030,8 @@ function zoomHTML(card) {
     <div class="al-zoom-panel">
       ${cardFace(card)}
       <div class="al-zoom-copy">
-        <b>${esc(card.name)}</b>
-        <span>${esc(card.person || '')}</span>
+        <b>${esc(card.person || card.name)}</b>
+        <span>${esc(card.move?.name || '')}</span>
         <p>Devotion ${stats.devotion} · Charm ${stats.charm} · Menace ${stats.menace} · Occult ${stats.occult}</p>
         ${card.move?.name ? `<p class="al-zoom-move"><b>${esc(card.move.name)}</b></p><p>${esc(card.move.text || '')}</p>` : ''}
         <p class="tiny">Click anywhere or press Esc to close.</p>
@@ -1111,12 +1156,77 @@ async function dismissDice() {
   }
 }
 
-async function openAltar(rivalUid) {
+function playerDay() {
+  return typeof ctx?.now === 'function' ? worldDay(ctx.now()) : 0;
+}
+
+function playerFollowers() {
+  const uid = ctx?.S?.uid;
+  const day = playerDay();
+  return (ctx?.S?.members || []).filter(m => (!uid || m.owner === uid) && siegeEligible(m, day));
+}
+
+async function rivalFollowersOf(rivalUid) {
+  if (!rivalUid || !ctx?.S?.db) return [];
+  try {
+    return (await membersOf(ctx.S.db, rivalUid)).filter(m => siegeEligible(m, playerDay()));
+  } catch {
+    return [];
+  }
+}
+
+function siegeDecks(playerMembers, rivalMembers, seed) {
+  return {
+    playerDeck: buildSiegeDeck(playerMembers, { day: playerDay(), pad: false, seed: seed + ':you' }),
+    rivalDeck: buildSiegeDeck(rivalMembers, { day: playerDay(), pad: true, seed: seed + ':them' }),
+  };
+}
+
+function canLaunchSiege() {
+  const n = playerFollowers().length;
+  if (n >= SIEGE_MIN_FOLLOWERS) return true;
+  ctx?.toast?.(SIEGE_WEAK_MSG);
+  return false;
+}
+
+async function settleStakesIfDone() {
+  if (!ui?.stakes || !ui.match || ui.match.phase !== 'done' || ui.stakesSettled) return;
+  ui.stakesSettled = true;
+  const score = ui.match.result?.score || scoreAltar(ui.match);
+  ui.stealWanted = siegeStealWanted(score, ui.match.winner);
+  if (ctx?.S?.db && ctx?.S?.uid && ui.rival?.uid) {
+    const res = await settleSiegeCash(ctx.S.db, ctx.S.uid, ui.rival.uid, ui.match.winner, score, typeof ctx.now === 'function' ? ctx.now() : Date.now());
+    ui.stakesCash = res.ok ? res : { cash: 0, diff: siegeCashDiff(score) };
+    if (ctx.S.cult && res.ok) {
+      const cult = await getCult(ctx.S.db, ctx.S.uid);
+      if (cult) ctx.S.cult = cult;
+    }
+  } else {
+    ui.stakesCash = { cash: 0, diff: siegeCashDiff(score) };
+  }
+  if (ui.match.winner !== 'player') ui.stealDone = true;
+}
+
+async function openAltar(rivalUid, opts = {}) {
+  if (!canLaunchSiege()) return;
   clearDiceTimer();
+  const rival = pickRival(typeof rivalUid === 'object' ? rivalUid?.rivalUid : rivalUid);
+  const stakes = !!(opts && opts.stakes);
+  const playerMembers = playerFollowers();
+  const rivalMembers = await rivalFollowersOf(rival.uid);
   ui = {
     seed: String(Date.now()),
-    rival: pickRival(rivalUid),
+    rival,
     match: null,
+    stakes,
+    stakesSettled: false,
+    stakesCash: null,
+    stealWanted: 0,
+    stealPick: [],
+    stealDone: false,
+    stolen: [],
+    playerMembers,
+    rivalFollowers: rivalMembers,
     selected: null,
     inspect: null,
     inspectKind: null,
@@ -1145,7 +1255,8 @@ async function openAltar(rivalUid) {
   el.hidden = false;
   el.classList.add('on');
   el.setAttribute('aria-label', ALTAR_TITLE);
-  ui.match = createMatch({ seed: ui.seed, rivalName: rivalLabel() });
+  const decks = siegeDecks(ui.playerMembers, ui.rivalFollowers, ui.seed);
+  ui.match = createMatch({ seed: ui.seed, rivalName: rivalLabel(), playerDeck: decks.playerDeck, rivalDeck: decks.rivalDeck });
   ui.flash = 'The winner of the dice chooses who goes first.';
   ui.prompt = 'The winner of the dice chooses who goes first.';
   ensureLayers();
@@ -1156,9 +1267,19 @@ async function openAltar(rivalUid) {
 
 async function startNew() {
   if (!ui) return;
+  if (!canLaunchSiege()) return;
   clearDiceTimer();
   ui.seed = String(Date.now());
-  ui.match = createMatch({ seed: ui.seed, rivalName: rivalLabel() });
+  ui.stakesSettled = false;
+  ui.stakesCash = null;
+  ui.stealWanted = 0;
+  ui.stealPick = [];
+  ui.stealDone = false;
+  ui.stolen = [];
+  ui.playerMembers = playerFollowers();
+  ui.rivalFollowers = await rivalFollowersOf(ui.rival?.uid);
+  const decks = siegeDecks(ui.playerMembers, ui.rivalFollowers, ui.seed);
+  ui.match = createMatch({ seed: ui.seed, rivalName: rivalLabel(), playerDeck: decks.playerDeck, rivalDeck: decks.rivalDeck });
   ui.selected = null;
   ui.inspect = null;
   ui.inspectKind = null;
@@ -1223,7 +1344,7 @@ async function runAi() {
   }
   const card = ui.match.rivalHand.find(c => c.id === pick.cardId || c.uid === pick.cardId);
   ui.reveal = { pick, card, flipped: false, burned: false };
-  ui.prompt = 'They turned a Polaroid. Read it, then click to place.';
+  ui.prompt = `${rivalLabel()} turned a Polaroid. Tap for ${rivalLabel()}'s play.`;
   paint();
   if (!reduced()) await sleep(40);
   if (ui?.reveal) {
@@ -1237,9 +1358,10 @@ async function runAi() {
   if (played.ok) {
     ui.match = played.match;
     ui.flash = ui.match.lastPlay || ui.match.flash;
-    ui.prompt = ui.match.phase === 'done' ? resultLabel(ui.match.winner) : 'Your turn.';
+    ui.prompt = ui.match.phase === 'done' ? resultLabel(ui.match.winner) : 'Your turn — place a card.';
   }
   ui.busy = false;
+  if (ui.match?.phase === 'done') await settleStakesIfDone();
   paint();
 }
 
@@ -1263,6 +1385,7 @@ async function afterPlayer(res) {
   }
   ui.selected = null;
   ui.prompt = ui.match.phase === 'done' ? resultLabel(ui.match.winner) : 'They answer.';
+  if (ui.match.phase === 'done') await settleStakesIfDone();
   paint();
   if (ui.match.phase !== 'done') await runAi();
 }
@@ -1373,6 +1496,37 @@ async function onAltarClick(e) {
   }
   if (e.target.closest('#alBack, #alBack2')) { closeAltar(); return; }
   if (e.target.closest('#alNew, #alAgain')) { await startNew(); return; }
+  const stealBtn = e.target.closest('[data-steal]');
+  if (stealBtn && ui?.stakes && !ui.stealDone) {
+    const id = stealBtn.dataset.steal;
+    const pick = ui.stealPick || [];
+    const i = pick.indexOf(id);
+    if (i >= 0) pick.splice(i, 1);
+    else if (pick.length < (ui.stealWanted || 1)) pick.push(id);
+    ui.stealPick = pick;
+    paint();
+    return;
+  }
+  if (e.target.closest('#alStealSkip') && ui?.stakes) {
+    ui.stealDone = true;
+    ui.stolen = [];
+    paint();
+    return;
+  }
+  if (e.target.closest('#alStealGo') && ui?.stakes && !ui.stealDone) {
+    const ids = (ui.stealPick || []).slice(0, ui.stealWanted || 1);
+    if (!ids.length) return;
+    if (ctx?.S?.db && ctx?.S?.uid && ui.rival?.uid) {
+      const res = await stealSiegeFollowers(ctx.S.db, ctx.S.uid, ui.rival.uid, ids, typeof ctx.now === 'function' ? ctx.now() : Date.now());
+      ui.stolen = res.stolen || [];
+      if (res.ok && ctx.S.db) {
+        ctx.S.members = await membersOf(ctx.S.db, ctx.S.uid);
+      }
+    }
+    ui.stealDone = true;
+    paint();
+    return;
+  }
   if (e.target.closest('#alSkip, #alSkipM, #alSkipBanner') && ui.match?.phase === 'target') {
     await afterPlayer(skipMove(ui.match, 'player'));
     return;

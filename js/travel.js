@@ -7,6 +7,7 @@ import { dayKeyFromDay } from './pace.js';
 import { zoneIdForAnchor } from './towns.js';
 import { ownedVehicleIds, vehicleById } from './vehicles.js';
 import { footHoursFactor } from './weapons.js';
+import { travelHourBonus } from './boons.js';
 
 export const FOOT = {
   id: 'foot',
@@ -279,7 +280,7 @@ export function daylightMessage(cult) {
 }
 
 export function travelHoursState(cult, day) {
-  const budget = TRAVEL_HOURS_BUDGET;
+  const budget = TRAVEL_HOURS_BUDGET + travelHourBonus(cult);
   const same = cult?.travelHoursDay === day;
   const used = same ? roundHours(Math.max(0, cult.travelHoursUsed || 0)) : 0;
   return {

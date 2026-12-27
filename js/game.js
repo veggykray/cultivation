@@ -1,10 +1,10 @@
 // Game services: every rule that touches shared state goes through here.
 // Works with the platform db or the in-memory stand-in (same surface).
 import { CONFIG, ARCHETYPES } from './config.js';
-import { LEADER_PORTRAIT_PROVIDER, leaderById, leaderByName, defaultLeaderStats } from './leaders.js';
+import { LEADER_PORTRAIT_PROVIDER, leaderById, leaderByName, defaultLeaderStats, resolveLeaderStyle, leaderStyleMeta } from './leaders.js';
 import * as E from './engine.js';
 import { assignPortraitAsync, collectUsedPortraitIds } from './portraits.js';
-import { planRivalSync, applyContest, applyFortify } from './rivals.js';
+import { planRivalSync, applyContest, applyFortify, applySiegeCash, applySiegeSteal } from './rivals.js';
 import { occupancy, canAdmit, slotForLiving, defaultHallFields, accountDoc, livingMembers, nextHallTier, hallIdOf, isLiving, isAwayOnJob, oldHallLivingCap } from './halls.js';
 import { zoneIdForHq, zoneIdForAnchor, zoneOpen, evaluateTownUnlocks, zoneById } from './towns.js';
 import { landmarkTier, claimDcBonus, heldLandmarkEffects } from './landmarks.js';
@@ -13,7 +13,11 @@ import { faithById, faithEffects, unalignedLabel } from './faiths.js';
 import { CASH_SCHEMA, CASH_UNIT, addCash, buyVehicle as purchaseVehicle, sellVehicle as disposeVehicle, formatCash, migrateCultCash, vehicleBonuses } from './vehicles.js';
 import { discoverGarage, migrateCultGarages } from './garages.js';
 import { buyWeapon as purchaseWeapon, sellWeapon as disposeWeapon, consumeWeapon as spendWeapon, effectiveLeaderStats, gearPitchBonus, gearSummary, heatChronicle, migrateCultWeapons, ownedWeaponIds, speakerWithGear, weaponBonuses, weaponHeat, shownNotoriety } from './weapons.js';
-import { foundSpiritIds, makeSpiritMember, migrateCultSpirits, refreshedSpiritFields, sitOuijaPlan, spiritBonuses, spiritById, spiritNeedsRefresh } from './spirits.js';
+import { foundSpiritIds, makeSpiritMember, migrateCultSpirits, refreshedSpiritFields, sitOuijaPlan, spiritBonuses, spiritById, spiritNeedsRefresh, STARTER_SPIRIT } from './spirits.js';
+import { heatDefaults, migrateCultHeat, applyHeatGain, coolHeatDays, heatGainFor, inspectionDue, pickInspector, resolveInspection, heatOf } from './heat.js';
+import { resolveTombolaDraw, venueById, tombolaWindow, ticketPrice } from './tombola.js';
+import { migrateCultSeance, seanceDefaults, seanceSiteById, unlockSeanceSite, resolveSeance, seanceUnlocked } from './seance.js';
+import { CAMPAIGN_START_ZONE, isCampaignSave } from './campaign.js';
 import { buyProperty as purchaseProperty, sellProperty as disposeProperty, setActiveProperty as chooseActiveProperty, cooledHeat, defaultPropertyFields, migrateCultProperties, propertySummary } from './properties.js';
 import {
   gatedRarity, spendApproaches, approachesState, notorietyBand, bribeMultiplier, advanceUpkeepDay, applyUpkeepWeeks,
@@ -25,6 +29,7 @@ import {
 } from './travel.js';
 import { SIGILS, emblemColors, normalizeSigil } from './art.js';
 import { leaderPlay } from './leaders.js';
+import { occultBoon, walkFogScale } from './boons.js';
 import { applyBootToHaul, gatherGearFind, gearName, partyFits, seatsFor } from './crew.js';
 import { departmentDayPlan } from './output.js';
 import { assignJobPlan, settleJobsPlan, migrateCultJobs } from './jobs.js';
@@ -35,7 +40,7 @@ import {
   surveyCanRevealHidden, knownAnchors,
 } from './hidden.js';
 import {
-  migrateFog, fogSaveFields, revealRoute, applyScout, scoutPlan, fogOf,
+  migrateFog, fogSaveFields, revealRoute, applyScout, scoutPlan, fogOf, startFog, revealUnlockedTowns,
 } from './fog.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -189,8 +194,12 @@ export async function createCult(db, uid, draft, now) {
   if (await getCult(db, uid)) return err('exists', 'You already lead a cult.');
   const name = String(draft.name || '').trim().slice(0, 40);
   const named = leaderById(draft.leaderId) || leaderByName(draft.leaderName) || null;
-  const leaderName = named ? named.name : String(draft.leaderName || '').trim().slice(0, 40);
+  const typedLeader = String(draft.leaderName || '').trim().slice(0, 40);
+  const leaderName = typedLeader.length >= 2 ? typedLeader : (named ? named.name : '');
   if (name.length < 3 || leaderName.length < 2) return err('invalid', 'The cult and its leader both need a name.');
+  const chosenStyle = resolveLeaderStyle({ leaderStyle: draft.leaderStyle, style: draft.leaderStyle, leaderId: named?.id }) || named?.style || null;
+  const styleMeta = leaderStyleMeta(chosenStyle);
+  const playSrc = { ...(named || {}), leaderId: named?.id, leaderStyle: chosenStyle, style: chosenStyle };
   const rerollStat = E.FOUNDING_STATS.includes(draft.rerollStat) ? draft.rerollStat : null;
   const leaderKey = named?.id || 'anon';
   const rolls = E.rollFoundingSet(uid, leaderKey, { rerollStat });
@@ -202,9 +211,11 @@ export async function createCult(db, uid, draft, now) {
   const leaderPlate = named
     ? { id: named.id, path: named.portraitPath, provider: LEADER_PORTRAIT_PROVIDER, gender: named.gender }
     : E.portraitForSeed('leader:' + uid, leaderTier, usedLeader, leaderGender);
-  const startingZone = draft.startingZone || zoneIdForHq(draft.hq) || 'halifax';
+  const startingZone = draft.startingZone || zoneIdForHq(draft.hq) || (draft.campaign ? CAMPAIGN_START_ZONE : 'halifax');
   const zone = zoneById(startingZone);
   if (zone.boss) return { ok: false, msg: 'Bradford is the last chapter, not a starting town.' };
+  const homeCentre = TOWN_CENTRES[startingZone] || TOWN_CENTRES.halifax;
+  const openingFog = startFog(homeCentre, [], { zoneId: startingZone });
   const stats = {
     devotion: rolls.devotion.value,
     charm: rolls.charm.value,
@@ -225,34 +236,80 @@ export async function createCult(db, uid, draft, now) {
       portraitProvider: leaderPlate.provider,
       mugshot: named?.mugshot || null,
       bio: named?.bio || '',
+      style: chosenStyle,
+      styleName: styleMeta?.name || named?.styleName || '',
       stats,
     },
+    leaderStyle: chosenStyle,
     ...emblemFields(draft),
     bio: String(draft.bio || named?.bio || '').slice(0, 200), lore: String(draft.lore || '').slice(0, 200),
     hq: String(draft.hq || zone.hq), doctrines: [draft.doctrine || 'knowledge'],
     attrs: (() => {
       const attrs = E.foundingHallAttrs(rolls);
-      const extra = leaderPlay(named).startCash || 0;
+      const extra = leaderPlay(playSrc).startCash || 0;
       if (extra) attrs.resources = addCash(attrs.resources, extra);
       return attrs;
     })(),
     rolls: Object.fromEntries(Object.entries(rolls).map(([k, v]) => [k, { dice: v.dice, total: v.value, expr: v.expr, reroll: !!v.reroll }])),
     rollAttempt: rerollStat ? 1 : 0,
     rerollStat,
-    xp: 0, reputation: 0, notoriety: leaderPlay(named).startNotoriety || 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0,
+    xp: 0, reputation: 0, notoriety: leaderPlay(playSrc).startNotoriety || 0, rating: 1000, wins: 0, losses: 0, draws: 0, discoveries: 0,
     rooms: {}, foundedAt: now, foundedDay: day, lastActionDay: null, lastSeenDay: day,
     ...paceDefaults(day),
     challengesOff: false, blocked: [], presets: {}, world: 'yorkshire-1970s', rulesVersion: CONFIG.rulesVersion,
-    vehicles: [], weapons: [], cashSchema: CASH_SCHEMA, discoveredGarages: [], garageSchema: 1, mapPos: null, foundSpirits: [], ouijaDay: null, oddJobs: [],
-    fogSchema: 1, fogPatches: [], fogSpots: [], fogScoutDay: null,
+    vehicles: [], weapons: [], cashSchema: CASH_SCHEMA, discoveredGarages: [], garageSchema: 1, mapPos: { E: homeCentre.E, N: homeCentre.N }, foundSpirits: [], ouijaDay: null, oddJobs: [],
+    fogSchema: 1, fogPatches: openingFog.fogPatches, fogSpots: openingFog.fogSpots, fogScoutDay: null,
     ...defaultPropertyFields(),
     ...defaultHallFields(uid, { startingZone, unlockedZones: [startingZone] }),
+    ...heatDefaults(),
+    ...seanceDefaults(),
     campaign: !!draft.campaign,
+    expulsionAck: !!draft.campaign,
   };
   await db.doc(`cults/${uid}`).set(cult);
   await db.doc(`accounts/${uid}`).set(accountDoc(uid, uid));
-  await chronicle(db, uid, now, `${leaderName} founded ${name} in ${zone.name}, alone, with ${formatCash(cult.attrs.resources)} in the tin. The hall is ${unalignedLabel()}.`, 'founding');
-  return { ok: true, cult, followers: 0 };
+  let followers = 0;
+  const crew = [];
+  if (draft.campaign) {
+    const spirit = makeSpiritMember({ ...STARTER_SPIRIT, loreSource: 'campaign' }, {
+      uid, hallId: hallIdOf(cult, uid), day, now, slot: 'active', allegiance: 9,
+    });
+    spirit.history = [{ owner: uid, at: now, how: 'walked out of the Lister Mill cellar' }];
+    await db.doc(`members/${spirit.id}`).set(spirit);
+    crew.push(spirit);
+    let loyal = E.genMember(`campaign-loyal:${uid}`, {
+      rarity: 'uncommon',
+      usedPortraits: [cult.leader?.portrait].filter(Boolean),
+      origin: { kind: 'walked out of Lister Mill', at: now },
+    });
+    loyal = await maybeRemotePortrait(loyal, [cult.leader?.portrait].filter(Boolean));
+    loyal = {
+      ...loyal,
+      ...defaultCareerFields(loyal),
+      owner: uid,
+      hallId: hallIdOf(cult, uid),
+      originalOwner: uid,
+      acquiredAt: now,
+      status: 'active',
+      slot: 'active',
+      protected: false,
+      allegiance: 9,
+      xp: 0,
+      rank: 0,
+      lock: null,
+      history: [{ owner: uid, at: now, how: 'walked out with you after the expulsion' }],
+    };
+    await db.doc(`members/${loyal.id}`).set(loyal);
+    crew.push(loyal);
+    followers = 2;
+    await db.doc(`cults/${uid}`).update({ foundSpirits: [STARTER_SPIRIT.id] });
+    cult.foundSpirits = [STARTER_SPIRIT.id];
+  }
+  const foundingLine = draft.campaign
+    ? `${leaderName} opened ${name} in ${zone.name} after the Lister Mill expulsion, with ${crew[0].name} and ${crew[1].name}, and ${formatCash(cult.attrs.resources)} in the tin. The hall is ${unalignedLabel()}.`
+    : `${leaderName} founded ${name} in ${zone.name}, alone, with ${formatCash(cult.attrs.resources)} in the tin. The hall is ${unalignedLabel()}.`;
+  await chronicle(db, uid, now, foundingLine, 'founding');
+  return { ok: true, cult, followers, crew };
 }
 
 // ---------- capacity ----------
@@ -464,6 +521,7 @@ async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recr
     speaker: gearedSpeaker, cult, stranger: enc.stranger, approach: useApproach === 'cash' || bribe ? 'cash' : useApproach,
     cashOffered: bribe, pitchBonus: hallPitchBonus(cult, living, held), followUp: !!reroll, tension: band.pitch || 0,
     menacePitch: useApproach === 'menace' ? (leaderPlay(cult).menacePitch || 0) : 0,
+    occultPitch: useApproach === 'occult' ? occultBoon(cult) : 0,
   });
   const resolved = E.resolveConversation({
     chance,
@@ -486,15 +544,23 @@ async function applyPitchRoll(db, uid, anchor, cult, prev, enc, { approach, recr
   const heat = cooledHeat(cult, (useApproach === 'menace' ? weaponHeat(cult) : 0) + menaceExtra);
   const heatNote = heat ? (heatChronicle(cult) || 'The nick are watching. That lean did not go unnoticed.') : '';
   const nextNotoriety = heat ? Math.min(100, (cult.notoriety || 0) + heat) : (cult.notoriety || 0);
+  const bobbyGain = heatGainFor('approach', { approach: useApproach });
+  const bobby = bobbyGain ? applyHeatGain(cult, bobbyGain) : { bobbyHeat: heatOf(cult), heatPending: !!cult.heatPending };
   cult = {
     ...cult,
     lastRecruitLines,
     notoriety: nextNotoriety,
+    bobbyHeat: bobby.bobbyHeat,
+    heatPending: bobby.heatPending,
     attrs: spend ? { ...cult.attrs, resources: (cult.attrs.resources || 0) - spend } : cult.attrs,
   };
   const cultPatch = { lastRecruitLines };
   if (spend) cultPatch.attrs = cult.attrs;
   if (heat) cultPatch.notoriety = cult.notoriety;
+  if (bobbyGain) {
+    cultPatch.bobbyHeat = cult.bobbyHeat;
+    cultPatch.heatPending = cult.heatPending;
+  }
   if (firstPitch) {
     cultPatch.approachesDay = cult.approachesDay;
     cultPatch.approachesSpent = cult.approachesSpent;
@@ -673,6 +739,11 @@ export async function dailyAction(db, uid, kind, opts, now) {
       }
     }
     const patch = { attrs: res.attrs, xp: (cult.xp || 0) + res.xp, lastActionDay: day };
+    if (kind === 'ritual') {
+      const bobby = applyHeatGain(cult, heatGainFor('ritual'));
+      patch.bobbyHeat = bobby.bobbyHeat;
+      patch.heatPending = bobby.heatPending;
+    }
     if (broughtGear) patch.weapons = [...ownedWeaponIds(cult), broughtGear.id];
     if (res.upgrade) patch.rooms = { ...(cult.rooms || {}), [res.upgrade]: ((cult.rooms || {})[res.upgrade] || 0) + 1 };
     let recruited = null;
@@ -766,6 +837,10 @@ export async function lifeTick(db, uid, now, anchors = []) {
     }
     patch.lastSeenDay = day;
     if (noto !== startNoto) patch.notoriety = noto;
+    const cooledBobby = coolHeatDays(cult, out.away);
+    patch.bobbyHeat = cooledBobby.bobbyHeat;
+    patch.heatPending = cooledBobby.heatPending;
+    out.bobbyHeatCooled = Math.max(0, heatOf(cult) - cooledBobby.bobbyHeat);
     const prevWeapons = Array.isArray(cult.weapons) ? cult.weapons : [];
     if (weapons.length !== prevWeapons.length || weapons.some((id, i) => id !== prevWeapons[i])) patch.weapons = weapons;
     out.heatCooled = Math.max(0, startNoto - noto);
@@ -1155,7 +1230,10 @@ async function persistRivalWorld(db, before, after, now, playerUid) {
     if (uid === playerUid) {
       const patch = {};
       for (const k of PLAYER_RIVAL_FIELDS) if (cult[k] !== prev[k]) patch[k] = cult[k] ?? null;
-      if ((cult.attrs?.resources ?? null) !== (prev.attrs?.resources ?? null)) patch.attrs = { resources: cult.attrs?.resources ?? 0 };
+      if ((cult.attrs?.resources ?? null) !== (prev.attrs?.resources ?? null) || (cult.attrs?.mystery ?? null) !== (prev.attrs?.mystery ?? null)) {
+        patch.attrs = { resources: cult.attrs?.resources ?? 0, mystery: cult.attrs?.mystery ?? 0 };
+      }
+      if ((cult.xp ?? 0) !== (prev.xp ?? 0)) patch.xp = cult.xp ?? 0;
       if (Object.keys(patch).length) await db.doc('cults/' + uid).update(patch);
     } else if (cult.ai) await db.doc('cults/' + uid).set(cult);
   }
@@ -1210,6 +1288,44 @@ export async function contestTurf(db, playerUid, anchor, intent, handIds, now) {
     await chronicle(db, playerUid, now, res.text, 'contest');
     const { world, ...out } = res;
     return out;
+  }));
+}
+
+export async function settleSiegeCash(db, playerUid, rivalUid, winner, score, now) {
+  return withLease(db.doc('config/rivals'), playerUid, () => withLease(db.doc('cults/' + playerUid), playerUid, async () => {
+    const before = await loadRivalWorld(db);
+    const res = applySiegeCash(before, { playerUid, rivalUid, winner, score });
+    if (!res.ok) return res;
+    await persistRivalWorld(db, before, res.world, now, playerUid);
+    const cult = res.world.cults[playerUid];
+    if (cult) {
+      await db.doc('cults/' + playerUid).update({
+        attrs: { ...(cult.attrs || {}), resources: cult.attrs?.resources ?? 0 },
+      });
+    }
+    const rival = res.world.cults[rivalUid];
+    const who = winner === 'player' ? 'You' : winner === 'rival' ? (rival?.name || 'They') : 'Nobody';
+    const text = winner === 'draw'
+      ? 'The altar stayed split. No Cash changed hands.'
+      : `${who} took ${formatCash(res.cash)} after Siege the Altar, the pressure difference of ${res.diff}.`;
+    await chronicle(db, playerUid, now, text, 'siege');
+    return { ok: true, cash: res.cash, diff: res.diff, winner, text };
+  }));
+}
+
+export async function stealSiegeFollowers(db, playerUid, rivalUid, memberIds, now) {
+  return withLease(db.doc('config/rivals'), playerUid, () => withLease(db.doc('cults/' + playerUid), playerUid, async () => {
+    const before = await loadRivalWorld(db);
+    const res = applySiegeSteal(before, { playerUid, rivalUid, memberIds, now });
+    if (!res.ok) return res;
+    await persistRivalWorld(db, before, res.world, now, playerUid);
+    const names = res.stolen.map(s => s.name).join(' and ');
+    const overflow = res.stolen.filter(s => s.slot === 'pending');
+    const text = res.stolen.length
+      ? `${names} came over after Siege the Altar.${overflow.length ? ' The hall was full, so they wait as overflow.' : ''}`
+      : 'Nobody changed cults.';
+    if (res.stolen.length) await chronicle(db, playerUid, now, text, 'siege');
+    return { ok: true, stolen: res.stolen, text };
   }));
 }
 
@@ -1497,6 +1613,22 @@ export async function migrateHallSave(db, uid, now, anchors = []) {
   if (cult.hiddenNoticeAck === undefined) { patch.hiddenNoticeAck = false; paceMissing = true; }
   if (cult.kitCareDay === undefined) { patch.kitCareDay = null; paceMissing = true; }
   if (cult.surveyKitDay === undefined) { patch.surveyKitDay = null; paceMissing = true; }
+  const heatMig = migrateCultHeat({ ...cult, ...patch });
+  if (heatMig.changed) {
+    patch.bobbyHeat = heatMig.cult.bobbyHeat;
+    patch.heatSchema = 1;
+    patch.heatPending = heatMig.cult.heatPending;
+    patch.heatInspectDay = heatMig.cult.heatInspectDay ?? null;
+    patch.heatInspectId = heatMig.cult.heatInspectId ?? null;
+    paceMissing = true;
+  }
+  const seanceMig = migrateCultSeance({ ...cult, ...patch });
+  if (seanceMig.changed) {
+    patch.seanceUnlocked = seanceMig.cult.seanceUnlocked;
+    patch.seanceHeld = seanceMig.cult.seanceHeld;
+    patch.seanceSchema = 1;
+    paceMissing = true;
+  }
   const jobMig = migrateCultJobs({ ...cult, ...patch }, members);
   if (jobMig.changed) {
     patch.oddJobs = jobMig.cult.oddJobs;
@@ -1509,7 +1641,7 @@ export async function migrateHallSave(db, uid, now, anchors = []) {
       }
     }
   }
-  if (cult.schemaVersion !== 2 || !cult.hallId || cashMig.changed || garageMig.changed || gearMig.changed || spiritMig.changed || propMig.changed || jobMig.changed || !cult.leader?.stats || paceMissing) await db.doc(`cults/${uid}`).update(patch);
+  if (cult.schemaVersion !== 2 || !cult.hallId || cashMig.changed || garageMig.changed || gearMig.changed || spiritMig.changed || propMig.changed || jobMig.changed || heatMig.changed || seanceMig.changed || !cult.leader?.stats || paceMissing) await db.doc(`cults/${uid}`).update(patch);
   await db.doc(`accounts/${uid}`).set(accountDoc(uid, uid));
   for (const m of members) {
     const next = { ...defaultCareerFields(m), hallId: m.hallId || uid };
@@ -1712,7 +1844,7 @@ export async function revealFogTravel(db, uid, from, to, anchors = []) {
   if (!cult) return err('no_cult', 'Create your cult first.');
   await ensureFogSave(db, uid, anchors);
   const fresh = await getCult(db, uid);
-  const next = revealRoute(fogOf(fresh), from, to, anchors);
+  const next = revealRoute(fogOf(fresh), from, to, anchors, { scale: walkFogScale(fresh) });
   const fields = fogSaveFields(next);
   await db.doc(`cults/${uid}`).update(fields);
   return { ok: true, fog: fields };
@@ -1784,4 +1916,118 @@ export async function migrateSavedCash(db) {
   return { ok: true, migrated: n };
 }
 
-export { occupancy, canAdmit, DEPARTMENTS, faithById };
+export async function raiseBobbyHeat(db, uid, amount) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const next = applyHeatGain(cult, amount);
+  await db.doc(`cults/${uid}`).update(next);
+  return { ok: true, ...next };
+}
+
+export async function openHeatInspection(db, uid, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const day = E.worldDay(now);
+  if (!inspectionDue(cult, day) && heatOf(cult) < 40) return err('quiet', 'The street is quiet. Nobody is at the door.');
+  const inspector = pickInspector(cult, day);
+  await db.doc(`cults/${uid}`).update({ heatInspectId: inspector.id, heatPending: true });
+  return { ok: true, inspector, heat: heatOf(cult) };
+}
+
+export async function resolveHeatVisit(db, uid, choice, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const day = E.worldDay(now);
+  const living = await livingOfHall(db, uid);
+  const stats = effectiveLeaderStats(cult, living);
+  const words = approachesState(cult, living, day);
+  const plan = resolveInspection(cult, choice, {
+    day,
+    charm: stats.charm || 0,
+    menace: stats.menace || 0,
+    cash: cult.attrs?.resources || 0,
+    approachesLeft: words.left,
+  });
+  if (!plan.ok) return err(plan.code, plan.msg);
+  const patch = {
+    bobbyHeat: plan.bobbyHeat,
+    heatPending: plan.heatPending,
+    heatInspectDay: day,
+    heatInspectId: plan.inspector.id,
+  };
+  if (plan.cashSpent) patch.attrs = { ...cult.attrs, resources: addCash(cult.attrs.resources, -plan.cashSpent) };
+  if (plan.approachesSpent) {
+    const spent = spendApproaches(cult, living, day, plan.approachesSpent);
+    if (!spent.ok) return err('words', spent.msg);
+    patch.approachesDay = spent.approachesDay;
+    patch.approachesSpent = spent.approachesSpent;
+  }
+  await db.doc(`cults/${uid}`).update(patch);
+  await chronicle(db, uid, now, plan.msg, 'heat');
+  return { ok: true, ...plan, cult: { ...cult, ...patch } };
+}
+
+export async function drawPubTombola(db, uid, venueId, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const venue = venueById(venueId);
+  if (!venue) return err('venue', 'That club is not on the sheet.');
+  const window = tombolaWindow(now);
+  const members = await livingOfHall(db, uid);
+  const result = resolveTombolaDraw(cult, { ...venue, window, price: ticketPrice(venue.id, window) }, {
+    now,
+    ticketNo: (cult.tombolaDraws || 0) + 1,
+    members,
+  });
+  if (!result.ok) return err(result.code, result.msg);
+  await db.doc(`cults/${uid}`).update({
+    attrs: result.cult.attrs,
+    weapons: result.cult.weapons,
+    leader: result.cult.leader || cult.leader,
+    tombolaDay: result.cult.tombolaDay,
+    tombolaDraws: result.cult.tombolaDraws,
+  });
+  if (result.memberPatch) await db.doc(`members/${result.memberPatch.id}`).update({ allegiance: result.memberPatch.allegiance });
+  await chronicle(db, uid, now, `Pub Tombola at ${venue.name}: ${result.msg}`, 'tombola');
+  return result;
+}
+
+export async function uncoverSeanceSite(db, uid, siteId) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const next = unlockSeanceSite(cult, siteId);
+  if (next.changed) await db.doc(`cults/${uid}`).update({ seanceUnlocked: next.cult.seanceUnlocked });
+  return { ok: true, unlocked: next.cult.seanceUnlocked, changed: next.changed };
+}
+
+export async function holdLandmarkSeance(db, uid, siteId, memberId, now) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const site = seanceSiteById(siteId);
+  const members = await livingOfHall(db, uid);
+  const member = members.find(m => m.id === memberId) || (memberId === 'leader' ? { id: 'leader', name: cult.leader?.name || 'The leader', stats: effectiveLeaderStats(cult, members), allegiance: 10 } : null);
+  const day = E.worldDay(now);
+  const plan = resolveSeance(cult, site, member, { day, now });
+  if (!plan.ok) return err(plan.code, plan.msg);
+  const patch = { seanceHeld: plan.cult.seanceHeld };
+  if (!plan.success) {
+    patch.bobbyHeat = plan.bobbyHeat;
+    patch.heatPending = plan.heatPending;
+    if (plan.rattled?.id && plan.rattled.id !== 'leader') {
+      await db.doc(`members/${plan.rattled.id}`).update({ allegiance: plan.rattled.allegiance });
+    }
+  } else if (plan.reward?.kind === 'blessing') {
+    patch.leader = {
+      ...cult.leader,
+      stats: {
+        ...(cult.leader?.stats || {}),
+        occult: Math.min(40, (cult.leader?.stats?.occult || 0) + (plan.reward.occult || 0)),
+        devotion: Math.min(40, (cult.leader?.stats?.devotion || 0) + (plan.reward.devotion || 0)),
+      },
+    };
+  } else if (plan.reward?.kind === 'gear' && plan.reward.gearId) {
+    const weapons = ownedWeaponIds(cult);
+    if (!weapons.includes(plan.reward.gearId)) patch.weapons = [...weapons, plan.reward.gearId];
+  } else if (plan.reward?.kind === 'lead') {
+    patch.parishHints = [...(cult.parishHints || []), { text: `${site.name} named a hidden spawn. A Mythic lead sits on the papers.`, at: now }].slice(-8);
+  }
+  await db.doc(`cults/${uid}`).update(patch);
+  await chronicle(db, uid, now, plan.msg, 'seance');
+  return { ...plan, cult: { ...cult, ...patch } };
+}
+
+export { occupancy, canAdmit, DEPARTMENTS, faithById, isCampaignSave, seanceUnlocked };

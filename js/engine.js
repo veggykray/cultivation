@@ -125,6 +125,16 @@ export const namePool = tier => NAMES[tier] || [];
 export function canonicalStat(k) { return OLD_STAT[k] || k; }
 export function statCapFor(rarity) { return CONFIG.statCap[rarity] ?? CONFIG.statCap.common; }
 
+export const SIEGE_MIN_FOLLOWERS = 8;
+export const SIEGE_WEAK_MSG = "You're not strong enough — you need at least 8 followers.";
+
+export function siegeEligibleMember(m, day) {
+  if (!m) return false;
+  if (m.status === 'deceased' || m.status === 'retired') return false;
+  if (lifeState(m, day).dead) return false;
+  return true;
+}
+
 export function memberStats(m) {
   const raw = m?.stats || {};
   const out = {};
@@ -601,7 +611,7 @@ export function speakerStats(speaker) {
   };
 }
 
-export function conversationChance({ speaker, cult, stranger, approach, cashOffered = 0, pitchBonus = 0, followUp = false, tension = 0, menacePitch = 0 }) {
+export function conversationChance({ speaker, cult, stranger, approach, cashOffered = 0, pitchBonus = 0, followUp = false, tension = 0, menacePitch = 0, occultPitch = 0 }) {
   const stats = speakerStats(speaker);
   const lean = prospectLean(stranger);
   const rarity = stranger?.rarity || 'common';
@@ -617,6 +627,7 @@ export function conversationChance({ speaker, cult, stranger, approach, cashOffe
     const key = STAT_KEYS.includes(approach) ? approach : 'charm';
     pct += Math.max(0, stats[key] || 0) * 5;
     if (key === 'menace') pct += Math.max(0, Number(menacePitch) || 0) * 5;
+    if (key === 'occult') pct += Math.max(0, Number(occultPitch) || 0) * 5;
     if (!lean.even && key === lean.worst) pct += 14;
     if (!lean.even && key === lean.best) pct -= 12;
   }

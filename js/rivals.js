@@ -11,6 +11,7 @@ import { gearContestBonus, gearDefenceBonus, heatChronicle, weaponHeat } from '.
 import { cooledHeat, propertyHeatResist } from './properties.js';
 import { contestPartyCap, partyFits, resolveGetaway } from './crew.js';
 import { rivalPressure, townControl, TOWN_SEATS } from './turf.js';
+import { livingCap } from './halls.js';
 
 export { RIVAL_CULTS };
 
@@ -19,21 +20,26 @@ export const TURF_INTENTS = {
     id: 'flip',
     label: 'Take this spot',
     hint: 'Uses Menace and Devotion. Win to take this spot from the rival cult.',
+    rules: 'Mostly Menace (50%) & Devotion (25%) vs their defenders\' home-turf edge. Win to flip the spot (decisive win also nicks up to £50). Winning adds Heat; losing to an aggressive rival risks £25 if you don\'t slip away. Followers change cults only after a staked Siege the Altar.',
     weights: { devotion: 0.25, charm: 0.1, menace: 0.5, occult: 0.15 },
   },
   nick: {
     id: 'nick',
     label: 'Nick cash',
     hint: 'Uses Charm, with some Menace. The rival keeps the spot, but you take Cash.',
+    rules: 'Mostly Charm (45%) & Menace (25%). They keep the spot; win to take £50 (narrow), £75 (solid), or £100 (decisive). Same Heat/getaway rules.',
     weights: { devotion: 0.15, charm: 0.45, menace: 0.25, occult: 0.15 },
   },
-  poach: {
-    id: 'poach',
-    label: 'Recruit a follower',
-    hint: 'Uses Charm and Occult. Win to bring one of their followers over to your cult.',
-    weights: { devotion: 0.2, charm: 0.45, menace: 0.1, occult: 0.25 },
+  hex: {
+    id: 'hex',
+    label: 'Hex the spot',
+    hint: 'Uses Occult and Devotion. Win to hex this spot, weaken their defence, and take Mystery and XP.',
+    rules: 'Mostly Occult (50%), Devotion (25%), Charm (15%) & Menace (10%). Win to hex this spot for the next 2 rival turns (3 hours): their defence here drops by about 20% and any fortification is stripped. You also take Mystery (+2 to +4) and XP (+10 to +15) by how wide the win is.',
+    weights: { devotion: 0.25, charm: 0.15, menace: 0.1, occult: 0.5 },
   },
 };
+
+export const FORTIFY_RULES = 'Costs £25 Cash. Raises defenders\' home-turf multiplier from 1.12× to 1.28× for 90 minutes. One spot at a time. Rivals don\'t know it\'s fortified — they always raid your closest border spot.';
 
 export function tickIndex(now) { return Math.floor(now / CONFIG.rivals.tickMs); }
 
@@ -409,9 +415,24 @@ function plantTurf(world, anchor, uid, defenderIds, now) {
     defenderIds: defenderIds.filter(Boolean).slice(0, 2),
     name: anchor.name, near: anchor.near,
   };
-  if (cur) Object.assign(cur, doc);
-  else world.turf.push(doc);
+  if (cur) {
+    Object.assign(cur, doc);
+    delete cur.hexUntil;
+    delete cur.hexed;
+    delete cur.fortified;
+    delete cur.fortifyUntil;
+  } else world.turf.push(doc);
   return doc;
+}
+
+export function turfIsHexed(turf, now) {
+  return !!(turf && (turf.hexUntil || 0) > now);
+}
+
+function hexReward(tier) {
+  if (tier === 'decisive') return { mystery: 4, xp: 15 };
+  if (tier === 'solid') return { mystery: 3, xp: 12 };
+  return { mystery: 2, xp: 10 };
 }
 
 export const IDLE_DIGEST_LINES = [
@@ -818,7 +839,7 @@ function eligibleAttacker(m, uid, day) {
 export function applyContest(world, opts) {
   const next = clone(world);
   const intent = TURF_INTENTS[opts.intent];
-  if (!intent) return { ok: false, code: 'intent', msg: 'Choose what you want: the spot, their Cash, or one of their followers.', world: next };
+  if (!intent) return { ok: false, code: 'intent', msg: 'Choose what you want: the spot, their Cash, or a hex on the spot.', world: next };
   const anchor = opts.anchor;
   if (!anchor?.id) return { ok: false, code: 'anchor', msg: 'That spot is not on the map.', world: next };
   const turf = next.turf.find(t => t.anchorId === anchor.id);
@@ -842,28 +863,35 @@ export function applyContest(world, opts) {
   atk.total += vehicleBonuses(next.cults[opts.playerUid]).attack || 0;
   atk.total += gearContestBonus(next.cults[opts.playerUid], intent.weights);
   const block = groupScore(defenders, weights, `contest-def:${rival.uid}:${anchor.id}:${opts.intent}`);
-  const defTotal = Math.round(block.total * CONFIG.rivals.rivalHome);
+  const hexed = turfIsHexed(turf, opts.now);
+  let defMul = CONFIG.rivals.rivalHome;
+  if (hexed) defMul *= (CONFIG.rivals.hexDefence || 0.8);
+  const defTotal = Math.round(block.total * defMul);
   const win = atk.total > defTotal;
   const margin = Math.abs(atk.total - defTotal) / Math.max(atk.total, defTotal, 1);
   const tier = E.marginTier(win ? margin : 0, !win);
   const player = next.cults[opts.playerUid];
   const place = anchor.near || anchor.name || 'that spot';
-  let flipped = false, nicked = 0, poached = null;
+  let flipped = false, nicked = 0, hexedNow = false, mysteryGain = 0, xpGain = 0;
   if (win && opts.intent === 'flip') {
     plantTurf(next, anchor, opts.playerUid, ids.slice(0, 2), opts.now);
     flipped = true;
     if (tier === 'decisive') nicked = Math.min(50, rival.attrs?.resources || 0);
   } else if (win && opts.intent === 'nick') {
     nicked = Math.min(tier === 'decisive' ? 100 : tier === 'solid' ? 75 : 50, rival.attrs?.resources || 0);
-  } else if (win && opts.intent === 'poach') {
-    const roster = livingOf(next.members, rival.uid);
-    const room = roster.filter(m => !m.protected && !m.lock);
-    if (room.length && roster.length - 1 >= CONFIG.rosterFloor) {
-      const prefer = defenders.find(m => !m.protected && !m.lock) || room.slice().sort((a, b) => E.memberStats(a).devotion - E.memberStats(b).devotion)[0];
-      const sure = tier !== 'narrow' || (E.hash('poach-narrow:' + prefer.id + anchor.id) % 2 === 0);
-      if (sure && prefer) poached = transferMember(next, prefer, opts.playerUid, opts.now, 'came over after the contest');
+  } else if (win && opts.intent === 'hex') {
+    turf.hexUntil = opts.now + (CONFIG.rivals.hexMs || 3 * 60 * 60 * 1000);
+    turf.hexed = true;
+    delete turf.fortified;
+    delete turf.fortifyUntil;
+    hexedNow = true;
+    const reward = hexReward(tier);
+    mysteryGain = reward.mystery;
+    xpGain = reward.xp;
+    if (player) {
+      player.attrs = { ...player.attrs, mystery: Math.min(100, (player.attrs?.mystery || 0) + mysteryGain) };
+      player.xp = (player.xp || 0) + xpGain;
     }
-    if (!poached) nicked = Math.min(25, rival.attrs?.resources || 0);
   }
   if (nicked && rival.attrs) {
     rival.attrs = { ...rival.attrs, resources: Math.max(0, (rival.attrs.resources || 0) - nicked) };
@@ -883,18 +911,18 @@ export function applyContest(world, opts) {
   const heat = cooledHeat(player, weaponHeat(player));
   if (player && heat) player.notoriety = Math.min(100, (player.notoriety || 0) + heat);
   const heatNote = heat ? heatChronicle(player) : '';
-  const text = contestText({ win, intent: opts.intent, tier, place, rival, nicked, flipped, poached, lostTin: !win && player?.attrs }) + (heatNote ? ` ${heatNote}` : '');
+  const text = contestText({ win, intent: opts.intent, tier, place, rival, nicked, flipped, hexed: hexedNow, mysteryGain, xpGain, lostTin: !win && player?.attrs }) + (heatNote ? ` ${heatNote}` : '');
   pushRecent(rival, opts.now, text);
   refreshCounts(next);
   return {
     ok: true, world: next, win, intent: opts.intent, tier, margin: Math.round(margin * 1000) / 1000,
-    flipped, nicked, poached: poached ? { id: poached.id, name: poached.name } : null,
+    flipped, nicked, hexed: hexedNow, mysteryGain, xpGain,
     atk: { total: atk.total, rows: atk.rows }, def: { total: defTotal, rows: block.rows, name: rival.name },
     text,
   };
 }
 
-function contestText({ win, intent, tier, place, rival, nicked, flipped, poached }) {
+function contestText({ win, intent, tier, place, rival, nicked, flipped, hexed, mysteryGain, xpGain }) {
   const who = rival.leader?.name || rival.name;
   if (!win) {
     return `${who} kept ${place}. ${tier === 'draw' ? 'Nobody would budge, which they will call a win.' : 'Your lot came back lighter, and shorter of small talk.'}`;
@@ -905,8 +933,80 @@ function contestText({ win, intent, tier, place, rival, nicked, flipped, poached
   if (intent === 'nick') {
     return nicked ? `${who} still holds ${place}. You took ${formatCash(nicked)}.` : `${who} still holds ${place}, and they had no Cash left to take.`;
   }
-  if (poached) return `${poached.name} came back with you from ${place}. ${who} will pretend it was the weather.`;
+  if (intent === 'hex' && hexed) {
+    return `You chalked a hex on ${place}. ${who} still holds the flags, but the defence there has gone slack for two turns, and whatever they had piled up is gone. Mystery +${mysteryGain}. XP +${xpGain}.`;
+  }
   return `${who} would not let anyone leave ${place}.${nicked ? ` You took ${formatCash(nicked)}.` : ' You have their attention, which is not a comfort.'}`;
+}
+
+function siegeLiving(world, uid) {
+  return livingOf(world.members, uid).filter(m => m.status !== 'retired');
+}
+
+export function siegeCashDiff(score) {
+  return Math.abs((score?.total?.player || 0) - (score?.total?.rival || 0));
+}
+
+export function siegeStealWanted(score, winner) {
+  if (winner !== 'player') return 0;
+  if ((score?.control?.player || 0) === 4 && (score?.control?.rival || 0) === 0) return 2;
+  return 1;
+}
+
+export function applySiegeCash(world, opts) {
+  const next = clone(world);
+  const player = next.cults[opts.playerUid];
+  const rival = next.cults[opts.rivalUid];
+  if (!player || !rival) return { ok: false, code: 'cult', msg: 'That hall is not in the book.', world: next, cash: 0 };
+  const winner = opts.winner;
+  const diff = siegeCashDiff(opts.score);
+  let cash = 0;
+  if (winner === 'player' && diff > 0) {
+    cash = Math.min(diff, rival.attrs?.resources || 0);
+    if (cash) {
+      rival.attrs = { ...rival.attrs, resources: Math.max(0, (rival.attrs.resources || 0) - cash) };
+      player.attrs = { ...player.attrs, resources: addCash(player.attrs?.resources || 0, cash) };
+    }
+  } else if (winner === 'rival' && diff > 0) {
+    cash = Math.min(diff, player.attrs?.resources || 0);
+    if (cash) {
+      player.attrs = { ...player.attrs, resources: addCash(player.attrs?.resources || 0, -cash) };
+      rival.attrs = { ...rival.attrs, resources: addCash(rival.attrs?.resources || 0, cash) };
+    }
+  }
+  refreshCounts(next);
+  return { ok: true, world: next, cash, diff, winner };
+}
+
+function stealIntoHall(world, member, toUid, now, how) {
+  const m = world.members.find(x => x.id === member.id);
+  if (!m) return null;
+  const from = m.owner;
+  const cult = world.cults[toUid];
+  const living = siegeLiving(world, toUid);
+  const seated = living.filter(x => x.slot !== 'pending');
+  const cap = livingCap(cult || {});
+  m.owner = toUid;
+  m.allegiance = 4;
+  m.lock = null;
+  m.slot = seated.length < cap ? (seated.length < CONFIG.rosterBase ? 'active' : 'reserve') : 'pending';
+  m.acquiredAt = now;
+  m.history = [...(m.history || []), { owner: toUid, from, at: now, how }];
+  return m;
+}
+
+export function applySiegeSteal(world, opts) {
+  const next = clone(world);
+  const ids = [...new Set(opts.memberIds || [])];
+  const stolen = [];
+  for (const id of ids) {
+    const m = next.members.find(x => x.id === id && x.owner === opts.rivalUid && x.status !== 'deceased' && x.status !== 'retired' && !x.protected);
+    if (!m) continue;
+    const taken = stealIntoHall(next, m, opts.playerUid, opts.now, 'taken after Siege the Altar');
+    if (taken) stolen.push({ id: taken.id, name: taken.name, slot: taken.slot });
+  }
+  refreshCounts(next);
+  return { ok: true, world: next, stolen };
 }
 
 export function applyFortify(world, opts) {

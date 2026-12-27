@@ -1,7 +1,7 @@
 // Retrigger GitHub Pages after a transient artifact-metadata race.
 // Tiny app shell. Relative URLs so the same worker serves
 // https://veggykray.github.io/cultivation/ and a local /.
-const CACHE = 'cultivation-phone-88';
+const CACHE = 'cultivation-phone-92';
 const CORE = [
   './',
   './index.html',
@@ -37,6 +37,9 @@ const CORE = [
   './js/halls.js',
   './js/towns.js',
   './js/campaign.js',
+  './js/heat.js',
+  './js/tombola.js',
+  './js/seance.js',
   './js/landmarks.js',
   './js/orders.js',
   './js/faiths.js',
@@ -50,6 +53,7 @@ const CORE = [
   './js/garages.js',
   './js/travel.js',
   './js/leaders.js',
+  './js/boons.js',
   './js/weapons.js',
   './js/spirits.js',
   './js/properties.js',
@@ -106,6 +110,10 @@ const CORE = [
   './assets/spirits/saddleworth-bound.jpg',
   './assets/spirits/wessenden-overflow.jpg',
   './assets/spirits/pell-vestry.jpg',
+  './assets/heat/bobby-sergeant.jpg',
+  './assets/heat/bobby-plainclothes.jpg',
+  './assets/heat/councillor-chairman.jpg',
+  './assets/heat/councillor-inspector.jpg',
   './assets/vehicles/raleigh-twenty.jpg',
   './assets/vehicles/dawes-tandem.jpg',
   './assets/vehicles/puch-maxi.jpg',
@@ -152,6 +160,8 @@ const CORE = [
   './assets/leaders/mavis-haigh.jpg',
   './assets/leaders/norman-clegg.jpg',
   './assets/leaders/sylvia-broadbent.jpg',
+  './assets/campaign-expulsion-cellar.jpg',
+  './assets/bowling-club-tombola.jpg',
   './assets/backdrops/yorkshire-alley.jpg',
   './assets/backdrops/yorkshire-graveyard.jpg',
   './assets/backdrops/yorkshire-woods.jpg',

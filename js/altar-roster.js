@@ -3,7 +3,7 @@
 export const CARD_POOL = [
   {
     "id": "bell-ringer",
-    "name": "The Bell-Ringer",
+    "name": "Harold Sutcliffe",
     "person": "Harold Sutcliffe",
     "stats": {
       "devotion": 8,
@@ -22,7 +22,7 @@ export const CARD_POOL = [
   },
   {
     "id": "sermonizer",
-    "name": "Sermonizer",
+    "name": "Ivor Garside",
     "person": "Ivor Garside",
     "stats": {
       "devotion": 7,
@@ -41,7 +41,7 @@ export const CARD_POOL = [
   },
   {
     "id": "bouncer",
-    "name": "Bouncer",
+    "name": "Mick Helliwell",
     "person": "Mick Helliwell",
     "stats": {
       "devotion": 3,
@@ -60,7 +60,7 @@ export const CARD_POOL = [
   },
   {
     "id": "medium",
-    "name": "The Medium",
+    "name": "Enid Broadbent",
     "person": "Enid Broadbent",
     "stats": {
       "devotion": 4,
@@ -79,7 +79,7 @@ export const CARD_POOL = [
   },
   {
     "id": "parish-clerk",
-    "name": "Parish Clerk",
+    "name": "Clifford Armitage",
     "person": "Clifford Armitage",
     "stats": {
       "devotion": 6,
@@ -98,8 +98,8 @@ export const CARD_POOL = [
   },
   {
     "id": "pub-landlord",
-    "name": "Pub Landlord",
-    "person": "Brenda Womersley",
+    "name": "Wilf Womersley",
+    "person": "Wilf Womersley",
     "stats": {
       "devotion": 4,
       "charm": 7,
@@ -117,7 +117,7 @@ export const CARD_POOL = [
   },
   {
     "id": "gravedigger",
-    "name": "The Gravedigger",
+    "name": "Albert Dyson",
     "person": "Albert Dyson",
     "stats": {
       "devotion": 5,
@@ -136,7 +136,7 @@ export const CARD_POOL = [
   },
   {
     "id": "witchfinder",
-    "name": "Witchfinder",
+    "name": "Stanley Crabtree",
     "person": "Stanley Crabtree",
     "stats": {
       "devotion": 6,
@@ -155,7 +155,7 @@ export const CARD_POOL = [
   },
   {
     "id": "choir-mistress",
-    "name": "Choir Mistress",
+    "name": "Mavis Earnshaw",
     "person": "Mavis Earnshaw",
     "stats": {
       "devotion": 7,
@@ -174,8 +174,8 @@ export const CARD_POOL = [
   },
   {
     "id": "pit-boss",
-    "name": "Pit Boss",
-    "person": "Ronnie Ackroyd",
+    "name": "Rita Ackroyd",
+    "person": "Rita Ackroyd",
     "stats": {
       "devotion": 3,
       "charm": 4,
@@ -193,8 +193,8 @@ export const CARD_POOL = [
   },
   {
     "id": "back-room-fixer",
-    "name": "Back-Room Fixer",
-    "person": "Terry Bairstow",
+    "name": "Vera Bairstow",
+    "person": "Vera Bairstow",
     "stats": {
       "devotion": 3,
       "charm": 6,
@@ -212,7 +212,7 @@ export const CARD_POOL = [
   },
   {
     "id": "tea-leaf-reader",
-    "name": "Tea-Leaf Reader",
+    "name": "Doris Pickles",
     "person": "Doris Pickles",
     "stats": {
       "devotion": 4,
@@ -231,7 +231,7 @@ export const CARD_POOL = [
   },
   {
     "id": "tinker",
-    "name": "Tinker",
+    "name": "Keith Priestley",
     "person": "Keith Priestley",
     "stats": {
       "devotion": 4,
@@ -250,7 +250,7 @@ export const CARD_POOL = [
   },
   {
     "id": "midwife",
-    "name": "The Midwife",
+    "name": "Jean Greenwood",
     "person": "Jean Greenwood",
     "stats": {
       "devotion": 6,
@@ -269,7 +269,7 @@ export const CARD_POOL = [
   },
   {
     "id": "loom-weaver",
-    "name": "Loom Weaver",
+    "name": "Sylvia Haigh",
     "person": "Sylvia Haigh",
     "stats": {
       "devotion": 5,
@@ -288,7 +288,7 @@ export const CARD_POOL = [
   },
   {
     "id": "night-watchman",
-    "name": "Night Watchman",
+    "name": "Norman Clegg",
     "person": "Norman Clegg",
     "stats": {
       "devotion": 6,
@@ -307,7 +307,7 @@ export const CARD_POOL = [
   },
   {
     "id": "butcher",
-    "name": "The Butcher",
+    "name": "Geoff Battye",
     "person": "Geoff Battye",
     "stats": {
       "devotion": 2,
@@ -326,7 +326,7 @@ export const CARD_POOL = [
   },
   {
     "id": "silver-tongued-rep",
-    "name": "Silver-Tongued Rep",
+    "name": "Pauline Sykes",
     "person": "Pauline Sykes",
     "stats": {
       "devotion": 3,
@@ -345,7 +345,7 @@ export const CARD_POOL = [
   },
   {
     "id": "moorland-hermit",
-    "name": "Moorland Hermit",
+    "name": "Walter Illingworth",
     "person": "Walter Illingworth",
     "stats": {
       "devotion": 5,
@@ -364,8 +364,8 @@ export const CARD_POOL = [
   },
   {
     "id": "cult-elder",
-    "name": "Cult Elder",
-    "person": "Edna Hirst",
+    "name": "Eric Hirst",
+    "person": "Eric Hirst",
     "stats": {
       "devotion": 6,
       "charm": 5,
@@ -383,7 +383,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-001",
-    "name": "Shifty White Man",
+    "name": "Colin Priestley",
     "person": "Colin Priestley",
     "stats": {
       "devotion": 4,
@@ -402,7 +402,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-002",
-    "name": "Wiry Pakistani Man",
+    "name": "Clive Pogson",
     "person": "Clive Pogson",
     "stats": {
       "devotion": 4,
@@ -421,7 +421,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-003",
-    "name": "Pale Young Woman",
+    "name": "Joan Hepworth",
     "person": "Joan Hepworth",
     "stats": {
       "devotion": 7,
@@ -440,7 +440,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-004",
-    "name": "Stocky Caribbean Woman",
+    "name": "Jean Oddy",
     "person": "Jean Oddy",
     "stats": {
       "devotion": 7,
@@ -459,7 +459,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-005",
-    "name": "Elderly White Man",
+    "name": "Colin Haigh",
     "person": "Colin Haigh",
     "stats": {
       "devotion": 5,
@@ -478,7 +478,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-006",
-    "name": "Nervous Irish Man",
+    "name": "Clive Womersley",
     "person": "Clive Womersley",
     "stats": {
       "devotion": 6,
@@ -497,7 +497,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-007",
-    "name": "Thin Punjabi Man",
+    "name": "Percy Lumb",
     "person": "Percy Lumb",
     "stats": {
       "devotion": 7,
@@ -516,7 +516,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-008",
-    "name": "Frumpy White Woman",
+    "name": "Brenda Ackroyd",
     "person": "Brenda Ackroyd",
     "stats": {
       "devotion": 4,
@@ -535,7 +535,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-010",
-    "name": "Squat Yorkshire Woman",
+    "name": "Sylvia Sutcliffe",
     "person": "Sylvia Sutcliffe",
     "stats": {
       "devotion": 7,
@@ -554,7 +554,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-011",
-    "name": "Lanky Caribbean Man",
+    "name": "Albert Crabtree",
     "person": "Albert Crabtree",
     "stats": {
       "devotion": 6,
@@ -573,7 +573,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-012",
-    "name": "Shifty Middle-aged Pakistani",
+    "name": "Gordon Battye",
     "person": "Gordon Battye",
     "stats": {
       "devotion": 7,
@@ -592,7 +592,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-013",
-    "name": "Elderly Pakistani Woman",
+    "name": "Irene Binns",
     "person": "Irene Binns",
     "stats": {
       "devotion": 7,
@@ -611,7 +611,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-014",
-    "name": "Plump White Man",
+    "name": "Percy Mallinson",
     "person": "Percy Mallinson",
     "stats": {
       "devotion": 7,
@@ -630,7 +630,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-003",
-    "name": "Heavy-set Pakistani Man",
+    "name": "Malcolm Priestley",
     "person": "Malcolm Priestley",
     "stats": {
       "devotion": 6,
@@ -649,7 +649,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-004",
-    "name": "Pale Young White",
+    "name": "Raymond Dyson",
     "person": "Raymond Dyson",
     "stats": {
       "devotion": 3,
@@ -668,7 +668,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-005",
-    "name": "Gaunt Caribbean Man",
+    "name": "Percy Dyson",
     "person": "Percy Dyson",
     "stats": {
       "devotion": 8,
@@ -687,7 +687,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-006",
-    "name": "Stern Irish Woman",
+    "name": "Jean Pogson",
     "person": "Jean Pogson",
     "stats": {
       "devotion": 5,
@@ -706,7 +706,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-007",
-    "name": "Wiry Yorkshire Man",
+    "name": "Colin Hepworth",
     "person": "Colin Hepworth",
     "stats": {
       "devotion": 4,
@@ -725,7 +725,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-008",
-    "name": "Plump White Woman",
+    "name": "Edith Greenwood",
     "person": "Edith Greenwood",
     "stats": {
       "devotion": 5,
@@ -744,7 +744,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-010",
-    "name": "Nervous White Man",
+    "name": "Colin Jowett",
     "person": "Colin Jowett",
     "stats": {
       "devotion": 6,
@@ -763,7 +763,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-011",
-    "name": "Thin White Woman",
+    "name": "Brenda Rothery",
     "person": "Brenda Rothery",
     "stats": {
       "devotion": 3,
@@ -782,7 +782,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-012",
-    "name": "Stocky Caribbean Woman",
+    "name": "Rita Armitage",
     "person": "Rita Armitage",
     "stats": {
       "devotion": 8,
@@ -801,7 +801,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-013",
-    "name": "Hunched Old Yorkshire",
+    "name": "Arthur Ackroyd",
     "person": "Arthur Ackroyd",
     "stats": {
       "devotion": 7,
@@ -820,7 +820,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-014",
-    "name": "Pale Irish Man",
+    "name": "Derek Rothery",
     "person": "Derek Rothery",
     "stats": {
       "devotion": 6,
@@ -839,7 +839,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-015",
-    "name": "Gaunt Eastern European",
+    "name": "Jean Broadbent",
     "person": "Jean Broadbent",
     "stats": {
       "devotion": 5,
@@ -858,7 +858,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-016",
-    "name": "Stout Eastern European",
+    "name": "Phyllis Bairstow",
     "person": "Phyllis Bairstow",
     "stats": {
       "devotion": 8,
@@ -877,7 +877,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-017",
-    "name": "Lanky Punjabi Man",
+    "name": "Dennis Ackroyd",
     "person": "Dennis Ackroyd",
     "stats": {
       "devotion": 7,
@@ -896,7 +896,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-018",
-    "name": "Weathered Yorkshire Woman",
+    "name": "Malcolm Helliwell",
     "person": "Malcolm Helliwell",
     "stats": {
       "devotion": 4,
@@ -915,7 +915,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-002",
-    "name": "Pale Elderly Woman",
+    "name": "Mavis Bairstow",
     "person": "Mavis Bairstow",
     "stats": {
       "devotion": 8,
@@ -934,7 +934,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-003",
-    "name": "Heavy-set Caribbean Man",
+    "name": "Percy Bairstow",
     "person": "Percy Bairstow",
     "stats": {
       "devotion": 7,
@@ -953,7 +953,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-004",
-    "name": "Gaunt Pakistani Man",
+    "name": "Malcolm Battye",
     "person": "Malcolm Battye",
     "stats": {
       "devotion": 7,
@@ -972,7 +972,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-005",
-    "name": "Thin Irish Woman",
+    "name": "Irene Pogson",
     "person": "Irene Pogson",
     "stats": {
       "devotion": 5,
@@ -991,7 +991,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-006",
-    "name": "Unshaven White Man",
+    "name": "Percy Earnshaw",
     "person": "Percy Earnshaw",
     "stats": {
       "devotion": 8,
@@ -1010,7 +1010,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-007",
-    "name": "Plump Yorkshire Woman",
+    "name": "Enid Pogson",
     "person": "Enid Pogson",
     "stats": {
       "devotion": 8,
@@ -1029,7 +1029,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-008",
-    "name": "Elderly Punjabi Man",
+    "name": "George Battye",
     "person": "George Battye",
     "stats": {
       "devotion": 6,
@@ -1048,7 +1048,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-009",
-    "name": "Scrawny White Man",
+    "name": "Eric Binns",
     "person": "Eric Binns",
     "stats": {
       "devotion": 4,
@@ -1067,7 +1067,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-010",
-    "name": "Stern Caribbean Woman",
+    "name": "Edith Crabtree",
     "person": "Edith Crabtree",
     "stats": {
       "devotion": 4,
@@ -1086,7 +1086,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-011",
-    "name": "Pale Young Woman",
+    "name": "Rita Dyson",
     "person": "Rita Dyson",
     "stats": {
       "devotion": 8,
@@ -1105,7 +1105,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-012",
-    "name": "Wiry Elderly Irish",
+    "name": "Maurice Womersley",
     "person": "Maurice Womersley",
     "stats": {
       "devotion": 6,
@@ -1124,7 +1124,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-013",
-    "name": "Hunched Old White",
+    "name": "Malcolm Jowett",
     "person": "Malcolm Jowett",
     "stats": {
       "devotion": 7,
@@ -1143,7 +1143,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-014",
-    "name": "Wiry Eastern European",
+    "name": "Connie Womersley",
     "person": "Connie Womersley",
     "stats": {
       "devotion": 5,
@@ -1162,7 +1162,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-016",
-    "name": "Heavy-set Pakistani Woman",
+    "name": "Vera Oddy",
     "person": "Vera Oddy",
     "stats": {
       "devotion": 7,
@@ -1181,7 +1181,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-017",
-    "name": "Nervous Caribbean Man",
+    "name": "George Haigh",
     "person": "George Haigh",
     "stats": {
       "devotion": 4,
@@ -1200,7 +1200,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-018",
-    "name": "Pale Old Woman",
+    "name": "Connie Oddy",
     "person": "Connie Oddy",
     "stats": {
       "devotion": 7,
@@ -1219,7 +1219,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-001",
-    "name": "Mud-caked Figure Crude",
+    "name": "Edith Kenyon",
     "person": "Edith Kenyon",
     "stats": {
       "devotion": 7,
@@ -1238,7 +1238,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-002",
-    "name": "Pale Elderly White",
+    "name": "Malcolm Haigh",
     "person": "Malcolm Haigh",
     "stats": {
       "devotion": 9,
@@ -1257,7 +1257,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-003",
-    "name": "Pale Elderly Man",
+    "name": "Derek Kenyon",
     "person": "Derek Kenyon",
     "stats": {
       "devotion": 9,
@@ -1276,7 +1276,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-004",
-    "name": "Mud-caked Figure Butcher's",
+    "name": "Rita Lumb",
     "person": "Rita Lumb",
     "stats": {
       "devotion": 9,
@@ -1295,7 +1295,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-005",
-    "name": "Old Woman Her",
+    "name": "Enid Oddy",
     "person": "Enid Oddy",
     "stats": {
       "devotion": 6,
@@ -1314,7 +1314,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-006",
-    "name": "Caribbean Man Mud-caked",
+    "name": "George Armitage",
     "person": "George Armitage",
     "stats": {
       "devotion": 5,
@@ -1333,7 +1333,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-007",
-    "name": "Thin Figure Crude",
+    "name": "Eric Rothery",
     "person": "Eric Rothery",
     "stats": {
       "devotion": 5,
@@ -1352,7 +1352,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-008",
-    "name": "Hunched Old Man",
+    "name": "Frank Priestley",
     "person": "Frank Priestley",
     "stats": {
       "devotion": 9,
@@ -1371,7 +1371,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-009",
-    "name": "Gaunt Young White",
+    "name": "Clive Rothery",
     "person": "Clive Rothery",
     "stats": {
       "devotion": 8,
@@ -1390,7 +1390,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-001",
-    "name": "Uncanny Pale Elderly",
+    "name": "Harold Garside",
     "person": "Harold Garside",
     "stats": {
       "devotion": 6,
@@ -1409,7 +1409,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-002",
-    "name": "Very Pale Elderly",
+    "name": "Arthur Pogson",
     "person": "Arthur Pogson",
     "stats": {
       "devotion": 7,
@@ -1428,7 +1428,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-003",
-    "name": "Very Pale Elderly",
+    "name": "Joan Mallinson",
     "person": "Joan Mallinson",
     "stats": {
       "devotion": 9,
@@ -1447,7 +1447,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-004",
-    "name": "Pale Old Woman",
+    "name": "Hilda Hirst",
     "person": "Hilda Hirst",
     "stats": {
       "devotion": 8,
@@ -1466,7 +1466,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-005",
-    "name": "Figure Stained Butcher's",
+    "name": "Colin Battye",
     "person": "Colin Battye",
     "stats": {
       "devotion": 8,
@@ -1485,7 +1485,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-006",
-    "name": "Figure Dirty Gauze",
+    "name": "Edith Rothery",
     "person": "Edith Rothery",
     "stats": {
       "devotion": 6,
@@ -1504,7 +1504,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-007",
-    "name": "Hunched Figure Mud-caked",
+    "name": "Wilf Hepworth",
     "person": "Wilf Hepworth",
     "stats": {
       "devotion": 9,
@@ -1523,7 +1523,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-001",
-    "name": "Shifty Damp-coated Local",
+    "name": "Derek Greenwood",
     "person": "Derek Greenwood",
     "stats": {
       "devotion": 5,
@@ -1538,7 +1538,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-002",
-    "name": "Shifty Man Stained",
+    "name": "Raymond Mallinson",
     "person": "Raymond Mallinson",
     "stats": {
       "devotion": 6,
@@ -1553,7 +1553,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-003",
-    "name": "Podgy White Man",
+    "name": "Stanley Binns",
     "person": "Stanley Binns",
     "stats": {
       "devotion": 2,
@@ -1568,7 +1568,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-004",
-    "name": "Wiry Caribbean Woman",
+    "name": "Edna Bairstow",
     "person": "Edna Bairstow",
     "stats": {
       "devotion": 5,
@@ -1583,7 +1583,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-005",
-    "name": "Lanky Young Pakistani",
+    "name": "Eric Sykes",
     "person": "Eric Sykes",
     "stats": {
       "devotion": 4,
@@ -1598,7 +1598,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-006",
-    "name": "Plump Irish Woman",
+    "name": "Mavis Mallinson",
     "person": "Mavis Mallinson",
     "stats": {
       "devotion": 6,
@@ -1613,7 +1613,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-007",
-    "name": "Stocky Black Caribbean",
+    "name": "Mavis Sutcliffe",
     "person": "Mavis Sutcliffe",
     "stats": {
       "devotion": 2,
@@ -1628,7 +1628,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-008",
-    "name": "Thin Elderly White",
+    "name": "Walter Battye",
     "person": "Walter Battye",
     "stats": {
       "devotion": 5,
@@ -1643,7 +1643,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-009",
-    "name": "Heavy-set White Woman",
+    "name": "Harold Binns",
     "person": "Harold Binns",
     "stats": {
       "devotion": 5,
@@ -1658,7 +1658,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-010",
-    "name": "Scruffy White Man",
+    "name": "Dennis Rothery",
     "person": "Dennis Rothery",
     "stats": {
       "devotion": 2,
@@ -1673,7 +1673,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-011",
-    "name": "Heavy-set Caribbean Man",
+    "name": "Norman Firth",
     "person": "Norman Firth",
     "stats": {
       "devotion": 6,
@@ -1688,7 +1688,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-012",
-    "name": "Gaunt Older Woman",
+    "name": "Brenda Pickles",
     "person": "Brenda Pickles",
     "stats": {
       "devotion": 3,
@@ -1703,7 +1703,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-013",
-    "name": "Bespectacled White Man",
+    "name": "Gordon Armitage",
     "person": "Gordon Armitage",
     "stats": {
       "devotion": 4,
@@ -1718,7 +1718,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-014",
-    "name": "Round-faced Irish Man",
+    "name": "Maurice Broadbent",
     "person": "Maurice Broadbent",
     "stats": {
       "devotion": 5,
@@ -1733,7 +1733,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-015",
-    "name": "Stern Eastern European",
+    "name": "Rita Jowett",
     "person": "Rita Jowett",
     "stats": {
       "devotion": 6,
@@ -1748,7 +1748,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-016",
-    "name": "Lanky White Youth",
+    "name": "Harold Hirst",
     "person": "Harold Hirst",
     "stats": {
       "devotion": 6,
@@ -1763,7 +1763,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-017",
-    "name": "Suspicious Squint Cigarette",
+    "name": "Ada Priestley",
     "person": "Ada Priestley",
     "stats": {
       "devotion": 5,
@@ -1778,7 +1778,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-018",
-    "name": "Nervous Grin Teeth",
+    "name": "Stanley Womersley",
     "person": "Stanley Womersley",
     "stats": {
       "devotion": 3,
@@ -1793,7 +1793,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-019",
-    "name": "Unsettling Fixed Smile",
+    "name": "Joan Priestley",
     "person": "Joan Priestley",
     "stats": {
       "devotion": 6,
@@ -1808,7 +1808,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-020",
-    "name": "Shifty Side-eye",
+    "name": "Dennis Womersley",
     "person": "Dennis Womersley",
     "stats": {
       "devotion": 6,
@@ -1823,7 +1823,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-021",
-    "name": "Suspicious Glare",
+    "name": "Connie Crabtree",
     "person": "Connie Crabtree",
     "stats": {
       "devotion": 3,
@@ -1838,7 +1838,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-022",
-    "name": "Goofy Nervous Smile",
+    "name": "Doris Jowett",
     "person": "Doris Jowett",
     "stats": {
       "devotion": 3,
@@ -1853,7 +1853,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-023",
-    "name": "Sour Pout",
+    "name": "Vera Binns",
     "person": "Vera Binns",
     "stats": {
       "devotion": 4,
@@ -1868,7 +1868,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-024",
-    "name": "Defiant Stare",
+    "name": "Dennis Crabtree",
     "person": "Dennis Crabtree",
     "stats": {
       "devotion": 6,
@@ -1883,7 +1883,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-025",
-    "name": "Shifty Grin",
+    "name": "Harold Crabtree",
     "person": "Harold Crabtree",
     "stats": {
       "devotion": 6,
@@ -1898,7 +1898,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-026",
-    "name": "Weary Scowl",
+    "name": "George Jowett",
     "person": "George Jowett",
     "stats": {
       "devotion": 5,
@@ -1913,7 +1913,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-027",
-    "name": "Timid Half-smile",
+    "name": "Hilda Pogson",
     "person": "Hilda Pogson",
     "stats": {
       "devotion": 3,
@@ -1928,7 +1928,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-028",
-    "name": "Suspicious Sideways Glance",
+    "name": "Joan Haigh",
     "person": "Joan Haigh",
     "stats": {
       "devotion": 6,
@@ -1943,7 +1943,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-029",
-    "name": "Stern Frown",
+    "name": "Arthur Hirst",
     "person": "Arthur Hirst",
     "stats": {
       "devotion": 2,
@@ -1958,7 +1958,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-030",
-    "name": "Nervous Laugh",
+    "name": "Maurice Rothery",
     "person": "Maurice Rothery",
     "stats": {
       "devotion": 5,
@@ -1973,7 +1973,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-031",
-    "name": "Blank Stare",
+    "name": "Phyllis Haigh",
     "person": "Phyllis Haigh",
     "stats": {
       "devotion": 6,
@@ -1988,7 +1988,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-032",
-    "name": "Sly Smirk",
+    "name": "Albert Kenyon",
     "person": "Albert Kenyon",
     "stats": {
       "devotion": 3,
@@ -2003,7 +2003,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-033",
-    "name": "Startled Flash Eyes",
+    "name": "Rita Hepworth",
     "person": "Rita Hepworth",
     "stats": {
       "devotion": 6,
@@ -2018,7 +2018,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-034",
-    "name": "Shifty Side-eye",
+    "name": "Kenneth Pickles",
     "person": "Kenneth Pickles",
     "stats": {
       "devotion": 6,
@@ -2033,7 +2033,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-035",
-    "name": "Grim Stare",
+    "name": "Edna Armitage",
     "person": "Edna Armitage",
     "stats": {
       "devotion": 3,
@@ -2048,7 +2048,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-036",
-    "name": "Toothy Grin",
+    "name": "Raymond Hepworth",
     "person": "Raymond Hepworth",
     "stats": {
       "devotion": 4,
@@ -2063,7 +2063,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-037",
-    "name": "Suspicious Squint",
+    "name": "Sylvia Priestley",
     "person": "Sylvia Priestley",
     "stats": {
       "devotion": 6,
@@ -2078,7 +2078,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-038",
-    "name": "Uneasy Smile",
+    "name": "Connie Pogson",
     "person": "Connie Pogson",
     "stats": {
       "devotion": 3,
@@ -2093,7 +2093,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-039",
-    "name": "Deadpan",
+    "name": "Malcolm Firth",
     "person": "Malcolm Firth",
     "stats": {
       "devotion": 3,
@@ -2108,7 +2108,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-040",
-    "name": "Shifty Grin",
+    "name": "Ada Sutcliffe",
     "person": "Ada Sutcliffe",
     "stats": {
       "devotion": 4,
@@ -2123,7 +2123,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-041",
-    "name": "Scowling",
+    "name": "Malcolm Earnshaw",
     "person": "Malcolm Earnshaw",
     "stats": {
       "devotion": 5,
@@ -2138,7 +2138,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-042",
-    "name": "Nervous Grin",
+    "name": "Maureen Priestley",
     "person": "Maureen Priestley",
     "stats": {
       "devotion": 6,
@@ -2153,7 +2153,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-043",
-    "name": "Suspicious Glare",
+    "name": "Albert Oddy",
     "person": "Albert Oddy",
     "stats": {
       "devotion": 6,
@@ -2168,7 +2168,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-044",
-    "name": "Startled Side-eye",
+    "name": "Maureen Mallinson",
     "person": "Maureen Mallinson",
     "stats": {
       "devotion": 3,
@@ -2183,7 +2183,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-045",
-    "name": "Sly Smile",
+    "name": "Jean Garside",
     "person": "Jean Garside",
     "stats": {
       "devotion": 3,
@@ -2198,7 +2198,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-046",
-    "name": "Blank Stare",
+    "name": "Wilf Earnshaw",
     "person": "Wilf Earnshaw",
     "stats": {
       "devotion": 6,
@@ -2213,7 +2213,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-047",
-    "name": "Shifty Side-eye",
+    "name": "Albert Garside",
     "person": "Albert Garside",
     "stats": {
       "devotion": 2,
@@ -2228,7 +2228,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-048",
-    "name": "Nervous Grin",
+    "name": "Maureen Earnshaw",
     "person": "Maureen Earnshaw",
     "stats": {
       "devotion": 4,
@@ -2243,7 +2243,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-049",
-    "name": "Suspicious Squint",
+    "name": "Harold Pogson",
     "person": "Harold Pogson",
     "stats": {
       "devotion": 4,
@@ -2258,7 +2258,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-050",
-    "name": "Deadpan Scowl",
+    "name": "Enid Hirst",
     "person": "Enid Hirst",
     "stats": {
       "devotion": 3,
@@ -2273,7 +2273,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-051",
-    "name": "Uneasy Smile",
+    "name": "Wilf Priestley",
     "person": "Wilf Priestley",
     "stats": {
       "devotion": 6,
@@ -2288,7 +2288,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-052",
-    "name": "Shifty Glance",
+    "name": "Irene Womersley",
     "person": "Irene Womersley",
     "stats": {
       "devotion": 5,
@@ -2303,7 +2303,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-053",
-    "name": "Startled",
+    "name": "Walter Dyson",
     "person": "Walter Dyson",
     "stats": {
       "devotion": 5,
@@ -2318,7 +2318,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-054",
-    "name": "Sly Smirk",
+    "name": "Edith Pogson",
     "person": "Edith Pogson",
     "stats": {
       "devotion": 2,
@@ -2333,7 +2333,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-055",
-    "name": "Grim Stare",
+    "name": "Malcolm Armitage",
     "person": "Malcolm Armitage",
     "stats": {
       "devotion": 6,
@@ -2348,7 +2348,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-056",
-    "name": "Nervous Grin",
+    "name": "Irene Broadbent",
     "person": "Irene Broadbent",
     "stats": {
       "devotion": 6,
@@ -2363,7 +2363,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-057",
-    "name": "Suspicious Side-eye",
+    "name": "Ada Hepworth",
     "person": "Ada Hepworth",
     "stats": {
       "devotion": 6,
@@ -2378,7 +2378,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-058",
-    "name": "Deadpan",
+    "name": "Arthur Broadbent",
     "person": "Arthur Broadbent",
     "stats": {
       "devotion": 4,
@@ -2393,7 +2393,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-059",
-    "name": "Unsettling Smile",
+    "name": "Mavis Armitage",
     "person": "Mavis Armitage",
     "stats": {
       "devotion": 6,
@@ -2408,7 +2408,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-060",
-    "name": "Shifty Grin",
+    "name": "Wilf Mallinson",
     "person": "Wilf Mallinson",
     "stats": {
       "devotion": 6,
@@ -2423,7 +2423,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-015",
-    "name": "Wiry Irish Woman",
+    "name": "Connie Sykes",
     "person": "Connie Sykes",
     "stats": {
       "devotion": 4,
@@ -2438,7 +2438,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-016",
-    "name": "Bald Man Thick",
+    "name": "Walter Haigh",
     "person": "Walter Haigh",
     "stats": {
       "devotion": 5,
@@ -2453,7 +2453,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-017",
-    "name": "Young South Asian",
+    "name": "Maurice Sykes",
     "person": "Maurice Sykes",
     "stats": {
       "devotion": 3,
@@ -2468,7 +2468,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-018",
-    "name": "Stern Matron Tweed",
+    "name": "Mavis Jowett",
     "person": "Mavis Jowett",
     "stats": {
       "devotion": 7,
@@ -2483,7 +2483,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-019",
-    "name": "Hunched Pensioner Flat",
+    "name": "Stanley Ackroyd",
     "person": "Stanley Ackroyd",
     "stats": {
       "devotion": 3,
@@ -2498,7 +2498,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-020",
-    "name": "Freckled Woman Long",
+    "name": "Sylvia Illingworth",
     "person": "Sylvia Illingworth",
     "stats": {
       "devotion": 6,
@@ -2513,7 +2513,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-021",
-    "name": "Wiry Man Zip",
+    "name": "Frank Illingworth",
     "person": "Frank Illingworth",
     "stats": {
       "devotion": 7,
@@ -2528,7 +2528,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-022",
-    "name": "Eastern European Grandmother",
+    "name": "Irene Pickles",
     "person": "Irene Pickles",
     "stats": {
       "devotion": 7,
@@ -2543,7 +2543,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-023",
-    "name": "Broad Jamaican Woman",
+    "name": "Nora Armitage",
     "person": "Nora Armitage",
     "stats": {
       "devotion": 7,
@@ -2558,7 +2558,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-025",
-    "name": "Tomboy Girl Oversized",
+    "name": "Mavis Lumb",
     "person": "Mavis Lumb",
     "stats": {
       "devotion": 7,
@@ -2573,7 +2573,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-026",
-    "name": "Tall Sikh Man",
+    "name": "Dennis Oddy",
     "person": "Dennis Oddy",
     "stats": {
       "devotion": 3,
@@ -2588,7 +2588,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-027",
-    "name": "Frizzy-haired Woman Crocheted",
+    "name": "Doris Firth",
     "person": "Doris Firth",
     "stats": {
       "devotion": 3,
@@ -2603,7 +2603,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-028",
-    "name": "Old Man Thick",
+    "name": "Stanley Kenyon",
     "person": "Stanley Kenyon",
     "stats": {
       "devotion": 5,
@@ -2618,7 +2618,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-029",
-    "name": "Stocky Man Donkey",
+    "name": "Norman Hepworth",
     "person": "Norman Hepworth",
     "stats": {
       "devotion": 7,
@@ -2633,7 +2633,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-030",
-    "name": "Pale Woman Severe",
+    "name": "Irene Crabtree",
     "person": "Irene Crabtree",
     "stats": {
       "devotion": 5,
@@ -2648,7 +2648,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-031",
-    "name": "Middle-aged Pakistani Shopkeeper",
+    "name": "Maurice Clegg",
     "person": "Maurice Clegg",
     "stats": {
       "devotion": 5,
@@ -2663,7 +2663,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-032",
-    "name": "Elderly Man Wild",
+    "name": "Norman Illingworth",
     "person": "Norman Illingworth",
     "stats": {
       "devotion": 7,
@@ -2678,7 +2678,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-035",
-    "name": "Lean Caribbean Youth",
+    "name": "Kenneth Crabtree",
     "person": "Kenneth Crabtree",
     "stats": {
       "devotion": 3,
@@ -2693,7 +2693,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-036",
-    "name": "Schoolmistress-like Woman Pearls",
+    "name": "Phyllis Battye",
     "person": "Phyllis Battye",
     "stats": {
       "devotion": 7,
@@ -2708,7 +2708,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-037",
-    "name": "Bent Old Woman",
+    "name": "Gladys Crabtree",
     "person": "Gladys Crabtree",
     "stats": {
       "devotion": 7,
@@ -2723,7 +2723,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-038",
-    "name": "Bearded Man Aran",
+    "name": "Gordon Mallinson",
     "person": "Gordon Mallinson",
     "stats": {
       "devotion": 5,
@@ -2738,7 +2738,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-039",
-    "name": "Young Man Feathered",
+    "name": "Derek Binns",
     "person": "Derek Binns",
     "stats": {
       "devotion": 5,
@@ -2753,7 +2753,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-040",
-    "name": "Ukrainian-looking Elderly Man",
+    "name": "Maurice Pogson",
     "person": "Maurice Pogson",
     "stats": {
       "devotion": 3,
@@ -2768,7 +2768,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-041",
-    "name": "Round-faced Woman Horn-rimmed",
+    "name": "Nora Battye",
     "person": "Nora Battye",
     "stats": {
       "devotion": 3,
@@ -2783,7 +2783,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-042",
-    "name": "Thin Old Man",
+    "name": "Stanley Pogson",
     "person": "Stanley Pogson",
     "stats": {
       "devotion": 6,
@@ -2798,7 +2798,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-043",
-    "name": "Bangladeshi Woman Sari",
+    "name": "Sylvia Dyson",
     "person": "Sylvia Dyson",
     "stats": {
       "devotion": 7,
@@ -2813,7 +2813,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-044",
-    "name": "Gangly Lad Fair",
+    "name": "Harold Greenwood",
     "person": "Harold Greenwood",
     "stats": {
       "devotion": 4,
@@ -2828,7 +2828,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-045",
-    "name": "Stout Woman Fur-collared",
+    "name": "Doris Dyson",
     "person": "Doris Dyson",
     "stats": {
       "devotion": 4,
@@ -2843,7 +2843,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-046",
-    "name": "Quiet West Indian",
+    "name": "Clive Binns",
     "person": "Clive Binns",
     "stats": {
       "devotion": 5,
@@ -2858,7 +2858,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-047",
-    "name": "Elderly Woman Lace",
+    "name": "Doris Lumb",
     "person": "Doris Lumb",
     "stats": {
       "devotion": 7,
@@ -2873,7 +2873,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-048",
-    "name": "Wiry Man Long",
+    "name": "Eric Crabtree",
     "person": "Eric Crabtree",
     "stats": {
       "devotion": 3,
@@ -2888,7 +2888,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-049",
-    "name": "Young Woman Platform",
+    "name": "Edna Sutcliffe",
     "person": "Edna Sutcliffe",
     "stats": {
       "devotion": 4,
@@ -2903,7 +2903,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-050",
-    "name": "Stoic Polish Ex-miner",
+    "name": "Raymond Haigh",
     "person": "Raymond Haigh",
     "stats": {
       "devotion": 7,
@@ -2918,7 +2918,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-019",
-    "name": "Balding White Man",
+    "name": "Maurice Ackroyd",
     "person": "Maurice Ackroyd",
     "stats": {
       "devotion": 3,
@@ -2933,7 +2933,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-020",
-    "name": "Thin Caribbean Man",
+    "name": "Gordon Dyson",
     "person": "Gordon Dyson",
     "stats": {
       "devotion": 7,
@@ -2948,7 +2948,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-021",
-    "name": "Stern White Yorkshire",
+    "name": "Maureen Lumb",
     "person": "Maureen Lumb",
     "stats": {
       "devotion": 8,
@@ -2963,7 +2963,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-022",
-    "name": "Short Pakistani Woman",
+    "name": "Pauline Greenwood",
     "person": "Pauline Greenwood",
     "stats": {
       "devotion": 3,
@@ -2978,7 +2978,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-023",
-    "name": "Hunched White Man",
+    "name": "Norman Earnshaw",
     "person": "Norman Earnshaw",
     "stats": {
       "devotion": 8,
@@ -2993,7 +2993,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-024",
-    "name": "Broad-shouldered Polish Man",
+    "name": "Eric Kenyon",
     "person": "Eric Kenyon",
     "stats": {
       "devotion": 7,
@@ -3008,7 +3008,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-025",
-    "name": "Nervous White Woman",
+    "name": "Nora Firth",
     "person": "Nora Firth",
     "stats": {
       "devotion": 6,
@@ -3023,7 +3023,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-026",
-    "name": "Gaunt Irish Woman",
+    "name": "Gladys Kenyon",
     "person": "Gladys Kenyon",
     "stats": {
       "devotion": 5,
@@ -3038,7 +3038,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-027",
-    "name": "Heavy-set Yorkshire Man",
+    "name": "Dennis Kenyon",
     "person": "Dennis Kenyon",
     "stats": {
       "devotion": 8,
@@ -3053,7 +3053,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-028",
-    "name": "Young Caribbean Man",
+    "name": "Maurice Greenwood",
     "person": "Maurice Greenwood",
     "stats": {
       "devotion": 7,
@@ -3068,7 +3068,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-029",
-    "name": "Wiry White Woman",
+    "name": "Maureen Dyson",
     "person": "Maureen Dyson",
     "stats": {
       "devotion": 8,
@@ -3083,7 +3083,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-030",
-    "name": "Elderly Punjabi Man",
+    "name": "Raymond Battye",
     "person": "Raymond Battye",
     "stats": {
       "devotion": 8,
@@ -3098,7 +3098,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-031",
-    "name": "Pale White Man",
+    "name": "Maurice Oddy",
     "person": "Maurice Oddy",
     "stats": {
       "devotion": 3,
@@ -3113,7 +3113,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-032",
-    "name": "Plump Yorkshire Woman",
+    "name": "Maureen Helliwell",
     "person": "Maureen Helliwell",
     "stats": {
       "devotion": 8,
@@ -3128,7 +3128,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-033",
-    "name": "Tall Irish Man",
+    "name": "Eric Ackroyd",
     "person": "Eric Ackroyd",
     "stats": {
       "devotion": 3,
@@ -3143,7 +3143,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-034",
-    "name": "Sharp-eyed Pakistani Man",
+    "name": "Raymond Illingworth",
     "person": "Raymond Illingworth",
     "stats": {
       "devotion": 8,
@@ -3158,7 +3158,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-035",
-    "name": "Intense White Woman",
+    "name": "Connie Rothery",
     "person": "Connie Rothery",
     "stats": {
       "devotion": 3,
@@ -3173,7 +3173,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-039",
-    "name": "Weathered White Woman",
+    "name": "Phyllis Hepworth",
     "person": "Phyllis Hepworth",
     "stats": {
       "devotion": 5,
@@ -3188,7 +3188,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-040",
-    "name": "Young Punjabi Woman",
+    "name": "Pauline Kenyon",
     "person": "Pauline Kenyon",
     "stats": {
       "devotion": 7,
@@ -3203,7 +3203,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-041",
-    "name": "Round-faced White Man",
+    "name": "Stanley Rothery",
     "person": "Stanley Rothery",
     "stats": {
       "devotion": 8,
@@ -3218,7 +3218,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-042",
-    "name": "Tall Caribbean Man",
+    "name": "Kenneth Greenwood",
     "person": "Kenneth Greenwood",
     "stats": {
       "devotion": 5,
@@ -3233,7 +3233,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-043",
-    "name": "Gaunt White Woman",
+    "name": "Joan Earnshaw",
     "person": "Joan Earnshaw",
     "stats": {
       "devotion": 6,
@@ -3248,7 +3248,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-044",
-    "name": "Burly Yorkshire Man",
+    "name": "Arthur Crabtree",
     "person": "Arthur Crabtree",
     "stats": {
       "devotion": 7,
@@ -3263,7 +3263,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-045",
-    "name": "Elderly Irish Woman",
+    "name": "Phyllis Dyson",
     "person": "Phyllis Dyson",
     "stats": {
       "devotion": 8,
@@ -3278,7 +3278,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-019",
-    "name": "Thin White Man",
+    "name": "Frank Lumb",
     "person": "Frank Lumb",
     "stats": {
       "devotion": 8,
@@ -3293,7 +3293,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-020",
-    "name": "Squat Yorkshire Woman",
+    "name": "Edith Binns",
     "person": "Edith Binns",
     "stats": {
       "devotion": 8,
@@ -3308,7 +3308,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-021",
-    "name": "Wiry Punjabi Man",
+    "name": "Frank Helliwell",
     "person": "Frank Helliwell",
     "stats": {
       "devotion": 7,
@@ -3323,7 +3323,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-022",
-    "name": "Old Irish Man",
+    "name": "Malcolm Bairstow",
     "person": "Malcolm Bairstow",
     "stats": {
       "devotion": 5,
@@ -3338,7 +3338,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-023",
-    "name": "Gaunt White Woman",
+    "name": "Brenda Sykes",
     "person": "Brenda Sykes",
     "stats": {
       "devotion": 6,
@@ -3353,7 +3353,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-024",
-    "name": "Stocky Caribbean Man",
+    "name": "Stanley Sykes",
     "person": "Stanley Sykes",
     "stats": {
       "devotion": 8,
@@ -3368,7 +3368,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-025",
-    "name": "Pale Young Man",
+    "name": "Albert Rothery",
     "person": "Albert Rothery",
     "stats": {
       "devotion": 8,
@@ -3383,7 +3383,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-026",
-    "name": "Elderly White Woman",
+    "name": "Maureen Armitage",
     "person": "Maureen Armitage",
     "stats": {
       "devotion": 4,
@@ -3398,7 +3398,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-027",
-    "name": "Unshaven White Man",
+    "name": "Eric Pickles",
     "person": "Eric Pickles",
     "stats": {
       "devotion": 4,
@@ -3413,7 +3413,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-028",
-    "name": "Thin Pakistani Man",
+    "name": "Albert Pickles",
     "person": "Albert Pickles",
     "stats": {
       "devotion": 8,
@@ -3428,7 +3428,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-029",
-    "name": "Heavy-set Irish Woman",
+    "name": "Gladys Sykes",
     "person": "Gladys Sykes",
     "stats": {
       "devotion": 7,
@@ -3443,7 +3443,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-030",
-    "name": "Wiry White Man",
+    "name": "Dennis Clegg",
     "person": "Dennis Clegg",
     "stats": {
       "devotion": 7,
@@ -3458,7 +3458,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-031",
-    "name": "Gaunt Caribbean Woman",
+    "name": "Jean Womersley",
     "person": "Jean Womersley",
     "stats": {
       "devotion": 7,
@@ -3473,7 +3473,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-032",
-    "name": "Stocky Yorkshire Man",
+    "name": "Gordon Jowett",
     "person": "Gordon Jowett",
     "stats": {
       "devotion": 8,
@@ -3488,7 +3488,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-033",
-    "name": "Pale Old Man",
+    "name": "Percy Battye",
     "person": "Percy Battye",
     "stats": {
       "devotion": 8,
@@ -3503,7 +3503,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-034",
-    "name": "Thin White Woman",
+    "name": "Irene Clegg",
     "person": "Irene Clegg",
     "stats": {
       "devotion": 6,
@@ -3518,7 +3518,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-035",
-    "name": "Hunched Eastern European",
+    "name": "Eric Clegg",
     "person": "Eric Clegg",
     "stats": {
       "devotion": 6,
@@ -3533,7 +3533,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-010",
-    "name": "Pale Woman Her",
+    "name": "Jean Clegg",
     "person": "Jean Clegg",
     "stats": {
       "devotion": 8,
@@ -3548,7 +3548,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-011",
-    "name": "Figure Waxed Coat",
+    "name": "George Sutcliffe",
     "person": "George Sutcliffe",
     "stats": {
       "devotion": 7,
@@ -3563,7 +3563,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-012",
-    "name": "Old Man His",
+    "name": "Stanley Clegg",
     "person": "Stanley Clegg",
     "stats": {
       "devotion": 7,
@@ -3578,7 +3578,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-013",
-    "name": "Old Caribbean Woman",
+    "name": "Edna Priestley",
     "person": "Edna Priestley",
     "stats": {
       "devotion": 9,
@@ -3593,7 +3593,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-014",
-    "name": "Tall Figure Filthy",
+    "name": "Irene Oddy",
     "person": "Irene Oddy",
     "stats": {
       "devotion": 7,
@@ -3608,7 +3608,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-015",
-    "name": "Figure Crude Waxed-cloth",
+    "name": "Wilf Battye",
     "person": "Wilf Battye",
     "stats": {
       "devotion": 9,
@@ -3623,7 +3623,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-016",
-    "name": "Old Woman Headscarf",
+    "name": "Gladys Garside",
     "person": "Gladys Garside",
     "stats": {
       "devotion": 5,
@@ -3638,7 +3638,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-017",
-    "name": "Figure Wet Anorak",
+    "name": "Frank Sutcliffe",
     "person": "Frank Sutcliffe",
     "stats": {
       "devotion": 9,
@@ -3653,7 +3653,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-018",
-    "name": "Pale Elderly Man",
+    "name": "Walter Lumb",
     "person": "Walter Lumb",
     "stats": {
       "devotion": 8,
@@ -3668,7 +3668,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-019",
-    "name": "Figure Mud-caked Coat",
+    "name": "Frank Battye",
     "person": "Frank Battye",
     "stats": {
       "devotion": 5,
@@ -3683,7 +3683,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-020",
-    "name": "Figure Butcher's Apron",
+    "name": "Vera Broadbent",
     "person": "Vera Broadbent",
     "stats": {
       "devotion": 5,
@@ -3698,7 +3698,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-021",
-    "name": "Middle-aged Pakistani Man",
+    "name": "Derek Broadbent",
     "person": "Derek Broadbent",
     "stats": {
       "devotion": 9,
@@ -3713,7 +3713,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-022",
-    "name": "Hunched Figure Crude",
+    "name": "Percy Illingworth",
     "person": "Percy Illingworth",
     "stats": {
       "devotion": 9,
@@ -3728,7 +3728,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-023",
-    "name": "Pale Old Woman",
+    "name": "Enid Womersley",
     "person": "Enid Womersley",
     "stats": {
       "devotion": 7,
@@ -3743,7 +3743,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-024",
-    "name": "Heavy-set Middle-aged White",
+    "name": "Phyllis Lumb",
     "person": "Phyllis Lumb",
     "stats": {
       "devotion": 7,
@@ -3758,7 +3758,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-025",
-    "name": "Figure Filthy Raincoat",
+    "name": "Harold Broadbent",
     "person": "Harold Broadbent",
     "stats": {
       "devotion": 5,
@@ -3773,7 +3773,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-026",
-    "name": "Figure Dirty Raincoat",
+    "name": "Raymond Armitage",
     "person": "Raymond Armitage",
     "stats": {
       "devotion": 9,
@@ -3788,7 +3788,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-027",
-    "name": "Thin Figure Dirty",
+    "name": "Stanley Broadbent",
     "person": "Stanley Broadbent",
     "stats": {
       "devotion": 8,
@@ -3803,7 +3803,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-028",
-    "name": "Figure Mud-caked Coat",
+    "name": "George Priestley",
     "person": "George Priestley",
     "stats": {
       "devotion": 7,
@@ -3818,7 +3818,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-029",
-    "name": "Old Man Crude",
+    "name": "Kenneth Hirst",
     "person": "Kenneth Hirst",
     "stats": {
       "devotion": 7,
@@ -3833,7 +3833,7 @@ export const CARD_POOL = [
   },
   {
     "id": "legendary-030",
-    "name": "Figure Wet Anorak",
+    "name": "Edith Oddy",
     "person": "Edith Oddy",
     "stats": {
       "devotion": 6,
@@ -3848,7 +3848,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-008",
-    "name": "Pale Elderly Man",
+    "name": "Kenneth Broadbent",
     "person": "Kenneth Broadbent",
     "stats": {
       "devotion": 9,
@@ -3863,8 +3863,8 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-009",
-    "name": "Stocky Middle-aged Man",
-    "person": "Ada Illingworth",
+    "name": "Malcolm Illingworth",
+    "person": "Malcolm Illingworth",
     "stats": {
       "devotion": 8,
       "charm": 8,
@@ -3878,7 +3878,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-010",
-    "name": "Figure Crude Sack",
+    "name": "Wilf Haigh",
     "person": "Wilf Haigh",
     "stats": {
       "devotion": 9,
@@ -3893,7 +3893,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-011",
-    "name": "Pale Old Woman",
+    "name": "Enid Greenwood",
     "person": "Enid Greenwood",
     "stats": {
       "devotion": 9,
@@ -3908,7 +3908,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-012",
-    "name": "Figure Mud-caked Coat",
+    "name": "Derek Clegg",
     "person": "Derek Clegg",
     "stats": {
       "devotion": 7,
@@ -3923,7 +3923,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-013",
-    "name": "Figure Butcher's Apron",
+    "name": "Colin Mallinson",
     "person": "Colin Mallinson",
     "stats": {
       "devotion": 5,
@@ -3938,7 +3938,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-014",
-    "name": "Very Pale Thin",
+    "name": "Frank Mallinson",
     "person": "Frank Mallinson",
     "stats": {
       "devotion": 9,
@@ -3953,7 +3953,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-015",
-    "name": "Figure Wet Anorak",
+    "name": "Wilf Sutcliffe",
     "person": "Wilf Sutcliffe",
     "stats": {
       "devotion": 7,
@@ -3968,7 +3968,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-016",
-    "name": "Pale Elderly Woman",
+    "name": "Doris Priestley",
     "person": "Doris Priestley",
     "stats": {
       "devotion": 7,
@@ -3983,7 +3983,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-017",
-    "name": "Gaunt Young Woman",
+    "name": "Doris Battye",
     "person": "Doris Battye",
     "stats": {
       "devotion": 8,
@@ -3998,7 +3998,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-018",
-    "name": "Figure Crude Burlap",
+    "name": "Wilf Jowett",
     "person": "Wilf Jowett",
     "stats": {
       "devotion": 9,
@@ -4013,7 +4013,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-019",
-    "name": "Pale Old Man",
+    "name": "Arthur Clegg",
     "person": "Arthur Clegg",
     "stats": {
       "devotion": 8,
@@ -4028,7 +4028,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-020",
-    "name": "Pale Elderly Man",
+    "name": "Clive Oddy",
     "person": "Clive Oddy",
     "stats": {
       "devotion": 7,
@@ -4043,7 +4043,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-061",
-    "name": "Young British Pakistani",
+    "name": "Eric Womersley",
     "person": "Eric Womersley",
     "stats": {
       "devotion": 6,
@@ -4058,7 +4058,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-062",
-    "name": "Young British Indian",
+    "name": "Nora Haigh",
     "person": "Nora Haigh",
     "stats": {
       "devotion": 2,
@@ -4073,7 +4073,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-063",
-    "name": "Young White Yorkshire",
+    "name": "Kenneth Oddy",
     "person": "Kenneth Oddy",
     "stats": {
       "devotion": 2,
@@ -4088,7 +4088,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-064",
-    "name": "Young British Chinese",
+    "name": "Phyllis Jowett",
     "person": "Phyllis Jowett",
     "stats": {
       "devotion": 6,
@@ -4103,7 +4103,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-065",
-    "name": "Young British Bangladeshi",
+    "name": "Vera Rothery",
     "person": "Vera Rothery",
     "stats": {
       "devotion": 4,
@@ -4118,7 +4118,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-066",
-    "name": "Young Yorkshire Teen",
+    "name": "Edna Dyson",
     "person": "Edna Dyson",
     "stats": {
       "devotion": 5,
@@ -4133,7 +4133,7 @@ export const CARD_POOL = [
   },
   {
     "id": "common-067",
-    "name": "Young British Sikh",
+    "name": "Albert Clegg",
     "person": "Albert Clegg",
     "stats": {
       "devotion": 5,
@@ -4148,7 +4148,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-052",
-    "name": "Young British Chinese",
+    "name": "Harold Oddy",
     "person": "Harold Oddy",
     "stats": {
       "devotion": 6,
@@ -4163,7 +4163,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-053",
-    "name": "Young British Indian",
+    "name": "Malcolm Sutcliffe",
     "person": "Malcolm Sutcliffe",
     "stats": {
       "devotion": 5,
@@ -4178,7 +4178,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-054",
-    "name": "Young White Yorkshire",
+    "name": "Joan Bairstow",
     "person": "Joan Bairstow",
     "stats": {
       "devotion": 7,
@@ -4193,7 +4193,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-055",
-    "name": "Young Canal-lock Apprentice",
+    "name": "Wilf Firth",
     "person": "Wilf Firth",
     "stats": {
       "devotion": 5,
@@ -4208,7 +4208,7 @@ export const CARD_POOL = [
   },
   {
     "id": "uncommon-056",
-    "name": "Young British East",
+    "name": "Doris Hepworth",
     "person": "Doris Hepworth",
     "stats": {
       "devotion": 5,
@@ -4223,7 +4223,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-048",
-    "name": "Young British Chinese",
+    "name": "Doris Helliwell",
     "person": "Doris Helliwell",
     "stats": {
       "devotion": 3,
@@ -4238,7 +4238,7 @@ export const CARD_POOL = [
   },
   {
     "id": "rare-050",
-    "name": "Weary Yorkshire Family",
+    "name": "Gordon Bairstow",
     "person": "Gordon Bairstow",
     "stats": {
       "devotion": 8,
@@ -4253,7 +4253,7 @@ export const CARD_POOL = [
   },
   {
     "id": "epic-037",
-    "name": "Young British East",
+    "name": "Arthur Oddy",
     "person": "Arthur Oddy",
     "stats": {
       "devotion": 8,
@@ -4268,7 +4268,7 @@ export const CARD_POOL = [
   },
   {
     "id": "mythic-021",
-    "name": "Young Figure Soaked",
+    "name": "Harold Clegg",
     "person": "Harold Clegg",
     "stats": {
       "devotion": 9,
@@ -4282,3 +4282,4 @@ export const CARD_POOL = [
     "portraitPath": "assets/portraits/mythic/mythic-021.webp"
   }
 ];
+export const ALTAR_ROSTER = CARD_POOL;
