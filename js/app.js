@@ -27,7 +27,8 @@ import {
 import { occupancy, nextHallTier, isAwayOnJob } from './halls.js';
 import { PROPERTIES, activeProperty, ownedPropertyIds, ownsProperty, propertyById, propertySummary } from './properties.js';
 import * as P from './pace.js';
-import { TOWN_ZONES, zoneById, zoneIdForAnchor, zoneBounds, unlockedZonesOf, lockReason, startingZoneOf } from './towns.js';
+import { TOWN_ZONES, zoneById, zoneIdForAnchor, zoneBounds, unlockedZonesOf, lockReason, startingZoneOf, startingTownZones } from './towns.js';
+import { campaignChapters, campaignBoss, isCampaignSave } from './campaign.js';
 import { landmarkTier, landmarkLabel, landmarkPerk, heldLandmarkEffects, claimDcBonus } from './landmarks.js';
 import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked, departmentById } from './orders.js';
 import { FAITHS, FAITH_GROUPS, faithById, faithEffects, faithSigilSVG, faithSignature, unalignedLabel } from './faiths.js';
@@ -70,7 +71,7 @@ export const S = {
   travel: null, travelRaf: 0, fastTravel: false, turf: {}, rivalMeta: null, mapHomeFocused: false,
   lastResult: null, adminState: { sett: '' }, deptPicker: null,
   filtersOpen: false, keyOpen: false, statsOpen: false, dispatchOpen: false, dispatchIndex: 0, dispatchDismissed: new Set(),
-  enteredHall: false, menuOpen: false, settingsOpen: false, menuNote: '',
+  enteredHall: false, menuOpen: false, settingsOpen: false, menuNote: '', campaign: ls.get('campaign', false),
 };
 export const now = () => Date.now() + S.clockDays * E.DAY;
 export const today = () => E.worldDay(now());
@@ -1784,7 +1785,8 @@ function townBoardHTML() {
   return `<section class="town-board" aria-label="Town turf">
     <h2 style="margin-top:20px">Town turf</h2>
     <p class="small mute">A town is held when you keep most of its spots and its Seat of Power. Mill towns bring Cash. Moorland towns bring Occult. Losing a spot can lose the town.</p>
-    <div class="town-grid">${rows.map(r => `<div class="town-chip${r.heldTown ? ' is-held' : ''}" data-town="${esc(r.id)}"><b>${esc(r.name)}</b><span class="tiny">${esc(townStatusLine(r))}</span></div>`).join('')}</div>
+    ${S.campaign || isCampaignSave(S.cult) ? `<div class="box" style="margin:8px 0"><b>Campaign papers</b><p class="small mute">Chapter ${campaignChapters().length} is ${esc(campaignBoss().name)}, the boss town. The story pages are still blank.</p><p class="tiny">${campaignChapters().map(ch => `${ch.chapter}. ${esc(ch.name)}${ch.boss ? ' · BOSS' : ''}`).join(' · ')}</p></div>` : ''}
+    <div class="town-grid">${rows.map(r => `<div class="town-chip${r.heldTown ? ' is-held' : ''}" data-town="${esc(r.id)}"><b>${esc(r.name)}${TOWN_ZONES.find(z => z.id === r.id)?.boss ? ' · BOSS' : ''}</b><span class="tiny">${esc(townStatusLine(r))}</span></div>`).join('')}</div>
     ${held.length ? `<p class="tiny mute">${held.length} town${held.length === 1 ? '' : 's'} held.</p>` : ''}
     ${(S.cult.parishHints || []).length ? `<div class="box" style="margin-top:8px">${(S.cult.parishHints || []).map(h => `<p class="small">${esc(h.text || h.name || '')}</p>`).join('')}</div>` : ''}
   </section>`;
@@ -2557,11 +2559,10 @@ function menuHTML() {
         <p>Enter the shared valley, where other players keep their own halls on the same map.</p>
         <div class="row"><button type="button" class="primary" id="menuMulti">Enter the valley</button></div>
       </article>
-      <article class="mode-card is-soon" id="modeCampaign">
+      <article class="mode-card" id="modeCampaign">
         <h2>Campaign</h2>
-        <span class="soon-stamp">Coming soon</span>
-        <p>The parish clerk has the papers, but they are still in the back of a filing cabinet in Halifax. We will open that drawer shortly.</p>
-        <div class="row"><button type="button" id="menuCampaign" disabled>Coming soon</button></div>
+        <p>The parish papers are out of the filing cabinet. Ten chapters, from the Calder towns through to Bradford, the last boss town. The story pages can wait.</p>
+        <div class="row"><button type="button" class="primary" id="menuCampaign">${S.cult && isCampaignSave(S.cult) ? 'Continue the papers' : 'Open the papers'}</button></div>
       </article>
     </div>
     <div class="desk-actions">
@@ -2702,6 +2703,13 @@ function bindFrontDesk() {
     }
     if (b.id === 'menuMulti') {
       if (!sharedValleyReady()) { S.menuNote = multiplayerNotice(); paintMenu(); return; }
+      S.menuNote = '';
+      enterHall();
+      return;
+    }
+    if (b.id === 'menuCampaign') {
+      S.campaign = true;
+      ls.set('campaign', true);
       S.menuNote = '';
       enterHall();
       return;
@@ -2847,8 +2855,8 @@ function onboarding() {
       `<h2>What you'll hold to</h2><p class="small mute">Start with one. More doctrine slots open as your cult rises in rank.</p><div class="list">${DOCTRINES.map(d => `<label class="row"><input type="radio" name="doc" value="${d.id}" ${st.doctrine === d.id ? 'checked' : ''} style="width:auto;min-height:0"><span><b>${d.name}</b><br><span class="small mute">${d.text}</span></span></label>`).join('')}</div>
        <label for="cLore" style="display:block;margin-top:8px">A private motto (optional, not scored)</label><input id="cLore" maxlength="200" value="${esc(st.lore)}">
        <label for="cHq" style="display:block;margin-top:10px">Starting town</label>
-       <div class="list">${TOWN_ZONES.map(z => `<label class="row"><input type="radio" name="zone" value="${z.id}" ${st.startingZone === z.id ? 'checked' : ''} style="width:auto;min-height:0"><span><b>${esc(z.name)}</b><br><span class="small mute">${esc(z.blurb)}</span></span></label>`).join('')}</div>
-       <p class="tiny mute">You begin with a few nearby places clear of fog. Neighbouring towns stay sealed until you meet their milestones, and the rest of the sheet stays under fog until you walk or scout.</p>`,
+       <div class="list">${startingTownZones().map(z => `<label class="row"><input type="radio" name="zone" value="${z.id}" ${st.startingZone === z.id ? 'checked' : ''} style="width:auto;min-height:0"><span><b>${esc(z.name)}</b><br><span class="small mute">${esc(z.blurb)}</span></span></label>`).join('')}</div>
+       <p class="tiny mute">You begin with a few nearby places clear of fog. Neighbouring towns stay sealed until you meet their milestones, and the rest of the sheet stays under fog until you walk or scout. Bradford stays the last chapter.</p>`,
     ];
     setScene(st.step === 0 ? 'moor' : 'alley', { lock: true });
     modal(`<div class="${st.step === 1 ? '' : ''}" style="max-width:${st.step === 1 ? '920px' : st.step === 3 ? '640px' : '560px'};margin:0 auto">${st.step === 0 ? sceneBanner('moor', 'Come in out of the rain') : ''}${steps[st.step]}<div class="row" style="margin-top:16px">${st.step ? '<button id="obBack">Back</button>' : ''}<span class="grow"></span><button class="primary" id="obNext">${st.step === steps.length - 1 ? 'Create the cult' : st.step === 0 ? 'Come in' : 'Next'}</button></div><p class="tiny mute">Step ${st.step + 1} of ${steps.length}</p></div>`, { keepScroll, wide: st.step === 1 || st.step === 3 });
@@ -2871,6 +2879,7 @@ function onboarding() {
         if (st.step === 3 && st.name.trim().length < 3) return toast('The cult name needs at least three letters.');
         if (st.step < steps.length - 1) { st.step++; draw(); return; }
         b.disabled = true; b.textContent = 'Creating the cult…';
+        st.campaign = !!S.campaign;
         const r = await G.createCult(S.db, S.uid, st, now());
         if (!r.ok) { toast(r.msg); b.disabled = false; return; }
         S.enteredHall = true; $('modalX').hidden = false; closeModal(); toast(`${st.name} is founded. ${leader.shortName} starts alone, with ${formatCash(r.cult.attrs.resources)} in the tin.`); go('cult');

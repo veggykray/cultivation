@@ -1,6 +1,6 @@
 # Cultivation
 
-A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of Calderdale and Huddersfield. You keep a hall, notice when a street has gone odd, take in shifty locals on 1970s Polaroid plates, run one errand a day, and contest other halls for the ones worth keeping.
+A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of Calderdale, Huddersfield and Bradford. You keep a hall, notice when a street has gone odd, take in shifty locals on 1970s Polaroid plates, run one errand a day, and contest other halls for the ones worth keeping.
 
 **Status:** Solo start, named leaders, and conversational recruitment (rules `rules-0.7-solo-start`). The contest scorer is a stand-in until the proper card rules are copied up. Daughter halls come in Part 2.
 
@@ -46,18 +46,19 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/halls.js` | Living-follower count, hall identity, and the 12 → 20 → 35 → 50 capacity ladder |
 | `js/orders.js` | Departments, career ranks, promotions, and office appointments |
 | `js/faiths.js` | Thirty playable faiths, with fictional paths and bounded effects |
-| `js/landmarks.js` | Parish Spot, Stronghold, and Seat of Power tiers for all 190 real spots |
+| `js/landmarks.js` | Parish Spot, Stronghold, and Seat of Power tiers for all 200 real spots |
+| `js/campaign.js` | Campaign chapters, with Bradford as the last boss town |
 | `js/hidden.js` | Ten real pre-1940 hidden spots, kept off the sheet until Parish Survey reaches Master of the Map |
 | `js/fog.js` | Fog of war: a small clear home patch, walking and scouting to lift the mist, and save migration |
 | `data/hidden-spots.json` | Verified hidden churches, halls, moorland landmarks and reservoirs |
-| `js/towns.js` | Nine town zones, including Holmfirth, Kirkburton & Denby Dale, and Mirfield & Dewsbury |
+| `js/towns.js` | Ten town zones, including Holmfirth, Kirkburton & Denby Dale, Mirfield & Dewsbury, and Bradford as the boss town |
 | `data/portraits.json` | 264-plate manifest (`id`, `tier`, `path`, `gender`, `vibe`, `setting`, `props`) |
 | `assets/portraits/` | The plates, `assets/portraits/<tier>/<tier>-NNN.webp` |
 | `assets/backdrops/` | Yorkshire scene plates used as screen backdrops and banners |
 | `assets/textures/` | Filthy newsprint, kraft desk, and card stock; UV Dark swaps in blacklight plates where the old stains fluoresce |
 | `data/geo.json` | Built region data (boundaries, settlements, verified building and POI anchors, waterways, roads, railways, NHLE records) |
-| `data/real-buildings.json` | 141 verified pre-1940 churches, mills, town halls, graveyards and Masonic halls |
-| `data/real-pois.json` | 49 verified historic woods, castles and towers, and manors |
+| `data/real-buildings.json` | 150 verified pre-1940 churches, mills, town halls, graveyards and Masonic halls |
+| `data/real-pois.json` | 50 verified historic woods, castles and towers, and manors |
 | `tools/build.py`, `tools/region_config.json` | Reproducible geodata build |
 | `tests/run.mjs` | Automated tests (`node tests/run.mjs`) |
 
@@ -90,9 +91,9 @@ A new cult starts zoomed in on its home patch. Only a handful of nearby places a
 
 Followers keep their occupation, stats, rarity, plate and backstory. They can be assigned to a department, earn career XP, and be promoted. Each staffed department pays a daily output on the shared calendar day: Treasury brings Cash, Watch lowers raid risk, Outreach adds approaches, Care restores allegiance, Archive and Survey leave odd-spot hints, Listening hears the valley, and Ministry keeps its rites and the path to a Priest. Ordaining the first Priest opens the First Convocation, where the hall may adopt one of thirty fictional faiths or remain Independent. Each faith has a signature action, kept once a shared day. New halls start as **Unaligned — no ordained priest yet**.
 
-The 190 real spots are Parish Spots, Strongholds, or Seats of Power. Ten further real pre-1940 places stay off the map, the nearby list, town counts and rival claims until a follower in Parish Survey reaches Master of the Map. Once marked, they appear like other spots, with stranger company and a heavier haul, still under the earned-Mythic and vehicle-access rules. Seats of Power use a double-ringed crowned mark on the map. At founding you choose a starting town: Halifax, Huddersfield, Hebden Bridge & Heptonstall, Todmorden, Brighouse & Rastrick, Sowerby Bridge & Elland, Holmfirth & the Holme Valley, Kirkburton & Denby Dale, or Mirfield & Dewsbury. Other towns stay sealed until milestones open them. A town is held when you control most of its spots and its Seat of Power. Held mill towns bring Cash; held moorland towns bring Occult. Rivals push harder as you grow and can take a town back. Existing saves keep their home town, and any town where they already hold a spot.
+The 200 real spots are Parish Spots, Strongholds, or Seats of Power. Ten further real pre-1940 places stay off the map, the nearby list, town counts and rival claims until a follower in Parish Survey reaches Master of the Map. Once marked, they appear like other spots, with stranger company and a heavier haul, still under the earned-Mythic and vehicle-access rules. Seats of Power use a double-ringed crowned mark on the map. At founding you choose a starting town: Halifax, Huddersfield, Hebden Bridge & Heptonstall, Todmorden, Brighouse & Rastrick, Sowerby Bridge & Elland, Holmfirth & the Holme Valley, Kirkburton & Denby Dale, or Mirfield & Dewsbury. Other towns stay sealed until milestones open them. Bradford is the last chapter and the campaign boss town, marked with a brass-red BOSS stamp on the sheet. A town is held when you control most of its spots and its Seat of Power. Held mill towns bring Cash; held moorland towns bring Occult. Rivals push harder as you grow and can take a town back. Existing saves keep their home town, and any town where they already hold a spot.
 
-The Menu opens on launch: Vs AI, Multiplayer, and Campaign (coming soon). Returning halls get a one-tap Continue. Settings holds Daylight / UV Dark, the wireless, sound effects, moving Polaroids, and the save book. `?fresh=1` still wipes the save and starts founding at once.
+The Menu opens on launch: Vs AI, Multiplayer, and Campaign. Campaign opens the parish papers: ten chapters, with Bradford last. The story copy stays a short placeholder. Returning halls get a one-tap Continue. Settings holds Daylight / UV Dark, the wireless, sound effects, moving Polaroids, and the save book. `?fresh=1` still wipes the save and starts founding at once.
 
 A development fixture, **Prepare a test Priest**, is on the Settings and Admin screens so the First Convocation can be tried at once.
 
@@ -110,7 +111,7 @@ Going to look at a ready unclaimed spot opens a short conversation. The prospect
 - **Locally:** `python3 -m http.server` in this folder, then open `http://localhost:8000`. Without claude.ai the app falls back to a labelled single-device demo.
 - **Fresh game:** open the page with `?fresh=1`. Saved Cultivation state is wiped, the query is stripped from the address, and the founding screen starts again.
 - **Tests:** `node tests/run.mjs` (Node 22+).
-- **Rebuild data:** `pip install pyproj shapely`, then `python3 tools/build.py`. It expects ONS `lad.json` (github.com/martinjc/UK-GeoJSON) and the npm package `uk-address-lookup@0.1.0`; fix the paths at the top of the script. To refresh the verified map spots, run `python3 tools/place_real_buildings.py`. To rebuild the south and east cartography from OSM map tiles, run `python3 tools/expand_south_east.py /path/to/osm-tiles`.
+- **Rebuild data:** `pip install pyproj shapely`, then `python3 tools/build.py`. It expects ONS `lad.json` (github.com/martinjc/UK-GeoJSON) and the npm package `uk-address-lookup@0.1.0`; fix the paths at the top of the script. To refresh the verified map spots, run `python3 tools/place_real_buildings.py`. To rebuild the south and east cartography from OSM map tiles, run `python3 tools/expand_south_east.py /path/to/osm-tiles`. To rebuild the Bradford sheet, run `python3 tools/expand_bradford.py /path/to/osm-tiles /path/to/lad.json`.
 
 ## Data and licences
 - ONS Local Authority Districts (Dec 2013, generalised), OGL v3. Contains National Statistics data © Crown copyright and database right 2013.
@@ -137,4 +138,4 @@ Four rival cults share the valley. They hold spots, recruit, race you to landmar
 ## Known limits
 - The party walks the parish map. There is no real-world GPS gate.
 - There is no separate game server: rules run on each player's device against the shared store, so it suits people you trust.
-- Coverage: 179 settlements and 190 verified historic anchors (141 pre-1940 buildings plus 49 woods, castles and manors), including the Holme Valley, Denby Dale and the Heavy Woollen towns south and east of Huddersfield. Ten further real pre-1940 places stay hidden until Parish Survey reaches Master of the Map. 18 audit names are unplaced (see the keeper's book). Spawn points are real churches, mills, town halls, graveyards, Masonic halls, woods, castles and towers, and historic manors, not procedural road points.
+- Coverage: 225 settlements and 200 verified historic anchors (150 pre-1940 buildings plus 50 woods, castles and manors), including the Holme Valley, Denby Dale, the Heavy Woollen towns south and east of Huddersfield, and Bradford east of the Calder. Ten further real pre-1940 places stay hidden until Parish Survey reaches Master of the Map. 18 audit names are unplaced (see the keeper's book). Spawn points are real churches, mills, town halls, graveyards, Masonic halls, woods, castles and towers, and historic manors, not procedural road points.

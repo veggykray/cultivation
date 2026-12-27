@@ -204,6 +204,7 @@ export async function createCult(db, uid, draft, now) {
     : E.portraitForSeed('leader:' + uid, leaderTier, usedLeader, leaderGender);
   const startingZone = draft.startingZone || zoneIdForHq(draft.hq) || 'halifax';
   const zone = zoneById(startingZone);
+  if (zone.boss) return { ok: false, msg: 'Bradford is the last chapter, not a starting town.' };
   const stats = {
     devotion: rolls.devotion.value,
     charm: rolls.charm.value,
@@ -246,6 +247,7 @@ export async function createCult(db, uid, draft, now) {
     fogSchema: 1, fogPatches: [], fogSpots: [], fogScoutDay: null,
     ...defaultPropertyFields(),
     ...defaultHallFields(uid, { startingZone, unlockedZones: [startingZone] }),
+    campaign: !!draft.campaign,
   };
   await db.doc(`cults/${uid}`).set(cult);
   await db.doc(`accounts/${uid}`).set(accountDoc(uid, uid));

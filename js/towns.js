@@ -1,6 +1,7 @@
-// Geographic town zones for Calderdale and Huddersfield.
+// Geographic town zones for Calderdale, Huddersfield and Bradford.
 // Every verified spot belongs to exactly one zone. Starting halls open one zone;
-// neighbouring zones unlock through progression milestones.
+// neighbouring zones unlock through progression milestones. Bradford is the last
+// chapter and the campaign boss town.
 
 export const TOWN_ZONES = [
   {
@@ -66,6 +67,15 @@ export const TOWN_ZONES = [
     blurb: 'The Calder east of Cooper Bridge, the minster, and the Heavy Woollen towns.',
     towns: ['Mirfield', 'Dewsbury', 'Thornhill', 'Thornhill Lees', 'Ravensthorpe', 'Batley', 'Heckmondwike', 'Birstall', 'Liversedge', 'Gomersal', 'Cleckheaton', 'Roberttown'],
   },
+  {
+    id: 'bradford',
+    name: 'Bradford',
+    hq: 'bradford-bradford',
+    boss: true,
+    chapter: 10,
+    blurb: 'The last papers. The cathedral, the wool halls, and the mills east of the Calder.',
+    towns: ['Bradford', 'Saltaire', 'Manningham', 'Shipley', 'Undercliffe', 'Bowling', 'West Bowling', 'Great Horton', 'Little Germany', 'Manningham Mills', 'Queensbury', 'Thornton', 'Clayton', 'Idle', 'Eccleshill', 'Wibsey', 'Allerton', 'Heaton', 'Girlington', 'Frizinghall', 'Laisterdyke', 'Barkerend', 'Bradford Moor', 'Lister Hills', 'Low Moor', 'Bierley', 'Buttershaw', 'Wrose', 'Windhill', 'Bingley'],
+  },
 ];
 
 const TOWN_TO_ZONE = new Map();
@@ -97,6 +107,7 @@ export function zoneIdForHq(hq) {
   if (/todmorden/.test(hq)) return 'todmorden';
   if (/brighouse/.test(hq)) return 'brighouse';
   if (/sowerby|elland|ripponden/.test(hq)) return 'sowerby';
+  if (/bradford|saltaire|manningham|shipley/.test(hq)) return 'bradford';
   return 'halifax';
 }
 
@@ -139,13 +150,24 @@ export function milestoneForZoneIndex(index, cfg) {
   if (index === 4 || index === 5) return { id: 'zone5', text: `Hold a Seat of Power, expand the hall to ${t.zone5?.hallTier === 2 ? 35 : 35} followers' rooms, or reach ${t.zone5?.followers ?? 15} followers.` };
   if (index === 6) return { id: 'zone6', text: `Hold ${t.zone6?.spots ?? 8} spots, or reach ${t.zone6?.followers ?? 18} followers.` };
   if (index === 7) return { id: 'zone7', text: `Hold two Seats of Power, or hold ${t.zone7?.spots ?? 10} spots.` };
-  return { id: 'zone8', text: `Hold two Seats of Power and ${t.zone8?.spots ?? 12} spots, or reach ${t.zone8?.followers ?? 22} followers.` };
+  if (index === 8) return { id: 'zone8', text: `Hold two Seats of Power and ${t.zone8?.spots ?? 12} spots, or reach ${t.zone8?.followers ?? 22} followers.` };
+  return { id: 'zone9', text: `Hold three Seats of Power and ${t.zone9?.spots ?? 14} spots, or reach ${t.zone9?.followers ?? 24} followers. Bradford is the last chapter.` };
+}
+
+export function startingTownZones() {
+  return TOWN_ZONES.filter(z => !z.boss);
+}
+
+export function campaignBossZone() {
+  return TOWN_ZONES.find(z => z.boss) || TOWN_ZONES[TOWN_ZONES.length - 1];
 }
 
 export function neighbourOrder(startId) {
-  const ids = TOWN_ZONES.map(z => z.id);
-  const i = Math.max(0, ids.indexOf(startId));
-  return [...ids.slice(i), ...ids.slice(0, i)];
+  const boss = TOWN_ZONES.filter(z => z.boss).map(z => z.id);
+  const rest = TOWN_ZONES.filter(z => !z.boss).map(z => z.id);
+  if (boss.includes(startId)) return [...boss, ...rest];
+  const i = Math.max(0, rest.indexOf(startId));
+  return [...rest.slice(i), ...rest.slice(0, i), ...boss];
 }
 
 export function evaluateTownUnlocks(cult, ctx = {}) {
@@ -172,6 +194,7 @@ export function evaluateTownUnlocks(cult, ctx = {}) {
     () => spots >= (ctx.cfg?.zone6?.spots ?? 8) || living >= (ctx.cfg?.zone6?.followers ?? 18),
     () => held.filter(a => (a.landmarkTier || ctx.tierOf?.(a)) === 'seat').length >= 2 || spots >= (ctx.cfg?.zone7?.spots ?? 10),
     () => (held.filter(a => (a.landmarkTier || ctx.tierOf?.(a)) === 'seat').length >= 2 && spots >= (ctx.cfg?.zone8?.spots ?? 12)) || living >= (ctx.cfg?.zone8?.followers ?? 22),
+    () => (held.filter(a => (a.landmarkTier || ctx.tierOf?.(a)) === 'seat').length >= 3 && spots >= (ctx.cfg?.zone9?.spots ?? 14)) || living >= (ctx.cfg?.zone9?.followers ?? 24),
   ];
   for (let i = 1; i < order.length; i++) {
     const ok = checks[Math.min(i - 1, checks.length - 1)]();

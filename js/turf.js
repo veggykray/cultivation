@@ -13,6 +13,7 @@ export const TOWN_SEATS = {
   holmfirth: 'b-holmfirth-civic-hall',
   kirkburton: 'p-emley-moor-transmitting-station',
   dewsbury: 'b-dewsbury-minster',
+  bradford: 'b-bradford-cathedral',
 };
 
 export const TOWN_KIND = {
@@ -25,6 +26,7 @@ export const TOWN_KIND = {
   holmfirth: 'moor',
   kirkburton: 'moor',
   dewsbury: 'mill',
+  bradford: 'mill',
 };
 
 export const TOWN_PERK = {

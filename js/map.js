@@ -3,7 +3,7 @@ import { tierPath } from './art.js';
 import {
   WATERWAYS, LAND_WASHES, classifySurveySymbol, closeZoomAlpha,
 } from './cartography.js';
-import { zoneIdForAnchor } from './towns.js';
+import { zoneIdForAnchor, campaignBossZone } from './towns.js';
 import { pointRevealed, START_ZOOM } from './fog.js';
 
 const INK = '#2a2118';
@@ -109,7 +109,7 @@ export class MapView {
   }
   fit() {
     if (!this.w || !this.h2) return;
-    const pts = this.geo.regions.calderdale.flat().concat(this.geo.regions.hudFootprint.flat());
+    const pts = this.playableRings().flat();
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     const inset = Math.min(56, Math.max(28, this.h2 * 0.08));
@@ -141,10 +141,14 @@ export class MapView {
   centerOn(E, N, s) { this.view.E = E; this.view.N = N; if (s) this.view.s = s; this.clampView(); this.userMoved = true; this.dirty = true; }
   toScreen(E, N) { const v = this.view; return [(E - v.E) * v.s + this.w / 2, -(N - v.N) * v.s + this.h2 / 2]; }
   toWorld(x, y) { const v = this.view; return { E: (x - this.w / 2) / v.s + v.E, N: -(y - this.h2 / 2) / v.s + v.N }; }
+  playableRings() {
+    const r = this.geo.regions || {};
+    return [...(r.calderdale || []), ...(r.hudFootprint || []), ...(r.bradford || [])];
+  }
   playableBox() {
-    const rings = [...(this.geo.regions.calderdale || []), ...(this.geo.regions.hudFootprint || [])];
+    const rings = this.playableRings();
     const pts = rings.flat();
-    if (!pts.length) return { minE: 388000, maxE: 429000, minN: 404000, maxN: 437000 };
+    if (!pts.length) return { minE: 388000, maxE: 429000, minN: 404000, maxN: 440000 };
     return {
       minE: Math.min(...pts.map(p => p[0])), maxE: Math.max(...pts.map(p => p[0])),
       minN: Math.min(...pts.map(p => p[1])), maxN: Math.max(...pts.map(p => p[1])),
@@ -402,12 +406,14 @@ export class MapView {
     this.ring(this.geo.regions.kirklees, mapTone('#cbb89233','#2a283844'), mapTone('#6a5438','#9aadd4'), [3, 4]);
     this.ring(this.geo.regions.calderdale, mapTone('#dcc89a55','#2e2a3c55'), mapTone('#3a2a18','#c9d4ee'));
     this.ring(this.geo.regions.hudFootprint, mapTone('#d4c09444','#2a283844'), mapTone('#3a2a18','#c9d4ee'), [6, 3]);
+    if (this.geo.regions.bradford) this.ring(this.geo.regions.bradford, mapTone('#d8c49a44','#2c283844'), mapTone('#3a2a18','#c9d4ee'), [5, 3]);
     this.drawWashes();
     this.drawRoads();
     this.drawRails();
     this.drawWater();
     this.drawGrid();
     this.drawOpenZones(st.zones || []);
+    this.drawBossTown(st.zones || []);
     g.textAlign = 'center'; g.textBaseline = 'middle'; const placed = [];
     this.markers = []; this.anim = !!st.travel;
     const fogOn = !!st.fogOn;
@@ -760,6 +766,38 @@ export class MapView {
     } else {
       for (const z of open) this.paintFogMass(g, z, 0.48);
     }
+  }
+  drawBossTown(zones) {
+    const listed = (zones || []).find(z => z.boss && z.bounds);
+    const fallback = campaignBossZone();
+    const target = listed || ((zones || []).find(z => z.id === fallback?.id && z.bounds) || null);
+    if (!target?.bounds) return;
+    const g = this.g, s = this.view.s;
+    const [cx, cy] = this.toScreen(target.bounds.E, target.bounds.N);
+    const [x0, y0] = this.toScreen(target.bounds.minE, target.bounds.maxN);
+    const [x1, y1] = this.toScreen(target.bounds.maxE, target.bounds.minN);
+    const rx = Math.max(22, Math.abs(x1 - x0) * 0.52);
+    const ry = Math.max(18, Math.abs(y1 - y0) * 0.50);
+    if (cx < -rx || cy < -ry || cx > this.w + rx || cy > this.h2 + ry) return;
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(-0.08);
+    g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7);
+    g.strokeStyle = mapTone('#6a2a22', '#c9a0a8'); g.lineWidth = s > 0.04 ? 2.8 : 2.1; g.stroke();
+    g.beginPath(); g.ellipse(0, 0, rx + 5, ry + 4, 0, 0, 7);
+    g.strokeStyle = mapTone('#8a6230', '#d8c48a'); g.lineWidth = 1.3; g.setLineDash([5, 3]); g.stroke(); g.setLineDash([]);
+    const stampW = Math.max(46, 58 * Math.min(1.2, Math.max(0.7, s * 8)));
+    const stampH = 16;
+    const stampY = ry - 14;
+    g.fillStyle = mapTone('#8a2a22', '#7a3040');
+    g.fillRect(-stampW / 2, stampY - stampH / 2, stampW, stampH);
+    g.strokeStyle = mapTone('#3a2a18', '#c9d4ee'); g.lineWidth = 1.1;
+    g.strokeRect(-stampW / 2, stampY - stampH / 2, stampW, stampH);
+    g.fillStyle = mapTone('#f4ead2', '#f0ecfa');
+    g.font = '700 11px "IM Fell English", Georgia, serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('BOSS', 0, stampY);
+    g.restore();
   }
   drawOpenZones(zones) {
     const g = this.g;

@@ -19,7 +19,7 @@ area["name"="Kirklees"]["admin_level"="8"]->.k;
   nwr["historic"](area.k);
 );
 out center tags;`;
-const regionRings = () => [...S.geo.regions.calderdale, ...S.geo.regions.hudFootprint];
+const regionRings = () => [...(S.geo.regions.calderdale || []), ...(S.geo.regions.hudFootprint || []), ...(S.geo.regions.bradford || [])];
 const nearestSett = (E0, N0) => S.geo.settlements.reduce((b, s) => Math.hypot(s.E - E0, s.N - N0) < Math.hypot(b.E - E0, b.N - N0) ? s : b);
 
 function coverage() {

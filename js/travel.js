@@ -104,6 +104,7 @@ export const TOWN_CENTRES = {
   holmfirth: { id: 'holmfirth', name: 'Holmfirth', hq: 'holmfirth-kirklees', E: 414201, N: 408215 },
   kirkburton: { id: 'kirkburton', name: 'Kirkburton', hq: 'kirkburton-kirklees', E: 419830, N: 412687 },
   dewsbury: { id: 'dewsbury', name: 'Dewsbury', hq: 'dewsbury-kirklees', E: 424517, N: 421670 },
+  bradford: { id: 'bradford', name: 'Bradford', hq: 'bradford-bradford', E: 416440, N: 433152 },
 };
 
 // Named valley places. A building that clips the 2.5 km circle still wants wheels

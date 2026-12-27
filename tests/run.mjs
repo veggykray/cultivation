@@ -49,7 +49,8 @@ import {
 import { CULT_LEADERS, leaderById } from '../js/leaders.js';
 import { occupancy, livingCap, canAdmit, bedsFor } from '../js/halls.js';
 import { PROPERTIES, buyProperty, sellProperty, migrateCultProperties, propertyBonuses, propertyLivingCap, setActiveProperty, cooledHeat } from '../js/properties.js';
-import { TOWN_ZONES, zoneIdForAnchor, zoneIdForHq, neighbourOrder, evaluateTownUnlocks, milestoneForZoneIndex, zoneBounds } from '../js/towns.js';
+import { TOWN_ZONES, zoneIdForAnchor, zoneIdForHq, neighbourOrder, evaluateTownUnlocks, milestoneForZoneIndex, zoneBounds, startingTownZones, campaignBossZone } from '../js/towns.js';
+import { campaignChapters, campaignBoss } from '../js/campaign.js';
 import { townControl } from '../js/turf.js';
 import { landmarkTier, SEAT_IDS, classifyAll, landmarkPerk } from '../js/landmarks.js';
 import { isPriest, qualifyPromotion } from '../js/orders.js';
@@ -103,7 +104,7 @@ async function t(name, fn) { try { await fn(); pass++; results.push('PASS ' + na
 let now = Date.UTC(2026, 11, 18, 12);
 const clock = () => now;
 const REFS = [[53.72,-1.86,409336.2,424852.4],[53.645,-1.78,414641.2,416521.5],[53.74,-2.1,393501.6,427073.2]];
-const regionRings = [...geo.regions.calderdale, ...geo.regions.hudFootprint];
+const regionRings = [...geo.regions.calderdale, ...geo.regions.hudFootprint, ...(geo.regions.bradford || [])];
 
 await t('geo: NHLE smoke records inside pilot region, correct districts', () => {
   const by = Object.fromEntries(geo.heritage.map(h => [h.nhle, h]));
@@ -114,10 +115,10 @@ await t('geo: future expansion sites are inactive and absent from anchors', () =
   assert.ok(geo.futureTests.every(f => f.status === 'future-inactive'));
   assert.ok(!geo.anchors.some(a => /Riddlesden|Kirkstall|Pontefract/.test(a.near)));
 });
-await t('geo: all anchors are the 190 verified historic spots inside the region', () => {
-  assert.equal(geo.anchors.length, 190);
-  assert.equal(realBuildings.buildings.length, 141);
-  assert.equal(realPois.pois.length, 49);
+await t('geo: all anchors are the 200 verified historic spots inside the region', () => {
+  assert.equal(geo.anchors.length, 200);
+  assert.equal(realBuildings.buildings.length, 150);
+  assert.equal(realPois.pois.length, 50);
   const cats = { church: 0, mill: 0, town_hall: 0, graveyard: 0, masonic: 0, woods: 0, castle: 0, manor: 0 };
   const ids = new Set();
   for (const a of geo.anchors) {
@@ -132,13 +133,13 @@ await t('geo: all anchors are the 190 verified historic spots inside the region'
     assert.equal(a.kind, a.category);
     assert.ok(a.name && a.town && a.built && a.note && a.near);
     assert.ok(!/Near |Road|Street|Lane/.test(a.near) || /Church|Mill|Hall|Graveyard|Masonic|Woods|Castle|Manor/.test(a.near), a.near);
-    assert.ok(a.district === 'Calderdale' || a.district === 'Kirklees');
+    assert.ok(a.district === 'Calderdale' || a.district === 'Kirklees' || a.district === 'Bradford');
     assert.equal(a.radius, 100);
     assert.ok(geo.settlements.some(s => s.id === a.settlement), a.settlement);
     assert.ok(!/^a-\d+-\d+$/.test(a.id));
     assert.notEqual(a.kind, 'road');
   }
-  assert.deepEqual(cats, { church: 78, mill: 31, town_hall: 16, graveyard: 11, masonic: 5, woods: 20, castle: 10, manor: 19 });
+  assert.deepEqual(cats, { church: 79, mill: 34, town_hall: 19, graveyard: 12, masonic: 6, woods: 20, castle: 10, manor: 20 });
 });
 await t('geo: building and POI lat/lng convert to stored BNG and sit near their towns', () => {
   const by = Object.fromEntries(geo.anchors.map(a => [a.id, a]));
@@ -168,7 +169,7 @@ await t('geo: close landmark pairs keep unique ids', () => {
     if (d < 60) pairs.push([geo.anchors[i].id, geo.anchors[j].id, d]);
   }
   assert.ok(pairs.length >= 6, 'expected the close Todmorden / Heptonstall / Hebden / Lockwood pairs');
-  assert.equal(new Set(geo.anchors.map(a => a.id)).size, 190);
+  assert.equal(new Set(geo.anchors.map(a => a.id)).size, 200);
 });
 await t('geo: rival home towns have enough real buildings to seed turf', () => {
   for (const hq of ['halifax-calderdale', 'hebden-bridge-calderdale', 'huddersfield-kirklees', 'elland-calderdale']) {
@@ -183,6 +184,8 @@ await t('geo: waterways and roads are present as light background lines', () => 
   assert.ok(geo.waterways.some(w => /Calder/.test(w.name) && w.pts.some(p => p[0] > 420000)), 'Calder should continue east of Cooper Bridge');
   assert.ok(geo.roads.some(r => r.pts.some(p => p[1] < 410000)), 'roads should reach the Holme Valley');
   assert.ok(geo.roads.some(r => r.pts.some(p => p[0] > 422000)), 'roads should reach Dewsbury and Batley');
+  assert.ok(geo.roads.some(r => r.pts.some(p => p[1] > 432000 && p[0] > 414000)), 'roads should reach Bradford');
+  assert.ok(geo.waterways.some(w => /Aire/.test(w.name)), 'River Aire should appear on the Bradford sheet');
   assert.ok(geo.railways?.length >= 20);
   assert.ok(geo.railways.some(r => /Penistone/.test(r.name)));
   assert.ok(geo.waterways.some(w => /Hebble/.test(w.name)));
@@ -190,7 +193,10 @@ await t('geo: waterways and roads are present as light background lines', () => 
   assert.ok(geo.roads.some(r => r.class === 'main'));
   assert.ok(geo.roads.some(r => r.class === 'minor'));
 });
-await t('geo: point outside region (Bradford city centre-ish grid) is rejected', () => { assert.ok(!E.pointInRings(416500, 433000, regionRings)); });
+await t('geo: Bradford city centre sits inside the broadened region, and Leeds stays outside', () => {
+  assert.ok(E.pointInRings(416500, 433000, regionRings));
+  assert.ok(!E.pointInRings(430000, 434000, regionRings));
+});
 await t('geo: every building town with a matching settlement sits near that settlement or a neighbour', () => {
   for (const a of geo.anchors) {
     const s = geo.settlements.find(x => x.id === a.settlement);
@@ -1634,7 +1640,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /Trump Career/);
   assert.match(html, /\.wh-rival/);
   assert.match(html, /\.wh-trump-box/);
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
   assert.match(sw, /js\/whist\.js/);
   assert.match(sw, /js\/whist-ui\.js/);
 });
@@ -1647,7 +1653,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
@@ -1665,7 +1671,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -1992,10 +1998,10 @@ await t('faiths: all 30 catalogue entries are complete, bounded, and playable', 
     assert.ok(f.fictional);
   }
 });
-await t('landmarks: all 190 spots keep their records and fall into three tiers', () => {
+await t('landmarks: all 200 spots keep their records and fall into three tiers', () => {
   const rows = classifyAll(geo.anchors);
-  assert.equal(rows.length, 190);
-  assert.equal(new Set(rows.map(r => r.id)).size, 190);
+  assert.equal(rows.length, 200);
+  assert.equal(new Set(rows.map(r => r.id)).size, 200);
   for (const id of SEAT_IDS) {
     const a = geo.anchors.find(x => x.id === id);
     assert.ok(a, id);
@@ -2004,15 +2010,15 @@ await t('landmarks: all 190 spots keep their records and fall into three tiers',
   }
   assert.ok(rows.some(r => r.tier === 'parish'));
   assert.ok(rows.some(r => r.tier === 'stronghold'));
-  assert.equal(rows.filter(r => r.tier === 'seat').length, 10);
+  assert.equal(rows.filter(r => r.tier === 'seat').length, 11);
   for (const a of geo.anchors) {
     assert.ok(a.E && a.N && a.name && a.town && a.category && a.built);
   }
 });
-await t('towns: every spot belongs to one of nine zones, and milestones unlock neighbours', async () => {
-  assert.equal(TOWN_ZONES.length, 9);
+await t('towns: every spot belongs to one of ten zones, and milestones unlock neighbours', async () => {
+  assert.equal(TOWN_ZONES.length, 10);
   const zones = new Set(geo.anchors.map(zoneIdForAnchor));
-  assert.equal(zones.size, 9);
+  assert.equal(zones.size, 10);
   for (const a of geo.anchors) assert.ok(TOWN_ZONES.some(z => z.id === zoneIdForAnchor(a)), a.id + ' ' + a.town);
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'u1', { name: 'Order A', leaderName: 'Ann', startingZone: 'halifax', hq: 'halifax-calderdale' }, now);
@@ -2064,6 +2070,56 @@ await t('map: south and east expansion keeps old towns and opens Holmfirth, Denb
   assert.match(map, /clampView/);
   assert.match(map, /drawRails/);
   assert.match(map, /hudFootprint/);
+  assert.match(map, /bradford/);
+});
+await t('campaign: Bradford is the broadened boss town with pre-1940 landmarks', () => {
+  const pts = [...geo.regions.calderdale, ...geo.regions.hudFootprint, ...geo.regions.bradford].flat();
+  const maxN = Math.max(...pts.map(p => p[1]));
+  const maxE = Math.max(...pts.map(p => p[0]));
+  assert.ok(maxN >= 438000, 'map should reach Saltaire, got maxN ' + maxN);
+  assert.ok(maxE >= 420000, 'map should reach Undercliffe and east Bradford, got maxE ' + maxE);
+  const bradford = geo.anchors.filter(a => zoneIdForAnchor(a) === 'bradford');
+  assert.ok(bradford.length >= 10, 'Bradford needs its pre-1940 landmarks');
+  const boss = campaignBossZone();
+  assert.equal(boss.id, 'bradford');
+  assert.equal(boss.boss, true);
+  assert.equal(TOWN_ZONES[TOWN_ZONES.length - 1].id, 'bradford');
+  assert.equal(campaignBoss().id, 'bradford');
+  assert.equal(campaignChapters().at(-1).boss, true);
+  assert.equal(campaignChapters().length, 10);
+  assert.ok(!startingTownZones().some(z => z.id === 'bradford'));
+  assert.equal(neighbourOrder('halifax').at(-1), 'bradford');
+  assert.equal(neighbourOrder('todmorden').at(-1), 'bradford');
+  assert.equal(zoneIdForHq('bradford-bradford'), 'bradford');
+  const needed = [
+    'b-bradford-cathedral', 'b-bradford-city-hall', 'b-bradford-wool-exchange', 'b-listers-mill-manningham',
+    'p-bolling-hall', 'b-salts-mill-saltaire', 'b-undercliffe-cemetery', 'b-st-georges-hall-bradford',
+    'b-little-germany-bradford', 'b-bradford-masonic-hall',
+  ];
+  const yearOf = built => {
+    const text = String(built || '');
+    const century = text.match(/(\d+)(?:st|nd|rd|th) century/i);
+    if (century) return Number(century[1]) * 100;
+    const years = [...text.matchAll(/\b(1[0-9]{3}|20[0-9]{2})\b/g)].map(m => Number(m[1]));
+    if (years.length) return Math.min(...years);
+    if (/medieval|ancient|historic|victorian|19th|1850s/i.test(text)) return 1899;
+    return null;
+  };
+  for (const id of needed) {
+    const a = geo.anchors.find(x => x.id === id);
+    assert.ok(a, id);
+    assert.ok(Number.isFinite(a.E) && Number.isFinite(a.N), id + ' coords');
+    assert.ok(E.pointInRings(a.E, a.N, regionRings), id + ' inside map');
+    assert.equal(zoneIdForAnchor(a), 'bradford', id);
+    const year = yearOf(a.built);
+    assert.ok(year && year < 1940, id + ' built ' + a.built);
+  }
+  assert.equal(landmarkTier(geo.anchors.find(a => a.id === 'b-bradford-cathedral')), 'seat');
+  assert.ok(zoneBounds(geo.anchors, 'bradford').E > 414000);
+  assert.ok(zoneBounds(geo.anchors, 'bradford').N > 432000);
+  const map = fs.readFileSync(new URL('../js/map.js', import.meta.url), 'utf8');
+  assert.match(map, /drawBossTown/);
+  assert.match(map, /BOSS/);
 });
 await t('balance: Priest is reachable from ordinary career XP without weeks of grind', () => {
   const need = CONFIG.career.xp[CONFIG.career.priestRank];
@@ -2169,7 +2225,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2273,7 +2329,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.wh-corner/);
   assert.match(html, /parish-board\.jpg/);
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   assert.match(sw, /assets\/textures\/whist-pool-cloth\.jpg/);
@@ -2338,7 +2394,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2496,7 +2552,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2517,7 +2573,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openWhist[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2835,7 +2891,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3494,7 +3550,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -3668,7 +3724,7 @@ await t('garages: nine town garages hide eighteen motors until the party arrives
   assert.equal(TOWN_GARAGES.length, 9);
   assert.equal(GARAGE_VEHICLES.length, 18);
   assert.equal(new Set(TOWN_GARAGES.map(g => g.zoneId)).size, 9);
-  for (const zone of TOWN_ZONES) {
+  for (const zone of TOWN_ZONES.filter(z => !z.boss)) {
     const garage = TOWN_GARAGES.find(g => g.zoneId === zone.id);
     assert.ok(garage, zone.id);
     assert.equal(garage.vehicleIds.length, 2);
@@ -4175,7 +4231,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
     assert.ok(fs.existsSync(file), w.photo);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4456,7 +4512,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4714,7 +4770,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -4985,7 +5041,7 @@ await t('emblem: twenty-eight occult sigils render, and old colour-only saves ke
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -5188,7 +5244,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -5766,7 +5822,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6444,8 +6500,8 @@ await t('hidden spots: stay off the sheet below Master of the Map, appear at tha
   assert.equal(hiddenSpotsRevealed({}, other), false);
   assert.equal(hiddenSpotsRevealed({}, high), true);
   assert.equal(hiddenSpotsRevealed({ hiddenSpotsFound: true }, low), true);
-  assert.equal(knownAnchors(geo.anchors, {}, low).length, 190);
-  assert.equal(knownAnchors(geo.anchors, {}, high).length, 200);
+  assert.equal(knownAnchors(geo.anchors, {}, low).length, 200);
+  assert.equal(knownAnchors(geo.anchors, {}, high).length, 210);
   assert.ok(!knownAnchors(geo.anchors, {}, low).some(a => isHiddenSpot(a)));
   assert.ok(knownAnchors(geo.anchors, {}, high).some(a => a.id === 'h-bankfield-halifax'));
 
@@ -6489,7 +6545,7 @@ await t('hidden spots: stay off the sheet below Master of the Map, appear at tha
   const cult = await G.getCult(db, 'u1');
   assert.equal(cult.hiddenSpotsFound, true);
   const after = await G.membersOf(db, 'u1');
-  assert.equal(knownAnchors(geo.anchors, cult, after).length, 200);
+  assert.equal(knownAnchors(geo.anchors, cult, after).length, 210);
   const opened = await G.openEncounter(db, 'u1', hidden, { E: hidden.E, N: hidden.N, accuracy: 8, at: now }, now);
   assert.ok(opened.ok, opened.msg);
 
@@ -6508,7 +6564,7 @@ await t('hidden spots: stay off the sheet below Master of the Map, appear at tha
   assert.ok(mig.ok);
   const saved = await G.getCult(legacy, 'legacy');
   assert.equal(saved.hiddenSpotsFound, false);
-  assert.equal(knownAnchors(geo.anchors, saved, []).length, 190);
+  assert.equal(knownAnchors(geo.anchors, saved, []).length, 200);
 });
 
 await t('kit: preaching, occult, survey, disguise, carry, walk, care and Ouija all change the rules they name', async () => {
@@ -6825,7 +6881,7 @@ await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatter
     assert.match(sw, new RegExp(asset.replace(/\./g, '\\.')));
   }
   assert.match(sw, /js\/theme\.js/);
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 
 await t('fog: a new hall starts with a small clear patch and a zoomed-in home view', () => {
@@ -6859,7 +6915,7 @@ await t('fog: a new hall starts with a small clear patch and a zoomed-in home vi
   assert.match(html, /\.scout-fog-card/);
   assert.match(html, /masking-tape/);
   assert.match(sw, /js\/fog\.js/);
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 await t('fog: walking a route lifts the mist and opens the next ring of spots', () => {
   const home = TOWN_CENTRES.halifax;
@@ -6970,7 +7026,7 @@ await t('ui: newer Yard, department, turf, and pill slips keep the taped stick-o
   assert.match(html, /html\[data-theme="uv"\] \.dept-card/);
   assert.match(html, /html\[data-theme="uv"\] \.town-chip/);
   assert.match(html, /uv-spatter-1\.png/);
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 
 await t('gear: hall tags stay short, and long survey effects never become the Polaroid badge', () => {
@@ -7163,7 +7219,7 @@ await t('settings: music volume, sound effects, and moving Polaroids persist in 
   assert.match(music, /cv:musicVolume/);
   assert.match(music, /setVolume/);
   assert.match(sw, /js\/prefs\.js/);
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
 });
 
 await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Settings holds the wireless and UV Dark', async () => {
@@ -7179,8 +7235,8 @@ await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Set
   assert.match(html, /html\[data-theme="uv"\] \.mode-card/);
   assert.doesNotMatch(html, /id="uvBtn"/);
   assert.doesNotMatch(html, /id="musicBtn"/);
-  assert.match(app, /Coming soon/);
-  assert.match(app, /filing cabinet in Halifax/);
+  assert.match(app, /Open the papers/);
+  assert.match(app, /Bradford, the last boss town/);
   assert.match(app, /not wired for other players|multiplayerNotice/);
   assert.match(app, /id="menuContinue"/);
   assert.match(app, /id="menuVsAi"/);
@@ -7189,7 +7245,7 @@ await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Set
   assert.match(app, /id="setSfx"/);
   assert.match(app, /id="setPolaroids"/);
   assert.match(app, /freshStart/);
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
 
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to open the Menu and Settings');
@@ -7247,7 +7303,9 @@ await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Set
     assert.equal(menu.open, true, 'Menu should open on launch');
     assert.match(menu.vs, /Vs AI/i);
     assert.match(menu.multi, /Multiplayer/i);
-    assert.match(menu.campaign, /Coming soon/i);
+    assert.match(menu.campaign, /Campaign/i);
+    assert.match(menu.campaign, /Bradford/i);
+    assert.doesNotMatch(menu.campaign, /Coming soon/i);
     assert.equal(menu.settings, true);
     assert.equal(menu.headerMenu, true);
     assert.equal(menu.headerSettings, true);
@@ -8490,7 +8548,7 @@ await t('altar: launch wiring, pool-cloth UI, cache bump, and whist rules stay o
   assert.doesNotMatch(ui, /al-chin">[\s\S]*al-move/);
   assert.match(app, /Play Siege the Altar/);
   assert.match(app, /openAltar/);
-  assert.match(sw, /cultivation-phone-87/);
+  assert.match(sw, /cultivation-phone-88/);
   assert.match(sw, /assets\/ui\/altar-board-4x4\.jpg/);
   assert.match(sw, /assets\/ui\/altar-score-tray-4x1\.jpg/);
   assert.match(sw, /assets\/ui\/altar-card-back\.jpg/);
