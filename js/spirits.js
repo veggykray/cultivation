@@ -15,6 +15,7 @@ export const SPIRITS = [
   {
     id: 'mally-dunne',
     name: 'Mally Dunne',
+    ouijaName: 'DUNNE',
     role: 'Spirit',
     rarity: 'legendary',
     gender: 'f',
@@ -28,6 +29,7 @@ export const SPIRITS = [
   {
     id: 'calder-watcher',
     name: 'The Calder Watcher',
+    ouijaName: 'WATCHER',
     role: 'Spirit',
     rarity: 'legendary',
     gender: 'm',
@@ -41,6 +43,7 @@ export const SPIRITS = [
   {
     id: 'surveyor-hirst',
     name: 'Surveyor Hirst',
+    ouijaName: 'HIRST',
     role: 'Spirit',
     rarity: 'legendary',
     gender: 'm',
@@ -54,6 +57,7 @@ export const SPIRITS = [
   {
     id: 'mrs-kettle',
     name: 'Mrs Kettle',
+    ouijaName: 'KETTLE',
     role: 'Spirit',
     rarity: 'legendary',
     gender: 'f',
@@ -67,6 +71,7 @@ export const SPIRITS = [
   {
     id: 'saddleworth-bound',
     name: 'The Bound of Saddleworth',
+    ouijaName: 'BOUND',
     role: 'Spirit',
     rarity: 'legendary',
     gender: 'm',
@@ -80,6 +85,7 @@ export const SPIRITS = [
   {
     id: 'wessenden-overflow',
     name: 'The Overflow at Wessenden',
+    ouijaName: 'WESSENDEN',
     role: 'Spirit',
     rarity: 'mythic',
     gender: 'f',
@@ -93,6 +99,7 @@ export const SPIRITS = [
   {
     id: 'pell-vestry',
     name: 'Mr Pell of the Dark Vestry',
+    ouijaName: 'PELL',
     role: 'Spirit',
     rarity: 'mythic',
     gender: 'm',
@@ -102,6 +109,342 @@ export const SPIRITS = [
     perk: { name: 'The vestry stays shut', text: 'If a raid reaches the hall while he is in it, the police take no weapon and hold nobody overnight. Notoriety still falls by 20.' },
     raidHold: true,
     stats: { devotion: 6, charm: 4, menace: 14, occult: 13 },
+  },
+  {
+    id: 'nell',
+    name: 'Nell',
+    ouijaName: 'NELL',
+    role: 'Spirit',
+    rarity: 'epic',
+    gender: 'f',
+    photo: 'assets/spirits/nell.jpg',
+    quote: 'The wheel still turns. I never came up.',
+    backstory: 'Drowned mill girl, 1891. Went in the goit after the late shift and has been stood by the wheel ever since.',
+    perk: { name: 'Goit-side', text: 'Occult +1 while she is in the hall.' },
+    occult: 1,
+    stats: { devotion: 5, charm: 6, menace: 5, occult: 9 },
+  },
+  {
+    id: 'ethel',
+    name: 'Ethel',
+    ouijaName: 'ETHEL',
+    role: 'Spirit',
+    rarity: 'epic',
+    gender: 'f',
+    photo: 'assets/spirits/ethel.jpg',
+    quote: 'That seat is kept. Sit somewhere else.',
+    backstory: 'Chapel pew-opener, 1923. Kept the keys to the pews. Still shows folk to seats nobody booked.',
+    perk: { name: 'Kept seats', text: 'Each day, one wavering follower gains 1 allegiance while she is in the hall.' },
+    careDaily: 1,
+    stats: { devotion: 6, charm: 7, menace: 3, occult: 8 },
+  },
+  {
+    id: 'wilf',
+    name: 'Wilf',
+    ouijaName: 'WILF',
+    role: 'Spirit',
+    rarity: 'epic',
+    gender: 'm',
+    photo: 'assets/spirits/wilf.jpg',
+    quote: 'The clock stopped. The rounds did not.',
+    backstory: 'Night watchman, dye works, 1936. Clocked the rounds every hour. The clock stopped; the rounds did not.',
+    perk: { name: 'Hourly rounds', text: 'Raid chance is 6% lower while he is in the hall.' },
+    watchDrop: 0.06,
+    stats: { devotion: 4, charm: 4, menace: 7, occult: 9 },
+  },
+  {
+    id: 'bess',
+    name: 'Bess',
+    ouijaName: 'BESS',
+    role: 'Spirit',
+    rarity: 'epic',
+    gender: 'f',
+    photo: 'assets/spirits/bess.jpg',
+    quote: 'The water is cold. The work is not finished.',
+    backstory: 'Washerwoman of the beck, 1884. Bent over the dolly tub so long she forgot to straighten up.',
+    perk: { name: 'Dolly tub', text: 'Care work settles 1 extra wavering follower while she is in the hall.' },
+    careDaily: 1,
+    stats: { devotion: 6, charm: 6, menace: 4, occult: 8 },
+  },
+  {
+    id: 'cyril',
+    name: 'Cyril',
+    ouijaName: 'CYRIL',
+    role: 'Spirit',
+    rarity: 'epic',
+    gender: 'm',
+    photo: 'assets/spirits/cyril.jpg',
+    quote: 'I found the key. I did not find the door.',
+    backstory: 'Choirmaster, locked in the vestry, 1948. Found the vestry key. Lost the way out. Still keeps time.',
+    perk: { name: 'Keeps time', text: 'Parish Survey staff gain +3 career XP each day while he is in the hall.' },
+    surveyXp: 3,
+    stats: { devotion: 5, charm: 5, menace: 5, occult: 10 },
+  },
+  {
+    id: 'tilly',
+    name: 'Tilly',
+    ouijaName: 'TILLY',
+    role: 'Spirit',
+    rarity: 'epic',
+    gender: 'f',
+    photo: 'assets/spirits/tilly.jpg',
+    quote: 'Mam said wait on the step.',
+    backstory: 'Terrace child on the back step, 1952. Waited on the step for her mam. The step is still warm in one spot.',
+    perk: { name: 'Back step', text: 'Recruiting pitches +1 while she is in the hall.' },
+    pitch: 1,
+    stats: { devotion: 5, charm: 7, menace: 3, occult: 8 },
+  },
+  {
+    id: 'rhoda',
+    name: 'Rhoda',
+    ouijaName: 'RHODA',
+    role: 'Spirit',
+    rarity: 'epic',
+    gender: 'f',
+    photo: 'assets/spirits/rhoda.jpg',
+    quote: 'Monday came. I was still weaving.',
+    backstory: 'Weaver found at the loom, 1911. The overlooker locked up. Rhoda was still weaving on Monday.',
+    perk: { name: 'Still weaving', text: 'Occult +1 while she is in the hall.' },
+    occult: 1,
+    stats: { devotion: 5, charm: 5, menace: 6, occult: 9 },
+  },
+  {
+    id: 'jabez',
+    name: 'Jabez',
+    ouijaName: 'JABEZ',
+    role: 'Spirit',
+    rarity: 'epic',
+    gender: 'm',
+    photo: 'assets/spirits/jabez.jpg',
+    quote: 'Every grave in the yard. One kept back.',
+    backstory: 'Sexton of the hillside chapel, 1899. Dug every grave in the yard and kept one back.',
+    perk: { name: 'One kept back', text: 'Menace of the hall rises; raid chance is 5% lower while he is in the hall.' },
+    watchDrop: 0.05,
+    stats: { devotion: 4, charm: 3, menace: 8, occult: 9 },
+  },
+  {
+    id: 'kelpie',
+    name: 'Kelpie',
+    ouijaName: 'KELPIE',
+    role: 'Spirit',
+    rarity: 'legendary',
+    gender: 'f',
+    photo: 'assets/spirits/kelpie.jpg',
+    quote: 'Which way is the ford from here?',
+    backstory: 'River woman of the Calder, 1870s. Came up out of the water with weeds in her hair and asked the way to the ford.',
+    perk: { name: 'Ford crossing', text: 'Recruiting pitches +2 while she is in the hall.' },
+    pitch: 2,
+    stats: { devotion: 6, charm: 9, menace: 6, occult: 10 },
+  },
+  {
+    id: 'nixie',
+    name: 'Nixie',
+    ouijaName: 'NIXIE',
+    role: 'Spirit',
+    rarity: 'legendary',
+    gender: 'f',
+    photo: 'assets/spirits/nixie.jpg',
+    quote: 'The pond is lower when I am not sat here.',
+    backstory: 'Mill-pond girl, 1866. Sits on the sluice gate. The pond is lower when she is not.',
+    perk: { name: 'Sluice gate', text: 'Occult +2 while she is in the hall.' },
+    occult: 2,
+    stats: { devotion: 7, charm: 8, menace: 5, occult: 11 },
+  },
+  {
+    id: 'padfoot',
+    name: 'Padfoot',
+    ouijaName: 'PADFOOT',
+    role: 'Spirit',
+    rarity: 'legendary',
+    gender: 'm',
+    photo: 'assets/spirits/padfoot.jpg',
+    quote: 'The dog is a pace ahead. It does not look back.',
+    backstory: 'Lane-end man with the black dog. Walks the lane end after dark. The dog is always a pace ahead, and never looks back.',
+    perk: { name: 'Lane end', text: 'Raid chance is 12% lower while he is in the hall.' },
+    watchDrop: 0.12,
+    stats: { devotion: 6, charm: 4, menace: 11, occult: 10 },
+  },
+  {
+    id: 'boggart',
+    name: 'Boggart',
+    ouijaName: 'BOGGART',
+    role: 'Spirit',
+    rarity: 'legendary',
+    gender: 'm',
+    photo: 'assets/spirits/boggart.jpg',
+    quote: 'Leave the cream on the stair.',
+    backstory: 'Lodger in the farm loft. Took the loft in 1902. The rent is a bowl of cream, left on the stair.',
+    perk: { name: 'Bowl on the stair', text: 'Each day, the most wavering follower gains 1 allegiance while he is in the hall.' },
+    careDaily: 1,
+    stats: { devotion: 7, charm: 5, menace: 9, occult: 10 },
+  },
+  {
+    id: 'gytrash',
+    name: 'Gytrash',
+    ouijaName: 'GYTRASH',
+    role: 'Spirit',
+    rarity: 'legendary',
+    gender: 'm',
+    photo: 'assets/spirits/gytrash.jpg',
+    quote: 'What hour is it? Do not answer.',
+    backstory: 'Night traveller on the packhorse road. Met on the old road between towns. Asks the hour, and does not wait for the answer.',
+    perk: { name: 'Asks the hour', text: 'Parish Survey staff gain +6 career XP each day while he is in the hall.' },
+    surveyXp: 6,
+    stats: { devotion: 5, charm: 6, menace: 10, occult: 11 },
+  },
+  {
+    id: 'hester',
+    name: 'Hester',
+    ouijaName: 'HESTER',
+    role: 'Spirit',
+    rarity: 'legendary',
+    gender: 'f',
+    photo: 'assets/spirits/hester.jpg',
+    quote: 'The better cures stayed in my pocket.',
+    backstory: 'Cunning woman of the clough, 1848. Sold cures in twists of paper. Kept the better ones for herself.',
+    perk: { name: 'Twist of paper', text: 'Each day, every living follower with allegiance below 6 gains 1 allegiance while she is in the hall.' },
+    careBelow: 6,
+    stats: { devotion: 8, charm: 7, menace: 4, occult: 12 },
+  },
+  {
+    id: 'malkin',
+    name: 'Malkin',
+    ouijaName: 'MALKIN',
+    role: 'Spirit',
+    rarity: 'legendary',
+    gender: 'f',
+    photo: 'assets/spirits/malkin.jpg',
+    quote: 'The fire is still in. The cat knows.',
+    backstory: 'Hearth woman of the old farm, 1790s. Sat by the fire in a farm nobody farms. The cat sat with her.',
+    perk: { name: 'By the fire', text: 'Occult +2 while she is in the hall.' },
+    occult: 2,
+    stats: { devotion: 7, charm: 6, menace: 7, occult: 11 },
+  },
+  {
+    id: 'shipton',
+    name: 'Shipton',
+    ouijaName: 'SHIPTON',
+    role: 'Spirit',
+    rarity: 'legendary',
+    gender: 'f',
+    photo: 'assets/spirits/shipton.jpg',
+    quote: 'I told the dale. The dale did not thank me.',
+    backstory: 'Prophesying widow, 1880s. Told the dale what was coming. The dale did not thank her.',
+    perk: { name: 'What was coming', text: 'Hidden-spot leads are a little easier; Survey staff gain +4 career XP each day while she is in the hall.' },
+    surveyXp: 4,
+    stats: { devotion: 6, charm: 8, menace: 5, occult: 12 },
+  },
+  {
+    id: 'barghest',
+    name: 'Barghest',
+    ouijaName: 'BARGHEST',
+    role: 'Spirit',
+    rarity: 'mythic',
+    gender: 'm',
+    photo: 'assets/spirits/barghest.jpg',
+    quote: 'They buried me outside the wall.',
+    backstory: 'Churchyard hound-man, older than the parish. Buried outside the wall. Came back in through the lychgate anyway.',
+    perk: { name: 'Outside the wall', text: 'If a raid reaches the hall while he is in it, the police hold nobody overnight. Notoriety still falls by 20.' },
+    raidHold: true,
+    stats: { devotion: 7, charm: 4, menace: 14, occult: 13 },
+  },
+  {
+    id: 'herne',
+    name: 'Herne',
+    ouijaName: 'HERNE',
+    role: 'Spirit',
+    rarity: 'mythic',
+    gender: 'm',
+    photo: 'assets/spirits/herne.jpg',
+    quote: 'You hear the hounds first. Then nowt.',
+    backstory: 'Huntsman of the high clough. Heard on the tops in winter. The hounds are heard first, then not at all.',
+    perk: { name: 'The hounds first', text: 'Raid chance is 20% lower while he is in the hall.' },
+    watchDrop: 0.2,
+    stats: { devotion: 6, charm: 5, menace: 13, occult: 14 },
+  },
+  {
+    id: 'malachi',
+    name: 'Malachi',
+    ouijaName: 'MALACHI',
+    role: 'Spirit',
+    rarity: 'mythic',
+    gender: 'm',
+    photo: 'assets/spirits/malachi.jpg',
+    quote: 'I preached the funeral. I did not attend.',
+    backstory: 'Lay preacher who would not be buried, 1862. Preached his own funeral and then declined to attend it.',
+    perk: { name: 'Declined the funeral', text: 'Each day, every living follower with allegiance below 7 gains 1 allegiance while he is in the hall.' },
+    careBelow: 7,
+    stats: { devotion: 12, charm: 7, menace: 6, occult: 13 },
+  },
+  {
+    id: 'morwenna',
+    name: 'Morwenna',
+    ouijaName: 'MORWENNA',
+    role: 'Spirit',
+    rarity: 'mythic',
+    gender: 'f',
+    photo: 'assets/spirits/morwenna.jpg',
+    quote: 'The wedding was called off. I still wait.',
+    backstory: 'Woman in the chapel porch, veil damp. Waits in the porch for a wedding that was called off in 1851.',
+    perk: { name: 'Called off', text: 'Recruiting pitches +4 while she is in the hall.' },
+    pitch: 4,
+    stats: { devotion: 11, charm: 10, menace: 5, occult: 12 },
+  },
+  {
+    id: 'zephaniah',
+    name: 'Zephaniah',
+    ouijaName: 'ZEPHANIAH',
+    role: 'Spirit',
+    rarity: 'mythic',
+    gender: 'm',
+    photo: 'assets/spirits/zephaniah.jpg',
+    quote: 'I locked the house. The singing carried on.',
+    backstory: 'Elder of the closed meeting house. Locked the meeting house in 1879. The singing carried on without him.',
+    perk: { name: 'The singing carried on', text: 'Occult +4 while he is in the hall.' },
+    occult: 4,
+    stats: { devotion: 10, charm: 6, menace: 8, occult: 14 },
+  },
+  {
+    id: 'lavinia',
+    name: 'Lavinia',
+    ouijaName: 'LAVINIA',
+    role: 'Spirit',
+    rarity: 'mythic',
+    gender: 'f',
+    photo: 'assets/spirits/lavinia.jpg',
+    quote: 'Leave the parlour as it was.',
+    backstory: 'Widow in the mill owner\'s parlour, 1880. Kept the parlour exactly as it was. The dust does not settle on her.',
+    perk: { name: 'Exactly as it was', text: 'Each day, the two most wavering followers gain 1 allegiance while she is in the hall.' },
+    careDaily: 2,
+    stats: { devotion: 9, charm: 12, menace: 6, occult: 12 },
+  },
+  {
+    id: 'ezekiel',
+    name: 'Ezekiel',
+    ouijaName: 'EZEKIEL',
+    role: 'Spirit',
+    rarity: 'mythic',
+    gender: 'm',
+    photo: 'assets/spirits/ezekiel.jpg',
+    quote: 'Nobody arranged this funeral.',
+    backstory: 'Grave-side preacher on the moor. Preaches at funerals nobody arranged, to mourners nobody counted.',
+    perk: { name: 'Mourners nobody counted', text: 'Menace in the hall; raid chance is 15% lower while he is in the hall.' },
+    watchDrop: 0.15,
+    stats: { devotion: 8, charm: 5, menace: 12, occult: 14 },
+  },
+  {
+    id: 'phineas',
+    name: 'Phineas',
+    ouijaName: 'PHINEAS',
+    role: 'Spirit',
+    rarity: 'mythic',
+    gender: 'm',
+    photo: 'assets/spirits/phineas.jpg',
+    quote: 'The rope is worn smooth. The pews are empty.',
+    backstory: 'Bell-ringer of the chapel with no congregation. Rings for services that stopped in 1903. The rope is worn smooth.',
+    perk: { name: 'Worn smooth', text: 'Occult +5 while he is in the hall. Helps the hall reach the stranger Mythics.' },
+    occult: 5,
+    stats: { devotion: 9, charm: 6, menace: 9, occult: 15 },
   },
 ];
 
@@ -118,6 +461,45 @@ export const STARTER_SPIRIT = {
   occult: 2,
   stats: { devotion: 5, charm: 3, menace: 6, occult: 8 },
 };
+
+
+export const SPIRIT_DRAW_WEIGHT = Object.freeze({ rare: 8, epic: 10, legendary: 4, mythic: 1 });
+
+export function ouijaNameOf(spirit) {
+  return String(spirit?.ouijaName || '').toUpperCase();
+}
+
+export function spiritByOuijaName(word) {
+  const want = String(word || '').toUpperCase();
+  return SPIRITS.find(s => ouijaNameOf(s) === want) || null;
+}
+
+export function spiritOuijaNames() {
+  return SPIRITS.map(ouijaNameOf).filter(Boolean);
+}
+
+function weightedPick(pool, random = Math.random) {
+  if (!pool.length) return null;
+  const weights = pool.map(s => SPIRIT_DRAW_WEIGHT[s.rarity] || 1);
+  const total = weights.reduce((n, w) => n + w, 0);
+  let roll = Math.max(0, Math.min(0.999999, Number(random()) || 0)) * total;
+  for (let i = 0; i < pool.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return pool[i];
+  }
+  return pool[pool.length - 1];
+}
+
+export function chaseSpiritPool(cult, members = [], opts = {}) {
+  const unfound = remainingSpirits(cult, members, opts);
+  if (unfound.length) return unfound;
+  const ready = mythicSpiritsReady(cult, members, opts.occult);
+  return SPIRITS.filter(s => s.rarity !== 'mythic' || ready);
+}
+
+export function drawSeanceSpirit(cult, members = [], { random = Math.random, occult } = {}) {
+  return weightedPick(chaseSpiritPool(cult, members, { occult }), random);
+}
 
 export const spiritById = id => SPIRITS.find(s => s.id === id) || (id === STARTER_SPIRIT.id ? STARTER_SPIRIT : null);
 
@@ -271,7 +653,8 @@ export function sitOuijaPlan(cult, members, day, { occult = 0, hallFull = false 
   const chance = ouijaChance(occult);
   const roll = Math.floor(rng(`ouija:${cult.uid || 'cult'}:${day}`)() * 100) + 1;
   const found = roll <= chance;
-  const spirit = found ? left[Math.floor(rng(`ouija-pick:${cult.uid || 'cult'}:${day}`)() * left.length) % left.length] : null;
+  const pickRng = rng(`ouija-pick:${cult.uid || 'cult'}:${day}`);
+  const spirit = found ? weightedPick(left, pickRng) : null;
   return {
     ok: true,
     found,

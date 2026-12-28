@@ -41,7 +41,8 @@ import { resolveAnchorId, planAnchorMigration, migrateSavedAnchors, migrateSaved
 import { VEHICLES, BASE_VEHICLES, GARAGE_VEHICLES, buyVehicle, sellVehicle, formatCash, migrateCultCash, vehicleBonuses, resaleValue, vehicleById, visibleVehicles, fleetSummary } from '../js/vehicles.js';
 import { TOWN_GARAGES, garageById, discoverGarage, migrateCultGarages, garageDiscovered, vehicleGarageLocked, garageNote } from '../js/garages.js';
 import { WEAPONS, buyWeapon, sellWeapon, consumeWeapon, migrateCultWeapons, weaponBonuses, gearContestBonus, gearDefenceBonus, speakerWithGear, weaponHeat, gearSummary, gearHallTag, shownNotoriety, footHoursFactor, effectiveLeaderStats, ALTAR_BURN_GEAR_ID, ALTAR_BURN_GEAR_NAME } from '../js/weapons.js';
-import { SPIRITS, SPIRIT_CAP_NOTE, OUIJA_MYTHIC_SHUT, sitOuijaPlan, migrateCultSpirits, spiritBonuses, makeSpiritMember, remainingSpirits, mythicSpiritsReady } from '../js/spirits.js';
+import { SPIRITS, SPIRIT_CAP_NOTE, OUIJA_MYTHIC_SHUT, sitOuijaPlan, migrateCultSpirits, spiritBonuses, makeSpiritMember, remainingSpirits, mythicSpiritsReady, spiritByOuijaName, ouijaNameOf, drawSeanceSpirit, spiritOuijaNames } from '../js/spirits.js';
+import { chaseDifficulty, settleChaseCatch, chaseQuarryFromWord } from '../js/spirit-chase.js';
 import {
   FOOT, arrivedAt, lerpPos, partyPosFromSave, transportOf, travelBadge, travelDurationMs, travelSpeed,
   travelHoursCost, hoursPerKm, travelHoursState, spendTravelHours, travelActionLabel, formatTravelHours, journeyHours,
@@ -1659,7 +1660,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /Trump Career/);
   assert.match(html, /\.wh-rival/);
   assert.match(html, /\.wh-trump-box/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
   assert.match(sw, /js\/whist\.js/);
   assert.match(sw, /js\/whist-ui\.js/);
 });
@@ -1672,7 +1673,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
@@ -1690,7 +1691,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2248,7 +2249,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2352,7 +2353,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.wh-corner/);
   assert.match(html, /parish-board\.jpg/);
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   assert.match(sw, /assets\/textures\/whist-pool-cloth\.jpg/);
@@ -2417,7 +2418,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2575,7 +2576,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2596,7 +2597,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openWhist[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2914,7 +2915,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3602,7 +3603,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -4283,7 +4284,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
     assert.ok(fs.existsSync(file), w.photo);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4570,7 +4571,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4836,7 +4837,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -5078,7 +5079,7 @@ await t('ui: Hall hub opens taped section cards and keeps the current sub-page a
   assert.match(app, /Rites & Actions/);
   assert.match(html, /\.hall-hub-card/);
   assert.match(html, /\.hall-stamp/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall hub');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -5251,7 +5252,7 @@ await t('emblem: twenty-eight occult sigils render, and old colour-only saves ke
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -5454,7 +5455,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -6067,7 +6068,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6624,7 +6625,7 @@ await t('turf polaroids: Hebden Bridge, Todmorden, Heptonstall and all 10 zones 
   assert.match(app, /loading="\$\{lazy \? 'lazy' : 'eager'\}"/);
   assert.match(app, /decoding="async"/);
   assert.match(sw, /js\/turf-art\.js/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
   assert.doesNotMatch(sw, /assets\/turf\//);
 });
 await t('turf polaroids: Halifax landmarks resolve to dedicated files, not Piece Hall', async () => {
@@ -7098,7 +7099,7 @@ await t('kit: preaching, occult, survey, disguise, carry, walk, care and Ouija a
 });
 
 await t('ouija: one sitting a day can find a spirit who takes a hall place and persists', async () => {
-  assert.equal(SPIRITS.length, 7);
+  assert.equal(SPIRITS.length, 31);
   assert.equal(SPIRIT_CAP_NOTE, 'A spirit takes a place in the hall. The board will not bring another in if the hall is full.');
   assert.doesNotMatch(SPIRIT_CAP_NOTE, /living follower/);
   const statSum = s => ['devotion', 'charm', 'menace', 'occult'].reduce((n, k) => n + s.stats[k], 0);
@@ -7147,14 +7148,14 @@ await t('ouija: one sitting a day can find a spirit who takes a hall place and p
   assert.equal(noBoard.ok, false);
   const young = { uid: 'young', weapons: ['ouija-board'], foundSpirits: [] };
   assert.equal(mythicSpiritsReady(young, [], 12), false);
-  assert.equal(remainingSpirits(young, [], { occult: 15 }).every(s => s.rarity === 'legendary'), true);
-  assert.equal(remainingSpirits(young, [], { occult: 15 }).length, 5);
+  assert.equal(remainingSpirits(young, [], { occult: 15 }).every(s => s.rarity === 'epic' || s.rarity === 'legendary'), true);
+  assert.equal(remainingSpirits(young, [], { occult: 15 }).length, 21);
   const afterNamed = { uid: 'named', weapons: ['ouija-board'], foundSpirits: ['mally-dunne'] };
   assert.equal(mythicSpiritsReady(afterNamed, [], 11), false);
   assert.equal(remainingSpirits(afterNamed, [], { occult: 11 }).some(s => s.rarity === 'mythic'), false);
   assert.equal(mythicSpiritsReady(afterNamed, [], 12), true);
-  assert.equal(remainingSpirits(afterNamed, [], { occult: 12 }).filter(s => s.rarity === 'mythic').length, 2);
-  const shut = sitOuijaPlan({ uid: 'shut', weapons: ['ouija-board'], foundSpirits: SPIRITS.filter(s => s.rarity === 'legendary').map(s => s.id) }, [], 4, { occult: 11 });
+  assert.equal(remainingSpirits(afterNamed, [], { occult: 12 }).filter(s => s.rarity === 'mythic').length, 10);
+  const shut = sitOuijaPlan({ uid: 'shut', weapons: ['ouija-board'], foundSpirits: SPIRITS.filter(s => s.rarity !== 'mythic').map(s => s.id) }, [], 4, { occult: 11 });
   assert.equal(shut.ok, false);
   assert.equal(shut.code, 'mythic_shut');
   assert.equal(shut.msg, OUIJA_MYTHIC_SHUT);
@@ -7203,7 +7204,7 @@ await t('ouija: one sitting a day can find a spirit who takes a hall place and p
   }
   assert.ok(found?.member, 'the board should find a spirit within twelve days at high Occult');
   assert.equal(found.member.spirit, true);
-  assert.equal(found.member.rarity, 'legendary');
+  assert.ok(['epic', 'legendary'].includes(found.member.rarity), found.member.rarity);
   assert.match(found.member.portraitPath, /assets\/spirits\//);
   const members = await G.membersOf(db, 'u1');
   assert.ok(members.some(m => m.spirit && m.spiritId === found.member.spiritId));
@@ -7218,7 +7219,7 @@ await t('ouija: one sitting a day can find a spirit who takes a hall place and p
   const made = makeSpiritMember(SPIRITS[0], { uid: 'u1', day: 1, now, slot: 'reserve', allegiance: 8 });
   assert.equal(made.spirit, true);
   assert.equal(made.rarity, 'legendary');
-  assert.equal(remainingSpirits(cult, members).length, 6);
+  assert.equal(remainingSpirits(cult, members).length, 20);
   const overflow = makeSpiritMember(byId['wessenden-overflow'], { uid: 'u1', day: 1, now, slot: 'reserve', allegiance: 5 });
   await db.doc('members/' + overflow.id).set(overflow);
   await db.doc('cults/u1').update({ foundSpirits: [...(cult.foundSpirits || []), overflow.spiritId], kitCareDay: null });
@@ -7328,7 +7329,7 @@ await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatter
     assert.match(sw, new RegExp(asset.replace(/\./g, '\\.')));
   }
   assert.match(sw, /js\/theme\.js/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
 });
 
 await t('fog: a new hall starts with a small clear patch and a zoomed-in home view', () => {
@@ -7361,7 +7362,7 @@ await t('fog: a new hall starts with a small clear patch and a zoomed-in home vi
   assert.match(html, /\.scout-fog-card/);
   assert.match(html, /masking-tape/);
   assert.match(sw, /js\/fog\.js/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
 });
 await t('fog: walking a route lifts the mist and opens the next ring of spots', () => {
   const home = TOWN_CENTRES.halifax;
@@ -7474,7 +7475,7 @@ await t('ui: newer Yard, department, turf, and pill slips keep the taped stick-o
   assert.match(html, /html\[data-theme="uv"\] \.dept-card/);
   assert.match(html, /html\[data-theme="uv"\] \.town-chip/);
   assert.match(html, /uv-spatter-1\.png/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
 });
 
 await t('gear: hall tags stay short, and long survey effects never become the Polaroid badge', () => {
@@ -7676,7 +7677,7 @@ await t('settings: music volume, sound effects, and moving Polaroids persist in 
   assert.match(music, /cv:musicVolume/);
   assert.match(music, /setVolume/);
   assert.match(sw, /js\/prefs\.js/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
 });
 
 await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Settings holds the wireless and UV Dark', async () => {
@@ -7702,7 +7703,7 @@ await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Set
   assert.match(app, /id="setSfx"/);
   assert.match(app, /id="setPolaroids"/);
   assert.match(app, /freshStart/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
 
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to open the Menu and Settings');
@@ -9075,7 +9076,7 @@ await t('altar: launch wiring, pool-cloth UI, cache bump, and whist rules stay o
   assert.doesNotMatch(ui, /al-chin">[\s\S]*al-move/);
   assert.match(app, /Play Siege the Altar/);
   assert.match(app, /openAltar/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
   assert.match(sw, /assets\/ui\/altar-board-4x4\.jpg/);
   assert.match(sw, /assets\/ui\/altar-score-tray-4x1\.jpg/);
   assert.match(sw, /assets\/ui\/altar-card-back\.jpg/);
@@ -9376,7 +9377,7 @@ await t('tombola: ticket draw and prize resolution', () => {
   assert.match(html, /\.prize-stamp/);
   assert.match(html, /\.cloak-ticket/);
   assert.match(sw, /assets\/bowling-club-tombola\.jpg/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
   assert.ok(fs.existsSync(new URL('../assets/bowling-club-tombola.jpg', import.meta.url)));
   assert.match(map, /TICKET/);
 });
@@ -9513,7 +9514,7 @@ await t('seance: hover tooltip data and markup show follower stats and sitting r
   assert.match(page, /\.seance-tip-stat\.is-occult/);
   assert.match(page, /\.seance-ritual:focus-visible/);
   assert.match(page, /\.seance-card:focus-visible/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
 });
 
 await t('onboarding: eight leaders, custom rename and style, then a named Notice of Expulsion', async () => {
@@ -10016,6 +10017,18 @@ await t('ui: seance follower click runs the sitting, and Enter opens a spot alre
       const n = dbg?.session?.()?.word?.length || 0;
       for (let i = 0; i < n; i++) dbg?.lockCurrent();
       for (let i = 0; i < 70; i++) {
+        if (document.getElementById('spiritChase') || document.getElementById('seanceSlip')) break;
+        await new Promise(r => setTimeout(r, 80));
+      }
+      if (document.getElementById('spiritChase')) {
+        window.__cv.spiritChaseDebug?.()?.escape?.();
+        for (let i = 0; i < 40; i++) {
+          if (document.getElementById('chaseEndGo')) break;
+          await new Promise(r => setTimeout(r, 80));
+        }
+        document.getElementById('chaseEndGo')?.click();
+      }
+      for (let i = 0; i < 70; i++) {
         if (document.getElementById('seanceSlip')) break;
         await new Promise(r => setTimeout(r, 80));
       }
@@ -10267,7 +10280,7 @@ await t('ouija: spirit-name bank is 150–250 unique 4–9 letter A–Z names', 
     assert.equal(OUIJA_WORDS.includes(gone), false, gone + ' should leave the spirit-name pool');
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
   assert.match(sw, /assets\/seance-ouija-parchment\.jpg/);
   assert.ok(fs.existsSync(new URL('../assets/seance-ouija-parchment.jpg', import.meta.url)));
 });
@@ -10416,7 +10429,7 @@ await t('ouija: clicking an adjacent letter misses; clicking the target letter h
   assert.match(html, /\.ouija-glass-refract/);
   assert.match(html, /\.ouija-candle-canvas/);
   assert.match(sw, /js\/seance-ouija-props\.js/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
 });
 
 await t('clock: live local time maps onto the valley year 1974 in en-GB 24-hour style', () => {
@@ -10432,7 +10445,7 @@ await t('clock: live local time maps onto the valley year 1974 in en-GB 24-hour 
   assert.equal(formatValleyClockShort(morning), '1 Jan · 09:05');
   assert.doesNotMatch(formatValleyClock(stamp), /2026|PM|AM|pm|am/);
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
   assert.match(sw, /js\/valley-clock\.js/);
 });
 await t('ui: Daily Ready stays on the HUD beside the live 1970s clock', () => {
@@ -10536,7 +10549,7 @@ await t('test room: practice seance results never mutate cult save state', () =>
   assert.match(html, /\.test-card/);
   assert.match(html, /\.ouija-practice-acts/);
   assert.match(sw, /js\/test-room\.js/);
-  assert.match(sw, /cultivation-phone-105/);
+  assert.match(sw, /cultivation-phone-106/);
 });
 
 await t('ui: Test Room launches a practice Dowsing Ouija sitting and can replay without writing the book', async () => {
@@ -10675,6 +10688,24 @@ await t('ui: Test Room launches a practice Dowsing Ouija sitting and can replay 
     assert.equal(board.slots, firstWord.length);
     await evalJs(`(() => { const dbg = window.__cv.seanceOuijaDebug?.(); const n = dbg?.session?.()?.word?.length || 0; for (let i = 0; i < n; i++) dbg?.lockCurrent(); })()`);
     for (let i = 0; i < 70; i++) {
+      if (await evalJs(`!!document.getElementById('spiritChase')`)) break;
+      await delay(80);
+    }
+    const chaseOpen = await evalJs(`(() => ({
+      chase: !!document.getElementById('spiritChase'),
+      plate: document.querySelector('#spiritChase .chase-plate img')?.getAttribute('src') || '',
+      objective: document.getElementById('chaseObjective')?.textContent || '',
+    }))()`);
+    assert.equal(chaseOpen.chase, true, 'a held practice sitting should open the Spirit Chase');
+    assert.match(chaseOpen.plate, /assets\/spirits\//);
+    assert.match(chaseOpen.objective, /Catch /);
+    await evalJs(`window.__cv.spiritChaseDebug?.()?.catch?.()`);
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('chaseEndGo')`)) break;
+      await delay(80);
+    }
+    await evalJs(`document.getElementById('chaseEndGo')?.click()`);
+    for (let i = 0; i < 70; i++) {
       if (await evalJs(`!!document.getElementById('ouijaPracticeActs')`)) break;
       await delay(80);
     }
@@ -10691,7 +10722,7 @@ await t('ui: Test Room launches a practice Dowsing Ouija sitting and can replay 
     assert.match(settled.again, /Run Again/i);
     assert.match(settled.neu, /New Spirit/i);
     assert.match(settled.back, /Back to Test Room/i);
-    assert.match(settled.slip, /book stays shut|Practice|GOODBYE|Heat and Allegiance stay/);
+    assert.match(settled.slip, /book stays shut|Practice|GOODBYE|Heat and Allegiance stay|caught/i);
     assert.equal(settled.held, before.held);
     assert.equal(settled.heat, before.heat);
 
@@ -10759,6 +10790,102 @@ await t('ui: Test Room launches a practice Dowsing Ouija sitting and can replay 
   } finally {
     stop();
   }
+});
+
+await t('ouija: spelled names map to real spirits and draws skip owned plates where possible', () => {
+  const names = spiritOuijaNames();
+  assert.equal(names.length, SPIRITS.length);
+  assert.equal(new Set(names).size, names.length);
+  for (const spirit of SPIRITS) {
+    const word = ouijaNameOf(spirit);
+    assert.match(word, /^[A-Z]{4,9}$/);
+    assert.ok(OUIJA_WORDS.includes(word), word);
+    assert.equal(spiritByOuijaName(word)?.id, spirit.id);
+    assert.equal(chaseQuarryFromWord(word)?.id, spirit.id);
+  }
+  const young = { uid: 'draw', foundSpirits: [] };
+  for (let i = 0; i < 40; i++) {
+    const drawn = drawSeanceSpirit(young, [], { random: () => (i + 0.3) / 40, occult: 4 });
+    assert.ok(drawn?.id);
+    assert.notEqual(drawn.rarity, 'mythic');
+  }
+  const owned = { uid: 'draw', foundSpirits: SPIRITS.filter(s => s.rarity === 'epic').map(s => s.id) };
+  const next = drawSeanceSpirit(owned, [], { random: () => 0.2, occult: 4 });
+  assert.ok(next);
+  assert.notEqual(next.rarity, 'epic');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /\.polaroid\.tier-epic/);
+  assert.match(html, /\.spirit-chase/);
+});
+
+await t('ouija: new spirit records stay inside tier totals and caps', () => {
+  const fresh = SPIRITS.filter(s => ['epic', 'legendary', 'mythic'].includes(s.rarity) && s.photo.startsWith('assets/spirits/') && !['mally-dunne', 'calder-watcher', 'surveyor-hirst', 'mrs-kettle', 'saddleworth-bound', 'wessenden-overflow', 'pell-vestry'].includes(s.id));
+  assert.equal(fresh.length, 24);
+  assert.equal(fresh.filter(s => s.rarity === 'epic').length, 8);
+  assert.equal(fresh.filter(s => s.rarity === 'legendary').length, 8);
+  assert.equal(fresh.filter(s => s.rarity === 'mythic').length, 8);
+  const sum = s => ['devotion', 'charm', 'menace', 'occult'].reduce((n, k) => n + s.stats[k], 0);
+  for (const s of fresh) {
+    const file = new URL('../' + s.photo, import.meta.url);
+    assert.ok(fs.existsSync(file), s.photo);
+    const [lo, hi] = CONFIG.statBudget[s.rarity];
+    const total = sum(s);
+    assert.ok(total >= lo && total <= hi, `${s.id} total ${total}`);
+    assert.ok(Object.values(s.stats).every(v => v >= 0 && v <= CONFIG.statCap[s.rarity]), s.id + ' cap');
+    const member = makeSpiritMember(s, { uid: 'u1', day: 1, now, slot: 'reserve', allegiance: 8 });
+    assert.equal(member.rarity, s.rarity);
+    assert.equal(member.spirit, true);
+  }
+  assert.ok(chaseDifficulty('mythic').herSpeed > chaseDifficulty('legendary').herSpeed);
+  assert.ok(chaseDifficulty('legendary').limit < chaseDifficulty('epic').limit);
+  assert.ok(chaseDifficulty('mythic').maze > chaseDifficulty('epic').maze);
+});
+
+await t('spirits: every new Ouija spirit has a silent looping clip mapped', async () => {
+  const { clipFor } = await import('../js/animated.js');
+  const fresh = SPIRITS.filter(s => !['mally-dunne', 'calder-watcher', 'surveyor-hirst', 'mrs-kettle', 'saddleworth-bound', 'wessenden-overflow', 'pell-vestry'].includes(s.id));
+  assert.equal(fresh.length, 24);
+  const chaseUi = fs.readFileSync(new URL('../js/spirit-chase-ui.js', import.meta.url), 'utf8');
+  assert.match(chaseUi, /chase-plate[\s\S]{0,80}data-living/);
+  assert.match(chaseUi, /chase-caught[\s\S]{0,80}data-living/);
+  for (const spirit of fresh) {
+    const clip = `assets/animated/${spirit.id}.mp4`;
+    assert.equal(clipFor(spirit.photo), clip, spirit.id);
+    const file = new URL('../' + clip, import.meta.url);
+    assert.ok(fs.existsSync(file), clip);
+    const buf = fs.readFileSync(file);
+    assert.ok(buf.length > 1000, clip + ' too small');
+    assert.equal(buf.subarray(4, 8).toString(), 'ftyp');
+  }
+});
+
+await t('chase: catching the quarry grants the spirit member', async () => {
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'chase-u1', { name: 'Chase Hall', leaderId: 'colin-ackroyd', hq: 'halifax-calderdale' }, now);
+  const miss = settleChaseCatch({ spirit: SPIRITS.find(s => s.id === 'nell'), caught: false });
+  assert.equal(miss.grant, false);
+  assert.equal(miss.consolation, true);
+  const caught = await G.catchSeanceSpirit(db, 'chase-u1', 'nell', now, { siteId: 'seance-stoodley', word: 'NELL' });
+  assert.equal(caught.ok, true);
+  assert.equal(caught.grant, true);
+  assert.equal(caught.member.spirit, true);
+  assert.equal(caught.member.spiritId, 'nell');
+  assert.equal(caught.member.rarity, 'epic');
+  assert.equal(caught.member.portraitPath, 'assets/spirits/nell.jpg');
+  const members = await G.membersOf(db, 'chase-u1');
+  assert.ok(members.some(m => m.spiritId === 'nell'));
+  const cult = await G.getCult(db, 'chase-u1');
+  assert.ok((cult.foundSpirits || []).includes('nell'));
+  const again = await G.catchSeanceSpirit(db, 'chase-u1', 'nell', now + 1000, { word: 'NELL' });
+  assert.equal(again.grant, false);
+  const flee = fs.readFileSync(new URL('../assets/audio/spirit-flee.mp3', import.meta.url));
+  const chase = fs.readFileSync(new URL('../assets/audio/spirit-chase.mp3', import.meta.url));
+  assert.ok(flee.length > 1000);
+  assert.ok(chase.length > 100000);
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /js\/spirit-chase-ui\.js/);
+  assert.match(sw, /assets\/spirits\/nell\.jpg/);
+  assert.match(sw, /cultivation-phone-106/);
 });
 
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -2,8 +2,9 @@
 import {
   createDowsingSession, currentTargetLetter, revealedWord, tickDowsing, lockLetter,
   missLetter, bailGoodbye, sittingOutcome, dowsingProximity, glassOverTarget, dowsingTell,
-  nextOuijaWord, omenForWord, lockRadius, ouijaBoardMarks, ouijaMarkById, resolveOuijaTap,
+  omenForWord, lockRadius, ouijaBoardMarks, ouijaMarkById, resolveOuijaTap,
 } from './seance-ouija.js';
+import { drawSeanceSpirit, ouijaNameOf, spiritByOuijaName } from './spirits.js';
 import { drawOuijaGlass, drawOuijaCandle, syncOuijaGlassRefraction } from './seance-ouija-props.js';
 
 let live = null;
@@ -153,6 +154,19 @@ function paintHud(state) {
 async function finishSitting(state, outcome) {
   if (!live || live.settling) return;
   live.settling = true;
+  if (outcome === 'held' && typeof state.onChase === 'function') {
+    const sitting = document.getElementById('ouijaSitting');
+    sitting?.classList.add('is-settled', 'is-held');
+    const tell = document.getElementById('ouijaTell');
+    if (tell) tell.textContent = state.session.word;
+    state.onChase({
+      word: state.session.word,
+      spirit: state.spirit,
+      found: state.session.found.length,
+      omen: omenForWord(state.session.word, state.session.found.length),
+    });
+    return;
+  }
   const result = await state.onSettle({
     outcome,
     word: state.session.word,
@@ -324,9 +338,10 @@ export function stopSeanceOuija() {
   live = null;
 }
 
-export function startSeanceOuija({ occult, siteName, sitterName, word, onSettle, onResult } = {}) {
+export function startSeanceOuija({ occult, siteName, sitterName, word, spirit, cult, members, onSettle, onResult, onChase } = {}) {
   stopSeanceOuija();
-  const secret = word || nextOuijaWord();
+  const quarry = spirit || spiritByOuijaName(word) || drawSeanceSpirit(cult || {}, members || [], { occult });
+  const secret = word || ouijaNameOf(quarry);
   const session = createDowsingSession({ word: secret, occult });
   const state = {
     session,
@@ -341,6 +356,8 @@ export function startSeanceOuija({ occult, siteName, sitterName, word, onSettle,
     flick: 1,
     onSettle,
     onResult,
+    onChase,
+    spirit: quarry,
     siteName,
     sitterName,
   };

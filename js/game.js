@@ -14,6 +14,7 @@ import { CASH_SCHEMA, CASH_UNIT, addCash, buyVehicle as purchaseVehicle, sellVeh
 import { discoverGarage, migrateCultGarages } from './garages.js';
 import { buyWeapon as purchaseWeapon, sellWeapon as disposeWeapon, consumeWeapon as spendWeapon, effectiveLeaderStats, gearPitchBonus, gearSummary, heatChronicle, migrateCultWeapons, ownedWeaponIds, speakerWithGear, weaponBonuses, weaponHeat, shownNotoriety } from './weapons.js';
 import { foundSpiritIds, makeSpiritMember, migrateCultSpirits, refreshedSpiritFields, sitOuijaPlan, spiritBonuses, spiritById, spiritNeedsRefresh, STARTER_SPIRIT } from './spirits.js';
+import { settleChaseCatch } from './spirit-chase.js';
 import { heatDefaults, migrateCultHeat, applyHeatGain, coolHeatDays, heatGainFor, inspectionDue, pickInspector, resolveInspection, heatOf } from './heat.js';
 import { resolveTombolaDraw, venueById, tombolaWindow, ticketPrice } from './tombola.js';
 import { migrateCultSeance, seanceDefaults, seanceSiteById, unlockSeanceSite, resolveSeance, seanceUnlocked } from './seance.js';
@@ -1993,6 +1994,38 @@ export async function uncoverSeanceSite(db, uid, siteId) {
   const next = unlockSeanceSite(cult, siteId);
   if (next.changed) await db.doc(`cults/${uid}`).update({ seanceUnlocked: next.cult.seanceUnlocked });
   return { ok: true, unlocked: next.cult.seanceUnlocked, changed: next.changed };
+}
+
+export async function catchSeanceSpirit(db, uid, spiritId, now, sitting = {}) {
+  const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
+  const spirit = spiritById(spiritId);
+  if (!spirit) return err('spirit', 'That spirit is not on the board.');
+  const living = await livingOfHall(db, uid);
+  const alreadyOwned = foundSpiritIds(cult, living).includes(spirit.id);
+  const room = canAdmit(cult, living);
+  const plan = settleChaseCatch({ spirit, caught: true, hallFull: !room.ok, alreadyOwned });
+  let member = null;
+  const patch = { foundSpirits: foundSpiritIds(cult, living) };
+  if (plan.grant) {
+    member = makeSpiritMember(spirit, {
+      uid,
+      hallId: hallIdOf(cult, uid),
+      day: E.worldDay(now),
+      now,
+      slot: slotForLiving(cult, living) || 'reserve',
+      allegiance: recruitAllegiance(cult),
+    });
+    const ex = await db.doc(`members/${member.id}`).get();
+    if (!ex.exists) await db.doc(`members/${member.id}`).set(member);
+    patch.foundSpirits = [...new Set([...patch.foundSpirits, spirit.id])];
+  }
+  if (sitting?.siteId) {
+    const held = [...(cult.seanceHeld || []), { siteId: sitting.siteId, memberId: sitting.memberId || null, day: E.worldDay(now), ok: true, chase: 'caught', word: sitting.word || spirit.ouijaName, at: now }];
+    patch.seanceHeld = held;
+  }
+  await db.doc(`cults/${uid}`).update(patch);
+  await chronicle(db, uid, now, plan.grant ? `${spirit.name} was caught in the mill passages and took a place in the hall.` : plan.msg, 'seance');
+  return { ok: true, caught: true, grant: plan.grant, spirit, member, msg: plan.msg, cult: { ...cult, ...patch } };
 }
 
 export async function holdLandmarkSeance(db, uid, siteId, memberId, now, sitting = {}) {

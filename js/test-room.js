@@ -1,6 +1,8 @@
 // Test Room practice tables. Mini-games launched here never write the hall book.
 import { seanceSiteById } from './seance.js';
-import { OUIJA_WORDS, shuffleOuijaWords, omenForWord } from './seance-ouija.js';
+import { omenForWord } from './seance-ouija.js';
+import { SPIRITS, ouijaNameOf, spiritByOuijaName, spiritOuijaNames } from './spirits.js';
+import { shuffleOuijaWords } from './seance-ouija.js';
 
 export const TEST_ROOM_SITE_ID = 'seance-stoodley';
 
@@ -31,9 +33,14 @@ export function resetPracticeOuijaBag() {
   practiceBag = [];
 }
 
-export function nextPracticeOuijaWord({ random = Math.random, words = OUIJA_WORDS } = {}) {
+export function nextPracticeOuijaWord({ random = Math.random } = {}) {
+  const words = spiritOuijaNames();
   if (!practiceBag.length) practiceBag = shuffleOuijaWords(words, random);
-  return practiceBag.shift();
+  return practiceBag.shift() || ouijaNameOf(SPIRITS[0]);
+}
+
+export function practiceSpiritForWord(word) {
+  return spiritByOuijaName(word);
 }
 
 export function peekPracticeOuijaBag() {
@@ -85,7 +92,13 @@ export function practiceSeanceResult({ site, member, sitting } = {}) {
       word,
       found: found || (word ? String(word).length : 0),
       omen,
-      msg: `${who} held a practice sitting at ${place}. The glass spelled the name ${word}. The book stays shut.`,
+      chaseCaught: !!sitting?.chaseCaught,
+      chaseEscaped: !!sitting?.chaseEscaped,
+      msg: sitting?.chaseCaught
+        ? `${who} caught ${word} in a practice chase at ${place}. The book stays shut.`
+        : sitting?.chaseEscaped
+          ? `${who} lost ${word} in a practice chase at ${place}. The book stays shut.`
+          : `${who} held a practice sitting at ${place}. The glass spelled the name ${word}. The book stays shut.`,
     };
   }
   if (outcome === 'partial') {

@@ -34,7 +34,9 @@ import { heatOf, heatBand, heatMeterHTML, inspectionDue, inspectorById, HEAT_BRI
 import { activeTombolaEvents, venueById } from './tombola.js';
 import { SEANCE_SITES, seanceSiteById, seanceSiteForAnchor, seanceUnlocked, seanceMechanicalSummary, seanceFollowerTipHTML, seanceRitualTipHTML, seanceSittingOccult } from './seance.js';
 import { ouijaSittingHTML, startSeanceOuija, stopSeanceOuija, seanceOuijaDebug } from './seance-ouija-ui.js';
-import { TEST_ROOM_SITTERS, testRoomSeanceSetup, nextPracticeOuijaWord, practiceSeanceResult } from './test-room.js';
+import { TEST_ROOM_SITTERS, testRoomSeanceSetup, nextPracticeOuijaWord, practiceSeanceResult, practiceSpiritForWord } from './test-room.js';
+import { startSpiritChase, stopSpiritChase, spiritChaseDebug, spiritChaseLive } from './spirit-chase-ui.js';
+import { spiritByOuijaName } from './spirits.js';
 import { landmarkTier, landmarkLabel, landmarkPerk, heldLandmarkEffects, claimDcBonus } from './landmarks.js';
 import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked, departmentById } from './orders.js';
 import { FAITHS, FAITH_GROUPS, faithById, faithEffects, faithSigilSVG, faithSignature, unalignedLabel } from './faiths.js';
@@ -110,7 +112,7 @@ export function modal(html, { keepScroll = false, wide = false } = {}) {
   el.scrollTop = y;
   if (keepScroll) requestAnimationFrame(() => { el.scrollTop = y; });
 }
-export function closeModal() { S.deptPicker = null; S.testSeance = false; hideSeanceTip(); stopSeanceOuija(); $('modal').classList.remove('on', 'is-ouija'); $('modal').querySelector('.inner')?.classList.remove('wide'); $('modalBody').innerHTML = ''; if (!S.testRoomOpen && !S.menuOpen && !S.settingsOpen) { document.body.dataset.sceneLock = ''; applyTabScene(); } }
+export function closeModal() { S.deptPicker = null; S.testSeance = false; hideSeanceTip(); stopSeanceOuija(); stopSpiritChase(); $('modal').classList.remove('on', 'is-ouija'); $('modal').querySelector('.inner')?.classList.remove('wide'); $('modalBody').innerHTML = ''; if (!S.testRoomOpen && !S.menuOpen && !S.settingsOpen) { document.body.dataset.sceneLock = ''; applyTabScene(); } }
 $('sheetBack').onclick = closeSheet; $('sheetX').onclick = closeSheet; $('modalX').onclick = () => {
   const fromTestSeance = !!S.testSeance;
   closeModal();
@@ -980,7 +982,33 @@ async function openSeanceSite(site) {
       occult,
       siteName: row.name,
       sitterName: member.name,
+      cult: S.cult,
+      members: living(),
       onSettle: settle,
+      onChase: chase => beginSpiritChase({
+        spirit: chase.spirit || spiritByOuijaName(chase.word),
+        practice: false,
+        onCaught: async spirit => {
+          const caught = await G.catchSeanceSpirit(S.db, S.uid, spirit.id, now(), { siteId: row.id, memberId, word: chase.word });
+          S.cult = await G.getCult(S.db, S.uid);
+          await refreshHallMembers();
+          renderHeader();
+          toast(caught.ok ? `CAUGHT: ${caught.msg}` : caught.msg);
+          if (caught.ok) playStampThwack();
+        },
+        onEscaped: async () => {
+          const r = await settle({ outcome: 'held', word: chase.word, found: chase.found, omen: chase.omen, chaseEscaped: true });
+          const out = document.createElement('div');
+          out.id = 'seanceResult';
+          out.innerHTML = seanceResultHTML(r);
+          $('ouijaSitting')?.append(out);
+          toast(r.ok ? `ESCAPED: ${seanceMechanicalSummary(r)}` : r.msg);
+          if (r.ok) playStampThwack();
+          S.cult = await G.getCult(S.db, S.uid);
+          await refreshHallMembers();
+          renderHeader();
+        },
+      }),
       onResult: async r => {
         await new Promise(resolve => setTimeout(resolve, r?.success || r?.partial ? 420 : 980));
         const out = document.createElement('div');
@@ -3456,24 +3484,51 @@ function openTestSeance({ reuseWord = false } = {}) {
   S.testRoomOpen = true;
   deskOpen('testRoomScreen', true);
   const occult = setup.occult;
-  if (!reuseWord || !S.testSeanceWord) S.testSeanceWord = nextPracticeOuijaWord();
+  if (!reuseWord || !S.testSeanceWord) S.testSeanceWord = nextPracticeOuijaWord({ cult: S.cult || {}, members: S.members || [] });
   modal(ouijaSittingHTML({ siteName: site.name, sitterName: member.name, occult }));
   $('modal')?.classList.add('is-ouija');
+  const showPractice = async r => {
+    await new Promise(resolve => setTimeout(resolve, r?.success || r?.partial ? 420 : 980));
+    const out = document.createElement('div');
+    out.id = 'seanceResult';
+    out.innerHTML = `${seanceResultHTML(r)}${practiceSeanceActsHTML()}`;
+    $('ouijaSitting')?.append(out);
+    bindPracticeSeanceActs();
+    toast(r.ok ? `${r.success ? 'THE DARK ANSWERED' : (r.partial ? 'GOODBYE' : 'SEANCE BOTCHED')}: ${seanceMechanicalSummary(r)}` : r.msg);
+    if (r.ok) playStampThwack();
+  };
   startSeanceOuija({
     occult,
     siteName: site.name,
     sitterName: member.name,
     word: S.testSeanceWord,
+    spirit: practiceSpiritForWord(S.testSeanceWord),
+    cult: S.cult,
+    members: S.members,
     onSettle: async sitting => practiceSeanceResult({ site, member, sitting }),
-    onResult: async r => {
-      await new Promise(resolve => setTimeout(resolve, r?.success || r?.partial ? 420 : 980));
-      const out = document.createElement('div');
-      out.id = 'seanceResult';
-      out.innerHTML = `${seanceResultHTML(r)}${practiceSeanceActsHTML()}`;
-      $('ouijaSitting')?.append(out);
-      bindPracticeSeanceActs();
-      toast(r.ok ? `${r.success ? 'THE DARK ANSWERED' : (r.partial ? 'GOODBYE' : 'SEANCE BOTCHED')}: ${seanceMechanicalSummary(r)}` : r.msg);
-      if (r.ok) playStampThwack();
+    onChase: chase => beginSpiritChase({
+      spirit: chase.spirit || practiceSpiritForWord(chase.word),
+      practice: true,
+      onCaught: async () => {
+        const r = practiceSeanceResult({ site, member, sitting: { outcome: 'held', word: chase.word, found: chase.found, omen: chase.omen, chaseCaught: true } });
+        await showPractice(r);
+      },
+      onEscaped: async () => {
+        const r = practiceSeanceResult({ site, member, sitting: { outcome: 'held', word: chase.word, found: chase.found, omen: chase.omen, chaseEscaped: true } });
+        await showPractice(r);
+      },
+    }),
+    onResult: showPractice,
+  });
+}
+
+function beginSpiritChase({ spirit, onCaught, onEscaped } = {}) {
+  stopSeanceOuija();
+  startSpiritChase({
+    spirit,
+    onDone: async ({ caught }) => {
+      if (caught) await onCaught?.(spirit);
+      else await onEscaped?.(spirit);
     },
   });
 }
@@ -3977,7 +4032,7 @@ async function syncRivalsSafe() {
   syncThemeToggles();
   bindFrontDesk();
   startValleyClock();
-  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, walkToPoint, walkSheet, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, openWhist: openAltar, openAltar, ensurePartyPos, renderYard, renderCult, renderHall, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings, openTestRoom, closeTestRoom, openTestSeance, openTombolaEvent, openSeanceSite, openHeatInspectionModal, expulsionNoticeHTML, openChapterBriefing, maybeShowHeatInspection, seanceOuijaDebug };
+  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, walkToPoint, walkSheet, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, openWhist: openAltar, openAltar, ensurePartyPos, renderYard, renderCult, renderHall, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings, openTestRoom, closeTestRoom, openTestSeance, openTombolaEvent, openSeanceSite, openHeatInspectionModal, expulsionNoticeHTML, openChapterBriefing, maybeShowHeatInspection, seanceOuijaDebug, spiritChaseDebug, spiritChaseLive };
   go(location.hash.slice(1) || 'map');
   if (freshStart) { S.enteredHall = true; if (!S.cult && S.cultsLoaded) onboarding(); }
   else openMenu();
