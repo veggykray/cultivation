@@ -114,6 +114,10 @@ export function seanceUnlocked(cult, siteId) {
 export function seanceMechanicalSummary(plan) {
   if (!plan) return '';
   if (!plan.ok) return plan.msg || '';
+  if (plan.partial) {
+    const n = plan.found || 0;
+    return `Partial sitting closed on ${n} letter${n === 1 ? '' : 's'}. No Heat.`;
+  }
   if (!plan.success) {
     const who = plan.member?.name || 'the follower';
     return `+18 Heat, and ${who} is rattled (−1 Allegiance)`;
@@ -213,8 +217,8 @@ export function seanceRitualTipData(site, cult) {
     name: site?.name || 'this landmark',
     town: site?.town || '',
     dc: SEANCE_DC,
-    requirement: `Occult check: 2d6 + Occult against ${SEANCE_DC}.`,
-    cost: 'No Cash. A botched sitting adds 18 Heat and rattles the sitter (−1 Allegiance).',
+    requirement: `Dowsing Ouija Board: find the five-letter word before each letter's candle runs out. Occult lengthens the candle and widens the dowsing.`,
+    cost: 'No Cash. A shattered glass adds 18 Heat and rattles the sitter (−1 Allegiance). GOODBYE after a letter ends the sitting cleanly.',
     outcomes: 'A held sitting names a Mythic lead, lifts Occult and Devotion by 1, or turns up rare occult kit.',
     bonus,
     bonusLine: bonus ? `This hall adds +${bonus} Occult to every sitting.` : 'No hall bonus on this sitting.',
@@ -236,7 +240,7 @@ export function seanceFollowerTipHTML(member, cult) {
     <div class="seance-tip-meta">${tipEsc(tip.tier)} · ${tipEsc(tip.role)}${trait}</div>
     <div class="seance-tip-stats">${stats}</div>
     <p class="seance-tip-line">${tipEsc(bonus)}</p>
-    <p class="seance-tip-line">Occult drives the sitting. Odds the dark answers: ${tipEsc(tip.odds)} against ${tip.dc}.</p>`;
+    <p class="seance-tip-line">Occult drives the sitting. A longer candle and a wider dowsing: ${tipEsc(tip.odds)} on the old dice, and more time on the board.</p>`;
 }
 
 export function seanceRitualTipHTML(site, cult) {
@@ -251,44 +255,72 @@ export function seanceRitualTipHTML(site, cult) {
     <p class="seance-tip-line">${tipEsc(tip.bonusLine)}</p>`;
 }
 
-export function resolveSeance(cult, site, member, { day, now } = {}) {
+export function resolveSeance(cult, site, member, { day, now, outcome, word, found, omen } = {}) {
   if (!cult) return { ok: false, code: 'no_cult', msg: 'Create your cult first.' };
   if (!site) return { ok: false, code: 'site', msg: 'That place is not a seance site.' };
   if (!seanceUnlocked(cult, site.id)) return { ok: false, code: 'locked', msg: 'Uncover the landmark before you hold a seance there.' };
   if (!member) return { ok: false, code: 'member', msg: 'Pick a follower to sit the seance.' };
   const occult = (member.stats?.occult || 0) + occultBoon(cult);
   const roll = occultCheck(`seance:${cult.uid || 'cult'}:${site.id}:${member.id}:${day}`, occult, SEANCE_DC);
-  const held = [...(cult.seanceHeld || []), { siteId: site.id, memberId: member.id, day, ok: roll.ok, at: now }];
-  if (roll.ok) {
+  const played = outcome === 'held' || outcome === 'botched' || outcome === 'partial';
+  const success = played ? outcome === 'held' : roll.ok;
+  const partial = outcome === 'partial';
+  const held = [...(cult.seanceHeld || []), { siteId: site.id, memberId: member.id, day, ok: success, partial, word: word || null, found: found || 0, at: now }];
+  if (success) {
     const r = rng(`seance-prize:${cult.uid || 'cult'}:${site.id}:${day}`);
     const pick = r();
     let reward;
     if (pick < 0.34) reward = { kind: 'lead', line: 'The sitting named a hidden spawn. A Mythic lead is written on the parish papers.' };
     else if (pick < 0.67) reward = { kind: 'blessing', occult: 1, devotion: 1, line: 'The landmark answered. Occult and Devotion both lift.' };
     else reward = { kind: 'gear', gearId: r() > 0.5 ? ALTAR_BURN_GEAR_ID : 'pendulum-candles', line: 'Something rare came up with the sitting: occult kit for the boot.' };
+    const spelled = word ? ` The glass spelled ${word}.` : '';
+    const flavour = omen || reward.line;
     return {
       ok: true,
       success: true,
+      partial: false,
       roll,
       site,
       member,
       reward,
+      word: word || null,
+      found: found || 5,
+      omen: flavour,
       cult: { ...cult, seanceHeld: held },
-      msg: `${member.name} held the seance at ${site.name}. ${reward.line}`,
+      msg: `${member.name} held the seance at ${site.name}.${spelled} ${flavour}`,
+    };
+  }
+  if (partial) {
+    const n = Math.max(0, Number(found) || 0);
+    return {
+      ok: true,
+      success: false,
+      partial: true,
+      roll,
+      site,
+      member,
+      word: word || null,
+      found: n,
+      cult: { ...cult, seanceHeld: held },
+      msg: `${member.name} said GOODBYE at ${site.name} with ${n} letter${n === 1 ? '' : 's'} through. The sitting closed clean.`,
     };
   }
   const heat = applyHeatGain(cult, 18);
   const rattled = { id: member.id, allegiance: Math.max(1, (member.allegiance ?? 7) - 1) };
+  const spelled = word ? ` The word was ${word}.` : '';
   return {
     ok: true,
     success: false,
+    partial: false,
     roll,
     site,
     member,
     rattled,
+    word: word || null,
+    found: found || 0,
     bobbyHeat: heat.bobbyHeat,
     heatPending: heat.heatPending,
     cult: { ...cult, seanceHeld: held, bobbyHeat: heat.bobbyHeat, heatPending: heat.heatPending },
-    msg: `${member.name} lost the sitting at ${site.name}. Heat jumped, and the follower is rattled.`,
+    msg: `${member.name} lost the sitting at ${site.name}.${spelled} Heat jumped, and the follower is rattled.`,
   };
 }

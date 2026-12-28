@@ -1995,16 +1995,18 @@ export async function uncoverSeanceSite(db, uid, siteId) {
   return { ok: true, unlocked: next.cult.seanceUnlocked, changed: next.changed };
 }
 
-export async function holdLandmarkSeance(db, uid, siteId, memberId, now) {
+export async function holdLandmarkSeance(db, uid, siteId, memberId, now, sitting = {}) {
   const cult = await getCult(db, uid); if (!cult) return err('no_cult', 'Create your cult first.');
   const site = seanceSiteById(siteId);
   const members = await livingOfHall(db, uid);
   const member = members.find(m => m.id === memberId) || (memberId === 'leader' ? { id: 'leader', name: cult.leader?.name || 'The leader', stats: effectiveLeaderStats(cult, members), allegiance: 10 } : null);
   const day = E.worldDay(now);
-  const plan = resolveSeance(cult, site, member, { day, now });
+  const plan = resolveSeance(cult, site, member, { day, now, ...sitting });
   if (!plan.ok) return err(plan.code, plan.msg);
   const patch = { seanceHeld: plan.cult.seanceHeld };
-  if (!plan.success) {
+  if (plan.partial) {
+    // Safe GOODBYE: record the sitting, leave Heat and Allegiance alone.
+  } else if (!plan.success) {
     patch.bobbyHeat = plan.bobbyHeat;
     patch.heatPending = plan.heatPending;
     if (plan.rattled?.id && plan.rattled.id !== 'leader') {
