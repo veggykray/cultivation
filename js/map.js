@@ -6,11 +6,93 @@ import {
 import { zoneIdForAnchor, campaignBossZone } from './towns.js';
 import { pointRevealed, START_ZOOM } from './fog.js';
 
-const INK = '#2a2118';
-const INK_SOFT = '#4a3b2a';
-const VELLUM = '#f3e6c8';
-const OCHRE = '#b8862e';
+const INK = '#221a12';
+const INK_SOFT = '#3a2c1e';
+const VELLUM = '#cfc3a4';
+const OCHRE = '#7a6540';
 const TEAL_WASH = '#2a7a72';
+const IRON_GALL = '#221a12';
+const PEAT_UMBER = '#5e4f38';
+const DEAD_MOSS = '#4f5742';
+const SOOT_GREY = '#4a4640';
+const SLATE_RIVER = '#3c4b52';
+const DRIED_OCHRE = '#7a6540';
+
+const RELIC_ASSETS = {
+  parchment: 'assets/map/parchment-base.jpg',
+  compass: 'assets/map/compass-rose.png',
+  church: 'assets/map/icon-church.jpg',
+  mill: 'assets/map/icon-mill.jpg',
+  pub: 'assets/map/icon-pub.jpg',
+  stones: 'assets/map/icon-stones.jpg',
+  hall: 'assets/map/icon-hall.jpg',
+  woods: 'assets/map/icon-woods.jpg',
+  ruin: 'assets/map/icon-ruin.jpg',
+  town: 'assets/map/icon-town.jpg',
+};
+const relicImages = Object.create(null);
+const relicWaiters = [];
+let relicEpoch = 0;
+let relicLoadStarted = false;
+
+function canLoadImages() {
+  return typeof Image === 'function';
+}
+function relicImg(key) {
+  const img = relicImages[key];
+  return img && img.complete && (img.naturalWidth || img.width) ? img : null;
+}
+function notifyRelicWaiters(key) {
+  relicEpoch += 1;
+  for (const fn of relicWaiters) {
+    try { fn(key); } catch { /* redraw hooks must not break loading */ }
+  }
+}
+function loadRelicImages(onReady) {
+  if (onReady) relicWaiters.push(onReady);
+  if (!canLoadImages()) return;
+  if (relicLoadStarted) {
+    if (Object.keys(relicImages).length) onReady?.();
+    return;
+  }
+  relicLoadStarted = true;
+  for (const [key, src] of Object.entries(RELIC_ASSETS)) {
+    try {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        relicImages[key] = img;
+        notifyRelicWaiters(key);
+      };
+      img.onerror = () => { notifyRelicWaiters(key); };
+      img.src = src;
+    } catch {
+      notifyRelicWaiters(key);
+    }
+  }
+}
+function drawCoverImage(g, img, w, h) {
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  if (!iw || !ih || !w || !h) return;
+  const scale = Math.max(w / iw, h / ih);
+  const dw = iw * scale, dh = ih * scale;
+  g.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+}
+function relicIconKey(place) {
+  const blob = [place?.name, place?.near, place?.kind, place?.category, place?.label, place?.title]
+    .filter(Boolean).join(' ');
+  if (/\b(pub|inn|tavern|alehouse|beerhouse|hotel|taproom)\b/i.test(blob)) return 'pub';
+  if (/\b(ruin|abbey|priory|folly|keep)\b/i.test(blob)) return 'ruin';
+  const kind = classifySurveySymbol(place);
+  if (kind === 'church' || kind === 'graveyard') return 'church';
+  if (kind === 'mill' || kind === 'canal') return 'mill';
+  if (kind === 'woods') return 'woods';
+  if (kind === 'stone') return 'stones';
+  if (kind === 'castle') return 'ruin';
+  if (kind === 'masonic' || kind === 'parish' || kind === 'town_hall' || kind === 'manor') return 'hall';
+  return 'church';
+}
 
 function uvMap() {
   try { return document.documentElement.getAttribute('data-theme') === 'uv'; } catch { return false; }
@@ -60,15 +142,15 @@ function pictorialPal() {
     };
   }
   return {
-    paper: '#f3e6c8', ink: '#2c2218', inkSoft: '#5a4634', inkFaded: 'rgba(70,52,34,.68)',
-    stone: '#d8c8a4', stoneSide: '#c4b08a', stoneFaded: 'rgba(176,156,120,.72)',
-    roof: '#8d8a84', roofSide: '#74716c', roofFaded: 'rgba(112,108,102,.62)',
-    terra: '#b88870', terraFaded: 'rgba(156,110,90,.58)',
-    water: 'rgba(122,150,164,.46)', waterDeep: 'rgba(96,126,142,.52)', bank: 'rgba(74,62,46,.42)',
-    roadFill: 'rgba(186,148,96,.92)', roadInk: 'rgba(72,50,30,.78)',
-    moor: 'rgba(158,156,108,.42)', woods: 'rgba(112,136,96,.42)', valley: 'rgba(188,158,104,.28)',
-    heather: 'rgba(164,140,132,.26)', tree: 'rgba(86,104,72,.52)', shadow: 'rgba(70,50,28,.16)',
-    halo: 'rgba(243,230,200,.82)', mill: '#c8b48c',
+    paper: '#cfc3a4', ink: IRON_GALL, inkSoft: '#3a2c1e', inkFaded: 'rgba(34,26,18,.5)',
+    stone: '#6a5c48', stoneSide: '#5a4e3c', stoneFaded: 'rgba(90,78,60,.46)',
+    roof: SOOT_GREY, roofSide: '#3a3834', roofFaded: 'rgba(74,70,64,.4)',
+    terra: '#6a5040', terraFaded: 'rgba(106,80,64,.38)',
+    water: 'rgba(60,75,82,.4)', waterDeep: 'rgba(60,75,82,.55)', bank: 'rgba(34,26,18,.78)',
+    roadFill: 'rgba(122,101,64,.22)', roadInk: 'rgba(34,26,18,.9)',
+    moor: 'rgba(79,87,66,.3)', woods: 'rgba(79,87,66,.34)', valley: 'rgba(94,79,56,.2)',
+    heather: 'rgba(74,70,64,.22)', tree: 'rgba(79,87,66,.4)', shadow: 'rgba(34,26,18,.2)',
+    halo: 'rgba(214,196,154,.7)', mill: PEAT_UMBER,
   };
 }
 function pictorialScale(s) {
@@ -312,6 +394,12 @@ export class MapView {
     this.fogLayer = null; this._fogKey = null;
     this._pict = null; this._geoIndex = null;
     this._layer = null; this._layerKey = null;
+    loadRelicImages(() => {
+      this.paper = this.makePaper();
+      this._layer = null;
+      this._layerKey = null;
+      this.dirty = true;
+    });
     const ro = new ResizeObserver(() => this.resize()); ro.observe(canvas);
     document.addEventListener('cv-theme', () => {
       this.paper = this.makePaper();
@@ -360,16 +448,25 @@ export class MapView {
     const g = c.getContext('2d');
     const uv = uvMap();
     g.fillStyle = mapVellum(); g.fillRect(0, 0, c.width, c.height);
-    const img = g.getImageData(0, 0, c.width, c.height); const d = img.data;
-    for (let y = 0, i = 0; y < c.height; y++) for (let x = 0; x < c.width; x++, i += 4) {
-      const n = Math.imul(x + 19, 374761393) ^ Math.imul(y + 7, 668265263);
-      const grain = ((n >>> 16) & 255) - 128;
-      const fibre = Math.imul(x * 3 + y, 1597334677) >>> 24;
-      d[i] = Math.max(0, Math.min(255, d[i] + grain * (uv ? 0.045 : 0.08) + (uv ? 0 : (fibre - 128) * 0.03)));
-      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + grain * (uv ? 0.04 : 0.06) - (uv ? 1 : 3)));
-      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + grain * (uv ? 0.06 : 0.035) + (uv ? 4 : -10)));
+    const parchment = relicImg('parchment');
+    if (parchment) {
+      drawCoverImage(g, parchment, c.width, c.height);
+      if (uv) {
+        g.fillStyle = 'rgba(12,10,20,.78)';
+        g.fillRect(0, 0, c.width, c.height);
+      }
+    } else {
+      const img = g.getImageData(0, 0, c.width, c.height); const d = img.data;
+      for (let y = 0, i = 0; y < c.height; y++) for (let x = 0; x < c.width; x++, i += 4) {
+        const n = Math.imul(x + 19, 374761393) ^ Math.imul(y + 7, 668265263);
+        const grain = ((n >>> 16) & 255) - 128;
+        const fibre = Math.imul(x * 3 + y, 1597334677) >>> 24;
+        d[i] = Math.max(0, Math.min(255, d[i] + grain * (uv ? 0.045 : 0.08) + (uv ? 0 : (fibre - 128) * 0.03)));
+        d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + grain * (uv ? 0.04 : 0.06) - (uv ? 1 : 3)));
+        d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + grain * (uv ? 0.06 : 0.035) + (uv ? 4 : -10)));
+      }
+      g.putImageData(img, 0, 0);
     }
-    g.putImageData(img, 0, 0);
     if (uv) {
       g.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 18; i++) {
@@ -673,10 +770,12 @@ export class MapView {
       if (!w.pts?.length || (w.box && !boxHitsView(w.box, this.view, this.w, this.h2, 40))) continue;
       const pts = traceScreen(this.view, this.w, this.h2, w.pts, Math.min(1.4, 0.4 + s * 4), hashStr(w.id || w.name));
       const width = Math.max(2.1, Math.min(w.kind === 'canal' ? 6.2 : 8.4, s * (w.kind === 'canal' ? 22 : 28)));
-      g.globalAlpha = 0.92;
-      g.strokeStyle = pal.water; g.lineWidth = width; strokePoly(g, pts);
-      g.strokeStyle = pal.waterDeep; g.lineWidth = Math.max(0.8, width * 0.4); g.globalAlpha = 0.62; strokePoly(g, pts);
-      g.globalAlpha = 0.78; g.strokeStyle = pal.bank; g.lineWidth = Math.max(0.7, Math.min(1.35, s * 5.5));
+      g.globalCompositeOperation = uvMap() ? 'source-over' : 'multiply';
+      g.globalAlpha = 0.55;
+      g.strokeStyle = uvMap() ? pal.water : SLATE_RIVER; g.lineWidth = width; strokePoly(g, pts);
+      g.strokeStyle = uvMap() ? pal.waterDeep : '#2c3a40'; g.lineWidth = Math.max(0.8, width * 0.4); g.globalAlpha = 0.42; strokePoly(g, pts);
+      g.globalCompositeOperation = 'source-over';
+      g.globalAlpha = 0.82; g.strokeStyle = pal.bank; g.lineWidth = Math.max(0.7, Math.min(1.45, s * 5.8));
       const left = [], right = [];
       for (let i = 0; i < pts.length; i++) {
         const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
@@ -728,9 +827,11 @@ export class MapView {
         if (r.box && !boxHitsView(r.box, this.view, this.w, this.h2, 24)) continue;
         if (!main && s < 0.012) continue;
         const pts = traceScreen(this.view, this.w, this.h2, r.pts, main ? 0.85 : 0.55, hashStr(r.name || pass));
-        g.globalAlpha = main ? 0.88 : 0.62;
+        g.globalCompositeOperation = uvMap() ? 'source-over' : 'multiply';
+        g.globalAlpha = main ? 0.38 : 0.24;
         g.strokeStyle = pal.roadFill; g.lineWidth = fillW; strokePoly(g, pts);
-        g.globalAlpha = main ? 0.82 : 0.58;
+        g.globalCompositeOperation = 'source-over';
+        g.globalAlpha = main ? 0.88 : 0.64;
         g.strokeStyle = pal.roadInk; g.lineWidth = inkW;
         const left = [], right = [];
         for (let i = 0; i < pts.length; i++) {
@@ -761,11 +862,31 @@ export class MapView {
     const pict = this.ensurePictorial();
     const idx = this.ensureGeoIndex();
     const g = this.g, s = this.view.s, pal = pict.pal;
+    const townArt = relicImg('town');
     g.save();
     for (const t of idx.towns) {
       const minS = t.streets > 200 ? 0 : t.streets > 40 ? 0.01 : t.streets > 8 ? 0.022 : 0.045;
       if (s < minS) continue;
       const [x, y] = this.toScreen(t.E, t.N);
+      if (townArt) {
+        const size = t.streets > 200 ? Math.max(54, Math.min(118, 46 + s * 220))
+          : t.streets > 40 ? Math.max(42, Math.min(92, 36 + s * 170))
+          : Math.max(32, Math.min(70, 28 + s * 130));
+        if (x < -size || y < -size || x > this.w + size || y > this.h2 + size) continue;
+        g.save();
+        if (uvMap()) {
+          g.filter = 'invert(0.82) brightness(1.15)';
+          g.globalCompositeOperation = 'screen';
+          g.globalAlpha = t.streets > 80 ? 0.38 : 0.3;
+        } else {
+          g.globalCompositeOperation = 'multiply';
+          g.globalAlpha = t.streets > 80 ? 0.44 : 0.36;
+        }
+        g.drawImage(townArt, x - size / 2, y - size * 0.62, size, size);
+        g.filter = 'none';
+        g.restore();
+        continue;
+      }
       if (s >= 0.045) {
         const px = Math.max(12, Math.min(26, 11 + s * 48));
         g.globalAlpha = t.streets > 80 ? 0.88 : 0.78;
@@ -825,30 +946,53 @@ export class MapView {
   }
   drawWashes() {
     const g = this.g, s = this.view.s, pal = pictorialPal();
+    const uv = uvMap();
+    g.save();
+    g.globalCompositeOperation = uv ? 'source-over' : 'multiply';
     for (const w of LAND_WASHES) {
       const [x, y] = this.toScreen(w.E, w.N); const r = Math.max(10, w.r * s);
       if (x < -r || y < -r || x > this.w + r || y > this.h2 + r) continue;
       g.beginPath(); g.ellipse(x, y, r, r * 0.72, 0.3, 0, 7);
-      g.fillStyle = w.kind === 'water' ? pal.water : w.kind === 'moor' ? pal.moor : pal.woods;
+      g.globalAlpha = w.kind === 'water' ? 0.34 : 0.4;
+      g.fillStyle = w.kind === 'water' ? (uv ? pal.water : SLATE_RIVER)
+        : w.kind === 'moor' ? (uv ? pal.moor : DEAD_MOSS)
+        : (uv ? pal.woods : DEAD_MOSS);
       g.fill();
-      if (w.kind !== 'water' && s > 0.025) {
+      if (w.kind !== 'water' && s > 0.02) {
         g.save();
         g.beginPath(); g.ellipse(x, y, r, r * 0.72, 0.3, 0, 7); g.clip();
-        g.strokeStyle = w.kind === 'moor' ? pal.inkFaded : pal.tree; g.lineWidth = 0.7; g.globalAlpha = 0.28;
-        for (let i = -r; i < r; i += 7) {
+        g.globalCompositeOperation = 'source-over';
+        g.strokeStyle = uv ? pal.inkFaded : IRON_GALL; g.lineWidth = 0.65; g.globalAlpha = w.kind === 'moor' ? 0.28 : 0.18;
+        const step = w.kind === 'moor' ? 5.4 : 7.2;
+        for (let i = -r; i < r; i += step) {
           g.beginPath(); g.moveTo(x - r, y + i * 0.35); g.quadraticCurveTo(x, y + i * 0.35 - 4, x + r, y + i * 0.28); g.stroke();
+        }
+        if (w.kind === 'moor') {
+          g.globalAlpha = 0.22;
+          for (let i = -r; i < r; i += 6.2) {
+            g.beginPath(); g.moveTo(x + i * 0.2, y - r); g.lineTo(x + i * 0.2 + r * 0.35, y + r); g.stroke();
+          }
+          g.fillStyle = IRON_GALL;
+          const rnd = mulberry(hashXY(Math.round(w.E), Math.round(w.N)));
+          const dots = Math.min(48, Math.round(r * 0.35));
+          for (let i = 0; i < dots; i++) {
+            const dx = (rnd() - 0.5) * r * 1.6, dy = (rnd() - 0.5) * r * 1.15;
+            g.globalAlpha = 0.12 + rnd() * 0.16;
+            g.fillRect(x + dx, y + dy, 0.8, 0.8);
+          }
         }
         g.restore();
       }
     }
-    g.save(); g.globalAlpha = 0.16;
+    g.globalCompositeOperation = uv ? 'source-over' : 'multiply';
+    g.globalAlpha = 0.2;
     for (const t of this.geo.settlements || []) {
       if ((t.streets || 0) < 40) continue;
       const [x, y] = this.toScreen(t.E, t.N);
       const r = Math.max(16, (t.streets > 200 ? 520 : 280) * s);
       if (x < -r || y < -r || x > this.w + r || y > this.h2 + r) continue;
       g.beginPath(); g.ellipse(x, y, r, r * 0.7, 0.2, 0, 7);
-      g.fillStyle = pal.valley; g.fill();
+      g.fillStyle = uv ? pal.valley : PEAT_UMBER; g.fill();
     }
     g.restore();
   }
@@ -857,19 +1001,95 @@ export class MapView {
   }
   drawCreases() {
     const g = this.g;
-    g.save(); g.strokeStyle = mapTone('#6a4e2c33','#8aa4d833'); g.lineWidth = 1.2;
-    g.beginPath(); g.moveTo(this.w * 0.33, 0); g.lineTo(this.w * 0.34, this.h2); g.stroke();
-    g.beginPath(); g.moveTo(this.w * 0.67, 0); g.lineTo(this.w * 0.66, this.h2); g.stroke();
-    g.beginPath(); g.moveTo(0, this.h2 * 0.5); g.lineTo(this.w, this.h2 * 0.505); g.stroke();
+    g.save();
+    g.globalCompositeOperation = uvMap() ? 'source-over' : 'multiply';
+    g.strokeStyle = mapTone('#5a463044','#8aa4d833'); g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(this.w * 0.33, 0); g.quadraticCurveTo(this.w * 0.345, this.h2 * 0.5, this.w * 0.338, this.h2); g.stroke();
+    g.beginPath(); g.moveTo(this.w * 0.67, 0); g.quadraticCurveTo(this.w * 0.655, this.h2 * 0.48, this.w * 0.662, this.h2); g.stroke();
+    g.beginPath(); g.moveTo(0, this.h2 * 0.5); g.quadraticCurveTo(this.w * 0.5, this.h2 * 0.512, this.w, this.h2 * 0.498); g.stroke();
     g.restore();
   }
   drawVignette() {
     const g = this.g;
-    const grd = g.createRadialGradient(this.w / 2, this.h2 / 2, Math.min(this.w, this.h2) * 0.34, this.w / 2, this.h2 / 2, Math.max(this.w, this.h2) * 0.78);
-    grd.addColorStop(0, '#0000'); grd.addColorStop(1, mapTone('#5a3a1c66','#080614aa'));
+    const grd = g.createRadialGradient(this.w / 2, this.h2 / 2, Math.min(this.w, this.h2) * 0.28, this.w / 2, this.h2 / 2, Math.max(this.w, this.h2) * 0.76);
+    grd.addColorStop(0, '#0000');
+    grd.addColorStop(0.72, mapTone('#3a2a1818','#08061444'));
+    grd.addColorStop(1, mapTone('#2a1c1088','#080614cc'));
     g.fillStyle = grd; g.fillRect(0, 0, this.w, this.h2);
-    g.strokeStyle = mapTone('#3a2a18','#c9d4ee'); g.lineWidth = 8; g.strokeRect(4, 4, this.w - 8, this.h2 - 8);
-    g.strokeStyle = '#8a6a3a'; g.lineWidth = 1.4; g.strokeRect(11, 11, this.w - 22, this.h2 - 22);
+    g.strokeStyle = mapTone('#2a1c14','#c9d4ee'); g.lineWidth = 8; g.strokeRect(4, 4, this.w - 8, this.h2 - 8);
+    g.strokeStyle = mapTone('#5a4630','#8aa4d8'); g.lineWidth = 1.4; g.strokeRect(11, 11, this.w - 22, this.h2 - 22);
+  }
+  drawInkSpecks() {
+    const g = this.g;
+    g.save();
+    g.globalCompositeOperation = uvMap() ? 'source-over' : 'multiply';
+    for (let i = 0; i < 96; i++) {
+      const n = hash32(i * 9973 + 13);
+      const x = ((n >>> 8) % 1000) / 1000 * this.w;
+      const y = ((n >>> 18) % 1000) / 1000 * this.h2;
+      g.fillStyle = i % 5 ? 'rgba(34,26,18,.16)' : 'rgba(94,79,56,.2)';
+      g.beginPath(); g.ellipse(x, y, 0.5 + (n % 7) * 0.16, 0.4 + (n % 5) * 0.12, (n % 9) * 0.3, 0, 7); g.fill();
+    }
+    g.restore();
+  }
+  drawCompassRose() {
+    const img = relicImg('compass');
+    const g = this.g;
+    const size = Math.max(54, Math.min(82, Math.min(this.w, this.h2) * 0.13));
+    const x = this.w - 18 - 42 - size;
+    const y = this.h2 - 16 - size;
+    g.save();
+    if (img) {
+      if (uvMap()) {
+        g.filter = 'invert(1) brightness(1.35)';
+        g.globalCompositeOperation = 'screen';
+        g.globalAlpha = 0.72;
+      } else {
+        g.globalCompositeOperation = 'multiply';
+        g.globalAlpha = 0.88;
+      }
+      g.drawImage(img, x, y, size, size);
+      g.filter = 'none';
+    } else {
+      g.translate(x + size / 2, y + size / 2);
+      g.strokeStyle = mapInk(); g.fillStyle = mapInk(); g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(0, -size * 0.38); g.lineTo(size * 0.08, 0); g.lineTo(0, size * 0.38); g.lineTo(-size * 0.08, 0); g.closePath(); g.stroke();
+    }
+    g.restore();
+  }
+  paintParchmentHalo(x, y, r) {
+    const g = this.g;
+    const grd = g.createRadialGradient(x, y + r * 0.08, r * 0.12, x, y, r);
+    if (uvMap()) {
+      grd.addColorStop(0, 'rgba(232,228,246,.42)');
+      grd.addColorStop(0.5, 'rgba(180,176,210,.18)');
+      grd.addColorStop(1, 'rgba(16,14,24,0)');
+    } else {
+      grd.addColorStop(0, 'rgba(232,216,176,.78)');
+      grd.addColorStop(0.42, 'rgba(206,186,142,.4)');
+      grd.addColorStop(1, 'rgba(196,176,132,0)');
+    }
+    g.fillStyle = grd;
+    g.beginPath();
+    g.ellipse(x, y + 2, r, r * 0.84, 0.08, 0, 7);
+    g.fill();
+  }
+  drawRelicIcon(place, x, y, size, alpha = 1) {
+    const img = relicImg(relicIconKey(place));
+    if (!img) return false;
+    const g = this.g;
+    g.save();
+    g.globalAlpha = alpha;
+    if (uvMap()) {
+      g.filter = 'invert(0.82) brightness(1.2)';
+      g.globalCompositeOperation = 'screen';
+    } else {
+      g.globalCompositeOperation = 'multiply';
+    }
+    g.drawImage(img, x - size / 2, y - size * 0.62, size, size);
+    g.filter = 'none';
+    g.restore();
+    return true;
   }
   glyph(kind, x, y, size, ink = mapInk()) {
     const g = this.g; g.save(); g.translate(x, y); g.strokeStyle = ink; g.fillStyle = ink;
@@ -893,8 +1113,11 @@ export class MapView {
     for (const lm of AMBIENT_LANDMARKS) {
       const [x, y] = this.toScreen(lm.E, lm.N);
       if (x < 10 || y < 64 || x > this.w - 10 || y > this.h2 - 48) continue;
-      const stamp = pict.faded[lm.kind] || pict.faded.church;
-      g.drawImage(stamp, x - stamp.width / 2, y - stamp.height / 2);
+      const relicSize = Math.max(22, Math.min(36, 18 + s * 70));
+      if (!this.drawRelicIcon(lm, x, y, relicSize, Math.min(0.38, alpha * 0.38))) {
+        const stamp = pict.faded[lm.kind] || pict.faded.church;
+        g.drawImage(stamp, x - stamp.width / 2, y - stamp.height / 2);
+      }
       const nearTown = occupied.some(b => x > b[0] - 18 && x < b[2] + 18 && y > b[1] - 18 && y < b[3] + 22);
       if (s > 0.13 && !nearTown) {
         g.globalAlpha = Math.min(0.5, alpha * 0.5);
@@ -916,7 +1139,7 @@ export class MapView {
   }
   pictorialLayerKey() {
     const v = this.view;
-    return [v.E.toFixed(2), v.N.toFixed(2), v.s.toFixed(5), this.w, this.h2, this.dpr || 1, uvMap() ? 1 : 0].join('|');
+    return [v.E.toFixed(2), v.N.toFixed(2), v.s.toFixed(5), this.w, this.h2, this.dpr || 1, uvMap() ? 1 : 0, relicEpoch].join('|');
   }
   buildPictorialLayer() {
     const dpr = this.dpr || 1;
@@ -932,10 +1155,10 @@ export class MapView {
     g.lineWidth = 1.2;
     this.ensureGeoIndex();
     this.ensurePictorial();
-    this.ring(this.geo.regions.kirklees, mapTone('#d8c8a028','#2a283844'), mapTone('#6a543866','#9aadd4'), [3, 4]);
-    this.ring(this.geo.regions.calderdale, mapTone('#e4d2a838','#2e2a3c55'), mapTone('#3a2a1866','#c9d4ee'));
-    this.ring(this.geo.regions.hudFootprint, mapTone('#dcc8a02c','#2a283844'), mapTone('#3a2a1866','#c9d4ee'), [6, 3]);
-    if (this.geo.regions.bradford) this.ring(this.geo.regions.bradford, mapTone('#e0d0a42c','#2c283844'), mapTone('#3a2a1866','#c9d4ee'), [5, 3]);
+    this.ring(this.geo.regions.kirklees, mapTone('#5e4f3818','#2a283844'), mapTone('#221a1266','#9aadd4'), [3, 4]);
+    this.ring(this.geo.regions.calderdale, mapTone('#4f574222','#2e2a3c55'), mapTone('#221a1288','#c9d4ee'));
+    this.ring(this.geo.regions.hudFootprint, mapTone('#4a46401c','#2a283844'), mapTone('#221a1288','#c9d4ee'), [6, 3]);
+    if (this.geo.regions.bradford) this.ring(this.geo.regions.bradford, mapTone('#5e4f381c','#2c283844'), mapTone('#221a1288','#c9d4ee'), [5, 3]);
     this.drawWashes();
     this.drawWashTrees();
     this.drawWater();
@@ -944,6 +1167,7 @@ export class MapView {
     this.drawBridges();
     this.drawTownClusters();
     this.drawAmbient(Math.max(0.35, closeZoomAlpha(this.view.s)), []);
+    this.drawInkSpecks();
     this.drawGrid();
     this.g = prev;
     return c;
@@ -1049,6 +1273,7 @@ export class MapView {
     }
     this.drawCreases();
     this.drawVignette();
+    this.drawCompassRose();
   }
   drawGarages(st, seen) {
     const g = this.g, s = this.view.s;
@@ -1149,11 +1374,11 @@ export class MapView {
       if (fog && !pointRevealed(fog, t.E, t.N, 0) && !(pos && Math.hypot(pos.E - t.E, pos.N - t.N) < 520)) continue;
       const [x, y] = this.toScreen(t.E, t.N); if (x < 8 || y < 56 || x > this.w - 8 || y > this.h2 - 48) continue;
       const fs = t.streets > 200 ? 17 : t.streets > 40 ? 14 : 12;
-      g.font = `${t.streets > 200 ? '' : 'italic '}${fs}px "IM Fell English", Georgia, serif`;
+      g.font = `italic ${fs}px "IM Fell English", Georgia, serif`;
       const wd = g.measureText(t.name).width; const box = [x - wd / 2 - 4, y - fs, x + wd / 2 + 4, y + fs];
       if (placed.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) continue;
       placed.push([box[0] - 8, box[1] - 8, box[2] + 8, box[3] + 10]); g.lineWidth = 3; g.strokeStyle = mapPaper(); g.strokeText(t.name, x, y);
-      g.fillStyle = t.confidence === 'low' ? mapTone('#4a3b2a99','#c4bfd699') : mapTone('#3a2e22b8','#d5d0e6b8'); g.fillText(t.name, x, y);
+      g.fillStyle = t.confidence === 'low' ? mapTone('#3a2c1e88','#c4bfd699') : mapTone('#2a2018a8','#d5d0e6b8'); g.fillText(t.name, x, y);
     }
     g.restore();
   }
@@ -1593,9 +1818,8 @@ export class MapView {
     const pict = this.ensurePictorial();
     const pal = pict.pal;
     if (a.sealed) g.globalAlpha = 0.38;
-    const size = a.st.ready ? 18 + a.st.tierIndex * 1.5 : 16;
-    g.beginPath(); g.ellipse(x, y + 12, size + 14, size * 0.42, 0, 0, 7);
-    g.fillStyle = pal.halo; g.fill();
+    const size = a.st.ready ? 28 + a.st.tierIndex * 2.2 : 26;
+    this.paintParchmentHalo(x, y, size + 18);
     g.beginPath(); g.ellipse(x + 1, y + 13, size + 8, 4.2, 0, 0, 7);
     g.fillStyle = pal.shadow; g.fill();
     if (a.hold) {
@@ -1612,8 +1836,11 @@ export class MapView {
       g.strokeStyle = OCHRE; g.globalAlpha = 0.55 + pulse * 0.3; g.lineWidth = 1.5; g.stroke(); g.globalAlpha = 1;
     }
     const stamp = pict.spots[kind] || pict.spots.church;
+    const iconSize = Math.max(42, size * 1.85);
     g.save(); g.globalAlpha = a.sealed ? 0.38 : (a.st.ready ? 1 : 0.94);
-    g.drawImage(stamp, x - stamp.width / 2, y - stamp.height / 2 - 2);
+    if (!this.drawRelicIcon(a, x, y, iconSize, a.sealed ? 0.42 : (a.st.ready ? 0.96 : 0.9))) {
+      g.drawImage(stamp, x - stamp.width / 2, y - stamp.height / 2 - 2);
+    }
     g.restore();
     if (a.st.ready) {
       g.fillStyle = t.color; g.beginPath(); g.arc(x + size + 8, y - size - 8, 3.2, 0, 7); g.fill();

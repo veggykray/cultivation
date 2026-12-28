@@ -29,6 +29,8 @@
 <link rel="icon" href="assets/icons/icon-512.png" sizes="512x512">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Anton&family=Archivo+Black&family=Caveat:wght@600;700&family=Courier+Prime:wght@400;700&family=IM+Fell+English:ital@0;1&family=Playfair+Display:ital,wght@0,900;1,900&family=Special+Elite&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="assets/map/parchment-base.jpg">
+<link rel="preload" as="image" href="assets/map/compass-rose.png">
 <link rel="preload" as="image" href="assets/backdrops/yorkshire-moor.jpg">
 <link rel="preload" as="image" href="assets/textures/desk-filthy-kraft.jpg">
 <link rel="preload" as="image" href="assets/textures/newsprint-filthy-1.jpg">
@@ -211,7 +213,7 @@ nav svg{width:18px;height:18px;flex:none}
 <div id="statsPop" class="stats-pop" hidden role="dialog" aria-label="All stats"></div>
 <div id="main">
 <style>
-#mapc{position:absolute;top:10px;left:10px;width:calc(100% - 20px);height:calc(100% - 20px);touch-action:none;display:block;background:#f3e6c8;box-shadow:4px 8px 18px rgba(0,0,0,.55),0 0 0 6px #efe8d6,0 0 0 8px #17140f}
+#mapc{position:absolute;top:10px;left:10px;width:calc(100% - 20px);height:calc(100% - 20px);touch-action:none;display:block;background:#c4b496 url(assets/map/parchment-base.jpg) center/cover no-repeat;box-shadow:4px 8px 18px rgba(0,0,0,.55),0 0 0 6px #d8ccb0,0 0 0 8px #17140f}
 .map-hud{position:absolute;left:calc(18px + var(--safe-l));top:18px;z-index:4;display:flex;flex-direction:column;gap:6px;width:min(340px,calc(100% - 36px - var(--safe-l) - var(--safe-r)));max-width:min(340px,calc(100% - 36px));pointer-events:none;overflow:visible}
 .map-hud>*{pointer-events:auto}
 .mapbar{display:flex;gap:6px;align-items:stretch;min-width:0}
@@ -237,10 +239,9 @@ nav svg{width:18px;height:18px;flex:none}
 .legend{background:#efe8d6;color:#0e0c0a;border:2px solid #17140f;border-radius:0;padding:8px 10px;font-size:12px;box-shadow:3px 3px 0 #17140f;max-width:340px}
 .legend[hidden]{display:none}
 .map-compass,.map-attr{position:absolute;z-index:2;pointer-events:none}
-.map-compass{left:calc(18px + var(--safe-l));bottom:62px;width:46px;height:46px;filter:drop-shadow(0 1px 1px #3a241466)}
-.map-compass svg{width:46px;height:46px}
-.map-attr{left:calc(70px + var(--safe-l));bottom:70px;max-width:calc(100% - 96px - var(--safe-l));font:700 11px/1.2 "Special Elite",monospace;color:#1f1b16;background:#efe8d6;border:2px solid #17140f;padding:2px 6px;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:699px){.map-compass{width:36px;height:36px;bottom:58px}.map-compass svg{width:36px;height:36px}.map-attr{display:none}}
+.map-compass{display:none}
+.map-attr{left:calc(18px + var(--safe-l));bottom:70px;max-width:calc(100% - 96px - var(--safe-l));font:700 11px/1.2 "Special Elite",monospace;color:#221a12;background:#d8ccb0;border:2px solid #17140f;padding:2px 6px;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:699px){.map-attr{display:none}}
 .ticker{position:absolute;right:18px;top:18px;z-index:4;width:min(380px,calc(100% - 36px));max-width:380px;pointer-events:none}
 .ticker[hidden]{display:none}
 .ticker>*{pointer-events:auto}
@@ -1246,7 +1247,7 @@ button.primary,button.wine,.dev,.dispatch-badge{background-image:none;background
 nav button[aria-current=page],#filtersBtn[aria-expanded=true],#keyBtn[aria-expanded=true],#statsBtn[aria-expanded=true],.tabs2 button[aria-pressed=true],.pitch-act[aria-pressed=true]{background-image:none;background-color:#14100c;color:#f6f1e3;text-shadow:none}
 .pitch-act[aria-pressed=true] .tiny,.pitch-act[aria-pressed=true] .small,.pitch-act[aria-pressed=true] .mute,.tabs2 button[aria-pressed=true] .tiny,.tabs2 button[aria-pressed=true] .mute{color:#f6f1e3;text-shadow:none}
 .r1,.r4,.pb-n,.pb-call,.pb-weird,.pb-weird b,.pb-weird small,.pb-zoom,.pb-side-you .pb-hand-label,.pb-side-rival .pb-hand-label{text-shadow:none}
-#mapc{filter:sepia(.04) saturate(.96) contrast(1.04)}
+#mapc{filter:sepia(.08) saturate(.82) contrast(1.08)}
 /* Photographic cardboard slips, stuck on with semi-translucent crepe tape. Compact chrome stays clean. */
 .view:not(#v-map) .wrap,.stand,.stand .acts,.actions,.row,.pitch-actions,.modal .inner{overflow:visible}
 .parish .pb-shell:not(.play){overflow-x:hidden;overflow-y:auto;overflow-anchor:none}
