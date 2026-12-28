@@ -176,7 +176,19 @@ header .grow,.mast{min-width:0}
 .parish .al-rules-btn{min-height:32px;height:32px;padding:0 8px;font-size:11px;align-self:center}
 #hBadges{flex:none;max-width:none;display:flex;gap:4px;justify-content:flex-end;align-items:center}
 #hBadges .pill{max-width:none;overflow:visible;text-overflow:unset;white-space:nowrap;padding:1px 6px;font-size:10px;min-height:22px;line-height:1.2}
+#valleyClock{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:24px;height:24px;padding:0 7px;border:1.5px solid #17140f;border-radius:0;background-color:#e6d7b0;color:#0e0c0a;font-family:"Special Elite","Courier New",monospace;font-size:10px;font-weight:700;letter-spacing:.02em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;box-shadow:1px 1px 0 #17140f;transform:rotate(-.7deg);position:relative;min-width:16.4em}
+#valleyClock:before{content:"";position:absolute;top:-5px;left:42%;width:22px;height:7px;margin-left:-11px;background:var(--tape);box-shadow:0 1px 1px rgba(0,0,0,.22);transform:rotate(5deg);z-index:2;pointer-events:none;background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.14) 0 1px,transparent 1px 3px)}
+#valleyClock .vc-short{display:none}
+.hud-status{display:contents}
+@media(max-width:1199px){
+  header{height:auto;max-height:none;flex-wrap:wrap;row-gap:3px;padding-bottom:4px}
+  #statsBtn{margin-left:auto}
+  .hud-status{display:flex;order:10;flex:1 1 100%;align-items:center;gap:4px;min-width:0}
+  #resBar{margin-left:0;flex:0 1 auto}
+  #valleyClock{margin-left:0}
+}
 .stats-pop{position:absolute;top:calc(50px + var(--safe-t));right:8px;z-index:20;width:min(340px,calc(100% - 16px));background:#efe8d6;color:#0e0c0a;border:2px solid #17140f;box-shadow:3px 4px 10px rgba(0,0,0,.45);padding:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+@media(max-width:1199px){.stats-pop{top:calc(78px + var(--safe-t))}}
 .stats-pop[hidden]{display:none}
 .stats-pop .res{width:100%;justify-content:space-between;height:auto;min-height:32px;padding:4px 8px}
 .stats-pop .res .rl{font-size:10px}
@@ -204,7 +216,13 @@ nav svg{width:18px;height:18px;flex:none}
     <div class="name" id="hName">Cultivation</div>
     <div class="tiny mute" id="hSub">Loading…</div>
   </div>
-  <div id="resBar" hidden role="region" aria-label="Your cash"></div>
+  <div class="hud-status">
+    <div id="resBar" hidden role="region" aria-label="Your cash"></div>
+    <time id="valleyClock" class="valley-clock" datetime="" title="Valley date and time">
+      <span class="vc-full">Mon 1 Jan 1974 · 00:00</span>
+      <span class="vc-short">1 Jan · 00:00</span>
+    </time>
+  </div>
   <button type="button" id="statsBtn" hidden aria-expanded="false" aria-controls="statsPop">Stats</button>
   <button type="button" class="hdr-btn" id="menuBtn" aria-label="Menu">Menu</button>
   <button type="button" class="hdr-btn" id="settingsBtn" aria-label="Settings">Settings</button>
@@ -1180,10 +1198,10 @@ button.journey{text-transform:none;font-family:"Special Elite","Courier New",mon
 @media(max-width:699px){
   .res[data-res=words] .rl{display:none}
   .res[data-res=words]{padding:0 5px}
-  header{margin:3px 4px 0;padding:3px 4px;gap:3px;align-items:center;height:calc(44px + var(--safe-t));max-height:calc(48px + var(--safe-t));flex-wrap:nowrap}
+  header{margin:3px 4px 0;padding:3px 4px 4px;gap:3px;align-items:center;height:auto;max-height:none;flex-wrap:wrap;row-gap:3px}
   .mast{max-width:88px;flex:0 0 auto;overflow:hidden}
   header .name{display:none}
-  #resBar{margin-left:auto;gap:3px;flex:0 0 auto}
+  #resBar{gap:3px}
   .res{padding:0 4px;gap:3px}
   .res[data-res=spots]{display:none}
   .res[data-res=errand] .rl,.res[data-res=errand] b{display:none}
@@ -1193,6 +1211,9 @@ button.journey{text-transform:none;font-family:"Special Elite","Courier New",mon
   .ransom{flex-wrap:nowrap;margin:0}
   .ransom .r1{font-size:14px}.ransom .r2{font-size:13px}.ransom .r4{font-size:12px}
   #hBadges{display:none}
+  #valleyClock{min-width:8.6em;padding:0 4px;font-size:9px;height:22px;min-height:22px;transform:none}
+  #valleyClock .vc-full{display:none}
+  #valleyClock .vc-short{display:inline}
   #hSigil:not([hidden]){display:inline-grid}
   #hSigil .cult-emblem{width:22px!important;height:22px!important}
   #hBadges .pill{max-width:none;padding:1px 5px;font-size:9px}
@@ -1208,9 +1229,10 @@ button.journey{text-transform:none;font-family:"Special Elite","Courier New",mon
   #hBadges .pill{padding:1px 4px;font-size:9px}
   header{gap:2px}
   #resBar{gap:2px}
+  #valleyClock{min-width:7.8em;padding:0 3px;font-size:8px}
 }
 /* Photographic filthy newsprint. One crop per surface, never tiled. */
-.newsprint,header,nav,.view:not(#v-map) .wrap,.sheet,.modal .inner,.box,.card,.stand,.mini,.banner,.act,.faith-card,.stats-pop,.chips,.legend,.dispatch-card,.toast,.mapbar input,.mapbar button,.fab button,#keyBtn,.res,.cap-meter,pre,.pb-shell:not(.play),.pb-rival,.pb-toss,.pb-inspect,.pb-result,.lightbox-card,.map-attr,.veh-card,.dept-card,.town-chip,.dept-pick-row,.hall-thumb,.spot-rival,.travel-badge,.hall-kit-badge,.hall-kit-perk,.job-card,.access-badge,.talk-tell,.hall-hub-card,.hall-roster-row{
+.newsprint,header,nav,.view:not(#v-map) .wrap,.sheet,.modal .inner,.box,.card,.stand,.mini,.banner,.act,.faith-card,.stats-pop,.chips,.legend,.dispatch-card,.toast,.mapbar input,.mapbar button,.fab button,#keyBtn,.res,#valleyClock,.cap-meter,pre,.pb-shell:not(.play),.pb-rival,.pb-toss,.pb-inspect,.pb-result,.lightbox-card,.map-attr,.veh-card,.dept-card,.town-chip,.dept-pick-row,.hall-thumb,.spot-rival,.travel-badge,.hall-kit-badge,.hall-kit-perk,.job-card,.access-badge,.talk-tell,.hall-hub-card,.hall-roster-row{
   color:var(--ink);
   font-weight:700;
   text-shadow:var(--paper-halo);
@@ -1548,6 +1570,7 @@ html[data-theme="uv"] .mapbar button,
 html[data-theme="uv"] .fab button,
 html[data-theme="uv"] #keyBtn,
 html[data-theme="uv"] .res,
+html[data-theme="uv"] #valleyClock,
 html[data-theme="uv"] .cap-meter,
 html[data-theme="uv"] pre,
 html[data-theme="uv"] .pb-shell:not(.play),
@@ -1616,6 +1639,7 @@ html[data-theme="uv"] .mapbar button,
 html[data-theme="uv"] .fab button,
 html[data-theme="uv"] #keyBtn,
 html[data-theme="uv"] .res,
+html[data-theme="uv"] #valleyClock,
 html[data-theme="uv"] .cap-meter,
 html[data-theme="uv"] pre,
 html[data-theme="uv"] .pb-shell:not(.play),
@@ -1720,6 +1744,7 @@ html[data-theme="uv"] .dept-more,
 html[data-theme="uv"] .access-badge{color:#ddd8ee}
 html[data-theme="uv"] .r2{background:#1c1a28;color:#ece8f8;border-color:#c9d4ee}
 html[data-theme="uv"] .res,
+html[data-theme="uv"] #valleyClock,
 html[data-theme="uv"] .music-btn,
 html[data-theme="uv"] .uv-btn,
 html[data-theme="uv"] .al-rules-btn,
