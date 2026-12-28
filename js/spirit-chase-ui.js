@@ -148,7 +148,7 @@ function overlayHTML(spirit, diff) {
     <div class="chase-grain" aria-hidden="true"></div>
     <div class="chase-vignette" aria-hidden="true"></div>
     <div class="chase-hud" id="chaseHud">
-      <figure class="polaroid chase-plate tier-${esc(rarity)}">
+      <figure class="polaroid chase-plate tier-${esc(rarity)}" data-living>
         <img src="${esc(spirit?.photo || '')}" alt="${esc(spirit?.name || 'Spirit')}">
         <figcaption class="plab">${esc(spirit?.name || 'Spirit')}</figcaption>
       </figure>
@@ -403,7 +403,7 @@ function showEnd(G, caught) {
   const rarity = spirit?.rarity || 'epic';
   box.hidden = false;
   box.innerHTML = `<div class="chase-end-slip">
-    <figure class="polaroid chase-caught tier-${esc(rarity)}">
+    <figure class="polaroid chase-caught tier-${esc(rarity)}" data-living>
       <img src="${esc(spirit?.photo || '')}" alt="${esc(spirit?.name || 'Spirit')}">
       <figcaption class="plab">${caught ? 'Caught' : 'Gone'} · ${esc(spirit?.name || 'Spirit')}</figcaption>
     </figure>

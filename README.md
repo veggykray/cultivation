@@ -55,6 +55,7 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/seance-ouija-ui.js` | Dowsing Ouija Board sitting on the cellar parchment |
 | `js/spirit-chase.js` | Spirit Chase difficulty, quarry, and catch settlement after a held sitting |
 | `js/spirit-chase-ui.js` | First-person mill-passage chase: Polaroid quarry, smoke trail, phone stick, pause |
+| `assets/animated/` | Silent looping Polaroid clips, including the 24 Ouija spirits at `assets/animated/<id>.mp4` |
 | `js/test-room.js` | Test Room practice tables, including a Seance sitting that never writes the book |
 | `js/hidden.js` | Ten real pre-1940 hidden spots, kept off the sheet until Parish Survey reaches Master of the Map |
 | `js/fog.js` | Fog of war: a small clear home patch, walking and scouting to lift the mist, and save migration |

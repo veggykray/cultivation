@@ -10841,6 +10841,24 @@ await t('ouija: new spirit records stay inside tier totals and caps', () => {
   assert.ok(chaseDifficulty('mythic').maze > chaseDifficulty('epic').maze);
 });
 
+await t('spirits: every new Ouija spirit has a silent looping clip mapped', async () => {
+  const { clipFor } = await import('../js/animated.js');
+  const fresh = SPIRITS.filter(s => !['mally-dunne', 'calder-watcher', 'surveyor-hirst', 'mrs-kettle', 'saddleworth-bound', 'wessenden-overflow', 'pell-vestry'].includes(s.id));
+  assert.equal(fresh.length, 24);
+  const chaseUi = fs.readFileSync(new URL('../js/spirit-chase-ui.js', import.meta.url), 'utf8');
+  assert.match(chaseUi, /chase-plate[\s\S]{0,80}data-living/);
+  assert.match(chaseUi, /chase-caught[\s\S]{0,80}data-living/);
+  for (const spirit of fresh) {
+    const clip = `assets/animated/${spirit.id}.mp4`;
+    assert.equal(clipFor(spirit.photo), clip, spirit.id);
+    const file = new URL('../' + clip, import.meta.url);
+    assert.ok(fs.existsSync(file), clip);
+    const buf = fs.readFileSync(file);
+    assert.ok(buf.length > 1000, clip + ' too small');
+    assert.equal(buf.subarray(4, 8).toString(), 'ftyp');
+  }
+});
+
 await t('chase: catching the quarry grants the spirit member', async () => {
   const db = createMemoryDB({ clock });
   await G.createCult(db, 'chase-u1', { name: 'Chase Hall', leaderId: 'colin-ackroyd', hq: 'halifax-calderdale' }, now);
