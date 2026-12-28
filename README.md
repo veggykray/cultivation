@@ -54,7 +54,8 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/seance-ouija.js` | Dowsing Ouija Board spirit-name bank, candle timer, and glass proximity |
 | `js/seance-ouija-ui.js` | Dowsing Ouija Board sitting on the cellar parchment |
 | `js/spirit-chase.js` | Spirit Chase difficulty, quarry, and catch settlement after a held sitting |
-| `js/spirit-chase-ui.js` | First-person mill-passage chase: Polaroid quarry, smoke trail, phone stick, pause |
+| `js/lost-contact-host.js` | Opens Steve's Lost Contact chase full-screen and settles catch or escape |
+| `games/lost-contact/` | Steve's Lost Contact chase, with the seance spirit as the fleeing figure |
 | `assets/animated/` | Silent looping Polaroid clips, including the 24 Ouija spirits at `assets/animated/<id>.mp4` |
 | `js/test-room.js` | Test Room practice tables, including a Seance sitting that never writes the book |
 | `js/hidden.js` | Ten real pre-1940 hidden spots, kept off the sheet until Parish Survey reaches Master of the Map |

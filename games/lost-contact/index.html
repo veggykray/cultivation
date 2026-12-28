@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lost Contact</title>
+<meta name="claude:search" content="Lost Contact is a short first-person horror chase game. You are lost in smoke-walled ethereal tunnels, a half-seen shape bolts when it sees you, and you have one minute to corner it before your connection to the spirit world dissolves into mist. Four glowing mazes, played with keyboard and mouse or by touch, with sound. Dark, ghostly 3D tunnel look. Contains a loud jump scare.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#080c0b;--ink:#e9e4d6;--mustard:#d2ac3c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+h1,h2{font-family:Caprasimo,Georgia,serif;font-weight:400;line-height:1.02;margin:0;text-wrap:balance}
+p{margin:0}
+button{font:800 17px/1 Overpass,system-ui,sans-serif;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.go{background:var(--mustard);color:#17130a;padding:17px 26px 15px;border-radius:4px;min-height:50px}
+.go:hover{background:#e7c354}
+.plain{padding:17px 18px 15px;min-height:50px;border-radius:4px;background:#e9e4d61f}
+.plain:hover{background:#e9e4d638}
+[hidden]{display:none!important}
+.screen{position:fixed;inset:0;display:flex;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));overflow:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="First-person view of the tunnels"></canvas>
+
+<style>
+#title{align-items:center;background:linear-gradient(90deg,#080c0bf0 0,#080c0ba8 38%,#080c0b00 68%)}
+#title .in{width:min(460px,100%);margin-left:clamp(0px,5vw,80px)}
+#title h1{font-size:clamp(44px,6.4vw,68px);color:var(--mustard);margin-bottom:18px}
+#title p{font-size:18px;max-width:34ch}
+#picks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:26px 0 22px}
+#picks button{padding:8px;border-radius:6px;opacity:.5;line-height:0}
+#picks button[aria-checked=true]{opacity:1;background:#e9e4d61f}
+#picks button:hover{opacity:.85}
+#picks canvas{width:100%;aspect-ratio:1}
+#picks span{display:block;font:600 13px/1.2 Overpass,sans-serif;margin-top:8px;min-height:16px}
+#title .how{font-size:15px;color:#cfcabc;margin-top:20px;max-width:46ch}
+@media (max-width:700px),(max-aspect-ratio:1/1){#title{align-items:flex-end;background:linear-gradient(0deg,#080c0bfa 0,#080c0be0 45%,#080c0b00 80%)}#title .in{margin:0 auto}#title h1{font-size:clamp(40px,12.5vw,68px);margin-bottom:10px}#title p{font-size:16px}#picks{margin:16px 0}#title .how{font-size:14px;margin-top:14px}}
+@media (max-height:480px){#title h1{font-size:44px;margin-bottom:6px}#title p{font-size:15px}#picks{margin:8px 0;width:300px}#picks span{display:none}#title .how{margin-top:8px;font-size:13px}#title .in{width:min(520px,60%)}}
+</style>
+<section id="title" class="screen"><div class="in">
+  <h1>Lost Contact</h1>
+  <p>Something is humming in these tunnels, and it runs when it sees you. Corner it within the minute, before your connection to the spirit world gives out.</p>
+  <div id="picks" role="radiogroup" aria-label="Choose a maze"></div>
+  <button class="go" id="start" disabled>Loading…</button>
+  <p class="how" id="how"></p>
+</div></section>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none}
+#clock{position:absolute;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex}
+#clock b{display:block;width:34px;color:#eef3ee;font:400 54px/1 Caprasimo,Georgia,serif;text-align:center;text-shadow:0 0 18px #cfe6dcb0,0 0 3px #000}
+#say{position:absolute;left:24px;right:24px;bottom:max(17vh,120px);text-align:center;font-size:20px;font-weight:600;text-shadow:0 1px 8px #000,0 0 2px #000;opacity:0;transition:opacity .35s}
+#say.on{opacity:1}
+#back,#mute{position:absolute;pointer-events:auto}
+#back{right:max(20px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));background:#0c1210b0;border-radius:4px;padding:18px 18px 16px;min-height:54px}
+#mute{right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));font-size:14px;font-weight:600;padding:15px 14px;min-height:44px;background:#0c1210b0;border-radius:4px}
+#stick{position:absolute;width:120px;height:120px;margin:-60px;border-radius:50%;border:2px solid #e9e4d650;display:none}
+#stick i{position:absolute;left:36px;top:36px;width:44px;height:44px;border-radius:50%;background:#e9e4d680}
+</style>
+<div id="hud" hidden>
+  <div id="clock" role="timer" aria-label="Seconds left"><b>6</b><b>0</b></div>
+  <div id="say" role="status"></div>
+  <div id="stick"><i></i></div>
+  <button id="back">Turn back</button>
+  <button id="mute">Sound on</button>
+</div>
+
+<style>
+#pause{align-items:center;justify-content:center;text-align:center;background:#080c0bcc}
+#pause h2{font-size:44px;color:var(--mustard);margin-bottom:20px}
+#pause .row{justify-content:center}
+.row{display:flex;flex-wrap:wrap;gap:12px}
+#end{align-items:center;justify-content:center;background:#080c0bc4}
+#end .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,5vw,64px);align-items:center;width:min(900px,100%);margin:auto}
+#end h2{font-size:clamp(38px,6vw,64px);color:var(--mustard);margin-bottom:14px}
+#end.lost h2{color:#cfd8d8}
+#end p{font-size:18px;margin-bottom:12px;max-width:36ch}
+#end .row{margin-top:22px}
+#plan{width:100%;aspect-ratio:1;display:block}
+.key{display:flex;gap:18px;font-size:14px;justify-content:center;margin-top:6px}
+.key span::before{content:"";display:inline-block;width:20px;height:4px;border-radius:2px;margin-right:7px;vertical-align:middle;background:var(--c)}
+@media (max-width:700px) and (orientation:portrait){#end .in{grid-template-columns:minmax(0,1fr);gap:16px}#end figure{order:-1;width:min(300px,42vh);justify-self:center}}
+</style>
+<section id="pause" class="screen" hidden><div><h2>Paused</h2><div class="row"><button class="go" id="resume">Keep hunting</button><button class="plain" id="quit">Leave the tunnels</button></div></div></section>
+<section id="end" class="screen" hidden><div class="in">
+  <div><h2 id="eh"></h2><p id="ep"></p><p id="eb"></p><div class="row"><button class="go" id="again">Hunt again</button><button class="plain" id="next">Next maze</button></div></div>
+  <figure style="margin:0"><canvas id="plan"></canvas><div class="key"><span style="--c:#d2ac3c">You</span><span style="--c:#fff" id="herKey">Her</span></div></figure>
+</div></section>
+
+<script src="art.js"></script>
+<script src="render.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
