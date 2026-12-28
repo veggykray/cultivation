@@ -1013,6 +1013,22 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .town-chip{padding:14px 10px 10px;border:0;background-color:#e4d7b6;background-image:var(--grain),var(--paper-tint),var(--paper-2);background-repeat:repeat,no-repeat,no-repeat;background-size:auto,cover,cover;box-shadow:2px 3px 8px rgba(0,0,0,.35);position:relative;overflow:visible}
 .town-chip.is-held{outline:2px solid #9e1e18;outline-offset:1px}
 .town-chip b{display:block;font-family:"IM Fell English",serif;font-size:18px;font-weight:400}
+.town-chip:has(.turf-polaroid){padding-top:10px}
+.town-chip:has(.turf-polaroid):before{display:none}
+.turf-polaroid{width:100%;margin:0 0 8px;padding:6px 6px 20px;background:#efe4c8;box-shadow:2px 4px 10px rgba(0,0,0,.4);transform:rotate(-1deg);position:relative}
+.town-chip:nth-child(even) .turf-polaroid{transform:rotate(1deg)}
+.turf-polaroid:before,.turf-polaroid:after{content:"";position:absolute;width:52px;height:15px;background:var(--tape);box-shadow:0 1px 2px rgba(0,0,0,.25);background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.12) 0 1px,transparent 1px 4px);z-index:2;pointer-events:none}
+.turf-polaroid:before{top:-8px;left:16%;transform:rotate(-8deg)}
+.turf-polaroid:after{top:-7px;right:14%;transform:rotate(7deg)}
+.turf-polaroid img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:center;background:#1a1612;filter:sepia(.18) contrast(1.06) saturate(.88)}
+.turf-polaroid figcaption{position:absolute;left:6px;right:6px;bottom:3px;font-family:"Caveat",cursive;font-size:15px;line-height:1.1;text-align:center;color:#1f1b16}
+.turf-caption{display:block;margin-top:4px}
+.turf-subhead{margin:18px 0 8px;font-size:22px}
+.turf-spot-card{display:block;width:100%;text-align:left;cursor:pointer;text-transform:none;letter-spacing:0;font-family:"Courier Prime",monospace}
+.turf-spot-card:focus-visible{outline:3px solid #9e1e18;outline-offset:1px}
+.turf-spot-grid .turf-polaroid{margin-bottom:6px}
+.sheet .turf-spot-polaroid,.modal .turf-spot-polaroid{height:auto;background:#efe4c8;padding:8px 8px 24px;overflow:visible}
+.sheet .turf-spot-polaroid img,.modal .turf-spot-polaroid img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;filter:sepia(.18) contrast(1.06) saturate(.88)}
 @media(min-width:700px){.town-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .dept-card-top b{font-family:"IM Fell English",serif;font-size:20px;font-weight:400}
 .dept-faces{display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap;margin-top:2px}
@@ -1229,7 +1245,7 @@ nav{transform:none}
 .stand:nth-child(odd){transform:rotate(-.7deg)}
 .stand:nth-child(even){transform:rotate(.65deg)}
 .polaroid{background-color:#e8dcc0;background-image:var(--grain),linear-gradient(180deg,#efe4c8,#dccba6);filter:sepia(.18) contrast(1.04);transform:rotate(-.6deg)}
-.polaroid:before,header:before,.stand:before,.scene-banner:before,.lightbox-card:before,.hall-stat:before,.hall-cap:before,.hall-empty-frame:before,.veh-card:before,.dept-card:before,.town-chip:before,.dept-pick-row:before,.hall-thumb:before,.spot-rival:before,.talk-tell:before,.hall-hub-card:before,.hall-roster-row:before{
+.polaroid:before,header:before,.stand:before,.scene-banner:before,.lightbox-card:before,.hall-stat:before,.hall-cap:before,.hall-empty-frame:before,.veh-card:before,.dept-card:before,.town-chip:before,.dept-pick-row:before,.hall-thumb:before,.spot-rival:before,.talk-tell:before,.hall-hub-card:before,.hall-roster-row:before,.turf-polaroid:before,.turf-polaroid:after{
   background-color:rgba(176,142,64,.8);
   background-image:repeating-linear-gradient(90deg,rgba(255,236,180,.16) 0 1px,transparent 1px 4px),linear-gradient(180deg,rgba(90,60,20,.12),transparent 40%,rgba(60,40,16,.16));
   clip-path:polygon(2% 18%,8% 0,94% 8%,100% 28%,97% 100%,6% 92%,0 70%);
