@@ -93,6 +93,126 @@ export const TURF_PHOTOS = {
   "bradford-wool-exchange.jpg": {
     "landmark": "The Wool Exchange, Bradford",
     "caption": "The Wool Exchange. Trading finished years ago."
+  },
+  "halifax-lumb-mill.jpg": {
+    "landmark": "Lumb Mill, Wainstalls",
+    "caption": "Lumb Mill up at Wainstalls. The chimney still watches the valley."
+  },
+  "halifax-illingworth-st-mary.jpg": {
+    "landmark": "St Mary the Virgin, Illingworth",
+    "caption": "St Mary at Illingworth. The moor wind never leaves the yard."
+  },
+  "halifax-wheatley-christ-church.jpg": {
+    "landmark": "Christ Church, Wheatley",
+    "caption": "Christ Church, Wheatley. Tall steeple over wet terrace roofs."
+  },
+  "halifax-old-lane-mill.jpg": {
+    "landmark": "Old Lane Mill (Rawson's Mill), Halifax",
+    "caption": "Old Lane Mill down by the beck. Too many windows still intact."
+  },
+  "halifax-all-souls-haley-hill.jpg": {
+    "landmark": "All Souls' Church, Haley Hill",
+    "caption": "All Souls' at Haley Hill. Akroyd's spire, locked since the seventies."
+  },
+  "halifax-dean-clough-mills.jpg": {
+    "landmark": "Dean Clough Mills, Halifax",
+    "caption": "Dean Clough. Half a mile of carpet sheds and cold stone."
+  },
+  "halifax-king-cross-st-paul.jpg": {
+    "landmark": "St Paul's Church, King Cross",
+    "caption": "St Paul's at King Cross. Where the roads up from the valley meet."
+  },
+  "halifax-lister-lane-cemetery.jpg": {
+    "landmark": "Lister Lane Cemetery, Halifax",
+    "caption": "Lister Lane Cemetery. The grass has had the headstones for years."
+  },
+  "halifax-square-chapel.jpg": {
+    "landmark": "Square Chapel Steeple, Halifax",
+    "caption": "The old Square Chapel steeple, standing alone in the mist."
+  },
+  "halifax-town-hall.jpg": {
+    "landmark": "Halifax Town Hall",
+    "caption": "Halifax Town Hall. The clock tower knows who was out late."
+  },
+  "halifax-minster.jpg": {
+    "landmark": "Halifax Minster",
+    "caption": "Halifax Minster. Nine hundred years of wet sandstone by the beck."
+  },
+  "halifax-borough-market.jpg": {
+    "landmark": "Halifax Borough Market",
+    "caption": "Halifax Borough Market. Ironwork, glass, and empty stalls after five."
+  },
+  "halifax-stoney-royd-cemetery.jpg": {
+    "landmark": "Stoney Royd Cemetery, Halifax",
+    "caption": "Stoney Royd. Rows of blackened angels down the hillside."
+  },
+  "halifax-copley-st-stephen.jpg": {
+    "landmark": "St Stephen's Church, Copley",
+    "caption": "St Stephen's, Copley. Built for the mill hands down by the Calder."
+  },
+  "halifax-skircoat-all-saints.jpg": {
+    "landmark": "All Saints' Church, Skircoat Green",
+    "caption": "All Saints', Skircoat Green. Quiet enough to hear the damp."
+  },
+  "halifax-southowram-st-anne.jpg": {
+    "landmark": "St Anne in the Grove, Southowram",
+    "caption": "St Anne in the Grove, Southowram. Set back behind wet walls."
+  },
+  "halifax-northowram-st-matthew.jpg": {
+    "landmark": "St Matthew's Church, Northowram",
+    "caption": "St Matthew's up at Northowram. Grey stone under a greyer sky."
+  },
+  "halifax-coley-st-john.jpg": {
+    "landmark": "St John's Church, Coley",
+    "caption": "St John's, Coley. Five hundred years on the ridge."
+  },
+  "halifax-lightcliffe-old-st-matthew-tower.jpg": {
+    "landmark": "Tower of Old St Matthew's, Lightcliffe",
+    "caption": "The old Lightcliffe tower. The nave went; the tower stayed."
+  },
+  "halifax-sun-wood.jpg": {
+    "landmark": "Sun Wood, Shelf",
+    "caption": "Sun Wood above Shelf. No sun reaches the path."
+  },
+  "halifax-ogden-water.jpg": {
+    "landmark": "Ogden Water Woods",
+    "caption": "Ogden Water. Still black water under the pines."
+  },
+  "halifax-long-wood.jpg": {
+    "landmark": "Long Wood, Skircoat",
+    "caption": "Long Wood. Wet bark and a path nobody admits to using."
+  },
+  "halifax-scarr-wood.jpg": {
+    "landmark": "Scarr Wood, Halifax",
+    "caption": "Scarr Wood. Steep trees above the valley floor."
+  },
+  "halifax-cromwell-wood.jpg": {
+    "landmark": "Cromwell Wood, Southowram",
+    "caption": "Cromwell Wood. Bracken, birch, and an old boundary wall."
+  },
+  "halifax-holdsworth-house.jpg": {
+    "landmark": "Holdsworth House, Halifax",
+    "caption": "Holdsworth House. Jacobean gables and shut curtains."
+  },
+  "halifax-coley-hall.jpg": {
+    "landmark": "Coley Hall, near Halifax",
+    "caption": "Coley Hall. The archway still opens onto cold cobbles."
+  },
+  "halifax-scout-hall.jpg": {
+    "landmark": "Scout Hall, Shibden",
+    "caption": "Scout Hall up in Shibden. Half a ruin even before the roof went."
+  },
+  "halifax-spring-hall.jpg": {
+    "landmark": "Spring Hall, Halifax",
+    "caption": "Spring Hall. High Victorian stone behind the railings."
+  },
+  "halifax-bankfield-museum.jpg": {
+    "landmark": "Bankfield Museum, Halifax",
+    "caption": "Bankfield, Akroyd Park. Glass cases nobody has dusted since 1974."
+  },
+  "halifax-smith-house.jpg": {
+    "landmark": "Smith House, Lightcliffe",
+    "caption": "Smith House, Lightcliffe. Old stone tucked behind the trees."
   }
 };
 
@@ -171,7 +291,37 @@ export const TURF_SPOT_IDS = {
   "b-dewsbury-minster": "dewsbury-minster.jpg",
   "p-oakwell-hall": "oakwell-hall.jpg",
   "b-bradford-cathedral": "bradford-cathedral.jpg",
-  "b-bradford-wool-exchange": "bradford-wool-exchange.jpg"
+  "b-bradford-wool-exchange": "bradford-wool-exchange.jpg",
+  "b-lumb-mill-wainstalls": "halifax-lumb-mill.jpg",
+  "b-illingworth-st-mary": "halifax-illingworth-st-mary.jpg",
+  "b-wheatley-christ-church": "halifax-wheatley-christ-church.jpg",
+  "b-old-lane-mill": "halifax-old-lane-mill.jpg",
+  "b-all-souls-halifax": "halifax-all-souls-haley-hill.jpg",
+  "b-dean-clough-mills": "halifax-dean-clough-mills.jpg",
+  "b-king-cross-st-paul": "halifax-king-cross-st-paul.jpg",
+  "b-lister-lane-cemetery": "halifax-lister-lane-cemetery.jpg",
+  "b-square-chapel-steeple": "halifax-square-chapel.jpg",
+  "b-halifax-town-hall": "halifax-town-hall.jpg",
+  "b-halifax-minster": "halifax-minster.jpg",
+  "b-halifax-borough-market": "halifax-borough-market.jpg",
+  "b-stoney-royd-cemetery": "halifax-stoney-royd-cemetery.jpg",
+  "b-copley-st-stephen": "halifax-copley-st-stephen.jpg",
+  "b-skircoat-all-saints": "halifax-skircoat-all-saints.jpg",
+  "b-southowram-st-anne": "halifax-southowram-st-anne.jpg",
+  "b-northowram-st-matthew": "halifax-northowram-st-matthew.jpg",
+  "b-coley-st-john": "halifax-coley-st-john.jpg",
+  "b-lightcliffe-old-st-matthew-tower": "halifax-lightcliffe-old-st-matthew-tower.jpg",
+  "p-sun-wood": "halifax-sun-wood.jpg",
+  "p-ogden-water-woods": "halifax-ogden-water.jpg",
+  "p-long-wood-halifax": "halifax-long-wood.jpg",
+  "p-scarr-wood": "halifax-scarr-wood.jpg",
+  "p-cromwell-wood": "halifax-cromwell-wood.jpg",
+  "p-holdsworth-house": "halifax-holdsworth-house.jpg",
+  "p-coley-hall": "halifax-coley-hall.jpg",
+  "p-scout-hall-shibden": "halifax-scout-hall.jpg",
+  "p-spring-hall-halifax": "halifax-spring-hall.jpg",
+  "h-bankfield-halifax": "halifax-bankfield-museum.jpg",
+  "h-smith-house-lightcliffe": "halifax-smith-house.jpg"
 };
 
 export const TURF_SPOT_KEYWORDS = {
@@ -208,7 +358,44 @@ export const TURF_SPOT_KEYWORDS = {
   "bradford cathedral": "bradford-cathedral.jpg",
   "wool exchange": "bradford-wool-exchange.jpg",
   "brighouse civic hall": "brighouse-town-hall.jpg",
-  "ripponden old bridge": "ripponden-old-bridge.jpg"
+  "ripponden old bridge": "ripponden-old-bridge.jpg",
+  "lumb mill": "halifax-lumb-mill.jpg",
+  "wainstalls": "halifax-lumb-mill.jpg",
+  "illingworth": "halifax-illingworth-st-mary.jpg",
+  "wheatley": "halifax-wheatley-christ-church.jpg",
+  "old lane mill": "halifax-old-lane-mill.jpg",
+  "rawson's mill": "halifax-old-lane-mill.jpg",
+  "all souls": "halifax-all-souls-haley-hill.jpg",
+  "haley hill": "halifax-all-souls-haley-hill.jpg",
+  "dean clough": "halifax-dean-clough-mills.jpg",
+  "king cross": "halifax-king-cross-st-paul.jpg",
+  "lister lane": "halifax-lister-lane-cemetery.jpg",
+  "square chapel": "halifax-square-chapel.jpg",
+  "halifax town hall": "halifax-town-hall.jpg",
+  "halifax minster": "halifax-minster.jpg",
+  "borough market": "halifax-borough-market.jpg",
+  "halifax market": "halifax-borough-market.jpg",
+  "stoney royd": "halifax-stoney-royd-cemetery.jpg",
+  "copley": "halifax-copley-st-stephen.jpg",
+  "skircoat": "halifax-skircoat-all-saints.jpg",
+  "southowram": "halifax-southowram-st-anne.jpg",
+  "st anne in the grove": "halifax-southowram-st-anne.jpg",
+  "northowram": "halifax-northowram-st-matthew.jpg",
+  "st john's church, coley": "halifax-coley-st-john.jpg",
+  "coley church": "halifax-coley-st-john.jpg",
+  "lightcliffe": "halifax-lightcliffe-old-st-matthew-tower.jpg",
+  "old st matthew": "halifax-lightcliffe-old-st-matthew-tower.jpg",
+  "sun wood": "halifax-sun-wood.jpg",
+  "ogden water": "halifax-ogden-water.jpg",
+  "long wood": "halifax-long-wood.jpg",
+  "scarr wood": "halifax-scarr-wood.jpg",
+  "cromwell wood": "halifax-cromwell-wood.jpg",
+  "holdsworth house": "halifax-holdsworth-house.jpg",
+  "coley hall": "halifax-coley-hall.jpg",
+  "scout hall": "halifax-scout-hall.jpg",
+  "spring hall": "halifax-spring-hall.jpg",
+  "bankfield": "halifax-bankfield-museum.jpg",
+  "smith house": "halifax-smith-house.jpg"
 };
 
 export const TURF_TOWN_KEYWORDS = {
