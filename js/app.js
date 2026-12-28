@@ -928,7 +928,7 @@ function seanceResultHTML(result) {
   const summary = seanceMechanicalSummary(result);
   const stamp = ok ? 'THE DARK ANSWERED' : (partial ? 'GOODBYE' : 'SEANCE BOTCHED');
   const wordLine = result.word
-    ? `<p class="seance-roll">The glass ${ok ? 'spelled' : 'was after'} ${esc(result.word)}${result.found != null ? ` · ${esc(String(result.found))} letters through` : ''}</p>`
+    ? `<p class="seance-roll">The glass ${ok ? 'spelled the name' : 'was after'} ${esc(result.word)}${result.found != null ? ` · ${esc(String(result.found))} letters through` : ''}</p>`
     : '';
   return `<div class="seance-slip${ok ? '' : ' is-botch'}" id="seanceSlip">
     <div class="prize-stamp">${stamp}</div>
@@ -956,7 +956,7 @@ async function openSeanceSite(site) {
     <p class="small">${esc(row.note)}</p>
     <div class="seance-ritual" tabindex="0" data-seance-ritual="${esc(row.id)}" data-seance-tip="ritual" aria-describedby="seanceTip">
       <b>The sitting</b>
-      <span class="tiny">Dowsing Ouija · five letters · Occult keeps the candle</span>
+      <span class="tiny">Dowsing Ouija · spell the spirit's name · Occult keeps the candle</span>
     </div>
     ${unlocked ? `<p>Hold Seance is open. Pick a follower to sit the Dowsing Ouija Board.</p>
       <div class="seance-sitters">${pool.map(seanceSitterCard).join('')}</div>`
@@ -3339,7 +3339,7 @@ function testRoomHTML() {
       </article>
       <article class="test-card" id="testSeanceCard">
         <h2>Seance · Dowsing Ouija</h2>
-        <p>Sit the board at ${esc(site?.name || 'Stoodley Pike')}, ${esc(site?.town || 'Todmorden')}. Sample sitters are already chalked in.</p>
+        <p>Sit the board at ${esc(site?.name || 'Stoodley Pike')}, ${esc(site?.town || 'Todmorden')} and spell the spirit's name. Sample sitters are already chalked in.</p>
         <ul class="test-sitters small">${TEST_ROOM_SITTERS.map(s => `<li>${esc(s.name)} · Occult ${s.stats.occult}</li>`).join('')}</ul>
         <div class="row"><button type="button" class="primary" id="testLaunchSeance">Sit the Dowsing Ouija</button></div>
       </article>
@@ -3438,7 +3438,7 @@ function openTestRoom() {
 function practiceSeanceActsHTML() {
   return `<div class="ouija-practice-acts" id="ouijaPracticeActs">
     <button type="button" class="primary" id="ouijaRunAgain">Run Again</button>
-    <button type="button" id="ouijaNewWord">New Word</button>
+    <button type="button" id="ouijaNewWord">New Spirit</button>
     <button type="button" id="ouijaBackTestRoom">Back to Test Room</button>
   </div>`;
 }

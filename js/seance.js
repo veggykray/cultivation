@@ -225,7 +225,7 @@ export function seanceRitualTipData(site, cult) {
     name: site?.name || 'this landmark',
     town: site?.town || '',
     dc: SEANCE_DC,
-    requirement: `Dowsing Ouija Board: find the five-letter word before each letter's candle runs out. Occult lengthens the candle and widens the dowsing.`,
+    requirement: `Dowsing Ouija Board: spell the spirit's name before each letter's candle runs out. Occult lengthens the candle and widens the dowsing.`,
     cost: 'No Cash. A shattered glass adds 18 Heat and rattles the sitter (−1 Allegiance). GOODBYE after a letter ends the sitting cleanly.',
     outcomes: 'A held sitting names a Mythic lead, lifts Occult and Devotion by 1, or turns up rare occult kit.',
     bonus,
@@ -281,7 +281,7 @@ export function resolveSeance(cult, site, member, { day, now, outcome, word, fou
     if (pick < 0.34) reward = { kind: 'lead', line: 'The sitting named a hidden spawn. A Mythic lead is written on the parish papers.' };
     else if (pick < 0.67) reward = { kind: 'blessing', occult: 1, devotion: 1, line: 'The landmark answered. Occult and Devotion both lift.' };
     else reward = { kind: 'gear', gearId: r() > 0.5 ? ALTAR_BURN_GEAR_ID : 'pendulum-candles', line: 'Something rare came up with the sitting: occult kit for the boot.' };
-    const spelled = word ? ` The glass spelled ${word}.` : '';
+    const spelled = word ? ` The glass spelled the name ${word}.` : '';
     const flavour = omen || reward.line;
     return {
       ok: true,
@@ -292,7 +292,7 @@ export function resolveSeance(cult, site, member, { day, now, outcome, word, fou
       member,
       reward,
       word: word || null,
-      found: found || 5,
+      found: found || (word ? String(word).length : 0),
       omen: flavour,
       cult: { ...cult, seanceHeld: held },
       msg: `${member.name} held the seance at ${site.name}.${spelled} ${flavour}`,
@@ -315,7 +315,7 @@ export function resolveSeance(cult, site, member, { day, now, outcome, word, fou
   }
   const heat = applyHeatGain(cult, 18);
   const rattled = { id: member.id, allegiance: Math.max(1, (member.allegiance ?? 7) - 1) };
-  const spelled = word ? ` The word was ${word}.` : '';
+  const spelled = word ? ` The spirit was ${word}.` : '';
   return {
     ok: true,
     success: false,
