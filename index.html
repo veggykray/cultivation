@@ -2691,6 +2691,84 @@ html[data-theme="uv"] .al-play-kicker,body.uv-dark .al-play-kicker,html[data-the
   .al-reveal-stage{grid-template-columns:1fr;justify-items:center}
   .al-flip{width:min(240px,70vw);height:auto;aspect-ratio:3/4}
 }
+.modal.is-ouija{overflow:hidden;padding:0}
+.modal.is-ouija .inner,.modal.is-ouija .inner.wide{max-width:none;width:100%;height:100dvh;margin:0;padding:8px 8px 6px;background:#120e0a;box-shadow:none;overflow:hidden}
+.modal.is-ouija .x{background:#1a140e;color:#f0e2c4;border-color:#c9a36a;box-shadow:none}
+.ouija-sitting{--dowse:0;--timer:1;position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:4px;height:calc(100dvh - 14px);color:#f0e2c4;overflow:hidden}
+.ouija-hud{display:grid;grid-template-columns:1fr auto;grid-template-areas:"kicker readout" "slots slots" "sitter sitter";gap:2px 10px;align-items:end;padding:2px 44px 0 4px}
+.ouija-kicker{grid-area:kicker;margin:0;font-family:"Special Elite",monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#d8c49a}
+.ouija-slots{grid-area:slots;display:flex;justify-content:center;gap:8px;margin:2px 0}
+.ouija-slot{display:inline-flex;align-items:center;justify-content:center;width:44px;height:48px;background:#e6d3a4;border:0;border-bottom:3px solid #3a2414;color:#2a1a10;font-family:"IM Fell English",serif;font-size:30px;letter-spacing:.04em;box-shadow:inset 0 -8px 10px rgba(40,22,8,.18),1px 2px 0 rgba(0,0,0,.35);transform:rotate(-1.2deg)}
+.ouija-slot:nth-child(even){transform:rotate(1.1deg)}
+.ouija-slot.is-next{border-bottom-color:#9e1e18;color:#6a4a28;outline:2px solid #9e1e18}
+.ouija-slot.is-locked,.ouija-slot.is-revealed{color:#1a1008;background:#f0e0b4;text-shadow:0 0 8px rgba(255,196,92,.35)}
+.ouija-readout{grid-area:readout;display:flex;gap:10px;align-items:baseline;font-family:"Special Elite",monospace;font-size:13px;color:#f3d7a0}
+.ouija-sitter{grid-area:sitter;margin:0;color:#cbb892}
+.ouija-stage{position:relative;min-height:0;overflow:hidden;border:0;background:#2a1c10;touch-action:none;cursor:none;box-shadow:inset 0 0 40px rgba(20,10,4,.55)}
+.ouija-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;filter:sepia(.22) contrast(1.12) saturate(.78) brightness(.92)}
+.ouija-patina,.ouija-grease,.ouija-candlelight{position:absolute;inset:0;pointer-events:none}
+.ouija-patina{mix-blend-mode:multiply;background:
+  radial-gradient(ellipse at 18% 22%,rgba(62,38,12,.55),transparent 42%),
+  radial-gradient(ellipse at 82% 18%,rgba(28,16,8,.62),transparent 38%),
+  radial-gradient(ellipse at 70% 78%,rgba(48,28,10,.5),transparent 46%),
+  repeating-linear-gradient(118deg,rgba(70,42,16,.12) 0 2px,transparent 2px 7px),
+  linear-gradient(180deg,rgba(90,58,22,.28),rgba(40,24,10,.4));
+  opacity:.92}
+.ouija-grease{background:radial-gradient(ellipse at 50% 48%,transparent 42%,rgba(48,26,8,.28) 72%,rgba(18,10,4,.72) 100%);mix-blend-mode:multiply}
+.ouija-candlelight{background:radial-gradient(circle at 92% 86%,rgba(255,186,78,.42),rgba(180,92,24,.16) 22%,transparent 48%);mix-blend-mode:screen;animation:ouijaCandleWash 1.7s ease-in-out infinite}
+.ouija-sitting.is-low .ouija-stage:after{content:"";position:absolute;inset:0;pointer-events:none;background:rgba(8,6,10,.46);animation:ouijaCandlePanic .28s steps(2,end) infinite;z-index:3}
+.ouija-sitting.is-low .ouija-candlelight{animation:ouijaCandlePanic .28s steps(2,end) infinite;background:radial-gradient(circle at 92% 86%,rgba(255,150,48,.28),rgba(80,30,8,.22) 26%,rgba(8,6,10,.45) 62%)}
+.ouija-sitting.is-snuffed .ouija-candlelight{animation:none;background:radial-gradient(circle at 50% 50%,rgba(20,24,32,.2),rgba(6,8,12,.78));mix-blend-mode:multiply}
+.ouija-ink{position:absolute;inset:0}
+.ouija-mark{position:absolute;transform:translate(-50%,-50%);font-family:"IM Fell English","Playfair Display",serif;color:#2a160c;text-shadow:0 1px 0 rgba(232,210,160,.28),0 0 1px rgba(20,10,4,.8);pointer-events:auto;user-select:none;line-height:1}
+.ouija-mark.is-letter{font-size:clamp(16px,2.5vw,28px);font-weight:700}
+.ouija-mark.is-digit{font-size:clamp(13px,2vw,20px);opacity:.9}
+.ouija-mark.is-yes,.ouija-mark.is-no{font-family:"UnifrakturMaguntia","IM Fell English",serif;font-size:clamp(22px,3.4vw,36px);letter-spacing:.08em}
+.ouija-mark.is-goodbye{font-family:"Special Elite",monospace;font-size:clamp(14px,2.2vw,22px);letter-spacing:.22em}
+.ouija-stage.is-inkflash .ouija-mark{filter:brightness(1.25)}
+.ouija-candle{position:absolute;right:3.2%;bottom:3.5%;width:42px;height:96px;pointer-events:none;z-index:4;--flick:1;--shrink:1}
+.ouija-stub{position:absolute;left:10px;bottom:0;width:22px;height:48px;background:linear-gradient(90deg,#d8c49a,#f0e2c0 40%,#b89a68);border-radius:2px 2px 3px 3px;box-shadow:inset -3px 0 4px rgba(80,50,16,.35),0 2px 4px rgba(0,0,0,.4)}
+.ouija-wick{position:absolute;left:19px;bottom:46px;width:3px;height:9px;background:#1a120c}
+.ouija-flame{position:absolute;left:12px;bottom:50px;width:18px;height:calc(32px * var(--shrink));background:radial-gradient(circle at 50% 70%,#fff6c8,#ffb347 42%,#d45a12 78%,transparent 80%);border-radius:50% 50% 40% 40%;transform-origin:50% 100%;transform:scale(var(--flick));filter:blur(.2px);box-shadow:0 0 22px 10px rgba(255,170,60,.55)}
+.ouija-sitting.is-low .ouija-flame{animation:ouijaFlamePanic .18s linear infinite}
+.ouija-candle.is-dip .ouija-flame{transform:scale(.45);opacity:.55}
+.ouija-smoke{display:none;position:absolute;left:12px;bottom:48px;width:10px;height:28px;background:radial-gradient(circle,rgba(180,180,180,.45),transparent 70%);filter:blur(2px)}
+.ouija-sitting.is-snuffed .ouija-flame{display:none}
+.ouija-sitting.is-snuffed .ouija-smoke{display:block;animation:ouijaSmoke 1.4s ease-out forwards}
+.ouija-glass{position:absolute;width:78px;height:78px;margin:-39px 0 0 -39px;left:50%;top:52%;z-index:6;pointer-events:none;filter:drop-shadow(0 8px 10px rgba(0,0,0,.45))}
+.ouija-glass-rim,.ouija-glass-lens,.ouija-glass-shine{position:absolute;inset:0;border-radius:50%}
+.ouija-glass-rim{border:7px solid rgba(214,226,232,.55);box-shadow:inset 0 0 0 2px rgba(255,255,255,.28),inset 0 0 18px rgba(90,70,40,.25),0 0 0 1px rgba(40,30,20,.35);background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.08),rgba(180,200,210,.12) 62%,rgba(90,110,120,.28))}
+.ouija-glass-lens{inset:12px;background:radial-gradient(circle at 38% 32%,rgba(255,236,190,.28),rgba(255,255,255,.06) 42%,rgba(40,28,16,.12));mix-blend-mode:screen;opacity:calc(.35 + var(--dowse) * .65)}
+.ouija-glass-shine{inset:10px 18px auto auto;width:18px;height:10px;border-radius:50%;background:rgba(255,255,255,.55);filter:blur(.4px)}
+.ouija-sitting.is-hot .ouija-glass-lens{animation:ouijaOilShimmer .7s ease-in-out infinite}
+.ouija-glass.is-jolt{animation:ouijaJolt .28s ease}
+.ouija-crack{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;z-index:7;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23e8f2ff' stroke-width='1.4' opacity='.9'%3E%3Cpath d='M60 60 L18 22 M60 60 L102 18 M60 60 L110 70 M60 60 L86 108 M60 60 L22 96 M60 60 L8 64 M60 60 L48 8 M60 60 L74 112'/%3E%3Cpath d='M60 60 L40 40 L28 48 M60 60 L78 46 L92 38 M60 60 L70 78 L84 90'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat;animation:ouijaCrackFlash .45s ease-out}
+.ouija-shards{position:absolute;inset:0;pointer-events:none;z-index:8}
+.ouija-shard{position:absolute;left:var(--sx);top:var(--sy);width:calc(var(--w) * 1.35);height:calc(var(--h) * 1.35);margin:-8px 0 0 -8px;background:linear-gradient(135deg,rgba(246,252,255,.82),rgba(170,196,210,.28) 46%,rgba(255,255,255,.62));clip-path:polygon(8% 0,100% 22%,74% 100%,0 68%);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.8),0 0 10px rgba(210,230,240,.55);animation:ouijaShardBurst .9s cubic-bezier(.12,.7,.2,1) forwards}
+.ouija-hint{margin:0;padding:0 6px;color:#cbb892;text-align:center}
+.ouija-sitting.is-settled .ouija-hint{display:none}
+.ouija-sitting #seanceResult{position:absolute;left:8px;right:8px;bottom:8px;z-index:9}
+.ouija-sitting .seance-slip,.ouija-sitting .seance-slip p,.ouija-sitting .seance-slip h3,.ouija-sitting .prize-summary,.ouija-sitting .prize-flavour,.ouija-sitting .seance-roll{color:#1a1612}
+.ouija-sitting .prize-stamp{color:#9e1e18}
+.ouija-sitting.is-shattered .ouija-photo{filter:sepia(.1) contrast(1.05) saturate(.4) brightness(.55)}
+@keyframes ouijaCandleWash{0%,100%{opacity:.78}50%{opacity:1}}
+@keyframes ouijaCandlePanic{0%{opacity:.35}50%{opacity:.95}100%{opacity:.42}}
+@keyframes ouijaFlamePanic{0%{transform:scale(.7) rotate(-8deg)}50%{transform:scale(1.15) rotate(7deg)}100%{transform:scale(.62) rotate(-4deg)}}
+@keyframes ouijaOilShimmer{0%,100%{opacity:.45}50%{opacity:.95}}
+@keyframes ouijaJolt{0%{translate:0 0}30%{translate:-7px 3px}60%{translate:6px -4px}100%{translate:0 0}}
+@keyframes ouijaCrackFlash{0%{opacity:0;transform:scale(.4)}30%{opacity:1;transform:scale(1.08)}100%{opacity:.85;transform:scale(1)}}
+@keyframes ouijaShardBurst{0%{transform:translate(0,0) rotate(0deg);opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(var(--rot));opacity:.92}}
+@keyframes ouijaSmoke{0%{opacity:.7;transform:translateY(0)}100%{opacity:0;transform:translateY(-26px)}}
+@media (max-width:700px){
+  .ouija-slot{width:36px;height:40px;font-size:24px}
+  .ouija-glass{width:64px;height:64px;margin:-32px 0 0 -32px}
+  .ouija-hint{font-size:11px}
+  .ouija-kicker{font-size:11px}
+  .ouija-candle{width:28px;height:64px}
+}
+@media (max-height:820px){
+  .ouija-hint{display:none}
+}
 </style>
 <div class="sheet-back" id="sheetBack"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="grab"></div><button class="x" id="sheetX" aria-label="Close">×</button><div id="sheetBody"></div></div>
