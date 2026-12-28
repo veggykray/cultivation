@@ -55,7 +55,7 @@ import { TOWN_ZONES, zoneIdForAnchor, zoneIdForHq, neighbourOrder, evaluateTownU
 import { campaignChapters, campaignBoss, LISTER_MILL_DIRECTORATE, EXPULSION_NOTICE, CAMPAIGN_START_ZONE, expulsionAddress } from '../js/campaign.js';
 import { heatOf, applyHeatGain, coolHeatDays, resolveInspection, inspectionDue, HEAT_THRESHOLD, HEAT_INSPECTORS } from '../js/heat.js';
 import { activeTombolaEvents, resolveTombolaDraw, ticketPrice, PUB_VENUES, TOMBOLA_TICKET_MIN, TOMBOLA_TICKET_MAX, cloakroomTicketNumber, tombolaMechanicalSummary } from '../js/tombola.js';
-import { SEANCE_SITES, unlockSeanceSite, resolveSeance, seanceSiteById, seanceMechanicalSummary } from '../js/seance.js';
+import { SEANCE_SITES, unlockSeanceSite, resolveSeance, seanceSiteById, seanceMechanicalSummary, seanceFollowerTipData, seanceFollowerTipHTML, seanceRitualTipData, seanceRitualTipHTML, seanceOddsLabel, seanceSittingOccult, SEANCE_DC } from '../js/seance.js';
 import { STARTER_SPIRIT } from '../js/spirits.js';
 import { townControl } from '../js/turf.js';
 import { landmarkTier, SEAT_IDS, classifyAll, landmarkPerk } from '../js/landmarks.js';
@@ -9381,6 +9381,64 @@ await t('seance: unlock on Stoodley Pike / stone circles and Occult resolution',
   assert.ok(SEANCE_SITES.some(s => /Heptonstall/.test(s.name)));
 });
 
+await t('seance: hover tooltip data and markup show follower stats and sitting rules', () => {
+  const pike = seanceSiteById('seance-stoodley');
+  const cult = { uid: 'u1', leaderStyle: 'moorland-occultist', leader: { id: 'arthur-sutcliffe', style: 'moorland-occultist', stats: { occult: 4 } } };
+  const follower = {
+    id: 'm1', name: 'Pat <Sitter>', rarity: 'uncommon', role: 'Oracle', quirk: 'Hears the pipes',
+    stats: { devotion: 4, charm: 5, menace: 2, occult: 8 },
+  };
+  assert.equal(SEANCE_DC, 10);
+  assert.equal(seanceSittingOccult(cult, follower), 10);
+  assert.equal(seanceOddsLabel(10), 'certain — 36 in 36');
+  assert.equal(seanceOddsLabel(0), '6 in 36 (17%)');
+  const data = seanceFollowerTipData(follower, cult);
+  assert.equal(data.tier, 'Uncommon');
+  assert.equal(data.role, 'Oracle');
+  assert.equal(data.trait, 'Hears the pipes');
+  assert.deepEqual(data.stats, { devotion: 4, charm: 5, menace: 2, occult: 8 });
+  assert.equal(data.bonus, 2);
+  assert.equal(data.sittingOccult, 10);
+  const html = seanceFollowerTipHTML(follower, cult);
+  assert.match(html, /Pat &lt;Sitter&gt;/);
+  assert.match(html, /Uncommon · Oracle · Hears the pipes/);
+  assert.match(html, /Devotion <b>4<\/b>/);
+  assert.match(html, /Charm <b>5<\/b>/);
+  assert.match(html, /Menace <b>2<\/b>/);
+  assert.match(html, /class="seance-tip-stat is-occult">Occult <b>8<\/b>/);
+  assert.match(html, /Sitting Occult 10 \(card 8 \+ hall bonus 2\)/);
+  assert.match(html, /Odds the dark answers: certain — 36 in 36/);
+  const ritual = seanceRitualTipData(pike, cult);
+  assert.match(ritual.requirement, /2d6 \+ Occult against 10/);
+  assert.match(ritual.cost, /18 Heat/);
+  assert.match(ritual.outcomes, /Mythic lead/);
+  assert.match(ritual.bonusLine, /\+2 Occult/);
+  const ritualHTML = seanceRitualTipHTML(pike, cult);
+  assert.match(ritualHTML, /Stoodley Pike/);
+  assert.match(ritualHTML, /Todmorden/);
+  assert.match(ritualHTML, /No Cash/);
+  assert.match(ritualHTML, /rare occult kit/);
+  const heptonstall = seanceRitualTipHTML(seanceSiteById('seance-heptonstall-old'), cult);
+  assert.match(heptonstall, /St Thomas à Becket, Heptonstall/);
+  assert.doesNotMatch(heptonstall, /Heptonstall · Heptonstall/);
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const page = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(app, /bindSeanceTips/);
+  assert.match(app, /aria-describedby="seanceTip"/);
+  assert.match(app, /data-seance-tip="follower"/);
+  assert.match(app, /data-seance-ritual/);
+  assert.match(app, /seanceFollowerTipHTML/);
+  assert.match(app, /seanceRitualTipHTML/);
+  assert.match(app, /pointer-events|showSeanceTip/);
+  assert.match(page, /\.seance-tip\{position:fixed/);
+  assert.match(page, /\.seance-tip\{[^}]*pointer-events:none/);
+  assert.match(page, /\.seance-tip-stat\.is-occult/);
+  assert.match(page, /\.seance-ritual:focus-visible/);
+  assert.match(page, /\.seance-card:focus-visible/);
+  assert.match(sw, /cultivation-phone-97/);
+});
+
 await t('onboarding: eight leaders, custom rename and style, then a named Notice of Expulsion', async () => {
   assert.equal(FOUNDING_LEADERS.length, 8);
   assert.equal(LEADER_STYLES.length, 8);
@@ -9791,6 +9849,57 @@ await t('ui: seance follower click runs the sitting, and Enter opens a spot alre
     assert.match(seanceOpen.run, /RUN SEANCE/);
     assert.equal(seanceOpen.polaroid, true);
     assert.equal(seanceOpen.zoom, false, 'mini Polaroids must not steal the seance click');
+    const seanceHover = await evalJs(`(async () => {
+      const card = document.querySelector('[data-seance-member]');
+      const ritual = document.querySelector('[data-seance-ritual]');
+      const modal = document.getElementById('modal');
+      const before = card.getBoundingClientRect();
+      const scroll = modal?.scrollTop || 0;
+      const pageX = window.scrollX, pageY = window.scrollY;
+      card.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+      const tip = document.getElementById('seanceTip');
+      const after = card.getBoundingClientRect();
+      const followerTip = {
+        hidden: !!tip?.hidden,
+        text: tip?.innerText || '',
+        html: tip?.innerHTML || '',
+        left: tip ? parseFloat(tip.style.left) : -1,
+        top: tip ? parseFloat(tip.style.top) : -1,
+        width: tip?.offsetWidth || 0,
+      };
+      ritual?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+      const ritualTip = document.getElementById('seanceTip')?.innerText || '';
+      card.focus();
+      const focusTip = document.getElementById('seanceTip')?.innerText || '';
+      return {
+        followerTip,
+        ritualTip,
+        focusTip,
+        dx: Math.abs(after.left - before.left) + Math.abs(after.top - before.top) + Math.abs(after.width - before.width) + Math.abs(after.height - before.height),
+        scroll,
+        scrollAfter: modal?.scrollTop || 0,
+        pageX, pageY,
+        pageXAfter: window.scrollX,
+        pageYAfter: window.scrollY,
+        overflowX: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    })()`);
+    assert.equal(seanceHover.followerTip.hidden, false, 'hovering a sitter should show the seance tooltip');
+    assert.match(seanceHover.followerTip.text, /Devotion/);
+    assert.match(seanceHover.followerTip.text, /Charm/);
+    assert.match(seanceHover.followerTip.text, /Menace/);
+    assert.match(seanceHover.followerTip.text, /Occult/);
+    assert.match(seanceHover.followerTip.html, /is-occult/);
+    assert.match(seanceHover.ritualTip, /Occult check/);
+    assert.match(seanceHover.ritualTip, /18 Heat/);
+    assert.match(seanceHover.focusTip, /Devotion|Occult/);
+    assert.ok(seanceHover.dx < 1, 'hovering a seance card must not shift layout');
+    assert.equal(seanceHover.scrollAfter, seanceHover.scroll);
+    assert.equal(seanceHover.pageXAfter, seanceHover.pageX);
+    assert.equal(seanceHover.pageYAfter, seanceHover.pageY);
+    assert.ok(seanceHover.followerTip.left >= 8);
+    assert.ok(seanceHover.followerTip.top >= 8);
+    assert.ok(seanceHover.overflowX <= 1, 'tooltip must not trigger a horizontal scrollbar');
     const seanceHeld = await evalJs(`(async () => {
       const card = document.querySelector('[data-seance-member]');
       card?.click();

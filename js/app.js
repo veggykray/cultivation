@@ -32,7 +32,7 @@ import { TOWN_ZONES, zoneById, zoneIdForAnchor, zoneBounds, unlockedZonesOf, loc
 import { campaignChapters, campaignBoss, isCampaignSave, EXPULSION_NOTICE, LISTER_MILL_DIRECTORATE, CAMPAIGN_START_ZONE, currentCampaignChapter, campaignPapersHTML, expulsionAddress } from './campaign.js';
 import { heatOf, heatBand, heatMeterHTML, inspectionDue, inspectorById, HEAT_BRIBE_COST } from './heat.js';
 import { activeTombolaEvents, venueById } from './tombola.js';
-import { SEANCE_SITES, seanceSiteById, seanceSiteForAnchor, seanceUnlocked, seanceMechanicalSummary } from './seance.js';
+import { SEANCE_SITES, seanceSiteById, seanceSiteForAnchor, seanceUnlocked, seanceMechanicalSummary, seanceFollowerTipHTML, seanceRitualTipHTML } from './seance.js';
 import { landmarkTier, landmarkLabel, landmarkPerk, heldLandmarkEffects, claimDcBonus } from './landmarks.js';
 import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked, departmentById } from './orders.js';
 import { FAITHS, FAITH_GROUPS, faithById, faithEffects, faithSigilSVG, faithSignature, unalignedLabel } from './faiths.js';
@@ -76,6 +76,7 @@ export const S = {
   travel: null, travelRaf: 0, fastTravel: false, turf: {}, rivalMeta: null, mapHomeFocused: false, walkTarget: null,
   lastResult: null, adminState: { sett: '' }, deptPicker: null,
   filtersOpen: false, keyOpen: false, statsOpen: false, dispatchOpen: false, dispatchIndex: 0, dispatchDismissed: new Set(),
+  seanceSitters: [], seanceSite: null,
   enteredHall: false, menuOpen: false, settingsOpen: false, menuNote: '', campaign: ls.get('campaign', false),
   hallSubpage: 'hub',
 };
@@ -106,7 +107,7 @@ export function modal(html, { keepScroll = false, wide = false } = {}) {
   el.scrollTop = y;
   if (keepScroll) requestAnimationFrame(() => { el.scrollTop = y; });
 }
-export function closeModal() { S.deptPicker = null; $('modal').classList.remove('on'); $('modal').querySelector('.inner')?.classList.remove('wide'); $('modalBody').innerHTML = ''; document.body.dataset.sceneLock = ''; applyTabScene(); }
+export function closeModal() { S.deptPicker = null; hideSeanceTip(); $('modal').classList.remove('on'); $('modal').querySelector('.inner')?.classList.remove('wide'); $('modalBody').innerHTML = ''; document.body.dataset.sceneLock = ''; applyTabScene(); }
 $('sheetBack').onclick = closeSheet; $('sheetX').onclick = closeSheet; $('modalX').onclick = () => { closeModal(); if (!S.cult && S.cultsLoaded && S.mode !== 'loading') { if (freshStart || S.enteredHall) onboarding(); else openMenu(); } };
 addEventListener('keydown', e => {
   if (e.key === 'Escape') {
@@ -876,7 +877,7 @@ function seanceSitterCard(m) {
   const plate = m.id === 'leader'
     ? portraitHTML(leaderPortraitMember(S.cult?.leader) || { name: m.name, rarity: S.cult?.leader?.rarity || 'rare' }, { zoom: false, eager: true, living: true })
     : portraitHTML(m, { zoom: false, eager: true, living: true });
-  return `<button type="button" class="seance-card" data-seance-member="${esc(m.id)}">
+  return `<button type="button" class="seance-card" data-seance-member="${esc(m.id)}" data-seance-tip="follower" aria-describedby="seanceTip">
     <span class="seance-card-plate">${plate}</span>
     <span class="seance-card-copy">
       <b>${esc(m.name)}</b>
@@ -908,12 +909,18 @@ async function openSeanceSite(site) {
     S.cult = await G.getCult(S.db, S.uid);
   }
   const unlocked = seanceUnlocked(S.cult, row.id);
-  const pool = [{ id: 'leader', name: S.cult?.leader?.name || 'Leader', stats: effectiveLeaderStats(S.cult, living()) }, ...living()];
+  const pool = [{ id: 'leader', name: S.cult?.leader?.name || 'Leader', rarity: S.cult?.leader?.rarity || 'rare', role: 'Cult Leader', stats: effectiveLeaderStats(S.cult, living()) }, ...living()];
+  S.seanceSitters = pool;
+  S.seanceSite = row;
   modal(`<div class="seance-modal" id="seanceModal">
     ${seancePolaroidHTML()}
     <p class="tiny mute">Landmark seance · ${esc(row.town)}</p>
     <h2>${esc(row.name)}</h2>
     <p class="small">${esc(row.note)}</p>
+    <div class="seance-ritual" tabindex="0" data-seance-ritual="${esc(row.id)}" data-seance-tip="ritual" aria-describedby="seanceTip">
+      <b>The sitting</b>
+      <span class="tiny">Occult check vs 10 · 2d6 + Occult</span>
+    </div>
     ${unlocked ? `<p>Hold Seance is open. Pick a follower for an Occult check.</p>
       <div class="seance-sitters">${pool.map(seanceSitterCard).join('')}</div>`
       : '<p class="banner">Uncover this landmark on the sheet before a seance can be held.</p>'}
@@ -923,6 +930,7 @@ async function openSeanceSite(site) {
     const root = $('seanceModal');
     if (!root || root.dataset.busy === '1') return;
     if (!memberId) { toast('Pick a follower to sit the seance.'); return; }
+    hideSeanceTip();
     root.dataset.busy = '1';
     root.querySelectorAll('[data-seance-member]').forEach(btn => { btn.disabled = true; });
     root.querySelector(`[data-seance-member="${CSS.escape(memberId)}"]`)?.classList.add('is-sitting');
@@ -1346,6 +1354,74 @@ function bindContestTips() {
   });
   document.addEventListener('scroll', hideContestTip, true);
 }
+function seanceTipTarget(el) {
+  return el?.closest?.('[data-seance-member], [data-seance-ritual]');
+}
+function ensureSeanceTip() {
+  let tip = $('seanceTip');
+  if (tip) return tip;
+  tip = document.createElement('div');
+  tip.id = 'seanceTip';
+  tip.className = 'seance-tip';
+  tip.setAttribute('role', 'tooltip');
+  tip.hidden = true;
+  document.body.appendChild(tip);
+  return tip;
+}
+function hideSeanceTip() {
+  const tip = $('seanceTip');
+  if (tip) tip.hidden = true;
+}
+function seanceTipHTMLFor(btn) {
+  if (!btn) return '';
+  if (btn.matches?.('[data-seance-ritual]')) {
+    const site = seanceSiteById(btn.getAttribute('data-seance-ritual')) || S.seanceSite;
+    return seanceRitualTipHTML(site, S.cult);
+  }
+  const id = btn.getAttribute('data-seance-member');
+  const member = (S.seanceSitters || []).find(m => m.id === id)
+    || (id === 'leader' ? { id: 'leader', name: S.cult?.leader?.name || 'Leader', rarity: S.cult?.leader?.rarity || 'rare', role: 'Cult Leader', stats: effectiveLeaderStats(S.cult, living()) } : living().find(m => m.id === id));
+  return member ? seanceFollowerTipHTML(member, S.cult) : '';
+}
+function showSeanceTip(btn) {
+  const html = seanceTipHTMLFor(btn);
+  if (!html) { hideSeanceTip(); return; }
+  const tip = ensureSeanceTip();
+  tip.innerHTML = html;
+  tip.hidden = false;
+  const box = btn.getBoundingClientRect();
+  const width = Math.min(300, window.innerWidth - 16);
+  tip.style.width = `${width}px`;
+  const height = tip.offsetHeight || 120;
+  let left = Math.min(window.innerWidth - width - 8, Math.max(8, box.left));
+  let top = box.top - height - 10;
+  if (top < 8) top = Math.min(window.innerHeight - height - 8, box.bottom + 10);
+  if (top < 8) top = 8;
+  tip.style.left = `${left}px`;
+  tip.style.top = `${top}px`;
+}
+function bindSeanceTips() {
+  document.addEventListener('pointerover', e => {
+    const btn = seanceTipTarget(e.target);
+    if (btn) showSeanceTip(btn);
+  });
+  document.addEventListener('pointerout', e => {
+    const btn = seanceTipTarget(e.target);
+    if (btn && !btn.contains(e.relatedTarget)) hideSeanceTip();
+  });
+  document.addEventListener('focusin', e => {
+    const btn = seanceTipTarget(e.target);
+    if (btn) showSeanceTip(btn);
+  });
+  document.addEventListener('focusout', e => {
+    if (seanceTipTarget(e.target)) hideSeanceTip();
+  });
+  document.addEventListener('pointerdown', e => {
+    const btn = seanceTipTarget(e.target);
+    if (btn && e.pointerType !== 'mouse') showSeanceTip(btn);
+  });
+  document.addEventListener('scroll', hideSeanceTip, true);
+}
 function rivalHoldCard(rival) {
   const leader = rival?.leader || {};
   const leaderName = leader.name || 'their leader';
@@ -1396,7 +1472,7 @@ function anchorSheet(a) {
     ${st.gate?.mythicLocked ? `<div class="banner mythic-lock">${esc(st.gate.hint || P.MYTHIC_HINT)}</div>` : ''}
     ${!locked && a.moorland ? `<p class="small moor-haul">${esc(MOOR_HAUL_NOTE)}</p>` : ''}
     ${!locked && a.hiddenSpot ? `<p class="small hidden-haul">${esc(HIDDEN_HAUL_NOTE)}</p>` : ''}
-    ${seanceSiteForAnchor(a.id) ? `<p class="small seance-line">${seanceUnlocked(S.cult, seanceSiteForAnchor(a.id).id) ? 'Hold Seance is open at this landmark.' : 'A seance site. Uncover it, then Hold Seance.'} <button type="button" id="holdSeanceBtn">Hold Seance</button></p>` : ''}
+    ${seanceSiteForAnchor(a.id) ? `<p class="small seance-line">${seanceUnlocked(S.cult, seanceSiteForAnchor(a.id).id) ? 'Hold Seance is open at this landmark.' : 'A seance site. Uncover it, then Hold Seance.'} <button type="button" id="holdSeanceBtn" data-seance-ritual="${esc(seanceSiteForAnchor(a.id).id)}" data-seance-tip="ritual" aria-describedby="seanceTip">Hold Seance</button></p>` : ''}
     ${st.ready ? `<p class="small">Left alone for ${st.weeks.toFixed(1)} weeks. ${st.nextTier ? `Rarity will rise to <b>${st.nextTier.name}</b> in ${fmtDur(st.nextIn)} if nobody visits.` : 'This is the highest rarity this spot can reach.'}</p>` : `<p class="small">${prev?.lastClaimBy ? `Last looked at by ${esc(prev.lastClaimBy === S.uid ? 'your cult' : cultName(prev.lastClaimBy))}.` : ''} Every cult sees the same wait.</p>`}
     ${words ? `<p class="small pace-words-line">Approaches: <b>${words.left} / ${words.budget}</b> today</p>` : ''}
     ${hours && !locked ? `<p class="small journey-cost">This journey: <b>${esc(label)}</b>${hours ? ` · ${formatTravelHours(hours.left)} left today` : ''}</p>` : ''}
@@ -3744,6 +3820,7 @@ async function syncRivalsSafe() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   bindAltar({ S, toast, now, liveAnchors: liveAnchorRecords });
   bindContestTips();
+  bindSeanceTips();
   initMusic();
   syncMusicToggles();
   initTheme();

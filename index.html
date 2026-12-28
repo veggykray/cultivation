@@ -397,7 +397,11 @@ body:has(.parish.on) .toastbox{z-index:90}
 .seance-sitters{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:8px 0}
 .seance-card{display:flex;gap:8px;align-items:center;width:100%;padding:8px;text-align:left;text-transform:none;letter-spacing:0;background:#f3ead4;border:2px solid #17140f;box-shadow:2px 3px 0 #17140f;cursor:pointer;position:relative}
 .seance-card:before{content:"";position:absolute;top:-8px;left:18%;width:48px;height:14px;background:var(--tape);transform:rotate(-7deg)}
-.seance-card:hover,.seance-card:focus-visible{outline:3px solid #9e1e18;outline-offset:1px;transform:rotate(-.4deg)}
+.seance-card:hover,.seance-card:focus-visible{outline:3px solid #9e1e18;outline-offset:1px}
+.seance-ritual{display:grid;gap:2px;margin:6px 0 8px;padding:8px 10px 10px;background:#f3ead4;border:2px solid #17140f;box-shadow:2px 3px 0 #17140f;position:relative;cursor:help}
+.seance-ritual:before{content:"";position:absolute;top:-8px;left:16px;width:48px;height:14px;background:var(--tape);transform:rotate(-7deg)}
+.seance-ritual:hover,.seance-ritual:focus-visible{outline:3px solid #9e1e18;outline-offset:1px}
+.seance-ritual b{font-size:14px;line-height:1.15}
 .seance-card-plate{flex:0 0 62px;width:62px}
 .seance-card-plate .polaroid{padding:4px 4px 12px}
 .seance-card-plate .polaroid img,.seance-card-plate .plate-lost{width:100%;height:auto;aspect-ratio:3/4;object-fit:cover}
@@ -413,6 +417,16 @@ body:has(.parish.on) .toastbox{z-index:90}
 .contest-tip{position:fixed;z-index:95;max-width:min(280px,calc(100vw - 16px));padding:10px 12px 12px;background:#f3ead4;color:#1a1612;border:2px solid #17140f;box-shadow:3px 4px 0 rgba(0,0,0,.35);font:700 13px/1.35 "Courier Prime","Courier New",monospace;pointer-events:none}
 .contest-tip:before{content:"";position:absolute;top:-8px;left:18px;width:52px;height:14px;background:var(--tape);transform:rotate(-6deg);box-shadow:0 1px 2px rgba(0,0,0,.25)}
 .contest-tip[hidden]{display:none!important}
+.seance-tip{position:fixed;z-index:95;max-width:min(300px,calc(100vw - 16px));padding:10px 12px 12px;background-color:#f3ead4;background-image:var(--grain),var(--paper-1);background-repeat:repeat,no-repeat;background-size:auto,cover;color:#1a1612;border:2px solid #17140f;box-shadow:3px 4px 0 rgba(0,0,0,.35);font:700 13px/1.35 "Courier Prime","Courier New",monospace;pointer-events:none}
+.seance-tip:before{content:"";position:absolute;top:-8px;left:18px;width:52px;height:14px;background:var(--tape);transform:rotate(-6deg);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.seance-tip[hidden]{display:none!important}
+.seance-tip-kicker{font-family:"Special Elite",monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 2px}
+.seance-tip-name{font-family:"Anton",sans-serif;font-size:18px;line-height:1.05;letter-spacing:.03em;margin:0 0 4px}
+.seance-tip-meta{margin:0 0 6px;font-size:12px}
+.seance-tip-stats{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;margin:0 0 6px}
+.seance-tip-stat b{font-variant-numeric:tabular-nums}
+.seance-tip-stat.is-occult{color:#9e1e18;text-decoration:underline;text-underline-offset:2px}
+.seance-tip-line{margin:0 0 4px;font-weight:700}
 @media (max-width:700px){
   .tombola-draw{grid-template-columns:1fr}
   .tombola-note{grid-column:1}
