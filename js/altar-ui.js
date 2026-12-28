@@ -477,12 +477,13 @@ function trayHTML(match, score, owner) {
     const youLead = shown.leading === 'player';
     const themLead = shown.leading === 'rival';
     const cls = ['al-tray-slot', shown.tied ? 'is-tied' : '', youLead || themLead ? 'is-held' : ''].filter(Boolean).join(' ');
-    return `<div class="${cls}" data-tray-slot="${i}" data-stat="${slot.stat}" title="${esc(trayTooltip(sq))}">
+    const scoreLabel = `You ${shown.you}, Them ${shown.them}`;
+    return `<div class="${cls}" data-tray-slot="${i}" data-stat="${slot.stat}" title="${esc(trayTooltip(sq))}" aria-label="${esc(slot.label)}: ${esc(scoreLabel)}">
       <span class="al-tray-ico">${TRAY_ICONS[slot.stat]}</span>
       <span class="al-tray-lab">${esc(slot.label)}</span>
       <span class="al-tray-both">
-        <b class="al-tray-side is-you${youLead ? ' is-lead' : ''}">YOU ${shown.you}</b>
-        <b class="al-tray-side is-them${themLead ? ' is-lead' : ''}">THEM ${shown.them}</b>
+        <b class="al-tray-side is-you${youLead ? ' is-lead' : ''}" aria-label="You ${shown.you}">${shown.you}</b>
+        <b class="al-tray-side is-them${themLead ? ' is-lead' : ''}" aria-label="Them ${shown.them}">${shown.them}</b>
       </span>
     </div>`;
   }).join('');
