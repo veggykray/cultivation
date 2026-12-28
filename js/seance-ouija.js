@@ -9,9 +9,73 @@ export const LETTER_TIMER_CAP_S = 18;
 export const DOWSING_RADIUS_BASE = 0.34;
 export const DOWSING_RADIUS_PER_OCCULT = 0.012;
 export const DOWSING_RADIUS_CAP = 0.52;
-export const LOCK_RADIUS_BASE = 0.072;
-export const LOCK_RADIUS_PER_OCCULT = 0.0035;
-export const LOCK_RADIUS_CAP = 0.12;
+export const LOCK_RADIUS_BASE = 0.016;
+export const LOCK_RADIUS_PER_OCCULT = 0.00028;
+export const LOCK_RADIUS_CAP = 0.0192;
+export const LOCK_RADIUS_NEIGHBOUR_FRAC = 0.46;
+
+const LETTERS_AM = 'ABCDEFGHIJKLM'.split('');
+const LETTERS_NZ = 'NOPQRSTUVWXYZ'.split('');
+const DIGITS = '1234567890'.split('');
+
+function arcPoint(i, n, cx, cy, rx, ry, a0, a1) {
+  const t = n <= 1 ? 0.5 : i / (n - 1);
+  const a = a0 + (a1 - a0) * t;
+  return { x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry };
+}
+
+/** Board marks in 0–100 stage space. Shared by the sitting UI and Node tests. */
+export function ouijaBoardMarks() {
+  const marks = [];
+  LETTERS_AM.forEach((ch, i) => {
+    const p = arcPoint(i, LETTERS_AM.length, 50, 40, 37, 15, Math.PI * 1.08, Math.PI * 1.92);
+    marks.push({ id: ch, kind: 'letter', label: ch, x: p.x, y: p.y });
+  });
+  LETTERS_NZ.forEach((ch, i) => {
+    const p = arcPoint(i, LETTERS_NZ.length, 50, 58, 39, 13, Math.PI * 1.10, Math.PI * 1.90);
+    marks.push({ id: ch, kind: 'letter', label: ch, x: p.x, y: p.y });
+  });
+  DIGITS.forEach((ch, i) => {
+    marks.push({ id: ch, kind: 'digit', label: ch, x: 18 + i * 7.1, y: 74 });
+  });
+  marks.push({ id: 'YES', kind: 'yes', label: 'YES', x: 16, y: 16 });
+  marks.push({ id: 'NO', kind: 'no', label: 'NO', x: 84, y: 16 });
+  marks.push({ id: 'GOODBYE', kind: 'goodbye', label: 'GOODBYE', x: 50, y: 88 });
+  return marks;
+}
+
+export function ouijaMarkById(id, marks = ouijaBoardMarks()) {
+  return marks.find(m => m.id === id) || null;
+}
+
+export function minAdjacentLetterGap(marks = ouijaBoardMarks()) {
+  const letters = marks.filter(m => m.kind === 'letter');
+  let min = Infinity;
+  for (let i = 0; i < letters.length; i++) {
+    for (let j = i + 1; j < letters.length; j++) {
+      const d = euclidean(letters[i].x / 100, letters[i].y / 100, letters[j].x / 100, letters[j].y / 100);
+      if (d < min) min = d;
+    }
+  }
+  return min;
+}
+
+export function adjacentLetterIds(letter, marks = ouijaBoardMarks()) {
+  const id = String(letter || '').toUpperCase();
+  const rows = [
+    marks.filter(m => m.kind === 'letter' && m.id >= 'A' && m.id <= 'M'),
+    marks.filter(m => m.kind === 'letter' && m.id >= 'N' && m.id <= 'Z'),
+  ];
+  for (const letters of rows) {
+    const idx = letters.findIndex(m => m.id === id);
+    if (idx < 0) continue;
+    const out = [];
+    if (letters[idx - 1]) out.push(letters[idx - 1].id);
+    if (letters[idx + 1]) out.push(letters[idx + 1].id);
+    return out;
+  }
+  return [];
+}
 
 export const OUIJA_WORDS = Object.freeze([
   'COVEN', 'SIGIL', 'CAIRN', 'RUNES', 'CRYPT', 'HEXED', 'GHOST', 'SHADE', 'SEERS', 'ALTAR',
@@ -72,7 +136,9 @@ export function dowsingRadius(occult) {
 }
 
 export function lockRadius(occult) {
-  return Math.min(LOCK_RADIUS_CAP, LOCK_RADIUS_BASE + LOCK_RADIUS_PER_OCCULT * clampOccult(occult));
+  const scaled = Math.min(LOCK_RADIUS_CAP, LOCK_RADIUS_BASE + LOCK_RADIUS_PER_OCCULT * clampOccult(occult));
+  const neighbourCap = minAdjacentLetterGap() * LOCK_RADIUS_NEIGHBOUR_FRAC;
+  return Math.min(scaled, neighbourCap);
 }
 
 export function euclidean(ax, ay, bx, by) {
@@ -90,6 +156,51 @@ export function dowsingProximity(glassX, glassY, targetX, targetY, occult = 0) {
 
 export function glassOverTarget(glassX, glassY, targetX, targetY, occult = 0) {
   return euclidean(glassX, glassY, targetX, targetY) <= lockRadius(occult);
+}
+
+/** Clicking a letter mark locks only that letter. Adjacent glyphs never count as the target. */
+export function clickedLetterHitsTarget(clickedLetter, targetLetter) {
+  const got = String(clickedLetter || '').toUpperCase();
+  const want = String(targetLetter || '').toUpperCase();
+  return !!got && got === want;
+}
+
+/**
+ * Resolve a tap on the board.
+ * A letter-mark click is judged by the clicked glyph, not by a wide radius.
+ * A parchment tap locks only when the glass sits closely over the target.
+ */
+export function resolveOuijaTap({
+  clickedId = '',
+  glassX = 0,
+  glassY = 0,
+  targetLetter = '',
+  occult = 0,
+  marks = ouijaBoardMarks(),
+} = {}) {
+  const target = ouijaMarkById(String(targetLetter || '').toUpperCase(), marks);
+  const clicked = clickedId ? ouijaMarkById(String(clickedId).toUpperCase(), marks) : null;
+  if (clicked?.kind === 'goodbye') return { hit: false, miss: false, goodbye: true, letter: 'GOODBYE' };
+  if (clicked?.kind === 'letter') {
+    const hit = clickedLetterHitsTarget(clicked.id, target?.id);
+    return { hit, miss: !hit, goodbye: false, letter: clicked.id };
+  }
+  if (!target) return { hit: false, miss: false, goodbye: false, letter: '' };
+  const gx = Number(glassX) || 0;
+  const gy = Number(glassY) || 0;
+  if (glassOverTarget(gx, gy, target.x / 100, target.y / 100, occult)) {
+    return { hit: true, miss: false, goodbye: false, letter: target.id };
+  }
+  let nearest = null;
+  let best = 0.085;
+  for (const mark of marks) {
+    if (mark.kind !== 'letter' && mark.kind !== 'goodbye') continue;
+    const d = euclidean(gx, gy, mark.x / 100, mark.y / 100);
+    if (d < best) { best = d; nearest = mark; }
+  }
+  if (nearest?.kind === 'goodbye') return { hit: false, miss: false, goodbye: true, letter: 'GOODBYE' };
+  if (nearest?.kind === 'letter') return { hit: false, miss: true, goodbye: false, letter: nearest.id };
+  return { hit: false, miss: false, goodbye: false, letter: '' };
 }
 
 export function dowsingTell(proximity, { overTarget = false } = {}) {
