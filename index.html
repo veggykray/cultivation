@@ -1027,8 +1027,8 @@ button.hit{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;wid
 .turf-spot-card{display:block;width:100%;text-align:left;cursor:pointer;text-transform:none;letter-spacing:0;font-family:"Courier Prime",monospace}
 .turf-spot-card:focus-visible{outline:3px solid #9e1e18;outline-offset:1px}
 .turf-spot-grid .turf-polaroid{margin-bottom:6px}
-.sheet .turf-spot-polaroid,.modal .turf-spot-polaroid{background:#efe4c8;padding:8px 8px 22px}
-.sheet .turf-spot-polaroid img,.modal .turf-spot-polaroid img{aspect-ratio:16/9;height:calc(100% - 22px);filter:sepia(.18) contrast(1.06) saturate(.88)}
+.sheet .turf-spot-polaroid,.modal .turf-spot-polaroid{height:auto;background:#efe4c8;padding:8px 8px 24px;overflow:visible}
+.sheet .turf-spot-polaroid img,.modal .turf-spot-polaroid img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;filter:sepia(.18) contrast(1.06) saturate(.88)}
 @media(min-width:700px){.town-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .dept-card-top b{font-family:"IM Fell English",serif;font-size:20px;font-weight:400}
 .dept-faces{display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap;margin-top:2px}
