@@ -120,6 +120,8 @@ export function seanceMechanicalSummary(plan) {
       return `Practice GOODBYE on ${n} letter${n === 1 ? '' : 's'}. The book stays shut.`;
     }
     if (!plan.success) return 'Practice glass shattered. Heat and Allegiance stay as they were.';
+    if (plan.chaseCaught) return 'Practice chase caught the spirit. The book stays shut.';
+    if (plan.chaseEscaped) return 'Practice chase let the spirit go. The book stays shut.';
     return 'Practice sitting held. Nothing is written to the book.';
   }
   if (plan.partial) {
@@ -227,7 +229,7 @@ export function seanceRitualTipData(site, cult) {
     dc: SEANCE_DC,
     requirement: `Dowsing Ouija Board: spell the spirit's name before each letter's candle runs out. Occult lengthens the candle and widens the dowsing.`,
     cost: 'No Cash. A shattered glass adds 18 Heat and rattles the sitter (−1 Allegiance). GOODBYE after a letter ends the sitting cleanly.',
-    outcomes: 'A held sitting names a Mythic lead, lifts Occult and Devotion by 1, or turns up rare occult kit.',
+    outcomes: 'A held sitting opens the Spirit Chase. Catch the named spirit and they join the hall. If they bolt, a consolation prize may still come off the sitting: a Mythic lead, Occult and Devotion, or rare occult kit.',
     bonus,
     bonusLine: bonus ? `This hall adds +${bonus} Occult to every sitting.` : 'No hall bonus on this sitting.',
   };

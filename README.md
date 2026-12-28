@@ -42,7 +42,7 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `assets/weapons/` | Polaroid plates of the six yard weapons |
 | `assets/properties/` | Polaroid plates of the eight cult bases |
 | `assets/leaders/` | Twelve 480×640 leader portraits: eight Polaroids and four police mugshots |
-| `assets/audio/` | `main-theme.mp3` for the hall and whist setup; `parish-minigame.mp3` (“The Back-Game”) once a Nomination Whist round is on the table; `dice-roll.mp3` for the Siege the Altar opening dice |
+| `assets/audio/` | `main-theme.mp3` for the hall and whist setup; `parish-minigame.mp3` (“The Back-Game”) once a Nomination Whist round is on the table; `dice-roll.mp3` for the Siege the Altar opening dice; `spirit-chase.mp3` during a Spirit Chase; `spirit-flee.mp3` when the quarry bolts |
 | `js/halls.js` | Living-follower count, hall identity, and the 12 → 20 → 35 → 50 capacity ladder |
 | `js/orders.js` | Departments, career ranks, promotions, and office appointments |
 | `js/faiths.js` | Thirty playable faiths, with fictional paths and bounded effects |
@@ -53,6 +53,8 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/seance.js` | Landmark seances at Stoodley Pike, stone circles, Undercliffe, and ruined chapels |
 | `js/seance-ouija.js` | Dowsing Ouija Board spirit-name bank, candle timer, and glass proximity |
 | `js/seance-ouija-ui.js` | Dowsing Ouija Board sitting on the cellar parchment |
+| `js/spirit-chase.js` | Spirit Chase difficulty, quarry, and catch settlement after a held sitting |
+| `js/spirit-chase-ui.js` | First-person mill-passage chase: Polaroid quarry, smoke trail, phone stick, pause |
 | `js/test-room.js` | Test Room practice tables, including a Seance sitting that never writes the book |
 | `js/hidden.js` | Ten real pre-1940 hidden spots, kept off the sheet until Parish Survey reaches Master of the Map |
 | `js/fog.js` | Fog of war: a small clear home patch, walking and scouting to lift the mist, and save migration |

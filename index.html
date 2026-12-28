@@ -2814,6 +2814,37 @@ html[data-theme="uv"] .al-play-kicker,body.uv-dark .al-play-kicker,html[data-the
 @media (max-height:820px){
   .ouija-hint{display:none}
 }
+.spirit-chase{position:fixed;inset:0;z-index:80;overflow:hidden;background:#120c08;color:#f0e2c4;touch-action:none;overscroll-behavior:none}
+.spirit-chase canvas{position:absolute;inset:0;width:100%;height:100%;display:block;background:#120c08}
+.chase-grain{position:absolute;inset:0;pointer-events:none;opacity:.28;background-image:var(--grain);mix-blend-mode:multiply}
+.chase-vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 42%,rgba(8,5,3,.62) 100%)}
+.chase-hud{position:absolute;left:max(8px,var(--safe-l));right:max(8px,var(--safe-r));top:max(8px,var(--safe-t));display:grid;grid-template-columns:78px minmax(0,1fr);grid-template-areas:"plate meta" "objective objective" "acts acts";gap:8px;align-items:start;pointer-events:none}
+.chase-hud .chase-acts,.chase-hud button{pointer-events:auto}
+.chase-plate{grid-area:plate;width:72px;padding:4px 4px 14px;transform:none;z-index:1}
+.chase-plate img{aspect-ratio:3/4;object-fit:cover}
+.chase-meta{grid-area:meta;background:rgba(28,20,12,.86);border:1px solid #c9a36a;padding:6px 8px;box-shadow:2px 3px 0 rgba(0,0,0,.35);min-width:0}
+.chase-kicker{margin:0;font:700 11px/1.2 "Courier Prime",monospace;letter-spacing:.08em;text-transform:uppercase;color:#e2a93b}
+.chase-objective{grid-area:objective;margin:0;padding:6px 8px;background:rgba(28,20,12,.86);border:1px solid #c9a36a;font:700 13px/1.3 "Courier Prime",monospace;color:#f6f1e3}
+.chase-clock{margin:4px 0 0;font:400 28px/1 Anton,sans-serif;color:#f0c14a;text-shadow:0 0 10px rgba(240,160,40,.45)}
+.chase-acts{grid-area:acts;display:flex;flex-direction:row;gap:6px;justify-content:flex-end}
+.chase-acts button,.chase-pause-acts button,.chase-end-slip button{min-height:40px;padding:8px 10px;background:#d8cab0;color:#1a140e;border:1px solid #080705;font:700 13px/1 "Courier Prime",monospace}
+.chase-say{position:absolute;left:12px;right:12px;bottom:max(18vh,108px);margin:0;text-align:center;font:700 15px/1.3 "Courier Prime",monospace;color:#f6f1e3;text-shadow:0 1px 8px #000;opacity:0;transition:opacity .25s;pointer-events:none}
+.chase-say.on{opacity:1}
+.chase-stick{position:absolute;width:108px;height:108px;margin:-54px 0 0 -54px;border-radius:50%;border:2px solid rgba(232,210,160,.55);background:rgba(18,12,8,.28);pointer-events:none}
+.chase-stick i{position:absolute;left:34px;top:34px;width:40px;height:40px;border-radius:50%;background:rgba(232,210,160,.7)}
+.chase-pause,.chase-end{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(12,8,6,.62)}
+.chase-pause[hidden],.chase-end[hidden],.chase-hud[hidden]{display:none!important}
+.chase-pause-slip,.chase-end-slip{width:min(360px,100%);background-color:#d8cab0;background-image:var(--paper-1);color:#1a140e;padding:16px 14px 18px;border:1px solid #080705;box-shadow:3px 6px 16px rgba(0,0,0,.45);text-align:center}
+.chase-pause-slip h2,.chase-end-slip h2{margin:0 0 8px;font:400 28px/1 Anton,sans-serif;text-transform:uppercase}
+.chase-pause-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+.chase-caught{width:min(180px,46vw);margin:0 auto 10px}
+.chase-end-slip .primary{margin-top:10px}
+@media (max-width:560px){
+  .chase-hud{grid-template-columns:70px minmax(0,1fr)}
+  .chase-plate{width:64px}
+  .chase-objective{font-size:12px}
+  .chase-clock{font-size:24px}
+}
 </style>
 <div class="sheet-back" id="sheetBack"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="grab"></div><button class="x" id="sheetX" aria-label="Close">×</button><div id="sheetBody"></div></div>

@@ -12,10 +12,13 @@ export const MUSIC_TRACKS = {
   main: 'assets/audio/main-theme.mp3',
   // The Back-Game. Query string busts HTTP caches of the previous Parish Board MP3.
   parish: 'assets/audio/parish-minigame.mp3?v=2',
+  chase: 'assets/audio/spirit-chase.mp3',
 };
 
 export function trackIdForScene(scene) {
-  return scene === 'parish' ? 'parish' : 'main';
+  if (scene === 'parish') return 'parish';
+  if (scene === 'chase') return 'chase';
+  return 'main';
 }
 
 // Setup and the coin toss stay on the hall theme. Only the 3×3 board uses The Back-Game loop.
@@ -282,7 +285,7 @@ export function createMusicPlayer(options = {}) {
 
   function setScene(next) {
     const prevId = currentId();
-    scene = next === 'parish' ? 'parish' : 'main';
+    scene = next === 'parish' || next === 'chase' ? next : 'main';
     const nextId = currentId();
     if (prevId === nextId) {
       syncButtons();
