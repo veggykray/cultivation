@@ -34,6 +34,7 @@ import { heatOf, heatBand, heatMeterHTML, inspectionDue, inspectorById, HEAT_BRI
 import { activeTombolaEvents, venueById } from './tombola.js';
 import { SEANCE_SITES, seanceSiteById, seanceSiteForAnchor, seanceUnlocked, seanceMechanicalSummary, seanceFollowerTipHTML, seanceRitualTipHTML, seanceSittingOccult } from './seance.js';
 import { ouijaSittingHTML, startSeanceOuija, stopSeanceOuija, seanceOuijaDebug } from './seance-ouija-ui.js';
+import { TEST_ROOM_SITTERS, testRoomSeanceSetup, nextPracticeOuijaWord, practiceSeanceResult } from './test-room.js';
 import { landmarkTier, landmarkLabel, landmarkPerk, heldLandmarkEffects, claimDcBonus } from './landmarks.js';
 import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked, departmentById } from './orders.js';
 import { FAITHS, FAITH_GROUPS, faithById, faithEffects, faithSigilSVG, faithSignature, unalignedLabel } from './faiths.js';
@@ -109,15 +110,26 @@ export function modal(html, { keepScroll = false, wide = false } = {}) {
   el.scrollTop = y;
   if (keepScroll) requestAnimationFrame(() => { el.scrollTop = y; });
 }
-export function closeModal() { S.deptPicker = null; hideSeanceTip(); stopSeanceOuija(); $('modal').classList.remove('on', 'is-ouija'); $('modal').querySelector('.inner')?.classList.remove('wide'); $('modalBody').innerHTML = ''; document.body.dataset.sceneLock = ''; applyTabScene(); }
-$('sheetBack').onclick = closeSheet; $('sheetX').onclick = closeSheet; $('modalX').onclick = () => { closeModal(); if (!S.cult && S.cultsLoaded && S.mode !== 'loading') { if (freshStart || S.enteredHall) onboarding(); else openMenu(); } };
+export function closeModal() { S.deptPicker = null; S.testSeance = false; hideSeanceTip(); stopSeanceOuija(); $('modal').classList.remove('on', 'is-ouija'); $('modal').querySelector('.inner')?.classList.remove('wide'); $('modalBody').innerHTML = ''; if (!S.testRoomOpen && !S.menuOpen && !S.settingsOpen) { document.body.dataset.sceneLock = ''; applyTabScene(); } }
+$('sheetBack').onclick = closeSheet; $('sheetX').onclick = closeSheet; $('modalX').onclick = () => {
+  const fromTestSeance = !!S.testSeance;
+  closeModal();
+  if (fromTestSeance) { openTestRoom(); return; }
+  if (!S.cult && S.cultsLoaded && S.mode !== 'loading') { if (freshStart || S.enteredHall) onboarding(); else openMenu(); }
+};
 addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if ($('lightbox')?.classList.contains('on')) { closeLightbox(); return; }
     if (S.settingsOpen) { closeSettings(); return; }
+    if (S.testRoomOpen) { closeTestRoom(); return; }
     if (S.menuOpen && (S.cult || S.enteredHall || freshStart)) { closeMenu(); return; }
     if (S.statsOpen) { S.statsOpen = false; renderResources(); return; }
-    if ($('modal').classList.contains('on') && S.cult) closeModal();
+    if ($('modal').classList.contains('on') && (S.cult || S.testSeance)) {
+      const fromTestSeance = !!S.testSeance;
+      closeModal();
+      if (fromTestSeance) openTestRoom();
+      return;
+    }
     else closeSheet();
   }
 });
@@ -3251,17 +3263,23 @@ function deskOpen(id, on) {
 function closeMenu() {
   S.menuOpen = false;
   deskOpen('menuScreen', false);
-  if (!S.settingsOpen) { document.body.dataset.sceneLock = ''; applyTabScene(); }
+  if (!S.settingsOpen && !S.testRoomOpen) { document.body.dataset.sceneLock = ''; applyTabScene(); }
 }
 function closeSettings() {
   S.settingsOpen = false;
   deskOpen('settingsScreen', false);
-  if (!S.menuOpen) { document.body.dataset.sceneLock = ''; applyTabScene(); }
+  if (!S.menuOpen && !S.testRoomOpen) { document.body.dataset.sceneLock = ''; applyTabScene(); }
+}
+function closeTestRoom() {
+  S.testRoomOpen = false;
+  deskOpen('testRoomScreen', false);
+  if (!S.menuOpen && !S.settingsOpen) { document.body.dataset.sceneLock = ''; applyTabScene(); }
 }
 function enterHall() {
   S.enteredHall = true;
   S.menuNote = '';
   closeSettings();
+  closeTestRoom();
   closeMenu();
   if (!S.cult) onboarding();
   else { go(S.tab || 'map'); maybeFocusStartSafe(); }
@@ -3303,7 +3321,32 @@ function menuHTML() {
     </div>
     <div class="desk-actions">
       <button type="button" id="menuSettings">Settings</button>
+      <button type="button" id="menuTestRoom">Test Room</button>
       ${hall || S.enteredHall ? '<button type="button" id="menuBack">Back to the hall</button>' : ''}
+    </div>`;
+}
+function testRoomHTML() {
+  const setup = testRoomSeanceSetup();
+  const site = setup.site;
+  return `${sceneBanner('moor', 'The back room, taped shut')}
+    <h1>Test Room</h1>
+    <p class="desk-lead">Practice tables. Nothing here writes to the book, and there is no daily, approach, or cooldown lock.</p>
+    <div class="test-grid">
+      <article class="test-card" id="testSiegeCard">
+        <h2>Siege the Altar</h2>
+        <p>A practice 4×4 table on the pub pool cloth. Nothing is taken.</p>
+        <div class="row"><button type="button" class="primary" id="testLaunchSiege">Play Siege the Altar</button></div>
+      </article>
+      <article class="test-card" id="testSeanceCard">
+        <h2>Seance · Dowsing Ouija</h2>
+        <p>Sit the board at ${esc(site?.name || 'Stoodley Pike')}, ${esc(site?.town || 'Todmorden')}. Sample sitters are already chalked in.</p>
+        <ul class="test-sitters small">${TEST_ROOM_SITTERS.map(s => `<li>${esc(s.name)} · Occult ${s.stats.occult}</li>`).join('')}</ul>
+        <div class="row"><button type="button" class="primary" id="testLaunchSeance">Sit the Dowsing Ouija</button></div>
+      </article>
+    </div>
+    <div class="desk-actions">
+      <button type="button" id="testRoomMenu">Return to Menu</button>
+      ${S.cult || S.enteredHall ? '<button type="button" id="testRoomBack">Back to the hall</button>' : ''}
     </div>`;
 }
 function settingsPageHTML() {
@@ -3347,6 +3390,7 @@ function settingsPageHTML() {
         <textarea id="importSaveText" rows="4" maxlength="200000" placeholder="Paste the JSON here"></textarea>
         <div class="row" style="margin-top:8px">
           <button type="button" id="settingsMenu">Return to Menu</button>
+          <button type="button" id="settingsTestRoom">Test Room</button>
           <button type="button" class="wine" id="wipeHall">Start a new hall</button>
         </div>
       </article>
@@ -3374,12 +3418,73 @@ function paintSettings() {
   $('setDaylight')?.classList.toggle('on', !uv);
   $('setUv')?.classList.toggle('on', uv);
 }
+function paintTestRoom() {
+  const body = $('testRoomBody'); if (!body) return;
+  body.innerHTML = testRoomHTML();
+  bindSceneFades(body);
+}
+function openTestRoom() {
+  closeSheet();
+  if ($('modal')?.classList.contains('on') && !S.testSeance) closeModal();
+  S.testRoomOpen = true;
+  S.menuOpen = false;
+  S.settingsOpen = false;
+  deskOpen('menuScreen', false);
+  deskOpen('settingsScreen', false);
+  setScene('moor', { lock: true });
+  paintTestRoom();
+  deskOpen('testRoomScreen', true);
+}
+function practiceSeanceActsHTML() {
+  return `<div class="ouija-practice-acts" id="ouijaPracticeActs">
+    <button type="button" class="primary" id="ouijaRunAgain">Run Again</button>
+    <button type="button" id="ouijaNewWord">New Word</button>
+    <button type="button" id="ouijaBackTestRoom">Back to Test Room</button>
+  </div>`;
+}
+function bindPracticeSeanceActs() {
+  $('ouijaRunAgain')?.addEventListener('click', () => openTestSeance({ reuseWord: true }));
+  $('ouijaNewWord')?.addEventListener('click', () => openTestSeance({ reuseWord: false }));
+  $('ouijaBackTestRoom')?.addEventListener('click', () => { closeModal(); openTestRoom(); });
+}
+function openTestSeance({ reuseWord = false } = {}) {
+  const setup = testRoomSeanceSetup();
+  const site = setup.site;
+  const member = setup.sitter;
+  if (!site || !member) { toast('The practice sitting is not chalked in.'); return; }
+  S.testSeance = true;
+  S.testRoomOpen = true;
+  deskOpen('testRoomScreen', true);
+  const occult = setup.occult;
+  if (!reuseWord || !S.testSeanceWord) S.testSeanceWord = nextPracticeOuijaWord();
+  modal(ouijaSittingHTML({ siteName: site.name, sitterName: member.name, occult }));
+  $('modal')?.classList.add('is-ouija');
+  startSeanceOuija({
+    occult,
+    siteName: site.name,
+    sitterName: member.name,
+    word: S.testSeanceWord,
+    onSettle: async sitting => practiceSeanceResult({ site, member, sitting }),
+    onResult: async r => {
+      await new Promise(resolve => setTimeout(resolve, r?.success || r?.partial ? 420 : 980));
+      const out = document.createElement('div');
+      out.id = 'seanceResult';
+      out.innerHTML = `${seanceResultHTML(r)}${practiceSeanceActsHTML()}`;
+      $('ouijaSitting')?.append(out);
+      bindPracticeSeanceActs();
+      toast(r.ok ? `${r.success ? 'THE DARK ANSWERED' : (r.partial ? 'GOODBYE' : 'SEANCE BOTCHED')}: ${seanceMechanicalSummary(r)}` : r.msg);
+      if (r.ok) playStampThwack();
+    },
+  });
+}
 function openMenu() {
   closeSheet();
   if ($('modal')?.classList.contains('on') && !S.cult) closeModal();
   S.menuOpen = true;
   S.settingsOpen = false;
+  S.testRoomOpen = false;
   deskOpen('settingsScreen', false);
+  deskOpen('testRoomScreen', false);
   setScene('moor', { lock: true });
   paintMenu();
   deskOpen('menuScreen', true);
@@ -3387,6 +3492,8 @@ function openMenu() {
 function openSettings() {
   closeSheet();
   S.settingsOpen = true;
+  S.testRoomOpen = false;
+  deskOpen('testRoomScreen', false);
   setScene('woods', { lock: true });
   paintSettings();
   deskOpen('settingsScreen', true);
@@ -3459,6 +3566,14 @@ function bindFrontDesk() {
       return;
     }
     if (b.id === 'menuSettings') { openSettings(); return; }
+    if (b.id === 'menuTestRoom') { openTestRoom(); return; }
+  });
+  $('testRoomBody')?.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'testLaunchSiege') { openAltar(); return; }
+    if (b.id === 'testLaunchSeance') { openTestSeance({ reuseWord: false }); return; }
+    if (b.id === 'testRoomMenu') { closeTestRoom(); openMenu(); return; }
+    if (b.id === 'testRoomBack') { closeTestRoom(); if (S.cult) enterHall(); else openMenu(); return; }
   });
   $('settingsBody')?.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -3481,6 +3596,7 @@ function bindFrontDesk() {
     }
     if (b.id === 'importMe') { await importHallSave($('importSaveText')?.value || ''); return; }
     if (b.id === 'settingsMenu') { closeSettings(); openMenu(); return; }
+    if (b.id === 'settingsTestRoom') { openTestRoom(); return; }
     if (b.id === 'settingsClose') { closeSettings(); if (!S.enteredHall && !S.cult && !freshStart) openMenu(); return; }
     if (b.id === 'openAdminFromSettings') { closeSettings(); closeMenu(); go('admin'); return; }
     if (b.id === 'wipeHall') {
@@ -3861,7 +3977,7 @@ async function syncRivalsSafe() {
   syncThemeToggles();
   bindFrontDesk();
   startValleyClock();
-  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, walkToPoint, walkSheet, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, openWhist: openAltar, openAltar, ensurePartyPos, renderYard, renderCult, renderHall, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings, openTombolaEvent, openSeanceSite, openHeatInspectionModal, expulsionNoticeHTML, openChapterBriefing, maybeShowHeatInspection, seanceOuijaDebug };
+  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, walkToPoint, walkSheet, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, openWhist: openAltar, openAltar, ensurePartyPos, renderYard, renderCult, renderHall, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings, openTestRoom, closeTestRoom, openTestSeance, openTombolaEvent, openSeanceSite, openHeatInspectionModal, expulsionNoticeHTML, openChapterBriefing, maybeShowHeatInspection, seanceOuijaDebug };
   go(location.hash.slice(1) || 'map');
   if (freshStart) { S.enteredHall = true; if (!S.cult && S.cultsLoaded) onboarding(); }
   else openMenu();

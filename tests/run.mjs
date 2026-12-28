@@ -62,6 +62,10 @@ import {
   createDowsingSession, lockLetter, missLetter, bailGoodbye, tickDowsing, sittingOutcome, currentTargetLetter,
   WRONG_LETTER_PENALTY_S,
 } from '../js/seance-ouija.js';
+import {
+  TEST_ROOM_SITTERS, TEST_ROOM_SITE_ID, testRoomSeanceSetup, nextPracticeOuijaWord,
+  resetPracticeOuijaBag, practiceSeanceResult, saveFingerprint,
+} from '../js/test-room.js';
 import { STARTER_SPIRIT } from '../js/spirits.js';
 import { VALLEY_YEAR, valleyClockParts, formatValleyClock, formatValleyClockShort } from '../js/valley-clock.js';
 import { townControl } from '../js/turf.js';
@@ -1654,7 +1658,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /Trump Career/);
   assert.match(html, /\.wh-rival/);
   assert.match(html, /\.wh-trump-box/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
   assert.match(sw, /js\/whist\.js/);
   assert.match(sw, /js\/whist-ui\.js/);
 });
@@ -1667,7 +1671,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
@@ -1685,7 +1689,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2243,7 +2247,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2347,7 +2351,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.wh-corner/);
   assert.match(html, /parish-board\.jpg/);
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   assert.match(sw, /assets\/textures\/whist-pool-cloth\.jpg/);
@@ -2412,7 +2416,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2570,7 +2574,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2591,7 +2595,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openWhist[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2909,7 +2913,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3597,7 +3601,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -4278,7 +4282,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
     assert.ok(fs.existsSync(file), w.photo);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4565,7 +4569,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4831,7 +4835,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -5073,7 +5077,7 @@ await t('ui: Hall hub opens taped section cards and keeps the current sub-page a
   assert.match(app, /Rites & Actions/);
   assert.match(html, /\.hall-hub-card/);
   assert.match(html, /\.hall-stamp/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall hub');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -5246,7 +5250,7 @@ await t('emblem: twenty-eight occult sigils render, and old colour-only saves ke
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -5449,7 +5453,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -6062,7 +6066,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6616,7 +6620,7 @@ await t('turf polaroids: Hebden Bridge, Todmorden, Heptonstall and all 10 zones 
   assert.match(app, /loading="\$\{lazy \? 'lazy' : 'eager'\}"/);
   assert.match(app, /decoding="async"/);
   assert.match(sw, /js\/turf-art\.js/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
   assert.doesNotMatch(sw, /assets\/turf\//);
 });
 await t('turf polaroids: Halifax landmarks resolve to dedicated files, not Piece Hall', async () => {
@@ -7261,7 +7265,7 @@ await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatter
     assert.match(sw, new RegExp(asset.replace(/\./g, '\\.')));
   }
   assert.match(sw, /js\/theme\.js/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
 });
 
 await t('fog: a new hall starts with a small clear patch and a zoomed-in home view', () => {
@@ -7294,7 +7298,7 @@ await t('fog: a new hall starts with a small clear patch and a zoomed-in home vi
   assert.match(html, /\.scout-fog-card/);
   assert.match(html, /masking-tape/);
   assert.match(sw, /js\/fog\.js/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
 });
 await t('fog: walking a route lifts the mist and opens the next ring of spots', () => {
   const home = TOWN_CENTRES.halifax;
@@ -7407,7 +7411,7 @@ await t('ui: newer Yard, department, turf, and pill slips keep the taped stick-o
   assert.match(html, /html\[data-theme="uv"\] \.dept-card/);
   assert.match(html, /html\[data-theme="uv"\] \.town-chip/);
   assert.match(html, /uv-spatter-1\.png/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
 });
 
 await t('gear: hall tags stay short, and long survey effects never become the Polaroid badge', () => {
@@ -7609,7 +7613,7 @@ await t('settings: music volume, sound effects, and moving Polaroids persist in 
   assert.match(music, /cv:musicVolume/);
   assert.match(music, /setVolume/);
   assert.match(sw, /js\/prefs\.js/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
 });
 
 await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Settings holds the wireless and UV Dark', async () => {
@@ -7635,7 +7639,7 @@ await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Set
   assert.match(app, /id="setSfx"/);
   assert.match(app, /id="setPolaroids"/);
   assert.match(app, /freshStart/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
 
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to open the Menu and Settings');
@@ -9008,7 +9012,7 @@ await t('altar: launch wiring, pool-cloth UI, cache bump, and whist rules stay o
   assert.doesNotMatch(ui, /al-chin">[\s\S]*al-move/);
   assert.match(app, /Play Siege the Altar/);
   assert.match(app, /openAltar/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
   assert.match(sw, /assets\/ui\/altar-board-4x4\.jpg/);
   assert.match(sw, /assets\/ui\/altar-score-tray-4x1\.jpg/);
   assert.match(sw, /assets\/ui\/altar-card-back\.jpg/);
@@ -9309,7 +9313,7 @@ await t('tombola: ticket draw and prize resolution', () => {
   assert.match(html, /\.prize-stamp/);
   assert.match(html, /\.cloak-ticket/);
   assert.match(sw, /assets\/bowling-club-tombola\.jpg/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
   assert.ok(fs.existsSync(new URL('../assets/bowling-club-tombola.jpg', import.meta.url)));
   assert.match(map, /TICKET/);
 });
@@ -9445,7 +9449,7 @@ await t('seance: hover tooltip data and markup show follower stats and sitting r
   assert.match(page, /\.seance-tip-stat\.is-occult/);
   assert.match(page, /\.seance-ritual:focus-visible/);
   assert.match(page, /\.seance-card:focus-visible/);
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
 });
 
 await t('onboarding: eight leaders, custom rename and style, then a named Notice of Expulsion', async () => {
@@ -10188,7 +10192,7 @@ await t('ouija: word bank is 160+ unique five-letter A–Z occult words', () => 
     assert.ok(OUIJA_WORDS.includes(sample), sample);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
   assert.match(sw, /assets\/seance-ouija-parchment\.jpg/);
   assert.ok(fs.existsSync(new URL('../assets/seance-ouija-parchment.jpg', import.meta.url)));
 });
@@ -10285,7 +10289,7 @@ await t('clock: live local time maps onto the valley year 1974 in en-GB 24-hour 
   assert.equal(formatValleyClockShort(morning), '1 Jan · 09:05');
   assert.doesNotMatch(formatValleyClock(stamp), /2026|PM|AM|pm|am/);
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-101/);
+  assert.match(sw, /cultivation-phone-102/);
   assert.match(sw, /js\/valley-clock\.js/);
 });
 await t('ui: Daily Ready stays on the HUD beside the live 1970s clock', () => {
@@ -10312,6 +10316,302 @@ await t('ui: Daily Ready stays on the HUD beside the live 1970s clock', () => {
   assert.match(app, /startValleyClock\(\)/);
   assert.match(app, /setInterval\(\(\) => renderValleyClock\(\), 1000\)/);
   assert.doesNotMatch(app, /short: 'Daily'[\s\S]{0,80}valleyClock/);
+});
+await t('test room: practice seance setup uses Stoodley Pike and sample Occult sitters', () => {
+  const setup = testRoomSeanceSetup();
+  assert.equal(TEST_ROOM_SITE_ID, 'seance-stoodley');
+  assert.equal(setup.site?.name, 'Stoodley Pike');
+  assert.equal(setup.site?.town, 'Todmorden');
+  assert.ok(TEST_ROOM_SITTERS.length >= 2);
+  assert.equal(setup.sitter.name, 'Mabel Crabtree');
+  assert.equal(setup.occult, 8);
+  assert.ok(setup.sitters.every(s => (s.stats?.occult || 0) > 0));
+  resetPracticeOuijaBag();
+  const first = nextPracticeOuijaWord({ random: () => 0.21 });
+  const second = nextPracticeOuijaWord({ random: () => 0.21 });
+  assert.match(first, /^[A-Z]{5}$/);
+  assert.match(second, /^[A-Z]{5}$/);
+  assert.notEqual(first, second);
+});
+
+await t('test room: practice seance results never mutate cult save state', () => {
+  const pike = seanceSiteById('seance-stoodley');
+  const cult = unlockSeanceSite({
+    uid: 'practice-hall',
+    seanceUnlocked: [],
+    seanceHeld: [{ siteId: pike.id, memberId: 'm1', day: 2, ok: true }],
+    bobbyHeat: 4,
+    heatPending: 0,
+    weapons: ['ouija-board'],
+    parishHints: [],
+    leader: { id: 'arthur-sutcliffe', stats: { occult: 4, devotion: 5 } },
+    approachesSpent: 1,
+    lastActionDay: 3,
+  }, pike.id).cult;
+  const members = [{ id: 'm1', name: 'Pat', allegiance: 8, stats: { occult: 6 } }];
+  const before = saveFingerprint(cult, members, [{ day: 1 }]);
+  const held = practiceSeanceResult({
+    site: pike,
+    member: TEST_ROOM_SITTERS[0],
+    sitting: { outcome: 'held', word: 'COVEN', found: 5, omen: 'Held, inked, and done.' },
+  });
+  const smashed = practiceSeanceResult({
+    site: pike,
+    member: TEST_ROOM_SITTERS[0],
+    sitting: { outcome: 'botched', word: 'CRYPT', found: 1 },
+  });
+  const bye = practiceSeanceResult({
+    site: pike,
+    member: TEST_ROOM_SITTERS[1],
+    sitting: { outcome: 'partial', word: 'MOORS', found: 2 },
+  });
+  assert.equal(held.practice, true);
+  assert.equal(held.success, true);
+  assert.match(seanceMechanicalSummary(held), /book stays shut|Nothing is written/);
+  assert.equal(smashed.success, false);
+  assert.equal(smashed.bobbyHeat, undefined);
+  assert.equal(smashed.rattled, undefined);
+  assert.match(seanceMechanicalSummary(smashed), /Heat and Allegiance stay/);
+  assert.equal(bye.partial, true);
+  assert.match(seanceMechanicalSummary(bye), /book stays shut/);
+  assert.equal(saveFingerprint(cult, members, [{ day: 1 }]), before);
+  assert.equal(cult.bobbyHeat, 4);
+  assert.equal(cult.seanceHeld.length, 1);
+  assert.equal(members[0].allegiance, 8);
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(app, /id="menuTestRoom"/);
+  assert.match(app, /id="testLaunchSeance"/);
+  assert.match(app, /openTestSeance/);
+  assert.match(app, /practiceSeanceResult/);
+  assert.match(app, /ouijaRunAgain/);
+  assert.match(app, /ouijaNewWord/);
+  assert.match(app, /Back to Test Room/);
+  assert.doesNotMatch(app, /openTestSeance[\s\S]{0,800}holdLandmarkSeance/);
+  assert.match(html, /id="testRoomScreen"/);
+  assert.match(html, /\.test-card/);
+  assert.match(html, /\.ouija-practice-acts/);
+  assert.match(sw, /js\/test-room\.js/);
+  assert.match(sw, /cultivation-phone-102/);
+});
+
+await t('ui: Test Room launches a practice Dowsing Ouija sitting and can replay without writing the book', async () => {
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify the Seance Test Room');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-test-room-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 50; i++) {
+      if (await evalJs(`!!document.getElementById('menuTestRoom')`)) break;
+      await delay(150);
+    }
+    await evalJs(`document.getElementById('menuCampaign')?.click()`);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`!!document.querySelector('[data-leader="arthur-sutcliffe"]')`)) break;
+      await delay(120);
+    }
+    await evalJs(`document.querySelector('[data-leader="arthur-sutcliffe"]')?.click()`);
+    await delay(120);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(200);
+    for (const stat of ['devotion', 'charm', 'menace', 'occult', 'cash']) {
+      await evalJs(`document.querySelector('[data-roll="${stat}"]')?.click()`);
+      await delay(70);
+    }
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(200);
+    await evalJs(`(() => { const el = document.getElementById('cName'); if (el) el.value = 'The Damp Stair'; })()`);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(200);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    for (let i = 0; i < 50; i++) {
+      if (await evalJs(`!!window.__cv?.S?.cult && !!document.getElementById('briefGo')`)) break;
+      await delay(120);
+    }
+    await evalJs(`document.getElementById('briefGo')?.click()`);
+    await delay(300);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`(window.__cv?.S?.members || []).length >= 1 && !document.getElementById('briefGo')`)) break;
+      await delay(120);
+    }
+
+    const before = await evalJs(`(() => {
+      const cv = window.__cv;
+      return {
+        held: (cv.S.cult?.seanceHeld || []).length,
+        heat: cv.S.cult?.bobbyHeat || 0,
+        unlocked: [...(cv.S.cult?.seanceUnlocked || [])],
+        weapons: [...(cv.S.cult?.weapons || [])],
+        occult: cv.S.cult?.leader?.stats?.occult || 0,
+        members: (cv.S.members || []).map(m => ({ id: m.id, allegiance: m.allegiance })),
+        bag: localStorage.getItem('cv:seanceOuijaBag'),
+      };
+    })()`);
+
+    await evalJs(`window.__cv.openTestRoom()`);
+    await delay(120);
+    const room = await evalJs(`(() => {
+      const screen = document.getElementById('testRoomScreen');
+      const seance = document.getElementById('testSeanceCard');
+      const siege = document.getElementById('testSiegeCard');
+      const box = seance?.getBoundingClientRect();
+      return {
+        open: screen?.classList.contains('on') && !screen.hidden,
+        title: document.querySelector('#testRoomBody h1')?.textContent || '',
+        seance: seance?.innerText || '',
+        siege: siege?.innerText || '',
+        launch: !!document.getElementById('testLaunchSeance'),
+        left: box?.left || 0,
+        top: box?.top || 0,
+        width: box?.width || 0,
+        height: box?.height || 0,
+      };
+    })()`);
+    assert.equal(room.open, true, 'Test Room should open from the Menu hook');
+    assert.match(room.title, /Test Room/);
+    assert.match(room.seance, /Dowsing Ouija/i);
+    assert.match(room.seance, /Stoodley Pike/i);
+    assert.match(room.seance, /Mabel Crabtree/i);
+    assert.match(room.seance, /Occult 8/i);
+    assert.match(room.siege, /Siege the Altar/i);
+    assert.equal(room.launch, true);
+
+    await evalJs(`document.getElementById('testLaunchSeance')?.click()`);
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('ouijaSitting')`)) break;
+      await delay(80);
+    }
+    const board = await evalJs(`(() => ({
+      board: !!document.getElementById('ouijaSitting'),
+      kicker: document.querySelector('.ouija-kicker')?.textContent || '',
+      sitter: document.querySelector('.ouija-sitter')?.textContent || '',
+      photo: document.querySelector('.ouija-photo')?.getAttribute('src') || '',
+      slots: document.querySelectorAll('.ouija-slot').length,
+      glass: !!document.getElementById('ouijaGlass'),
+    }))()`);
+    assert.equal(board.board, true, 'Test Room should drop straight into the Dowsing Ouija Board');
+    assert.match(board.kicker, /Stoodley Pike/);
+    assert.match(board.sitter, /Mabel Crabtree/);
+    assert.match(board.sitter, /Occult 8/);
+    assert.match(board.photo, /seance-ouija-parchment\.jpg/);
+    assert.equal(board.slots, 5);
+    assert.equal(board.glass, true);
+
+    const firstWord = await evalJs(`window.__cv.seanceOuijaDebug?.()?.session?.()?.word || ''`);
+    await evalJs(`(() => { const dbg = window.__cv.seanceOuijaDebug?.(); for (let i = 0; i < 5; i++) dbg?.lockCurrent(); })()`);
+    for (let i = 0; i < 70; i++) {
+      if (await evalJs(`!!document.getElementById('ouijaPracticeActs')`)) break;
+      await delay(80);
+    }
+    const settled = await evalJs(`(() => ({
+      acts: !!document.getElementById('ouijaPracticeActs'),
+      again: document.getElementById('ouijaRunAgain')?.textContent || '',
+      neu: document.getElementById('ouijaNewWord')?.textContent || '',
+      back: document.getElementById('ouijaBackTestRoom')?.textContent || '',
+      slip: document.getElementById('seanceSlip')?.innerText || '',
+      held: (window.__cv.S.cult?.seanceHeld || []).length,
+      heat: window.__cv.S.cult?.bobbyHeat || 0,
+    }))()`);
+    assert.equal(settled.acts, true, 'a finished practice sitting should offer replay controls');
+    assert.match(settled.again, /Run Again/i);
+    assert.match(settled.neu, /New Word/i);
+    assert.match(settled.back, /Back to Test Room/i);
+    assert.match(settled.slip, /book stays shut|Practice|GOODBYE|Heat and Allegiance stay/);
+    assert.equal(settled.held, before.held);
+    assert.equal(settled.heat, before.heat);
+
+    await evalJs(`document.getElementById('ouijaRunAgain')?.click()`);
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('ouijaSitting') && !document.getElementById('ouijaPracticeActs')`)) break;
+      await delay(80);
+    }
+    const replay = await evalJs(`(() => ({
+      board: !!document.getElementById('ouijaSitting'),
+      word: window.__cv.seanceOuijaDebug?.()?.session?.()?.word || '',
+      acts: !!document.getElementById('ouijaPracticeActs'),
+    }))()`);
+    assert.equal(replay.board, true, 'Run Again should reopen the board');
+    assert.equal(replay.acts, false);
+    assert.equal(replay.word, firstWord, 'Run Again should keep the same word');
+
+    await evalJs(`window.__cv.seanceOuijaDebug?.()?.timeout?.()`);
+    for (let i = 0; i < 70; i++) {
+      if (await evalJs(`!!document.getElementById('ouijaNewWord')`)) break;
+      await delay(80);
+    }
+    await evalJs(`document.getElementById('ouijaNewWord')?.click()`);
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!document.getElementById('ouijaSitting') && !document.getElementById('ouijaPracticeActs')`)) break;
+      await delay(80);
+    }
+    const next = await evalJs(`window.__cv.seanceOuijaDebug?.()?.session?.()?.word || ''`);
+    assert.match(next, /^[A-Z]{5}$/);
+    assert.notEqual(next, firstWord, 'New Word should draw a different practice word');
+
+    await evalJs(`document.getElementById('modalX')?.click()`);
+    await delay(150);
+    const back = await evalJs(`(() => {
+      const screen = document.getElementById('testRoomScreen');
+      const seance = document.getElementById('testSeanceCard');
+      const box = seance?.getBoundingClientRect();
+      return {
+        open: screen?.classList.contains('on') && !screen.hidden,
+        board: !!document.getElementById('ouijaSitting'),
+        left: box?.left || 0,
+        top: box?.top || 0,
+        width: box?.width || 0,
+        height: box?.height || 0,
+        held: (window.__cv.S.cult?.seanceHeld || []).length,
+        heat: window.__cv.S.cult?.bobbyHeat || 0,
+        unlocked: [...(window.__cv.S.cult?.seanceUnlocked || [])],
+        weapons: [...(window.__cv.S.cult?.weapons || [])],
+        occult: window.__cv.S.cult?.leader?.stats?.occult || 0,
+        members: (window.__cv.S.members || []).map(m => ({ id: m.id, allegiance: m.allegiance })),
+        bag: localStorage.getItem('cv:seanceOuijaBag'),
+      };
+    })()`);
+    assert.equal(back.open, true, 'closing a practice sitting should return to the Test Room');
+    assert.equal(back.board, false);
+    assert.ok(Math.abs(back.left - room.left) < 1 && Math.abs(back.top - room.top) < 1, 'Test Room layout should not shift after a sitting');
+    assert.ok(Math.abs(back.width - room.width) < 1 && Math.abs(back.height - room.height) < 1);
+    assert.equal(back.held, before.held);
+    assert.equal(back.heat, before.heat);
+    assert.deepEqual(back.unlocked, before.unlocked);
+    assert.deepEqual(back.weapons, before.weapons);
+    assert.equal(back.occult, before.occult);
+    assert.deepEqual(back.members, before.members);
+    assert.equal(back.bag, before.bag);
+  } finally {
+    stop();
+  }
 });
 
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

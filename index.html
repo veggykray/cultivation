@@ -1971,6 +1971,18 @@ html[data-theme="uv"] .pb-side{background:#16141f;background-image:var(--uv-spat
 .set-card .music-btn,.set-card .uv-btn{width:100%;min-height:44px;height:auto;padding:8px 12px;font-size:13px}
 .desk-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .desk-actions button{flex:1 1 140px}
+.test-grid{display:grid;grid-template-columns:1fr;gap:14px;margin:8px 0 14px}
+@media(min-width:700px){.test-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.test-card{position:relative;padding:18px 12px 14px;border:0;background-color:#e4d7b6;background-image:var(--grain),var(--paper-tint),var(--paper-1);background-repeat:repeat,no-repeat,no-repeat;background-size:auto,cover,cover;box-shadow:2px 3px 8px rgba(0,0,0,.35);overflow:visible;color:#0e0c0a}
+.test-card:nth-child(even){background-image:var(--grain),var(--paper-tint),var(--paper-2);transform:rotate(.45deg)}
+.test-card:nth-child(odd){transform:rotate(-.5deg)}
+.test-card:before{content:"";position:absolute;top:-8px;left:50%;width:54px;height:16px;margin-left:-27px;background:var(--tape);box-shadow:0 1px 2px rgba(0,0,0,.25);transform:rotate(-5deg);z-index:3;pointer-events:none;
+  background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.12) 0 1px,transparent 1px 4px)}
+.test-card h2{font-size:22px;margin:0 0 6px}
+.test-card p{margin:0 0 10px}
+.test-card .row{margin-top:8px}
+.test-sitters{margin:0 0 8px;padding:0;list-style:none}
+.test-sitters li{margin:0 0 4px}
 .front-desk .banner{margin:8px 0}
 html[data-theme="uv"] .front-desk{background-color:#0b0a12cc;background-image:linear-gradient(#0b0a12aa,#0b0a12ee),var(--desk-photo)}
 html[data-theme="uv"] .front-desk-inner,
@@ -1978,9 +1990,12 @@ html[data-theme="uv"] .mode-card,
 html[data-theme="uv"] .set-card{color:#e7e4f4;background-color:#14121c}
 html[data-theme="uv"] .front-desk-inner{background-image:var(--uv-spatter-1),var(--paper-tint),var(--paper-1);background-size:cover}
 html[data-theme="uv"] .mode-card,
-html[data-theme="uv"] .set-card{background-image:var(--uv-spatter-2),var(--paper-tint-inner),var(--paper-1);background-size:cover}
+html[data-theme="uv"] .set-card,
+html[data-theme="uv"] .test-card{background-image:var(--uv-spatter-2),var(--paper-tint-inner),var(--paper-1);background-size:cover}
 html[data-theme="uv"] .mode-card:nth-child(even),
-html[data-theme="uv"] .set-card:nth-child(even){background-image:var(--uv-spatter-3),var(--paper-tint-inner),var(--paper-2)}
+html[data-theme="uv"] .set-card:nth-child(even),
+html[data-theme="uv"] .test-card:nth-child(even){background-image:var(--uv-spatter-3),var(--paper-tint-inner),var(--paper-2)}
+html[data-theme="uv"] .test-card{color:#e7e4f4;background-color:#14121c}
 html[data-theme="uv"] .mode-card .soon-stamp{border-color:#f0a8a0;color:#f0a8a0;background:rgba(20,16,28,.72)}
 html[data-theme="uv"] .stand{border-color:#8aa4d8;box-shadow:4px 6px 0 #0a0812,6px 10px 16px rgba(0,0,0,.62)}
 html[data-theme="uv"] .stand .stand-name,
@@ -2774,6 +2789,8 @@ html[data-theme="uv"] .al-play-kicker,body.uv-dark .al-play-kicker,html[data-the
 .ouija-hint{margin:0;padding:0 6px;color:#cbb892;text-align:center}
 .ouija-sitting.is-settled .ouija-hint{display:none}
 .ouija-sitting #seanceResult{position:absolute;left:8px;right:8px;bottom:8px;z-index:9}
+.ouija-practice-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ouija-practice-acts button{flex:1 1 120px;min-height:40px}
 .ouija-sitting .seance-slip,.ouija-sitting .seance-slip p,.ouija-sitting .seance-slip h3,.ouija-sitting .prize-summary,.ouija-sitting .prize-flavour,.ouija-sitting .seance-roll{color:#1a1612}
 .ouija-sitting .prize-stamp{color:#9e1e18}
 .ouija-sitting.is-shattered .ouija-photo{filter:sepia(.1) contrast(1.05) saturate(.4) brightness(.55)}
@@ -2802,6 +2819,7 @@ html[data-theme="uv"] .al-play-kicker,body.uv-dark .al-play-kicker,html[data-the
 <div class="parish" id="parish" hidden role="dialog" aria-modal="true" aria-label="Siege the Altar"></div>
 <div class="front-desk" id="menuScreen" hidden role="dialog" aria-modal="true" aria-label="Menu"><div class="front-desk-inner" id="menuBody"></div></div>
 <div class="front-desk" id="settingsScreen" hidden role="dialog" aria-modal="true" aria-label="Settings"><div class="front-desk-inner" id="settingsBody"></div></div>
+<div class="front-desk" id="testRoomScreen" hidden role="dialog" aria-modal="true" aria-label="Test Room"><div class="front-desk-inner" id="testRoomBody"></div></div>
 <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Photograph">
   <button type="button" class="lightbox-x" id="lightboxX" aria-label="Close photograph">×</button>
   <figure class="lightbox-card">
