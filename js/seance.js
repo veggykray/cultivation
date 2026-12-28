@@ -4,6 +4,9 @@ import { rng } from './engine.js';
 import { applyHeatGain } from './heat.js';
 import { occultBoon } from './boons.js';
 import { ALTAR_BURN_GEAR_ID } from './weapons.js';
+import { CONFIG, STAT_KEYS, STAT_LABELS } from './config.js';
+
+export const SEANCE_DC = 10;
 
 export const SEANCE_SITES = [
   {
@@ -125,12 +128,127 @@ export function seanceMechanicalSummary(plan) {
   return plan.msg || '';
 }
 
-export function occultCheck(seed, occult, dc = 10) {
+export function occultCheck(seed, occult, dc = SEANCE_DC) {
   const r = rng(seed);
   const a = r.int(1, 6);
   const b = r.int(1, 6);
   const total = a + b + Math.max(0, Number(occult) || 0);
   return { dice: [a, b], occult: Math.max(0, Number(occult) || 0), total, dc, ok: total >= dc };
+}
+
+function tipEsc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function seanceStatValue(member, key) {
+  return Math.max(0, Number(member?.stats?.[key]) || 0);
+}
+
+export function seanceSittingOccult(cult, member) {
+  return seanceStatValue(member, 'occult') + occultBoon(cult);
+}
+
+export function seanceSuccessWays(occult, dc = SEANCE_DC) {
+  const need = dc - Math.max(0, Number(occult) || 0);
+  let ways = 0;
+  for (let a = 1; a <= 6; a++) {
+    for (let b = 1; b <= 6; b++) {
+      if (a + b >= need) ways += 1;
+    }
+  }
+  return ways;
+}
+
+export function seanceOddsLabel(occult, dc = SEANCE_DC) {
+  const ways = seanceSuccessWays(occult, dc);
+  if (ways >= 36) return 'certain — 36 in 36';
+  if (ways <= 0) return 'no chance — 0 in 36';
+  return `${ways} in 36 (${Math.round((ways / 36) * 100)}%)`;
+}
+
+function seanceTierName(member) {
+  const id = member?.rarity || (member?.id === 'leader' ? 'rare' : '');
+  return CONFIG.tiers.find(t => t.id === id)?.name || (id ? String(id) : 'Unranked');
+}
+
+function seanceRoleLine(member) {
+  if (!member) return 'Follower';
+  if (member.id === 'leader') return member.role || 'Cult Leader';
+  if (member.spirit) return member.role || 'Cellar spirit';
+  return member.role || 'Follower';
+}
+
+function seanceTraitLine(member) {
+  if (!member) return '';
+  if (member.quirk) return String(member.quirk);
+  const perk = (member.perks || []).find(p => p?.name);
+  return perk?.name ? String(perk.name) : '';
+}
+
+export function seanceFollowerTipData(member, cult) {
+  const stats = Object.fromEntries(STAT_KEYS.map(k => [k, seanceStatValue(member, k)]));
+  const bonus = occultBoon(cult);
+  const sittingOccult = seanceSittingOccult(cult, member);
+  return {
+    kind: 'follower',
+    id: member?.id || '',
+    name: member?.name || 'Follower',
+    tier: seanceTierName(member),
+    role: seanceRoleLine(member),
+    trait: seanceTraitLine(member),
+    stats,
+    bonus,
+    sittingOccult,
+    odds: seanceOddsLabel(sittingOccult),
+    ways: seanceSuccessWays(sittingOccult),
+    dc: SEANCE_DC,
+  };
+}
+
+export function seanceRitualTipData(site, cult) {
+  const bonus = occultBoon(cult);
+  return {
+    kind: 'ritual',
+    id: site?.id || '',
+    name: site?.name || 'this landmark',
+    town: site?.town || '',
+    dc: SEANCE_DC,
+    requirement: `Occult check: 2d6 + Occult against ${SEANCE_DC}.`,
+    cost: 'No Cash. A botched sitting adds 18 Heat and rattles the sitter (−1 Allegiance).',
+    outcomes: 'A held sitting names a Mythic lead, lifts Occult and Devotion by 1, or turns up rare occult kit.',
+    bonus,
+    bonusLine: bonus ? `This hall adds +${bonus} Occult to every sitting.` : 'No hall bonus on this sitting.',
+  };
+}
+
+export function seanceFollowerTipHTML(member, cult) {
+  const tip = seanceFollowerTipData(member, cult);
+  const stats = STAT_KEYS.map(k => {
+    const occult = k === 'occult' ? ' is-occult' : '';
+    return `<span class="seance-tip-stat${occult}">${tipEsc(STAT_LABELS[k])} <b>${tip.stats[k]}</b></span>`;
+  }).join('');
+  const trait = tip.trait ? ` · ${tipEsc(tip.trait)}` : '';
+  const bonus = tip.bonus
+    ? `Sitting Occult ${tip.sittingOccult} (card ${tip.stats.occult} + hall bonus ${tip.bonus}).`
+    : `Sitting Occult ${tip.sittingOccult}.`;
+  return `<div class="seance-tip-kicker">Sitter</div>
+    <div class="seance-tip-name">${tipEsc(tip.name)}</div>
+    <div class="seance-tip-meta">${tipEsc(tip.tier)} · ${tipEsc(tip.role)}${trait}</div>
+    <div class="seance-tip-stats">${stats}</div>
+    <p class="seance-tip-line">${tipEsc(bonus)}</p>
+    <p class="seance-tip-line">Occult drives the sitting. Odds the dark answers: ${tipEsc(tip.odds)} against ${tip.dc}.</p>`;
+}
+
+export function seanceRitualTipHTML(site, cult) {
+  const tip = seanceRitualTipData(site, cult);
+  const townAlreadyNamed = tip.town && String(tip.name).toLowerCase().includes(String(tip.town).toLowerCase());
+  const place = tip.town && !townAlreadyNamed ? `${tipEsc(tip.name)} · ${tipEsc(tip.town)}` : tipEsc(tip.name);
+  return `<div class="seance-tip-kicker">The sitting</div>
+    <div class="seance-tip-name">${place}</div>
+    <p class="seance-tip-line">${tipEsc(tip.requirement)}</p>
+    <p class="seance-tip-line">${tipEsc(tip.cost)}</p>
+    <p class="seance-tip-line">${tipEsc(tip.outcomes)}</p>
+    <p class="seance-tip-line">${tipEsc(tip.bonusLine)}</p>`;
 }
 
 export function resolveSeance(cult, site, member, { day, now } = {}) {
@@ -139,7 +257,7 @@ export function resolveSeance(cult, site, member, { day, now } = {}) {
   if (!seanceUnlocked(cult, site.id)) return { ok: false, code: 'locked', msg: 'Uncover the landmark before you hold a seance there.' };
   if (!member) return { ok: false, code: 'member', msg: 'Pick a follower to sit the seance.' };
   const occult = (member.stats?.occult || 0) + occultBoon(cult);
-  const roll = occultCheck(`seance:${cult.uid || 'cult'}:${site.id}:${member.id}:${day}`, occult, 10);
+  const roll = occultCheck(`seance:${cult.uid || 'cult'}:${site.id}:${member.id}:${day}`, occult, SEANCE_DC);
   const held = [...(cult.seanceHeld || []), { siteId: site.id, memberId: member.id, day, ok: roll.ok, at: now }];
   if (roll.ok) {
     const r = rng(`seance-prize:${cult.uid || 'cult'}:${site.id}:${day}`);
