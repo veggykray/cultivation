@@ -39,6 +39,7 @@ import { FAITHS, FAITH_GROUPS, faithById, faithEffects, faithSigilSVG, faithSign
 import { seatsFor, bootOf, bootCashCap, partyCap, contestPartyCap, crewLine, getawayLine } from './crew.js';
 import { departmentOutputLine, weeklyIncomeBreakdown } from './output.js';
 import { townControl, townStatusLine, heldTownsOf, townDailyCash } from './turf.js';
+import { turfPhotoForSpot, turfPhotoForZone } from './turf-art.js';
 import { ODD_JOBS, jobById, jobsOf, jobDaysLeft, jobAwayLine, jobPayFor, jobIncomeThisWeek, canTakeJob } from './jobs.js';
 import {
   HIDDEN_SPOTS, HIDDEN_HAUL_NOTE, knownAnchors, allKnownAnchorRecords, hiddenSpotsRevealed,
@@ -187,7 +188,21 @@ function hallBanner(cult) {
   if (!hq.photo) return sceneBanner('hall');
   return `<figure class="scene-banner photo-zoom" data-photo-src="${esc(hq.photo)}" data-photo-caption="${esc(hq.name)}" data-photo-meta="${esc(hq.line)}" role="button" tabindex="0" aria-label="Enlarge photograph: ${esc(hq.name)}"><img src="${esc(hq.photo)}" alt="${esc(hq.name)}" decoding="async" loading="eager" onload="this.classList.add('in')"><figcaption>${esc(hq.name)}</figcaption></figure>`;
 }
+function turfPolaroidHTML(photo, { lazy = true, caption } = {}) {
+  if (!photo?.src) return '';
+  const cap = caption || photo.landmark || '';
+  return `<figure class="turf-polaroid">
+    <img src="${esc(photo.src)}" alt="${esc(photo.landmark || cap)}" width="960" height="540" loading="${lazy ? 'lazy' : 'eager'}" decoding="async">
+    <figcaption>${esc(cap)}</figcaption>
+  </figure>`;
+}
 function spotBanner(anchor, caption) {
+  const photo = turfPhotoForSpot(anchor);
+  if (photo?.src) {
+    const cap = photo.landmark || caption || anchor?.name || '';
+    const meta = [photo.caption, buildingTypeLabel(anchor), anchor?.built ? 'built ' + anchor.built : ''].filter(Boolean).join(' · ');
+    return `<figure class="scene-banner turf-spot-polaroid photo-zoom" data-photo-src="${esc(photo.src)}" data-photo-caption="${esc(cap)}" data-photo-meta="${esc(meta)}" role="button" tabindex="0" aria-label="Enlarge photograph: ${esc(cap)}"><img src="${esc(photo.src)}" alt="${esc(cap)}" width="960" height="540" decoding="async" loading="eager" onload="this.classList.add('in')"><figcaption>${esc(cap)}</figcaption></figure>`;
+  }
   const key = encounterScene(anchor);
   const cap = caption || anchor?.name || SCENE_CAPTION[key] || '';
   const meta = [buildingTypeLabel(anchor), anchor?.built ? 'built ' + anchor.built : ''].filter(Boolean).join(' · ');
@@ -2209,18 +2224,43 @@ function openJobPicker(jobId) {
     } else pick.disabled = false;
   };
 }
+function turfSpotCardHTML(anchor, { held = false } = {}) {
+  const photo = turfPhotoForSpot(anchor);
+  const tier = landmarkLabel(anchor.landmarkTier || landmarkTier(anchor));
+  const hold = holdOf(anchor.id);
+  const holdLine = hold?.mine ? 'Yours' : hold ? hold.name : 'Unheld';
+  return `<div class="town-chip turf-spot-card${held || hold?.mine ? ' is-held' : ''}" data-turf-spot="${esc(anchor.id)}" role="button" tabindex="0">
+    ${turfPolaroidHTML(photo, { lazy: true, caption: photo?.landmark })}
+    <b>${esc(anchor.name)}</b>
+    <span class="tiny">${esc(tier)} · ${esc(anchor.town || '')} · ${esc(holdLine)}</span>
+    ${photo?.caption ? `<span class="tiny mute turf-caption">${esc(photo.caption)}</span>` : ''}
+  </div>`;
+}
 function townBoardHTML() {
   if (!S.cult) return '';
   const anchors = allAnchors();
   const turf = Object.entries(S.turf || {}).map(([anchorId, t]) => ({ anchorId, ...t }));
   const rows = TOWN_ZONES.map(z => townControl(z.id, { anchors, turf, uid: S.uid }));
   const held = rows.filter(r => r.heldTown);
+  const heldSpots = heldMineAnchors();
+  const landmarks = anchors.filter(a => {
+    const tier = landmarkTier(a);
+    return tier === 'stronghold' || tier === 'seat';
+  });
   return `<section class="town-board" aria-label="Town turf">
     <h2>Turf &amp; Strongholds</h2>
     <p class="small mute">A town is held when you keep most of its spots and its Seat of Power. Mill towns bring Cash. Moorland towns bring Occult. Losing a spot can lose the town.</p>
     ${S.campaign || isCampaignSave(S.cult) ? `<div class="box campaign-papers-box" style="margin:8px 0"><b>Campaign papers</b>${campaignPapersHTML(S.cult, esc)}<p class="tiny mute">The last chapter is ${esc(campaignBoss().name)}. The Bradford boss cult is ${esc(LISTER_MILL_DIRECTORATE)}.</p></div>` : ''}
-    <div class="town-grid">${rows.map(r => `<div class="town-chip${r.heldTown ? ' is-held' : ''}" data-town="${esc(r.id)}"><b>${esc(r.name)}${TOWN_ZONES.find(z => z.id === r.id)?.boss ? ' · BOSS' : ''}</b><span class="tiny">${esc(townStatusLine(r))}</span></div>`).join('')}</div>
+    <div class="town-grid">${rows.map(r => {
+      const photo = turfPhotoForZone(r.id);
+      return `<div class="town-chip${r.heldTown ? ' is-held' : ''}" data-town="${esc(r.id)}">${turfPolaroidHTML(photo, { lazy: true, caption: photo?.landmark })}<b>${esc(r.name)}${TOWN_ZONES.find(z => z.id === r.id)?.boss ? ' · BOSS' : ''}</b><span class="tiny">${esc(townStatusLine(r))}</span>${photo?.caption ? `<span class="tiny mute turf-caption">${esc(photo.caption)}</span>` : ''}</div>`;
+    }).join('')}</div>
     ${held.length ? `<p class="tiny mute">${held.length} town${held.length === 1 ? '' : 's'} held.</p>` : ''}
+    <h2 class="turf-subhead">Held spots</h2>
+    ${heldSpots.length ? `<div class="town-grid turf-spot-grid">${heldSpots.map(a => turfSpotCardHTML(a, { held: true })).join('')}</div>` : '<p class="small mute">No spots held yet. Contest a ring on the map.</p>'}
+    <h2 class="turf-subhead">Strongholds &amp; Seats of Power</h2>
+    <p class="small mute">Town halls, lodges, manors, castles, and the seats that keep a town.</p>
+    <div class="town-grid turf-spot-grid">${landmarks.map(a => turfSpotCardHTML(a)).join('')}</div>
     ${(S.cult.parishHints || []).length ? `<div class="box" style="margin-top:8px">${(S.cult.parishHints || []).map(h => `<p class="small">${esc(h.text || h.name || '')}</p>`).join('')}</div>` : ''}
   </section>`;
 }
@@ -2420,6 +2460,13 @@ function renderCult() {
   }
 }
 function renderHall() { return renderCult(); }
+$('cultBody').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const turfSpot = e.target.closest?.('[data-turf-spot]');
+  if (!turfSpot) return;
+  e.preventDefault();
+  turfSpot.click();
+});
 $('cultBody').addEventListener('click', async e => {
   const hallJump = e.target.closest('[data-hall-sub]');
   if (hallJump) {
@@ -2432,6 +2479,15 @@ $('cultBody').addEventListener('click', async e => {
   }
   const roster = e.target.closest('.hall-roster-row[data-mid]');
   if (roster) { memberDetail(roster.dataset.mid); return; }
+  const turfSpot = e.target.closest('[data-turf-spot]');
+  if (turfSpot) {
+    const a = playableAnchors().find(x => x.id === turfSpot.dataset.turfSpot) || allAnchors().find(x => x.id === turfSpot.dataset.turfSpot);
+    if (!a) return;
+    go('map');
+    if (map && Number.isFinite(a.E) && Number.isFinite(a.N)) map.centerOn(a.E, a.N, Math.max(map.view?.s || 0.12, 0.12));
+    goToAnchor(a);
+    return;
+  }
   const yardJump = e.target.closest('[data-hall-yard]');
   if (yardJump) {
     const tab = yardJump.dataset.hallYard;

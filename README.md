@@ -55,6 +55,9 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/fog.js` | Fog of war: a small clear home patch, walking and scouting to lift the mist, and save migration |
 | `data/hidden-spots.json` | Verified hidden churches, halls, moorland landmarks and reservoirs |
 | `js/towns.js` | Ten town zones, including Holmfirth, Kirkburton & Denby Dale, Mirfield & Dewsbury, and Bradford as the boss town |
+| `js/turf-art.js` | Creepy 1970s Polaroids of real West Yorkshire landmarks, resolved by spot, town, then zone |
+| `data/turf-polaroids.json` | Landmark Polaroid manifest: files, captions, spot IDs, keywords, and the ten town zones |
+| `assets/turf/` | Twenty-two 960×540 Polaroid plates of real Calderdale, Kirklees, and Bradford landmarks |
 | `data/portraits.json` | 264-plate manifest (`id`, `tier`, `path`, `gender`, `vibe`, `setting`, `props`) |
 | `assets/portraits/` | The plates, `assets/portraits/<tier>/<tier>-NNN.webp` |
 | `assets/backdrops/` | Yorkshire scene plates used as screen backdrops and banners |
