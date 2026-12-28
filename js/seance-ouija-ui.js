@@ -2,42 +2,16 @@
 import {
   createDowsingSession, currentTargetLetter, revealedWord, tickDowsing, lockLetter,
   missLetter, bailGoodbye, sittingOutcome, dowsingProximity, glassOverTarget, dowsingTell,
-  nextOuijaWord, omenForWord, lockRadius,
+  nextOuijaWord, omenForWord, lockRadius, ouijaBoardMarks, ouijaMarkById, resolveOuijaTap,
 } from './seance-ouija.js';
-
-const LETTERS_AM = 'ABCDEFGHIJKLM'.split('');
-const LETTERS_NZ = 'NOPQRSTUVWXYZ'.split('');
-const DIGITS = '1234567890'.split('');
+import { drawOuijaGlass, drawOuijaCandle, syncOuijaGlassRefraction } from './seance-ouija-props.js';
 
 let live = null;
 
-function arcPoint(i, n, cx, cy, rx, ry, a0, a1) {
-  const t = n <= 1 ? 0.5 : i / (n - 1);
-  const a = a0 + (a1 - a0) * t;
-  return { x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry };
-}
-
-export function ouijaBoardMarks() {
-  const marks = [];
-  LETTERS_AM.forEach((ch, i) => {
-    const p = arcPoint(i, LETTERS_AM.length, 50, 40, 37, 15, Math.PI * 1.08, Math.PI * 1.92);
-    marks.push({ id: ch, kind: 'letter', label: ch, x: p.x, y: p.y });
-  });
-  LETTERS_NZ.forEach((ch, i) => {
-    const p = arcPoint(i, LETTERS_NZ.length, 50, 58, 39, 13, Math.PI * 1.10, Math.PI * 1.90);
-    marks.push({ id: ch, kind: 'letter', label: ch, x: p.x, y: p.y });
-  });
-  DIGITS.forEach((ch, i) => {
-    marks.push({ id: ch, kind: 'digit', label: ch, x: 18 + i * 7.1, y: 74 });
-  });
-  marks.push({ id: 'YES', kind: 'yes', label: 'YES', x: 16, y: 16 });
-  marks.push({ id: 'NO', kind: 'no', label: 'NO', x: 84, y: 16 });
-  marks.push({ id: 'GOODBYE', kind: 'goodbye', label: 'GOODBYE', x: 50, y: 88 });
-  return marks;
-}
+export { ouijaBoardMarks };
 
 function markById(id) {
-  return ouijaBoardMarks().find(m => m.id === id) || null;
+  return ouijaMarkById(id);
 }
 
 function boardPoint(stage, clientX, clientY) {
@@ -96,15 +70,14 @@ export function ouijaSittingHTML({ siteName, sitterName, occult }) {
       <div class="ouija-candlelight" id="ouijaCandlelight" aria-hidden="true"></div>
       <div class="ouija-ink" id="ouijaInk">${marksHTML()}</div>
       <div class="ouija-candle" id="ouijaCandle" aria-hidden="true">
-        <i class="ouija-wick"></i>
-        <i class="ouija-flame"></i>
-        <i class="ouija-smoke"></i>
-        <b class="ouija-stub"></b>
+        <canvas class="ouija-candle-canvas" id="ouijaCandleCanvas" width="144" height="236"></canvas>
       </div>
       <div class="ouija-glass" id="ouijaGlass" aria-hidden="true">
-        <i class="ouija-glass-rim"></i>
-        <i class="ouija-glass-lens"></i>
-        <i class="ouija-glass-shine"></i>
+        <i class="ouija-glass-shadow"></i>
+        <div class="ouija-glass-refract">
+          <img class="ouija-glass-refract-img" src="assets/seance-ouija-parchment.jpg" alt="">
+        </div>
+        <canvas class="ouija-glass-canvas" id="ouijaGlassCanvas" width="184" height="184"></canvas>
       </div>
       <div class="ouija-crack" id="ouijaCrack" hidden aria-hidden="true"></div>
       <div class="ouija-shards" id="ouijaShards" aria-hidden="true"></div>
@@ -114,29 +87,38 @@ export function ouijaSittingHTML({ siteName, sitterName, occult }) {
 }
 
 function setGlassPos(glass, x, y, rattle = 0) {
-  if (!glass) return;
+  if (!glass) return { jx: 0, jy: 0 };
   const jx = rattle ? (Math.random() - 0.5) * rattle : 0;
   const jy = rattle ? (Math.random() - 0.5) * rattle : 0;
   glass.style.left = `${x + jx}%`;
   glass.style.top = `${y + jy}%`;
+  return { jx, jy };
 }
 
 function spawnShards(root, x, y) {
   const box = root.querySelector('#ouijaShards');
   if (!box) return;
   box.innerHTML = '';
-  for (let i = 0; i < 16; i++) {
+  const clips = [
+    'polygon(12% 0,100% 18%,78% 100%,0 64%)',
+    'polygon(0 22%,68% 0,100% 48%,42% 100%)',
+    'polygon(18% 8%,100% 0,86% 72%,0 100%,8% 40%)',
+    'polygon(0 0,82% 14%,100% 88%,24% 100%)',
+    'polygon(30% 0,100% 36%,62% 100%,0 58%)',
+  ];
+  for (let i = 0; i < 18; i++) {
     const shard = document.createElement('i');
     shard.className = 'ouija-shard';
-    const ang = (Math.PI * 2 * i) / 16 + (Math.random() * 0.4 - 0.2);
-    const dist = 18 + Math.random() * 28;
+    const ang = (Math.PI * 2 * i) / 18 + (Math.random() * 0.4 - 0.2);
+    const dist = 16 + Math.random() * 32;
     shard.style.setProperty('--sx', `${x}%`);
     shard.style.setProperty('--sy', `${y}%`);
     shard.style.setProperty('--dx', `${Math.cos(ang) * dist}%`);
     shard.style.setProperty('--dy', `${Math.sin(ang) * dist}%`);
     shard.style.setProperty('--rot', `${Math.round(Math.random() * 240 - 120)}deg`);
-    shard.style.setProperty('--w', `${10 + Math.random() * 16}px`);
-    shard.style.setProperty('--h', `${8 + Math.random() * 18}px`);
+    shard.style.setProperty('--w', `${9 + Math.random() * 18}px`);
+    shard.style.setProperty('--h', `${7 + Math.random() * 20}px`);
+    shard.style.clipPath = clips[i % clips.length];
     shard.style.animationDelay = `${(i % 5) * 18}ms`;
     box.appendChild(shard);
   }
@@ -216,10 +198,44 @@ function glideThen(state, x, y, done) {
   state.glide = { x, y, done };
 }
 
-function testAtGlass(state) {
+function applyMiss(state, letter) {
+  const missed = missLetter(state.session, letter);
+  state.session = missed.session;
+  document.getElementById('ouijaGlass')?.classList.add('is-jolt');
+  document.getElementById('ouijaCandle')?.classList.add('is-dip');
+  setTimeout(() => {
+    document.getElementById('ouijaGlass')?.classList.remove('is-jolt');
+    document.getElementById('ouijaCandle')?.classList.remove('is-dip');
+  }, 280);
+  paintHud(state);
+  if (state.session.status === 'shattered') {
+    shatter(state);
+    finishSitting(state, 'botched');
+  }
+}
+
+function applyLock(state, letter) {
+  const locked = lockLetter(state.session, letter);
+  state.session = locked.session;
+  document.getElementById('ouijaStage')?.classList.add('is-inkflash');
+  setTimeout(() => document.getElementById('ouijaStage')?.classList.remove('is-inkflash'), 280);
+  paintHud(state);
+  if (state.session.status === 'held') {
+    const bye = markById('GOODBYE');
+    glideThen(state, bye.x, bye.y, () => finishSitting(state, 'held'));
+  }
+}
+
+function testAtGlass(state, clickedMark = null) {
   if (!live || state.session.status !== 'playing' || state.settling) return;
-  const near = nearestLetter(state.glass.x, state.glass.y);
-  if (near?.kind === 'goodbye') {
+  const tap = resolveOuijaTap({
+    clickedId: clickedMark?.id || '',
+    glassX: state.glass.x / 100,
+    glassY: state.glass.y / 100,
+    targetLetter: currentTargetLetter(state.session),
+    occult: state.session.occult,
+  });
+  if (tap.goodbye) {
     const bailed = bailGoodbye(state.session);
     if (!bailed.ok) {
       document.getElementById('ouijaTell').textContent = 'Find a letter first.';
@@ -229,35 +245,34 @@ function testAtGlass(state) {
     finishSitting(state, 'partial');
     return;
   }
-  const target = markById(currentTargetLetter(state.session));
-  const overTarget = target && glassOverTarget(state.glass.x / 100, state.glass.y / 100, target.x / 100, target.y / 100, state.session.occult);
-  if (overTarget) {
-    const locked = lockLetter(state.session, target.id);
-    state.session = locked.session;
-    document.getElementById('ouijaStage')?.classList.add('is-inkflash');
-    setTimeout(() => document.getElementById('ouijaStage')?.classList.remove('is-inkflash'), 280);
-    paintHud(state);
-    if (state.session.status === 'held') {
-      const bye = markById('GOODBYE');
-      glideThen(state, bye.x, bye.y, () => finishSitting(state, 'held'));
-    }
+  if (tap.hit) {
+    applyLock(state, tap.letter);
     return;
   }
-  if (near?.kind === 'letter') {
-    const missed = missLetter(state.session, near.id);
-    state.session = missed.session;
-    document.getElementById('ouijaGlass')?.classList.add('is-jolt');
-    document.getElementById('ouijaCandle')?.classList.add('is-dip');
-    setTimeout(() => {
-      document.getElementById('ouijaGlass')?.classList.remove('is-jolt');
-      document.getElementById('ouijaCandle')?.classList.remove('is-dip');
-    }, 280);
-    paintHud(state);
-    if (state.session.status === 'shattered') {
-      shatter(state);
-      finishSitting(state, 'botched');
-    }
-  }
+  if (tap.miss) applyMiss(state, tap.letter);
+}
+
+function paintProps(state, rattle, jx, jy) {
+  const glass = document.getElementById('ouijaGlass');
+  const stage = document.getElementById('ouijaStage');
+  const now = (state.lastTs || 0) / 1000;
+  const low = state.session.status === 'playing' && state.session.timer <= 4;
+  const snuffed = state.session.status === 'shattered' || document.getElementById('ouijaSitting')?.classList.contains('is-snuffed');
+  drawOuijaGlass(document.getElementById('ouijaGlassCanvas'), {
+    hot: state.proximity,
+    rattleX: jx,
+    rattleY: jy,
+    time: now,
+  });
+  syncOuijaGlassRefraction(stage, glass, state.glass.x + jx, state.glass.y + jy);
+  drawOuijaCandle(document.getElementById('ouijaCandleCanvas'), {
+    time: now,
+    flick: state.flick || 1,
+    shrink: low ? Math.max(0.28, state.session.timer / 8) : 1,
+    low,
+    snuffed,
+    dip: document.getElementById('ouijaCandle')?.classList.contains('is-dip'),
+  });
 }
 
 function loop(ts) {
@@ -290,14 +305,15 @@ function loop(ts) {
   const rattle = state.session.status === 'playing'
     ? (0.15 + state.proximity * 1.4 + (low ? 1.6 : 0) + (state.overTarget ? 0.8 : 0))
     : 0;
-  setGlassPos(document.getElementById('ouijaGlass'), state.glass.x, state.glass.y, rattle);
+  const jitter = setGlassPos(document.getElementById('ouijaGlass'), state.glass.x, state.glass.y, rattle);
   paintHud(state);
   const flame = document.getElementById('ouijaCandle');
   if (flame && state.session.status === 'playing') {
-    const flick = 0.82 + Math.random() * (low ? 0.48 : 0.16);
-    flame.style.setProperty('--flick', String(flick));
+    state.flick = 0.82 + Math.random() * (low ? 0.48 : 0.16);
+    flame.style.setProperty('--flick', String(state.flick));
     flame.style.setProperty('--shrink', String(low ? Math.max(0.28, state.session.timer / 8) : 1));
   }
+  paintProps(state, rattle, jitter.jx, jitter.jy);
   state.raf = requestAnimationFrame(loop);
 }
 
@@ -322,6 +338,7 @@ export function startSeanceOuija({ occult, siteName, sitterName, word, onSettle,
     raf: 0,
     glide: null,
     settling: false,
+    flick: 1,
     onSettle,
     onResult,
     siteName,
@@ -341,19 +358,19 @@ export function startSeanceOuija({ occult, siteName, sitterName, word, onSettle,
   const onDown = e => {
     if (!live) return;
     stage.setPointerCapture?.(e.pointerId);
-    const mark = e.target.closest?.('[data-ouija-mark]');
-    if (mark) {
-      const id = mark.getAttribute('data-ouija-mark');
+    const markEl = e.target.closest?.('[data-ouija-mark]');
+    if (markEl) {
+      const id = markEl.getAttribute('data-ouija-mark');
       const spot = markById(id);
       if (spot) {
-        glideThen(live, spot.x, spot.y, () => testAtGlass(live));
+        glideThen(live, spot.x, spot.y, () => testAtGlass(live, spot));
         return;
       }
     }
     const p = boardPoint(stage, e.clientX, e.clientY);
     live.pointer = p;
     live.glass = { ...p };
-    testAtGlass(live);
+    testAtGlass(live, null);
   };
   stage.addEventListener('pointermove', onMove);
   stage.addEventListener('pointerdown', onDown);
@@ -372,7 +389,16 @@ export function startSeanceOuija({ occult, siteName, sitterName, word, onSettle,
       if (!target) return live.session;
       live.glass = { x: target.x, y: target.y };
       live.pointer = { ...live.glass };
-      testAtGlass(live);
+      testAtGlass(live, target);
+      return live.session;
+    },
+    tapLetter(letter) {
+      if (!live) return null;
+      const spot = markById(letter);
+      if (!spot) return live.session;
+      live.glass = { x: spot.x, y: spot.y };
+      live.pointer = { ...live.glass };
+      testAtGlass(live, spot);
       return live.session;
     },
     miss(letter) {
@@ -402,7 +428,7 @@ export function startSeanceOuija({ occult, siteName, sitterName, word, onSettle,
       if (!live) return null;
       const bye = markById('GOODBYE');
       live.glass = { x: bye.x, y: bye.y };
-      testAtGlass(live);
+      testAtGlass(live, bye);
       return live.session;
     },
     forceLowTimer() {
