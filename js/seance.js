@@ -114,6 +114,14 @@ export function seanceUnlocked(cult, siteId) {
 export function seanceMechanicalSummary(plan) {
   if (!plan) return '';
   if (!plan.ok) return plan.msg || '';
+  if (plan.practice) {
+    if (plan.partial) {
+      const n = plan.found || 0;
+      return `Practice GOODBYE on ${n} letter${n === 1 ? '' : 's'}. The book stays shut.`;
+    }
+    if (!plan.success) return 'Practice glass shattered. Heat and Allegiance stay as they were.';
+    return 'Practice sitting held. Nothing is written to the book.';
+  }
   if (plan.partial) {
     const n = plan.found || 0;
     return `Partial sitting closed on ${n} letter${n === 1 ? '' : 's'}. No Heat.`;
