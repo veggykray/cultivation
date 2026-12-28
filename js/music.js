@@ -151,6 +151,7 @@ export function createMusicPlayer(options = {}) {
   let muted = readMuted(storage);
   let unlocked = false;
   let hiddenPaused = false;
+  let held = false;
   let fadeToken = 0;
   let fadeHandle = 0;
   let playToken = 0;
@@ -225,7 +226,7 @@ export function createMusicPlayer(options = {}) {
   }
 
   async function playCurrent({ fadeFrom = null } = {}) {
-    if (!unlocked || muted || hiddenPaused || doc?.hidden) return false;
+    if (!unlocked || muted || hiddenPaused || held || doc?.hidden) return false;
     const incoming = ensure(currentId());
     if (!incoming) return false;
     incoming.loop = true;
@@ -246,7 +247,7 @@ export function createMusicPlayer(options = {}) {
       return false;
     }
     if (!ok) return false;
-    if (!unlocked || muted || hiddenPaused || doc?.hidden) {
+    if (!unlocked || muted || hiddenPaused || held || doc?.hidden) {
       pauseTrack(incoming);
       return false;
     }
@@ -386,6 +387,8 @@ export function createMusicPlayer(options = {}) {
     bind,
     unlock,
     setScene,
+    hold() { held = true; pauseAll(); },
+    release() { held = false; if (unlocked && !muted && !hiddenPaused && !doc?.hidden) playCurrent(); },
     setMuted,
     setVolume,
     toggleMute,
@@ -409,6 +412,14 @@ export function initMusic(options) {
 
 export function setMusicScene(scene) {
   return (player || initMusic()).setScene(scene);
+}
+
+export function holdMusic() {
+  return (player || initMusic()).hold();
+}
+
+export function releaseMusic() {
+  return (player || initMusic()).release();
 }
 
 export function unlockMusic() {

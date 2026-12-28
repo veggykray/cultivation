@@ -35,7 +35,7 @@ import { activeTombolaEvents, venueById } from './tombola.js';
 import { SEANCE_SITES, seanceSiteById, seanceSiteForAnchor, seanceUnlocked, seanceMechanicalSummary, seanceFollowerTipHTML, seanceRitualTipHTML, seanceSittingOccult } from './seance.js';
 import { ouijaSittingHTML, startSeanceOuija, stopSeanceOuija, seanceOuijaDebug } from './seance-ouija-ui.js';
 import { TEST_ROOM_SITTERS, testRoomSeanceSetup, nextPracticeOuijaWord, practiceSeanceResult, practiceSpiritForWord } from './test-room.js';
-import { startSpiritChase, stopSpiritChase, spiritChaseDebug, spiritChaseLive } from './spirit-chase-ui.js';
+import { startSpiritChase, stopSpiritChase, spiritChaseDebug, spiritChaseLive } from './lost-contact-host.js';
 import { spiritByOuijaName } from './spirits.js';
 import { landmarkTier, landmarkLabel, landmarkPerk, heldLandmarkEffects, claimDcBonus } from './landmarks.js';
 import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked, departmentById } from './orders.js';

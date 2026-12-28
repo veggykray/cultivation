@@ -2,7 +2,6 @@
 // Pure helpers so Node tests can check difficulty, quarry, and catch settlement
 // without a canvas.
 
-import { CHASE_MAZES } from './spirit-chase-mazes.js';
 import { ouijaNameOf, spiritById, spiritByOuijaName } from './spirits.js';
 
 export const CHASE_FLEE_SFX = 'assets/audio/spirit-flee.mp3';
@@ -27,11 +26,6 @@ export function chaseDifficulty(rarity) {
     return { rarity: 'rare', maze: 0, limit: 64, herSpeed: 8.0, runs: 4, linger: 4.6, walk: 3.85, label: 'Rare' };
   }
   return { rarity: 'epic', maze: 0, limit: 62, herSpeed: 8.6, runs: 4, linger: 4.4, walk: 3.8, label: 'Epic' };
-}
-
-export function chaseMaze(index) {
-  const maze = CHASE_MAZES[Math.max(0, Math.min(CHASE_MAZES.length - 1, Number(index) || 0))];
-  return maze;
 }
 
 export function chaseQuarryFromWord(word, spirit) {
