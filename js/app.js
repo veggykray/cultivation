@@ -59,6 +59,7 @@ import {
   fogOf, anchorRevealed, settlementRevealed, startViewFor, scoutPlan,
   START_ZOOM, TOWN_SIGHT_M, townExtras,
 } from './fog.js';
+import { formatValleyClock, formatValleyClockShort } from './valley-clock.js';
 
 const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -625,6 +626,7 @@ function renderHeader() {
   if (!c) {
     $('hSub').hidden = false;
     if (sigilSlot) { sigilSlot.hidden = true; sigilSlot.innerHTML = ''; }
+    renderValleyClock();
     return;
   }
   if (sigilSlot) { sigilSlot.hidden = false; sigilSlot.innerHTML = cultEmblem(c, 28); }
@@ -633,6 +635,24 @@ function renderHeader() {
   const midnight = (today() + 1) * E.DAY + CONFIG.worldEpoch;
   $('hSub').textContent = used ? 'Daily action spent, back in ' + fmtDur(midnight - now()) : 'Today\'s daily action is ready';
   $('hSub').hidden = true;
+  renderValleyClock();
+}
+function renderValleyClock(stamp = new Date()) {
+  const el = $('valleyClock'); if (!el) return;
+  const full = formatValleyClock(stamp);
+  const short = formatValleyClockShort(stamp);
+  el.dateTime = stamp.toISOString();
+  el.title = full;
+  el.setAttribute('aria-label', full);
+  const fullEl = el.querySelector('.vc-full');
+  const shortEl = el.querySelector('.vc-short');
+  if (fullEl) fullEl.textContent = full;
+  if (shortEl) shortEl.textContent = short;
+  if (!fullEl && !shortEl) el.textContent = full;
+}
+function startValleyClock() {
+  renderValleyClock();
+  setInterval(() => renderValleyClock(), 1000);
 }
 $('resBar')?.addEventListener('click', e => {
   const b = e.target.closest('[data-res]'); if (!b) return;
@@ -3840,6 +3860,7 @@ async function syncRivalsSafe() {
   initTheme();
   syncThemeToggles();
   bindFrontDesk();
+  startValleyClock();
   window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, walkToPoint, walkSheet, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, openWhist: openAltar, openAltar, ensurePartyPos, renderYard, renderCult, renderHall, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings, openTombolaEvent, openSeanceSite, openHeatInspectionModal, expulsionNoticeHTML, openChapterBriefing, maybeShowHeatInspection, seanceOuijaDebug };
   go(location.hash.slice(1) || 'map');
   if (freshStart) { S.enteredHall = true; if (!S.cult && S.cultsLoaded) onboarding(); }
