@@ -55,8 +55,8 @@ function marksHTML() {
 export function ouijaSittingHTML({ siteName, sitterName, occult }) {
   return `<div class="ouija-sitting" id="ouijaSitting">
     <div class="ouija-hud">
-      <p class="ouija-kicker">Dowsing Ouija · ${siteName}</p>
-      <div class="ouija-slots" id="ouijaSlots" aria-label="Five letter slots"></div>
+      <p class="ouija-kicker">Spell the spirit's name · ${siteName}</p>
+      <div class="ouija-slots" id="ouijaSlots" aria-label="Letters of the spirit's name"></div>
       <div class="ouija-readout">
         <span id="ouijaTell">Cold…</span>
         <span id="ouijaTimer">0.0</span>
@@ -82,7 +82,7 @@ export function ouijaSittingHTML({ siteName, sitterName, occult }) {
       <div class="ouija-crack" id="ouijaCrack" hidden aria-hidden="true"></div>
       <div class="ouija-shards" id="ouijaShards" aria-hidden="true"></div>
     </div>
-    <p class="ouija-hint tiny">Move the upturned pint glass. Heat means the letter is near. Tap to lock. GOODBYE ends a partial sitting.</p>
+    <p class="ouija-hint tiny">The glass spells the name of the spirit. Heat means the letter is near. Tap to lock. GOODBYE ends a partial sitting.</p>
   </div>`;
 }
 
@@ -164,7 +164,7 @@ async function finishSitting(state, outcome) {
   sitting?.classList.add('is-settled');
   const tell = document.getElementById('ouijaTell');
   if (outcome === 'held') {
-    if (tell) tell.textContent = 'GOODBYE';
+    if (tell) tell.textContent = state.session.word;
     sitting?.classList.add('is-held');
   } else if (outcome === 'partial') {
     if (tell) tell.textContent = 'GOODBYE';
@@ -348,6 +348,7 @@ export function startSeanceOuija({ occult, siteName, sitterName, word, onSettle,
   const root = document.getElementById('ouijaSitting');
   const stage = document.getElementById('ouijaStage');
   if (!root || !stage) return state;
+  root.dataset.nameLen = String(session.word.length);
   paintHud(state);
 
   const onMove = e => {

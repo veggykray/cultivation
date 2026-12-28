@@ -1,4 +1,4 @@
-// Dowsing Ouija Board — word bank, shuffle bag, proximity, and sitting state.
+// Dowsing Ouija Board — spirit-name bank, shuffle bag, proximity, and sitting state.
 // Pure rules so Node tests can drive the Landmark Seance mini-game without a DOM.
 
 export const OUIJA_BAG_KEY = 'cv:seanceOuijaBag';
@@ -77,32 +77,35 @@ export function adjacentLetterIds(letter, marks = ouijaBoardMarks()) {
   return [];
 }
 
+export const OUIJA_NAME_MIN = 4;
+export const OUIJA_NAME_MAX = 9;
+export const OUIJA_NAME_SHAPE = /^[A-Z]{4,9}$/;
+
 export const OUIJA_WORDS = Object.freeze([
-  'COVEN', 'SIGIL', 'CAIRN', 'RUNES', 'CRYPT', 'HEXED', 'GHOST', 'SHADE', 'SEERS', 'ALTAR',
-  'ASHEN', 'BONES', 'BLOOD', 'CURSE', 'DREAD', 'EERIE', 'FLAME', 'GRAVE', 'HAUNT', 'KNELL',
-  'MOORS', 'OMENS', 'RELIC', 'RITES', 'SKULL', 'SPELL', 'SPIRE', 'TAROT', 'TOMBS', 'VAULT',
-  'VIGIL', 'WITCH', 'WRATH', 'GHOUL', 'DEMON', 'FIEND', 'PYRES', 'DIRGE', 'WIGHT', 'ABYSS',
-  'BEAST', 'BLADE', 'BRINE', 'CHALK', 'CHANT', 'CHASM', 'CLOAK', 'CRONE', 'CROWN', 'DEATH',
-  'DECAY', 'DEVIL', 'DRUID', 'DUSKY', 'ELDER', 'ETHER', 'FATES', 'FOGGY', 'GLOOM', 'GOLEM',
-  'HEXES', 'HOUND', 'ICHOR', 'IDOLS', 'KNOTS', 'LEECH', 'LUMEN', 'LUNAR', 'MAGIC', 'MANOR',
-  'MISTS', 'MOANS', 'MOURN', 'MYRRH', 'MYTHS', 'NIGHT', 'NOOSE', 'OATHS', 'PAGAN', 'PALER',
-  'PANIC', 'PIETY', 'PSALM', 'RAVEN', 'REAPS', 'ROBED', 'ROOKS', 'RUINS', 'SABLE', 'SAINT',
-  'SALTS', 'SHACK', 'SHAFT', 'SHARD', 'SINEW', 'SIREN', 'SMOKE', 'SNAKE', 'SOULS', 'SPARK',
-  'SPEAR', 'SPITE', 'SPORE', 'STAKE', 'STARE', 'STELE', 'STILL', 'STONE', 'STORM', 'SWAMP',
-  'SWEAR', 'SWORD', 'TABOO', 'TALON', 'THORN', 'TITHE', 'TOADS', 'TOLLS', 'TORCH', 'TOTEM',
-  'TRACE', 'TRAPS', 'TROLL', 'TWINE', 'UMBRA', 'UNLIT', 'VEILS', 'VENOM', 'VERSE', 'VEXED',
-  'VIPER', 'VOIDS', 'VOWED', 'WAILS', 'WARDS', 'WARNS', 'WAXEN', 'WEEDS', 'WEEPS', 'WEIRD',
-  'WELLS', 'WHELP', 'WIDOW', 'WILDS', 'WILLS', 'WINDS', 'WINGS', 'WISPS', 'WOODS', 'WORMS',
-  'WOUND', 'WRECK', 'WRING', 'BELLS', 'BLACK', 'BLIND', 'CHILL', 'CHOIR', 'CLEFT', 'COALS',
-  'CREAK', 'CREEP', 'CROSS', 'CROWS', 'CRUEL', 'DITCH', 'DOOMS', 'DRAWN', 'DRIFT', 'DROWN',
-  'DUSTY', 'EARTH', 'EBONY', 'EMBER', 'EVILS', 'FABLE', 'FANGS', 'FEARS', 'FEAST', 'FERAL',
-  'FEVER', 'FILTH', 'FIRES', 'FLESH', 'FLINT', 'FLOOD', 'FROST', 'FUMES', 'FUNGI', 'GALES',
-  'GATES', 'GAUNT', 'GLARE', 'GLEAM', 'GLINT', 'GNASH', 'GNOME', 'GRAIL', 'GRASP', 'GRIME',
-  'GROAN', 'GROVE', 'GUILT', 'HADES', 'HEATH', 'HEDGE', 'HERBS', 'HOARD', 'HOARY', 'HOODS',
-  'HORNS', 'HOWLS', 'HYMNS', 'IVORY', 'KILNS', 'KIRKS', 'KNEEL', 'KNIFE', 'KNOCK', 'FETCH',
-  'OUIJA', 'CHARM', 'ASHES', 'DREGS', 'MUSTY', 'BRASS', 'BECKS', 'FELLS', 'MIRES', 'PEATS',
-  'SCARS', 'HOLME', 'GHYLL', 'CRAGS', 'DALES', 'VALES', 'PIKES', 'ORGAN', 'BIERS', 'FONTS',
-  'NAVES', 'WAKES', 'COBLE', 'MIDGE', 'SLACK', 'RIGGS', 'WYKES', 'SIGHS',
+  'MAUD', 'OBED', 'EZRA', 'AMOS', 'ENID', 'EDNA', 'NELL', 'RUTH', 'ABEL', 'LEVI',
+  'NOAH', 'SETH', 'ADAM', 'IVOR', 'ADAH', 'IDRIS', 'EVAN', 'ESME', 'ENOS', 'JOEL',
+  'JUDE', 'ETTA', 'WILF', 'ROSE', 'LILY', 'HUGH', 'OWEN', 'GWEN', 'BESS', 'PUCK',
+  'SALT', 'ANNA', 'JANE', 'HOPE', 'CAIN', 'IRIS', 'ASAPH', 'ELMER', 'UNITY', 'MAISIE',
+  'AGNES', 'HIRAM', 'MABEL', 'SILAS', 'ENOCH', 'BERYL', 'ALICE', 'EDITH', 'ANNIE', 'CLARA',
+  'DORIS', 'EDGAR', 'ELSIE', 'EMILY', 'FLORA', 'GRACE', 'HENRY', 'HILDA', 'ISAAC', 'JESSE',
+  'JONAS', 'NANCY', 'OLIVE', 'PERCY', 'RHODA', 'SARAH', 'SIMON', 'CYRIL', 'ETHEL', 'FRANK',
+  'HARRY', 'NORAH', 'RALPH', 'SADIE', 'TILLY', 'ABNER', 'CALEB', 'ELIAS', 'HOSEA', 'JABEZ',
+  'JONAH', 'MICAH', 'NAHUM', 'TITUS', 'HIRST', 'FIRTH', 'DUNNE', 'KELPIE', 'NIXIE', 'HERNE',
+  'MERCY', 'FAITH', 'HONOR', 'LUCY', 'MARTHA', 'GIDEON', 'HESTER', 'ALFRED', 'OSWALD', 'ARTHUR',
+  'ALBERT', 'AUBREY', 'BERTHA', 'DORCAS', 'EDWIN', 'EDWARD', 'ELIJAH', 'ESTHER', 'GEORGE', 'HANNAH',
+  'HAROLD', 'HUBERT', 'ISAIAH', 'JOSEPH', 'JOSHUA', 'JUDITH', 'LILIAN', 'LOUISA', 'MAGGIE', 'MURIEL',
+  'NATHAN', 'NELLIE', 'PHOEBE', 'RACHEL', 'ROBERT', 'SAMUEL', 'SOPHIA', 'THOMAS', 'WALTER', 'WINNIE',
+  'REUBEN', 'VIOLET', 'MINNIE', 'BESSIE', 'LISTER', 'KETTLE', 'OBERON', 'MALKIN', 'STANLEY', 'SIDNEY',
+  'CECILY', 'HORACE', 'GLADYS', 'LETTIE', 'SYBIL', 'WILBUR', 'ANDREW', 'EUGENE', 'ERNEST', 'EPHRAIM',
+  'FLORRIE', 'TABITHA', 'CLARICE', 'MALACHI', 'ABRAHAM', 'BARNABY', 'DOROTHY', 'HERBERT', 'LEONARD', 'MATILDA',
+  'OCTAVIA', 'REBECCA', 'ACKROYD', 'BRAMLEY', 'HOLROYD', 'PADFOOT', 'BOGGART', 'GYTRASH', 'SHIPTON', 'TITANIA',
+  'CHARITY', 'WILFRED', 'GABRIEL', 'ZACHARY', 'GILBERT', 'PHYLLIS', 'LOTTIE', 'POLLY', 'DAISY', 'BARNABAS',
+  'MORWENNA', 'THADDEUS', 'BRAMWELL', 'AUGUSTUS', 'CORDELIA', 'EZEKIEL', 'LAVINIA', 'OCTAVIUS', 'PERCIVAL', 'PHINEAS',
+  'ROSAMUND', 'BARGHEST', 'CRABTREE', 'ARMITAGE', 'WHITAKER', 'DEWHURST', 'CROSSLEY', 'EASTWOOD', 'HORSFALL', 'FAIRBANK',
+  'WADSWORTH', 'HABAKKUK', 'NEHEMIAH', 'MARGARET', 'BENJAMIN', 'JONATHAN', 'NICHOLAS', 'THEODORE', 'FLORENCE', 'GERTRUDE',
+  'WINIFRED', 'CLARENCE', 'REGINALD', 'BEATRICE', 'ROSALIND', 'THEODORA', 'VIRGINIA', 'JEREMIAH', 'HEZEKIAH', 'JEDIDIAH',
+  'SUTCLIFFE', 'HELLIWELL', 'CORNELIUS', 'MILLICENT', 'NATHANIEL', 'ZACHARIAH', 'ZECHARIAH', 'ZEPHANIAH', 'ELIZABETH', 'CATHERINE',
+  'ALEXANDER', 'FREDERICK', 'SCHOFIELD', 'BROADBENT', 'GREENWOOD', 'ARCHIBALD', 'HOBGOBLIN', 'CERNUNNOS', 'PRUDENCE', 'PATIENCE',
 ]);
 
 const WORD_SET = new Set(OUIJA_WORDS);
@@ -115,11 +118,12 @@ export function ouijaWordBankIssues(words = OUIJA_WORDS) {
   const issues = [];
   const seen = new Set();
   for (const word of words) {
-    if (!/^[A-Z]{5}$/.test(word)) issues.push(`bad shape: ${word}`);
+    if (!OUIJA_NAME_SHAPE.test(word)) issues.push(`bad shape: ${word}`);
     if (seen.has(word)) issues.push(`duplicate: ${word}`);
     seen.add(word);
   }
-  if (words.length < 160) issues.push(`too few words: ${words.length}`);
+  if (words.length < 150) issues.push(`too few names: ${words.length}`);
+  if (words.length > 250) issues.push(`too many names: ${words.length}`);
   return issues;
 }
 
@@ -271,7 +275,7 @@ export function peekOuijaBag(storage = defaultStorage()) {
 
 export function createDowsingSession({ word, occult = 0, now = 0 } = {}) {
   const secret = String(word || '').toUpperCase();
-  if (!/^[A-Z]{5}$/.test(secret)) throw new Error('Dowsing needs a five-letter word.');
+  if (!OUIJA_NAME_SHAPE.test(secret)) throw new Error('Dowsing needs a spirit name of 4 to 9 letters.');
   const timer = letterTimerSeconds(occult);
   return {
     word: secret,
@@ -293,7 +297,7 @@ export function currentTargetLetter(session) {
 }
 
 export function revealedWord(session) {
-  if (!session) return '_____';
+  if (!session) return '____';
   return session.word.split('').map((ch, i) => (i < session.found.length ? ch : '_')).join('');
 }
 
@@ -321,7 +325,7 @@ export function lockLetter(session, letter) {
   next.found.push(got);
   next.index += 1;
   next.lastMiss = null;
-  if (next.index >= 5) {
+  if (next.index >= next.word.length) {
     next.status = 'held';
     next.timer = next.timerMax;
   } else {
@@ -360,10 +364,10 @@ export function sittingOutcome(session) {
 }
 
 export const OUIJA_OMENS = Object.freeze([
-  'The glass spelled it out, then sat still. Somebody in the parish already knew.',
-  'Five letters, no fuss. The cellar kept the rest to itself.',
-  'It came through clean. Best not repeat it on the bus.',
-  'The board gave the word and asked for nowt else. Typical.',
+  'The glass spelled the name, then sat still. Somebody in the parish already knew.',
+  'The spirit gave its name and nowt else. The cellar kept the rest to itself.',
+  'It came through clean. Best not repeat the name on the bus.',
+  'The board gave the name and asked for nowt else. Typical.',
   'Held, inked, and done. The pike can keep its weather.',
 ]);
 

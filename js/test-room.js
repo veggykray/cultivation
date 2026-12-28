@@ -83,9 +83,9 @@ export function practiceSeanceResult({ site, member, sitting } = {}) {
       site,
       member,
       word,
-      found: found || 5,
+      found: found || (word ? String(word).length : 0),
       omen,
-      msg: `${who} held a practice sitting at ${place}. The glass spelled ${word}. The book stays shut.`,
+      msg: `${who} held a practice sitting at ${place}. The glass spelled the name ${word}. The book stays shut.`,
     };
   }
   if (outcome === 'partial') {
@@ -112,6 +112,6 @@ export function practiceSeanceResult({ site, member, sitting } = {}) {
     word,
     found,
     omen,
-    msg: `${who} lost a practice sitting at ${place}. The word was ${word}. Heat and Allegiance stay as they were.`,
+    msg: `${who} lost a practice sitting at ${place}. The spirit was ${word}. Heat and Allegiance stay as they were.`,
   };
 }
