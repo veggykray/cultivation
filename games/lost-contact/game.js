@@ -161,17 +161,31 @@
   }
 
   // ---------- endings ----------
-  // Both endings: the smoke goes out, silence, then the face you never saw.
+  // Catch: the smoke goes out, silence, then the face you never saw. Lose: smoke-out, then the end.
   function win() { G.mode = 'won'; G.t0 = 0; G.slam = SPIRIT ? 0 : 1.0 + Math.random() * .8; G.scare = 0; G.spiritScare = 0; Sound.hush(); Sound.dead(); G.took = LIMIT - G.left; }
   function lose() { G.mode = 'lost'; G.t0 = 0; G.slam = 2.9 + Math.random() * .7; Sound.hush(); Sound.lost(); }
   function ending(dt) {
     const t0 = G.t0, t = G.t0 += dt, lost = G.mode === 'lost', crossed = x => t0 < x && t >= x;
-    const catchScare = !!(SPIRIT && !lost);
-    // Catch: sudden full-face slam. Lose keeps his original smoke-out, then the face.
+    // Lose: keep the smoke-out, then end. The face scare only happens on a catch.
+    if (lost) {
+      if (t < G.slam) {
+        G.fade = Math.min(1.35, G.fade + dt * .4); const o = Math.max(0, Math.min(1, (t - 1.0) / 1.3)); G.gone = o * o * (3 - 2 * o);
+        if (crossed(1)) $('hud').hidden = true;
+        return;
+      }
+      $('hud').hidden = true;
+      G.gone = 1;
+      if (crossed(G.slam)) {
+        if (EMBED) report('lost');
+        else showEnd(true);
+      }
+      return;
+    }
+    const catchScare = !!SPIRIT;
+    // Catch: sudden full-face slam.
     if (!catchScare && t < G.slam) {
-      if (lost) { G.fade = Math.min(1.35, G.fade + dt * .4); const o = Math.max(0, Math.min(1, (t - 1.0) / 1.3)); G.gone = o * o * (3 - 2 * o); }
-      else { G.her.on = Math.max(0, 1 - t * 4); G.dark = Math.min(1, t * 1.9); if (t > .6) G.gone = 1; }
-      if (crossed(lost ? 1 : .3)) $('hud').hidden = true;
+      G.her.on = Math.max(0, 1 - t * 4); G.dark = Math.min(1, t * 1.9); if (t > .6) G.gone = 1;
+      if (crossed(.3)) $('hud').hidden = true;
       return;
     }
     if (G.scare < 1) {
@@ -191,8 +205,8 @@
     }
     if (crossed(G.slam + held)) Sound.cut();
     if (crossed(G.slam + held + (catchScare ? .28 : .9))) {
-      if (EMBED) { G.gone = 1; G.scare = 0; report(lost ? 'lost' : 'won'); }
-      else showEnd(lost);
+      if (EMBED) { G.gone = 1; G.scare = 0; report('won'); }
+      else showEnd(false);
     }
   }
   function showEnd(lost) {
