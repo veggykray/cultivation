@@ -7,6 +7,29 @@ import { migrateCultWeapons } from './weapons.js';
 import { migrateCultProperties } from './properties.js';
 import { oldHallLivingCap } from './halls.js';
 
+// Landmark Seance and Lost Contact chase fields left on old books. Ignored on
+// load so a hall with leftover sittings, unlocks, or chase state still opens.
+export const RETIRED_SEANCE_FIELDS = Object.freeze([
+  'seanceUnlocked', 'seanceHeld', 'seanceSchema',
+  'seancePending', 'pendingSeance', 'seanceSitting', 'seanceDay', 'seanceCooldown',
+  'pendingSitting', 'pendingSittings',
+  'chasePending', 'pendingChase', 'spiritChase', 'lostContact',
+  'chaseDay', 'chaseCooldown', 'chaseState',
+]);
+
+export function stripRetiredSeanceState(cult) {
+  if (!cult || typeof cult !== 'object') return { cult, changed: false };
+  const next = { ...cult };
+  let changed = false;
+  for (const key of RETIRED_SEANCE_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(next, key)) {
+      delete next[key];
+      changed = true;
+    }
+  }
+  return { cult: next, changed };
+}
+
 export function parseOldAnchorId(id) {
   const m = /^a-(-?\d+)-(-?\d+)$/.exec(String(id || ''));
   return m ? { E: +m[1], N: +m[2] } : null;

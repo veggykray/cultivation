@@ -12,12 +12,10 @@ export const MUSIC_TRACKS = {
   main: 'assets/audio/main-theme.mp3',
   // The Back-Game. Query string busts HTTP caches of the previous Parish Board MP3.
   parish: 'assets/audio/parish-minigame.mp3?v=2',
-  chase: 'assets/audio/spirit-chase.mp3',
 };
 
 export function trackIdForScene(scene) {
   if (scene === 'parish') return 'parish';
-  if (scene === 'chase') return 'chase';
   return 'main';
 }
 
@@ -286,7 +284,7 @@ export function createMusicPlayer(options = {}) {
 
   function setScene(next) {
     const prevId = currentId();
-    scene = next === 'parish' || next === 'chase' ? next : 'main';
+    scene = next === 'parish' ? next : 'main';
     const nextId = currentId();
     if (prevId === nextId) {
       syncButtons();

@@ -127,7 +127,12 @@ function mountDiceStage() {
     return;
   }
   destroyDiceStage(diceStage);
-  diceStage = createDiceStage(canvas);
+  try {
+    diceStage = createDiceStage(canvas);
+  } catch {
+    diceStage = null;
+    return;
+  }
   const face = ui?.diceFace || { player: 1, ai: 2 };
   if (ui?.diceSettled || ui?.diceReady) showReady(diceStage, face);
 }
@@ -146,6 +151,7 @@ function waitDice(ms, run) {
 async function tumbleDice(finalFace, run) {
   ui.diceFace = { player: finalFace.player, ai: finalFace.ai };
   if (!diceStage) mountDiceStage();
+  if (!diceStage) return run === diceRun;
   if (reduced()) {
     settleStage(diceStage, finalFace);
     return run === diceRun;

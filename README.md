@@ -42,7 +42,7 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `assets/weapons/` | Polaroid plates of the six yard weapons |
 | `assets/properties/` | Polaroid plates of the eight cult bases |
 | `assets/leaders/` | Twelve 480×640 leader portraits: eight Polaroids and four police mugshots |
-| `assets/audio/` | `main-theme.mp3` for the hall and whist setup; `parish-minigame.mp3` (“The Back-Game”) once a Nomination Whist round is on the table; `dice-roll.mp3` for the Siege the Altar opening dice; `spirit-chase.mp3` during a Spirit Chase; `spirit-flee.mp3` when the quarry bolts |
+| `assets/audio/` | `main-theme.mp3` for the hall and whist setup; `parish-minigame.mp3` (“The Back-Game”) once a Nomination Whist round is on the table; `dice-roll.mp3` for the Siege the Altar opening dice |
 | `js/halls.js` | Living-follower count, hall identity, and the 12 → 20 → 35 → 50 capacity ladder |
 | `js/orders.js` | Departments, career ranks, promotions, and office appointments |
 | `js/faiths.js` | Thirty playable faiths, with fictional paths and bounded effects |
@@ -50,14 +50,7 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/campaign.js` | Campaign chapters, Lister Mill expulsion, with Bradford as the last boss town |
 | `js/heat.js` | Bobby and Parish Councillor Heat, inspections, and the four 1970s Polaroid clips |
 | `js/tombola.js` | Pub Tombola map events, cloakroom tickets, ticket prices, and prize slips |
-| `js/seance.js` | Landmark seances at Stoodley Pike, stone circles, Undercliffe, and ruined chapels |
-| `js/seance-ouija.js` | Dowsing Ouija Board spirit-name bank, candle timer, and glass proximity |
-| `js/seance-ouija-ui.js` | Dowsing Ouija Board sitting on the cellar parchment |
-| `js/spirit-chase.js` | Spirit Chase difficulty, quarry, and catch settlement after a held sitting |
-| `js/lost-contact-host.js` | Opens Steve's Lost Contact chase full-screen and settles catch or escape |
-| `games/lost-contact/` | Steve's Lost Contact chase, with the seance spirit as the fleeing figure |
-| `assets/animated/` | Silent looping Polaroid clips, including the 24 Ouija spirits at `assets/animated/<id>.mp4` |
-| `js/test-room.js` | Test Room practice tables, including a Seance sitting that never writes the book |
+| `assets/animated/` | Silent looping Polaroid clips, including hall spirits at `assets/animated/<id>.mp4` |
 | `js/hidden.js` | Ten real pre-1940 hidden spots, kept off the sheet until Parish Survey reaches Master of the Map |
 | `js/fog.js` | Fog of war: a small clear home patch, walking and scouting to lift the mist, and save migration |
 | `data/hidden-spots.json` | Verified hidden churches, halls, moorland landmarks and reservoirs |
@@ -106,7 +99,7 @@ Followers keep their occupation, stats, rarity, plate and backstory. They can be
 
 The 200 real spots are Parish Spots, Strongholds, or Seats of Power. Ten further real pre-1940 places stay off the map, the nearby list, town counts and rival claims until a follower in Parish Survey reaches Master of the Map. Once marked, they appear like other spots, with stranger company and a heavier haul, still under the earned-Mythic and vehicle-access rules. Seats of Power use a double-ringed crowned mark on the map. At founding you choose a starting town: Halifax, Huddersfield, Hebden Bridge & Heptonstall, Todmorden, Brighouse & Rastrick, Sowerby Bridge & Elland, Holmfirth & the Holme Valley, Kirkburton & Denby Dale, or Mirfield & Dewsbury. Other towns stay sealed until milestones open them. Bradford is the last chapter and the campaign boss town, marked with a brass-red BOSS stamp on the sheet. A town is held when you control most of its spots and its Seat of Power. Held mill towns bring Cash; held moorland towns bring Occult. Rivals push harder as you grow and can take a town back. Existing saves keep their home town, and any town where they already hold a spot.
 
-The Menu opens on launch: Vs AI, Multiplayer, and Campaign. Campaign opens on a stained Notice of Expulsion from Lister's Mill, then ten chapters east from the Calder Valley to Bradford. A campaign hall starts with one cellar spirit and one loyal follower. Returning halls get a one-tap Continue. Settings holds Daylight / UV Dark, the wireless, sound effects, moving Polaroids, and the save book. **Test Room** on the Menu and Settings pages opens practice tables for Siege the Altar and the Landmark Seance Dowsing Ouija Board. The Seance table sits Mabel Crabtree at Stoodley Pike with sample Occult, ignores daily and approach locks, and never writes Heat, Allegiance, or rewards to the hall. After a round, Run Again, New Spirit, and Back to Test Room sit on the slip. `?fresh=1` still wipes the save and starts founding at once.
+The Menu opens on launch: Vs AI, Multiplayer, and Campaign. Campaign opens on a stained Notice of Expulsion from Lister's Mill, then ten chapters east from the Calder Valley to Bradford. A campaign hall starts with one cellar spirit and one loyal follower. Returning halls get a one-tap Continue. Settings holds Daylight / UV Dark, the wireless, sound effects, moving Polaroids, and the save book. **Test Room** on the Menu and Settings pages opens a practice table for Siege the Altar. `?fresh=1` still wipes the save and starts founding at once.
 
 A development fixture, **Prepare a test Priest**, is on the Settings and Admin screens so the First Convocation can be tried at once.
 
@@ -124,6 +117,7 @@ Going to look at a ready unclaimed spot opens a short conversation. The prospect
 - **Locally:** `python3 -m http.server` in this folder, then open `http://localhost:8000`. Without claude.ai the app falls back to a labelled single-device demo.
 - **Fresh game:** open the page with `?fresh=1`. Saved Cultivation state is wiped, the query is stripped from the address, and the founding screen starts again.
 - **Tests:** `node tests/run.mjs` (Node 22+).
+- **itch.io:** `node tools/build-itch.mjs` writes `dist-itch/cultivation-itch.zip` with `index.html` at the zip root. Paths stay relative. The service worker registers only on `veggykray.github.io` and never inside an iframe, so the itch embed and local copies still boot. Saves stay in `localStorage`. The zip leaves out `tests/`, `tools/`, `.git`, and docs. itch.io HTML5 pages allow 1,000 files, 500 MB extracted, and 200 MB per file; if the full tree would pass 1,000 files, the pack keeps still Polaroids and leaves out `assets/animated/` (missing clips already fall back to the still). The script prints zip size and file count.
 - **Rebuild data:** `pip install pyproj shapely`, then `python3 tools/build.py`. It expects ONS `lad.json` (github.com/martinjc/UK-GeoJSON) and the npm package `uk-address-lookup@0.1.0`; fix the paths at the top of the script. To refresh the verified map spots, run `python3 tools/place_real_buildings.py`. To rebuild the south and east cartography from OSM map tiles, run `python3 tools/expand_south_east.py /path/to/osm-tiles`. To rebuild the Bradford sheet, run `python3 tools/expand_bradford.py /path/to/osm-tiles /path/to/lad.json`.
 
 ## Data and licences

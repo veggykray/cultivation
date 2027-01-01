@@ -37,12 +37,11 @@ import {
   classifySurveySymbol, closeZoomAlpha, isCloseZoom, AMBIENT_LANDMARKS, CLOSE_SCALE, surveyLabel,
   buildingTypeLabel, buildingSubtitle, spotBackdrop, spotSceneKey, SPOT_BACKDROPS,
 } from '../js/cartography.js';
-import { resolveAnchorId, planAnchorMigration, migrateSavedAnchors, migrateSavedCash } from '../js/migrate.js';
+import { resolveAnchorId, planAnchorMigration, migrateSavedAnchors, migrateSavedCash, stripRetiredSeanceState } from '../js/migrate.js';
 import { VEHICLES, BASE_VEHICLES, GARAGE_VEHICLES, buyVehicle, sellVehicle, formatCash, migrateCultCash, vehicleBonuses, resaleValue, vehicleById, visibleVehicles, fleetSummary } from '../js/vehicles.js';
 import { TOWN_GARAGES, garageById, discoverGarage, migrateCultGarages, garageDiscovered, vehicleGarageLocked, garageNote } from '../js/garages.js';
 import { WEAPONS, buyWeapon, sellWeapon, consumeWeapon, migrateCultWeapons, weaponBonuses, gearContestBonus, gearDefenceBonus, speakerWithGear, weaponHeat, gearSummary, gearHallTag, shownNotoriety, footHoursFactor, effectiveLeaderStats, ALTAR_BURN_GEAR_ID, ALTAR_BURN_GEAR_NAME } from '../js/weapons.js';
-import { SPIRITS, SPIRIT_CAP_NOTE, OUIJA_MYTHIC_SHUT, sitOuijaPlan, migrateCultSpirits, spiritBonuses, makeSpiritMember, remainingSpirits, mythicSpiritsReady, spiritByOuijaName, ouijaNameOf, drawSeanceSpirit, spiritOuijaNames } from '../js/spirits.js';
-import { chaseDifficulty, settleChaseCatch, chaseQuarryFromWord } from '../js/spirit-chase.js';
+import { SPIRITS, SPIRIT_CAP_NOTE, OUIJA_MYTHIC_SHUT, sitOuijaPlan, migrateCultSpirits, spiritBonuses, makeSpiritMember, remainingSpirits, mythicSpiritsReady } from '../js/spirits.js';
 import {
   FOOT, arrivedAt, lerpPos, partyPosFromSave, transportOf, travelBadge, travelDurationMs, travelSpeed,
   travelHoursCost, hoursPerKm, travelHoursState, spendTravelHours, travelActionLabel, formatTravelHours, journeyHours,
@@ -56,18 +55,6 @@ import { TOWN_ZONES, zoneIdForAnchor, zoneIdForHq, neighbourOrder, evaluateTownU
 import { campaignChapters, campaignBoss, LISTER_MILL_DIRECTORATE, EXPULSION_NOTICE, CAMPAIGN_START_ZONE, expulsionAddress } from '../js/campaign.js';
 import { heatOf, applyHeatGain, coolHeatDays, resolveInspection, inspectionDue, HEAT_THRESHOLD, HEAT_INSPECTORS } from '../js/heat.js';
 import { activeTombolaEvents, resolveTombolaDraw, ticketPrice, PUB_VENUES, TOMBOLA_TICKET_MIN, TOMBOLA_TICKET_MAX, cloakroomTicketNumber, tombolaMechanicalSummary } from '../js/tombola.js';
-import { SEANCE_SITES, unlockSeanceSite, resolveSeance, seanceSiteById, seanceMechanicalSummary, seanceFollowerTipData, seanceFollowerTipHTML, seanceRitualTipData, seanceRitualTipHTML, seanceOddsLabel, seanceSittingOccult, SEANCE_DC } from '../js/seance.js';
-import {
-  OUIJA_WORDS, ouijaWordBankIssues, nextOuijaWord, resetOuijaBag, peekOuijaBag, shuffleOuijaWords,
-  letterTimerSeconds, dowsingRadius, lockRadius, dowsingProximity, glassOverTarget, dowsingTell,
-  createDowsingSession, lockLetter, missLetter, bailGoodbye, tickDowsing, sittingOutcome, currentTargetLetter,
-  WRONG_LETTER_PENALTY_S, ouijaBoardMarks, ouijaMarkById, adjacentLetterIds, minAdjacentLetterGap,
-  clickedLetterHitsTarget, resolveOuijaTap,
-} from '../js/seance-ouija.js';
-import {
-  TEST_ROOM_SITTERS, TEST_ROOM_SITE_ID, testRoomSeanceSetup, nextPracticeOuijaWord,
-  resetPracticeOuijaBag, practiceSeanceResult, saveFingerprint,
-} from '../js/test-room.js';
 import { STARTER_SPIRIT } from '../js/spirits.js';
 import { VALLEY_YEAR, valleyClockParts, formatValleyClock, formatValleyClockShort } from '../js/valley-clock.js';
 import { townControl } from '../js/turf.js';
@@ -1660,7 +1647,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /Trump Career/);
   assert.match(html, /\.wh-rival/);
   assert.match(html, /\.wh-trump-box/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
   assert.match(sw, /js\/whist\.js/);
   assert.match(sw, /js\/whist-ui\.js/);
 });
@@ -1673,7 +1660,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
@@ -1691,7 +1678,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2249,7 +2236,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2353,7 +2340,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.wh-corner/);
   assert.match(html, /parish-board\.jpg/);
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   assert.match(sw, /assets\/textures\/whist-pool-cloth\.jpg/);
@@ -2418,7 +2405,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2576,7 +2563,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2597,7 +2584,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openWhist[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2915,7 +2902,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3603,7 +3590,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -4285,7 +4272,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
     assert.ok(fs.existsSync(file), w.photo);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4572,7 +4559,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4838,7 +4825,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -5080,7 +5067,7 @@ await t('ui: Hall hub opens taped section cards and keeps the current sub-page a
   assert.match(app, /Rites & Actions/);
   assert.match(html, /\.hall-hub-card/);
   assert.match(html, /\.hall-stamp/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall hub');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -5253,7 +5240,7 @@ await t('emblem: twenty-eight occult sigils render, and old colour-only saves ke
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -5456,7 +5443,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -6069,7 +6056,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6626,7 +6613,7 @@ await t('turf polaroids: Hebden Bridge, Todmorden, Heptonstall and all 10 zones 
   assert.match(app, /loading="\$\{lazy \? 'lazy' : 'eager'\}"/);
   assert.match(app, /decoding="async"/);
   assert.match(sw, /js\/turf-art\.js/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
   assert.doesNotMatch(sw, /assets\/turf\//);
 });
 await t('turf polaroids: Halifax landmarks resolve to dedicated files, not Piece Hall', async () => {
@@ -7330,7 +7317,7 @@ await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatter
     assert.match(sw, new RegExp(asset.replace(/\./g, '\\.')));
   }
   assert.match(sw, /js\/theme\.js/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
 });
 
 await t('fog: a new hall starts with a small clear patch and a zoomed-in home view', () => {
@@ -7363,7 +7350,7 @@ await t('fog: a new hall starts with a small clear patch and a zoomed-in home vi
   assert.match(html, /\.scout-fog-card/);
   assert.match(html, /masking-tape/);
   assert.match(sw, /js\/fog\.js/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
 });
 await t('fog: walking a route lifts the mist and opens the next ring of spots', () => {
   const home = TOWN_CENTRES.halifax;
@@ -7476,7 +7463,7 @@ await t('ui: newer Yard, department, turf, and pill slips keep the taped stick-o
   assert.match(html, /html\[data-theme="uv"\] \.dept-card/);
   assert.match(html, /html\[data-theme="uv"\] \.town-chip/);
   assert.match(html, /uv-spatter-1\.png/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
 });
 
 await t('gear: hall tags stay short, and long survey effects never become the Polaroid badge', () => {
@@ -7678,7 +7665,7 @@ await t('settings: music volume, sound effects, and moving Polaroids persist in 
   assert.match(music, /cv:musicVolume/);
   assert.match(music, /setVolume/);
   assert.match(sw, /js\/prefs\.js/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
 });
 
 await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Settings holds the wireless and UV Dark', async () => {
@@ -7704,7 +7691,7 @@ await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Set
   assert.match(app, /id="setSfx"/);
   assert.match(app, /id="setPolaroids"/);
   assert.match(app, /freshStart/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
 
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to open the Menu and Settings');
@@ -9077,7 +9064,7 @@ await t('altar: launch wiring, pool-cloth UI, cache bump, and whist rules stay o
   assert.doesNotMatch(ui, /al-chin">[\s\S]*al-move/);
   assert.match(app, /Play Siege the Altar/);
   assert.match(app, /openAltar/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
   assert.match(sw, /assets\/ui\/altar-board-4x4\.jpg/);
   assert.match(sw, /assets\/ui\/altar-score-tray-4x1\.jpg/);
   assert.match(sw, /assets\/ui\/altar-card-back\.jpg/);
@@ -9378,7 +9365,7 @@ await t('tombola: ticket draw and prize resolution', () => {
   assert.match(html, /\.prize-stamp/);
   assert.match(html, /\.cloak-ticket/);
   assert.match(sw, /assets\/bowling-club-tombola\.jpg/);
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
   assert.ok(fs.existsSync(new URL('../assets/bowling-club-tombola.jpg', import.meta.url)));
   assert.match(map, /TICKET/);
 });
@@ -9413,109 +9400,6 @@ await t('heat: Bobby/Councillor Heat build-up and inspection encounter resolutio
     assert.ok(fs.existsSync(new URL('../' + who.photo, import.meta.url)), who.photo);
     assert.ok(fs.existsSync(new URL('../' + who.clip, import.meta.url)), who.clip);
   }
-});
-
-await t('seance: unlock on Stoodley Pike / stone circles and Occult resolution', () => {
-  const pike = seanceSiteById('seance-stoodley');
-  const stones = seanceSiteById('seance-bridestones');
-  const apostles = seanceSiteById('seance-twelve-apostles');
-  const undercliffe = seanceSiteById('seance-undercliffe');
-  assert.ok(pike && stones && apostles && undercliffe);
-  assert.equal(pike.anchorId, 'p-stoodley-pike-monument');
-  let cult = { uid: 'u1', seanceUnlocked: [], bobbyHeat: 4, leader: { stats: { occult: 6 } } };
-  const locked = resolveSeance(cult, pike, { id: 'm1', name: 'Pat', stats: { occult: 8 }, allegiance: 8 }, { day: 4, now });
-  assert.equal(locked.ok, false);
-  cult = unlockSeanceSite(cult, pike.id).cult;
-  cult = unlockSeanceSite(cult, stones.id).cult;
-  cult = unlockSeanceSite(cult, apostles.id).cult;
-  assert.ok(cult.seanceUnlocked.includes('seance-stoodley'));
-  assert.ok(cult.seanceUnlocked.includes('seance-bridestones'));
-  const held = resolveSeance(cult, pike, { id: 'm1', name: 'Pat', stats: { occult: 14 }, allegiance: 8 }, { day: 4, now });
-  assert.equal(held.ok, true);
-  assert.ok(held.roll);
-  if (!held.success) {
-    assert.ok(held.bobbyHeat > 4);
-    assert.ok(held.rattled);
-  } else {
-    assert.ok(held.reward);
-  }
-  const fail = resolveSeance({ ...cult, uid: 'fail-seed-force' }, stones, { id: 'm2', name: 'Low', stats: { occult: 0 }, allegiance: 7 }, { day: 5, now });
-  assert.equal(fail.ok, true);
-  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.match(app, /Hold Seance/);
-  assert.match(app, /assets\/scenes\/seance-ruin\.mp4/);
-  assert.match(app, /assets\/scenes\/seance-ruin\.jpg/);
-  assert.ok(fs.existsSync(new URL('../assets/scenes/seance-ruin.jpg', import.meta.url)));
-  assert.ok(fs.existsSync(new URL('../assets/scenes/seance-ruin.mp4', import.meta.url)));
-  assert.match(app, /RUN SEANCE/);
-  assert.match(app, /THE DARK ANSWERED/);
-  assert.match(app, /SEANCE BOTCHED/);
-  assert.match(app, /data-seance-member/);
-  assert.match(app, /holdLandmarkSeance/);
-  assert.match(app, /getAttribute\('data-seance-member'\)/);
-  assert.equal(seanceMechanicalSummary(held).length > 8, true);
-  assert.ok(SEANCE_SITES.some(s => /Stoodley Pike/.test(s.name)));
-  assert.ok(SEANCE_SITES.some(s => /Bridestones|Twelve Apostles/.test(s.name)));
-  assert.ok(SEANCE_SITES.some(s => /Heptonstall/.test(s.name)));
-});
-
-await t('seance: hover tooltip data and markup show follower stats and sitting rules', () => {
-  const pike = seanceSiteById('seance-stoodley');
-  const cult = { uid: 'u1', leaderStyle: 'moorland-occultist', leader: { id: 'arthur-sutcliffe', style: 'moorland-occultist', stats: { occult: 4 } } };
-  const follower = {
-    id: 'm1', name: 'Pat <Sitter>', rarity: 'uncommon', role: 'Oracle', quirk: 'Hears the pipes',
-    stats: { devotion: 4, charm: 5, menace: 2, occult: 8 },
-  };
-  assert.equal(SEANCE_DC, 10);
-  assert.equal(seanceSittingOccult(cult, follower), 10);
-  assert.equal(seanceOddsLabel(10), 'certain — 36 in 36');
-  assert.equal(seanceOddsLabel(0), '6 in 36 (17%)');
-  const data = seanceFollowerTipData(follower, cult);
-  assert.equal(data.tier, 'Uncommon');
-  assert.equal(data.role, 'Oracle');
-  assert.equal(data.trait, 'Hears the pipes');
-  assert.deepEqual(data.stats, { devotion: 4, charm: 5, menace: 2, occult: 8 });
-  assert.equal(data.bonus, 2);
-  assert.equal(data.sittingOccult, 10);
-  const html = seanceFollowerTipHTML(follower, cult);
-  assert.match(html, /Pat &lt;Sitter&gt;/);
-  assert.match(html, /Uncommon · Oracle · Hears the pipes/);
-  assert.match(html, /Devotion <b>4<\/b>/);
-  assert.match(html, /Charm <b>5<\/b>/);
-  assert.match(html, /Menace <b>2<\/b>/);
-  assert.match(html, /class="seance-tip-stat is-occult">Occult <b>8<\/b>/);
-  assert.match(html, /Sitting Occult 10 \(card 8 \+ hall bonus 2\)/);
-  assert.match(html, /A longer candle and a wider dowsing: certain — 36 in 36/);
-  const ritual = seanceRitualTipData(pike, cult);
-  assert.match(ritual.requirement, /Dowsing Ouija Board/);
-  assert.match(ritual.requirement, /spirit's name/);
-  assert.match(ritual.cost, /18 Heat/);
-  assert.match(ritual.outcomes, /Mythic lead/);
-  assert.match(ritual.bonusLine, /\+2 Occult/);
-  const ritualHTML = seanceRitualTipHTML(pike, cult);
-  assert.match(ritualHTML, /Stoodley Pike/);
-  assert.match(ritualHTML, /Todmorden/);
-  assert.match(ritualHTML, /No Cash/);
-  assert.match(ritualHTML, /rare occult kit/);
-  const heptonstall = seanceRitualTipHTML(seanceSiteById('seance-heptonstall-old'), cult);
-  assert.match(heptonstall, /St Thomas à Becket, Heptonstall/);
-  assert.doesNotMatch(heptonstall, /Heptonstall · Heptonstall/);
-  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  const page = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(app, /bindSeanceTips/);
-  assert.match(app, /aria-describedby="seanceTip"/);
-  assert.match(app, /data-seance-tip="follower"/);
-  assert.match(app, /data-seance-ritual/);
-  assert.match(app, /seanceFollowerTipHTML/);
-  assert.match(app, /seanceRitualTipHTML/);
-  assert.match(app, /pointer-events|showSeanceTip/);
-  assert.match(page, /\.seance-tip\{position:fixed/);
-  assert.match(page, /\.seance-tip\{[^}]*pointer-events:none/);
-  assert.match(page, /\.seance-tip-stat\.is-occult/);
-  assert.match(page, /\.seance-ritual:focus-visible/);
-  assert.match(page, /\.seance-card:focus-visible/);
-  assert.match(sw, /cultivation-phone-108/);
 });
 
 await t('onboarding: eight leaders, custom rename and style, then a named Notice of Expulsion', async () => {
@@ -9788,12 +9672,6 @@ await t('boons: occult, travel, approaches, heat and fog styles and doctrines al
   assert.equal(applyHeatGain({ bobbyHeat: 0, ...quiet }, 10).bobbyHeat, 7);
   assert.equal(applyHeatGain({ bobbyHeat: 0, ...shut }, 10).bobbyHeat, 7);
   assert.equal(applyHeatGain({ bobbyHeat: 0 }, 10).bobbyHeat, 10);
-  const pike = seanceSiteById('seance-stoodley');
-  let cult = unlockSeanceSite({ uid: 'boon', seanceUnlocked: [], bobbyHeat: 0, leaderStyle: 'moorland-occultist', leader: { id: 'arthur-sutcliffe', style: 'moorland-occultist', stats: { occult: 4 } } }, pike.id).cult;
-  const boosted = resolveSeance(cult, pike, { id: 'm1', name: 'Pat', stats: { occult: 6 }, allegiance: 8 }, { day: 4, now });
-  const plain = resolveSeance({ ...cult, leaderStyle: 'chapel-preacher', leader: { id: 'brenda-crabtree', style: 'chapel-preacher' } }, pike, { id: 'm1', name: 'Pat', stats: { occult: 6 }, allegiance: 8 }, { day: 4, now });
-  assert.equal(boosted.roll.occult, 8);
-  assert.equal(plain.roll.occult, 6);
   const occultPitch = E.conversationChance({
     speaker: { stats: { devotion: 4, charm: 4, menace: 4, occult: 5 } },
     cult: occultist, stranger: { rarity: 'common', stats: { devotion: 3, charm: 3, menace: 3, occult: 3 } },
@@ -9845,13 +9723,13 @@ await t('visit: Enter when already at a spot, and a full hall never fails silent
   assert.match(html, /z-index:90/);
 });
 
-await t('ui: seance follower click runs the sitting, and Enter opens a spot already underfoot', async () => {
+await t('ui: Enter opens a spot already underfoot, and landmarks no longer offer a seance', async () => {
   const chrome = chromeBinary();
-  assert.ok(chrome, 'headless Chrome is required to verify seance clicks and Enter');
+  assert.ok(chrome, 'headless Chrome is required to verify Enter');
   const root = fileURLToPath(new URL('..', import.meta.url));
   const httpPort = await freePort();
   const debugPort = await freePort();
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-seance-enter-'));
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-enter-spot-'));
   const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
   const browser = spawn(chrome, [
     '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
@@ -9914,136 +9792,26 @@ await t('ui: seance follower click runs the sitting, and Enter opens a spot alre
       await delay(120);
     }
 
-    const seanceOpen = await evalJs(`(async () => {
-      await window.__cv.openSeanceSite({ id: 'seance-heptonstall-old' });
-      const cards = [...document.querySelectorAll('[data-seance-member]')];
+    const pike = await evalJs(`(async () => {
+      const cv = window.__cv;
+      cv.S.fastTravel = true;
+      const spot = cv.playableAnchors().find(a => a.id === 'p-stoodley-pike-monument' || /Stoodley Pike/.test(a.name || ''));
+      if (!spot) return { found: false };
+      await cv.travelTo(spot);
+      cv.anchorSheet(spot);
+      const sheet = document.getElementById('sheetBody')?.innerText || '';
       return {
-        n: cards.length,
-        run: cards[0]?.innerText || '',
-        polaroid: !!cards[0]?.querySelector('.polaroid'),
-        zoom: !!cards[0]?.querySelector('[data-photo-src]'),
+        found: true,
+        sheet,
+        hold: !!document.getElementById('holdSeanceBtn'),
+        seance: /Hold Seance|Landmark seance|Dowsing Ouija/i.test(sheet),
       };
     })()`);
-    assert.ok(seanceOpen.n >= 1, 'seance modal should list sitters');
-    assert.match(seanceOpen.run, /RUN SEANCE/);
-    assert.equal(seanceOpen.polaroid, true);
-    assert.equal(seanceOpen.zoom, false, 'mini Polaroids must not steal the seance click');
-    const seanceHover = await evalJs(`(async () => {
-      const card = document.querySelector('[data-seance-member]');
-      const ritual = document.querySelector('[data-seance-ritual]');
-      const modal = document.getElementById('modal');
-      const before = card.getBoundingClientRect();
-      const scroll = modal?.scrollTop || 0;
-      const pageX = window.scrollX, pageY = window.scrollY;
-      card.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-      const tip = document.getElementById('seanceTip');
-      const after = card.getBoundingClientRect();
-      const followerTip = {
-        hidden: !!tip?.hidden,
-        text: tip?.innerText || '',
-        html: tip?.innerHTML || '',
-        left: tip ? parseFloat(tip.style.left) : -1,
-        top: tip ? parseFloat(tip.style.top) : -1,
-        width: tip?.offsetWidth || 0,
-      };
-      ritual?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-      const ritualTip = document.getElementById('seanceTip')?.innerText || '';
-      card.focus();
-      const focusTip = document.getElementById('seanceTip')?.innerText || '';
-      return {
-        followerTip,
-        ritualTip,
-        focusTip,
-        dx: Math.abs(after.left - before.left) + Math.abs(after.top - before.top) + Math.abs(after.width - before.width) + Math.abs(after.height - before.height),
-        scroll,
-        scrollAfter: modal?.scrollTop || 0,
-        pageX, pageY,
-        pageXAfter: window.scrollX,
-        pageYAfter: window.scrollY,
-        overflowX: document.documentElement.scrollWidth - window.innerWidth,
-      };
-    })()`);
-    assert.equal(seanceHover.followerTip.hidden, false, 'hovering a sitter should show the seance tooltip');
-    assert.match(seanceHover.followerTip.text, /Devotion/);
-    assert.match(seanceHover.followerTip.text, /Charm/);
-    assert.match(seanceHover.followerTip.text, /Menace/);
-    assert.match(seanceHover.followerTip.text, /Occult/);
-    assert.match(seanceHover.followerTip.html, /is-occult/);
-    assert.match(seanceHover.ritualTip, /Dowsing Ouija Board/);
-    assert.match(seanceHover.ritualTip, /18 Heat/);
-    assert.match(seanceHover.focusTip, /Devotion|Occult/);
-    assert.ok(seanceHover.dx < 1, 'hovering a seance card must not shift layout');
-    assert.equal(seanceHover.scrollAfter, seanceHover.scroll);
-    assert.equal(seanceHover.pageXAfter, seanceHover.pageX);
-    assert.equal(seanceHover.pageYAfter, seanceHover.pageY);
-    assert.ok(seanceHover.followerTip.left >= 8);
-    assert.ok(seanceHover.followerTip.top >= 8);
-    assert.ok(seanceHover.overflowX <= 1, 'tooltip must not trigger a horizontal scrollbar');
-    const seanceBoard = await evalJs(`(async () => {
-      const card = document.querySelector('[data-seance-member]');
-      card?.click();
-      for (let i = 0; i < 40; i++) {
-        if (document.getElementById('ouijaSitting')) break;
-        await new Promise(r => setTimeout(r, 80));
-      }
-      const board = document.getElementById('ouijaSitting');
-      const stage = document.getElementById('ouijaStage');
-      return {
-        board: !!board,
-        photo: document.querySelector('.ouija-photo')?.getAttribute('src') || '',
-        slots: document.querySelectorAll('.ouija-slot').length,
-        word: window.__cv.seanceOuijaDebug?.()?.session?.()?.word || '',
-        kicker: document.querySelector('.ouija-kicker')?.textContent || '',
-        hint: document.querySelector('.ouija-hint')?.textContent || '',
-        marks: document.querySelectorAll('[data-ouija-mark]').length,
-        glass: !!document.getElementById('ouijaGlass'),
-        candle: !!document.getElementById('ouijaCandle'),
-        scroll: Math.max(document.documentElement.scrollHeight - window.innerHeight, document.getElementById('modal')?.scrollHeight - window.innerHeight || 0),
-        stageH: stage?.getBoundingClientRect().height || 0,
-      };
-    })()`);
-    assert.equal(seanceBoard.board, true, 'picking a sitter should open the Dowsing Ouija Board');
-    assert.match(seanceBoard.photo, /seance-ouija-parchment\.jpg/);
-    assert.match(seanceBoard.word, /^[A-Z]{4,9}$/);
-    assert.equal(seanceBoard.slots, seanceBoard.word.length);
-    assert.match(seanceBoard.kicker, /spirit's name/i);
-    assert.match(seanceBoard.hint, /name of the spirit/i);
-    assert.ok(seanceBoard.marks >= 39);
-    assert.equal(seanceBoard.glass, true);
-    assert.equal(seanceBoard.candle, true);
-    assert.ok(seanceBoard.scroll <= 2, 'the Ouija board must fit without scrolling');
-    assert.ok(seanceBoard.stageH > 180, 'the parchment stage should fill the sitting');
-    const seanceHeld = await evalJs(`(async () => {
-      const dbg = window.__cv.seanceOuijaDebug?.();
-      const n = dbg?.session?.()?.word?.length || 0;
-      for (let i = 0; i < n; i++) dbg?.lockCurrent();
-      for (let i = 0; i < 70; i++) {
-        if (document.getElementById('spiritChase') || document.getElementById('seanceSlip')) break;
-        await new Promise(r => setTimeout(r, 80));
-      }
-      if (document.getElementById('spiritChase')) {
-        window.__cv.spiritChaseDebug?.()?.escape?.();
-        for (let i = 0; i < 90; i++) {
-          if (document.getElementById('chaseEndGo')) break;
-          await new Promise(r => setTimeout(r, 80));
-        }
-        document.getElementById('chaseEndGo')?.click();
-      }
-      for (let i = 0; i < 70; i++) {
-        if (document.getElementById('seanceSlip')) break;
-        await new Promise(r => setTimeout(r, 80));
-      }
-      return {
-        held: window.__cv.S.cult?.seanceHeld || [],
-        slip: document.getElementById('seanceSlip')?.innerText || '',
-        stamp: document.querySelector('#seanceSlip .prize-stamp')?.textContent || '',
-      };
-    })()`);
-    assert.ok(seanceHeld.held.length >= 1, 'finishing the Ouija sitting should execute holdLandmarkSeance');
-    assert.match(seanceHeld.stamp, /THE DARK ANSWERED|SEANCE BOTCHED|GOODBYE/);
-    assert.match(seanceHeld.slip, /glass spelled|spirit was|letters through|GOODBYE|Heat/);
-    await evalJs(`document.getElementById('modalX')?.click()`);
-    await delay(150);
+    assert.equal(pike.found, true, 'Stoodley Pike should still be on the sheet');
+    assert.equal(pike.hold, false, 'Stoodley Pike must not keep a Hold Seance button');
+    assert.equal(pike.seance, false, 'landmark copy must not point at a seance');
+    await evalJs(`document.getElementById('sheetX')?.click()`);
+    await delay(120);
 
     const entered = await evalJs(`(async () => {
       const cv = window.__cv;
@@ -10123,7 +9891,6 @@ await t('ui: seance follower click runs the sitting, and Enter opens a spot alre
     stop();
   }
 });
-
 await t('contest: Hex the spot replaces poach, weakens defence, and pays Mystery and XP', () => {
   assert.equal(TURF_INTENTS.poach, undefined);
   assert.ok(TURF_INTENTS.hex);
@@ -10268,171 +10035,6 @@ await t('ui: Fortify and Hex keep taped rule tooltips, and trays show both cult 
   assert.match(html, /\.contest-tip\{position:fixed/);
 });
 
-await t('ouija: spirit-name bank is 150–250 unique 4–9 letter A–Z names', () => {
-  assert.equal(ouijaWordBankIssues().length, 0, ouijaWordBankIssues().join('; '));
-  assert.ok(OUIJA_WORDS.length >= 150);
-  assert.ok(OUIJA_WORDS.length <= 250);
-  assert.equal(new Set(OUIJA_WORDS).size, OUIJA_WORDS.length);
-  for (const word of OUIJA_WORDS) assert.match(word, /^[A-Z]{4,9}$/);
-  for (const sample of ['AGNES', 'HIRAM', 'MABEL', 'SILAS', 'EPHRAIM', 'ENOCH', 'BERYL', 'BARNABAS', 'MAUD', 'OBED', 'MORWENNA', 'GIDEON', 'MARTHA', 'EZRA', 'HESTER', 'THADDEUS', 'ALFRED', 'FLORRIE', 'AMOS', 'TABITHA', 'BRAMWELL', 'OSWALD', 'CLARICE', 'MALACHI']) {
-    assert.ok(OUIJA_WORDS.includes(sample), sample);
-  }
-  for (const gone of ['COVEN', 'SIGIL', 'CAIRN', 'OUIJA', 'WIGHT']) {
-    assert.equal(OUIJA_WORDS.includes(gone), false, gone + ' should leave the spirit-name pool');
-  }
-  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-108/);
-  assert.match(sw, /assets\/seance-ouija-parchment\.jpg/);
-  assert.ok(fs.existsSync(new URL('../assets/seance-ouija-parchment.jpg', import.meta.url)));
-});
-
-await t('ouija: persisted shuffle bag never repeats until the pool cycles', () => {
-  const store = new Map();
-  const storage = {
-    getItem: k => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => { store.set(k, String(v)); },
-  };
-  resetOuijaBag(storage);
-  const seen = [];
-  for (let i = 0; i < OUIJA_WORDS.length; i++) seen.push(nextOuijaWord({ storage, random: () => 0.37 }));
-  assert.equal(new Set(seen).size, OUIJA_WORDS.length);
-  assert.equal(peekOuijaBag(storage).length, 0);
-  const again = nextOuijaWord({ storage, random: () => 0.11 });
-  assert.ok(OUIJA_WORDS.includes(again));
-  const shuffled = shuffleOuijaWords(OUIJA_WORDS, () => 0.5);
-  assert.equal(shuffled.length, OUIJA_WORDS.length);
-  const nodeWord = nextOuijaWord({ storage: null, random: () => 0.2 });
-  assert.match(nodeWord, /^[A-Z]{4,9}$/);
-});
-
-await t('ouija: dowsing proximity, occult scaling, lock, miss, goodbye, and shatter', () => {
-  assert.equal(letterTimerSeconds(0), 11);
-  assert.equal(letterTimerSeconds(4), 13);
-  assert.equal(letterTimerSeconds(20), 18);
-  assert.ok(dowsingRadius(8) > dowsingRadius(1));
-  assert.ok(lockRadius(8) > lockRadius(1));
-  assert.equal(dowsingProximity(0.5, 0.5, 0.5, 0.5, 2), 1);
-  assert.equal(dowsingProximity(0.1, 0.1, 0.9, 0.9, 0), 0);
-  const mid = dowsingProximity(0.5, 0.5, 0.62, 0.5, 2);
-  assert.ok(mid > 0 && mid < 1);
-  assert.equal(glassOverTarget(0.5, 0.5, 0.5, 0.5, 0), true);
-  assert.equal(glassOverTarget(0.1, 0.1, 0.9, 0.9, 0), false);
-  assert.equal(dowsingTell(0), 'Cold…');
-  assert.equal(dowsingTell(0.4), 'A draught…');
-  assert.equal(dowsingTell(0.7), 'Close…');
-  assert.equal(dowsingTell(0.95, { overTarget: true }), 'Rattling — tap to lock');
-
-  let session = createDowsingSession({ word: 'AGNES', occult: 2 });
-  assert.equal(currentTargetLetter(session), 'A');
-  const locked = lockLetter(session, 'A');
-  assert.equal(locked.ok, true);
-  session = locked.session;
-  assert.deepEqual(session.found, ['A']);
-  assert.equal(currentTargetLetter(session), 'G');
-  const before = session.timer;
-  const missed = missLetter(session, 'Z');
-  assert.equal(missed.ok, false);
-  session = missed.session;
-  assert.ok(Math.abs((before - session.timer) - WRONG_LETTER_PENALTY_S) < 1e-9);
-  const earlyBye = bailGoodbye(createDowsingSession({ word: 'HIRAM', occult: 0 }));
-  assert.equal(earlyBye.ok, false);
-  const afterOne = lockLetter(createDowsingSession({ word: 'HIRAM', occult: 0 }), 'H').session;
-  const bye = bailGoodbye(afterOne);
-  assert.equal(bye.ok, true);
-  assert.equal(sittingOutcome(bye.session), 'partial');
-
-  session = createDowsingSession({ word: 'MAUD', occult: 0 });
-  for (const ch of 'MAUD') session = lockLetter(session, ch).session;
-  assert.equal(session.status, 'held');
-  assert.equal(sittingOutcome(session), 'held');
-
-  session = createDowsingSession({ word: 'BARNABAS', occult: 0 });
-  for (const ch of 'BARNABAS') session = lockLetter(session, ch).session;
-  assert.equal(session.status, 'held');
-  session = createDowsingSession({ word: 'SUTCLIFFE', occult: 0 });
-  for (const ch of 'SUTCLIFFE') session = lockLetter(session, ch).session;
-  assert.equal(session.status, 'held');
-  assert.throws(() => createDowsingSession({ word: 'IVY', occult: 0 }), /4 to 9 letters/);
-  assert.throws(() => createDowsingSession({ word: 'BARTHOLOMEW', occult: 0 }), /4 to 9 letters/);
-
-  session = tickDowsing(createDowsingSession({ word: 'SILAS', occult: 0 }), 12);
-  assert.equal(session.status, 'shattered');
-  assert.equal(sittingOutcome(session), 'botched');
-
-  const pike = seanceSiteById('seance-stoodley');
-  let cult = unlockSeanceSite({ uid: 'ouija', seanceUnlocked: [], bobbyHeat: 3 }, pike.id).cult;
-  const held = resolveSeance(cult, pike, { id: 'm1', name: 'Pat', stats: { occult: 6 }, allegiance: 8 }, { day: 4, now, outcome: 'held', word: 'AGNES', found: 5, omen: 'Held, inked, and done.' });
-  assert.equal(held.success, true);
-  assert.equal(held.word, 'AGNES');
-  assert.match(held.msg, /glass spelled the name AGNES/);
-  const smashed = resolveSeance(cult, pike, { id: 'm1', name: 'Pat', stats: { occult: 6 }, allegiance: 8 }, { day: 5, now, outcome: 'botched', word: 'SILAS', found: 1 });
-  assert.equal(smashed.success, false);
-  assert.ok(smashed.bobbyHeat > 3);
-  assert.equal(smashed.word, 'SILAS');
-  assert.match(smashed.msg, /spirit was SILAS/);
-  const partial = resolveSeance(cult, pike, { id: 'm1', name: 'Pat', stats: { occult: 6 }, allegiance: 8 }, { day: 6, now, outcome: 'partial', word: 'MABEL', found: 2 });
-  assert.equal(partial.partial, true);
-  assert.equal(partial.bobbyHeat, undefined);
-  assert.match(seanceMechanicalSummary(partial), /Partial sitting/);
-});
-
-await t('ouija: clicking an adjacent letter misses; clicking the target letter hits', () => {
-  const marks = ouijaBoardMarks();
-  const gap = minAdjacentLetterGap(marks);
-  assert.ok(gap > 0.04 && gap < 0.05, 'end-arc letters sit close together');
-  assert.ok(lockRadius(0) < gap * 0.5, 'lock radius must stay inside the target letter');
-  assert.ok(lockRadius(20) < gap * 0.5, 'even high Occult must not reach a neighbour centre');
-  assert.ok(lockRadius(8) > lockRadius(1));
-
-  for (const mark of marks.filter(m => m.kind === 'letter')) {
-    assert.equal(clickedLetterHitsTarget(mark.id, mark.id), true, mark.id + ' should hit itself');
-    assert.equal(glassOverTarget(mark.x / 100, mark.y / 100, mark.x / 100, mark.y / 100, 8), true);
-    const tapSelf = resolveOuijaTap({
-      clickedId: mark.id,
-      glassX: mark.x / 100,
-      glassY: mark.y / 100,
-      targetLetter: mark.id,
-      occult: 8,
-    });
-    assert.equal(tapSelf.hit, true, 'clicking ' + mark.id + ' should lock ' + mark.id);
-    for (const adjId of adjacentLetterIds(mark.id, marks)) {
-      const adj = ouijaMarkById(adjId, marks);
-      assert.equal(clickedLetterHitsTarget(adjId, mark.id), false, adjId + ' is not ' + mark.id);
-      assert.equal(
-        glassOverTarget(adj.x / 100, adj.y / 100, mark.x / 100, mark.y / 100, 20),
-        false,
-        'glass on ' + adjId + ' must not count as over ' + mark.id,
-      );
-      const tapAdj = resolveOuijaTap({
-        clickedId: adjId,
-        glassX: adj.x / 100,
-        glassY: adj.y / 100,
-        targetLetter: mark.id,
-        occult: 20,
-      });
-      assert.equal(tapAdj.hit, false, 'clicking adjacent ' + adjId + ' must not hit ' + mark.id);
-      assert.equal(tapAdj.miss, true);
-      assert.equal(tapAdj.letter, adjId);
-    }
-  }
-
-  const ui = fs.readFileSync(new URL('../js/seance-ouija-ui.js', import.meta.url), 'utf8');
-  const props = fs.readFileSync(new URL('../js/seance-ouija-props.js', import.meta.url), 'utf8');
-  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(ui, /resolveOuijaTap/);
-  assert.match(ui, /testAtGlass\(live, spot\)/);
-  assert.match(ui, /ouijaGlassCanvas/);
-  assert.match(ui, /ouijaCandleCanvas/);
-  assert.match(props, /drawOuijaGlass/);
-  assert.match(props, /drawOuijaCandle/);
-  assert.match(props, /syncOuijaGlassRefraction/);
-  assert.match(html, /\.ouija-glass-refract/);
-  assert.match(html, /\.ouija-candle-canvas/);
-  assert.match(sw, /js\/seance-ouija-props\.js/);
-  assert.match(sw, /cultivation-phone-108/);
-});
-
 await t('clock: live local time maps onto the valley year 1974 in en-GB 24-hour style', () => {
   assert.equal(VALLEY_YEAR, 1974);
   const stamp = new Date(2026, 11, 28, 13, 8, 42);
@@ -10446,7 +10048,7 @@ await t('clock: live local time maps onto the valley year 1974 in en-GB 24-hour 
   assert.equal(formatValleyClockShort(morning), '1 Jan · 09:05');
   assert.doesNotMatch(formatValleyClock(stamp), /2026|PM|AM|pm|am/);
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-108/);
+  assert.match(sw, /cultivation-phone-109/);
   assert.match(sw, /js\/valley-clock\.js/);
 });
 await t('ui: Daily Ready stays on the HUD beside the live 1970s clock', () => {
@@ -10474,355 +10076,6 @@ await t('ui: Daily Ready stays on the HUD beside the live 1970s clock', () => {
   assert.match(app, /setInterval\(\(\) => renderValleyClock\(\), 1000\)/);
   assert.doesNotMatch(app, /short: 'Daily'[\s\S]{0,80}valleyClock/);
 });
-await t('test room: practice seance setup uses Stoodley Pike and sample Occult sitters', () => {
-  const setup = testRoomSeanceSetup();
-  assert.equal(TEST_ROOM_SITE_ID, 'seance-stoodley');
-  assert.equal(setup.site?.name, 'Stoodley Pike');
-  assert.equal(setup.site?.town, 'Todmorden');
-  assert.ok(TEST_ROOM_SITTERS.length >= 2);
-  assert.equal(setup.sitter.name, 'Mabel Crabtree');
-  assert.equal(setup.occult, 8);
-  assert.ok(setup.sitters.every(s => (s.stats?.occult || 0) > 0));
-  resetPracticeOuijaBag();
-  const first = nextPracticeOuijaWord({ random: () => 0.21 });
-  const second = nextPracticeOuijaWord({ random: () => 0.21 });
-  assert.match(first, /^[A-Z]{4,9}$/);
-  assert.match(second, /^[A-Z]{4,9}$/);
-  assert.notEqual(first, second);
-});
-
-await t('test room: practice seance results never mutate cult save state', () => {
-  const pike = seanceSiteById('seance-stoodley');
-  const cult = unlockSeanceSite({
-    uid: 'practice-hall',
-    seanceUnlocked: [],
-    seanceHeld: [{ siteId: pike.id, memberId: 'm1', day: 2, ok: true }],
-    bobbyHeat: 4,
-    heatPending: 0,
-    weapons: ['ouija-board'],
-    parishHints: [],
-    leader: { id: 'arthur-sutcliffe', stats: { occult: 4, devotion: 5 } },
-    approachesSpent: 1,
-    lastActionDay: 3,
-  }, pike.id).cult;
-  const members = [{ id: 'm1', name: 'Pat', allegiance: 8, stats: { occult: 6 } }];
-  const before = saveFingerprint(cult, members, [{ day: 1 }]);
-  const held = practiceSeanceResult({
-    site: pike,
-    member: TEST_ROOM_SITTERS[0],
-    sitting: { outcome: 'held', word: 'AGNES', found: 5, omen: 'Held, inked, and done.' },
-  });
-  const smashed = practiceSeanceResult({
-    site: pike,
-    member: TEST_ROOM_SITTERS[0],
-    sitting: { outcome: 'botched', word: 'SILAS', found: 1 },
-  });
-  const bye = practiceSeanceResult({
-    site: pike,
-    member: TEST_ROOM_SITTERS[1],
-    sitting: { outcome: 'partial', word: 'MABEL', found: 2 },
-  });
-  assert.equal(held.practice, true);
-  assert.equal(held.success, true);
-  assert.match(seanceMechanicalSummary(held), /book stays shut|Nothing is written/);
-  assert.equal(smashed.success, false);
-  assert.equal(smashed.bobbyHeat, undefined);
-  assert.equal(smashed.rattled, undefined);
-  assert.match(seanceMechanicalSummary(smashed), /Heat and Allegiance stay/);
-  assert.equal(bye.partial, true);
-  assert.match(seanceMechanicalSummary(bye), /book stays shut/);
-  assert.equal(saveFingerprint(cult, members, [{ day: 1 }]), before);
-  assert.equal(cult.bobbyHeat, 4);
-  assert.equal(cult.seanceHeld.length, 1);
-  assert.equal(members[0].allegiance, 8);
-  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(app, /id="menuTestRoom"/);
-  assert.match(app, /id="testLaunchSeance"/);
-  assert.match(app, /openTestSeance/);
-  assert.match(app, /practiceSeanceResult/);
-  assert.match(app, /ouijaRunAgain/);
-  assert.match(app, /ouijaNewWord/);
-  assert.match(app, /Back to Test Room/);
-  assert.doesNotMatch(app, /openTestSeance[\s\S]{0,800}holdLandmarkSeance/);
-  assert.match(html, /id="testRoomScreen"/);
-  assert.match(html, /\.test-card/);
-  assert.match(html, /\.ouija-practice-acts/);
-  assert.match(sw, /js\/test-room\.js/);
-  assert.match(sw, /cultivation-phone-108/);
-});
-
-await t('ui: Test Room launches a practice Dowsing Ouija sitting and can replay without writing the book', async () => {
-  const chrome = chromeBinary();
-  assert.ok(chrome, 'headless Chrome is required to verify the Seance Test Room');
-  const root = fileURLToPath(new URL('..', import.meta.url));
-  const httpPort = await freePort();
-  const debugPort = await freePort();
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-test-room-'));
-  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
-  const browser = spawn(chrome, [
-    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
-    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
-  ], { stdio: 'ignore' });
-  const stop = () => {
-    try { browser.kill('SIGKILL'); } catch {}
-    try { server.kill('SIGKILL'); } catch {}
-    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
-  };
-  try {
-    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
-    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
-    const pageUrl = `http://127.0.0.1:${httpPort}/index.html`;
-    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
-    const ws = new WebSocket(created.webSocketDebuggerUrl);
-    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
-    const send = cdpClient(ws);
-    await send('Runtime.enable');
-    await send('Page.enable');
-    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
-    const evalJs = async expression => {
-      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-      if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text || 'Chrome evaluation failed');
-      return result.result.value;
-    };
-    for (let i = 0; i < 50; i++) {
-      if (await evalJs(`!!document.getElementById('menuTestRoom')`)) break;
-      await delay(150);
-    }
-    await evalJs(`document.getElementById('menuCampaign')?.click()`);
-    for (let i = 0; i < 30; i++) {
-      if (await evalJs(`!!document.querySelector('[data-leader="arthur-sutcliffe"]')`)) break;
-      await delay(120);
-    }
-    await evalJs(`document.querySelector('[data-leader="arthur-sutcliffe"]')?.click()`);
-    await delay(120);
-    await evalJs(`document.getElementById('obNext')?.click()`);
-    await delay(200);
-    for (const stat of ['devotion', 'charm', 'menace', 'occult', 'cash']) {
-      await evalJs(`document.querySelector('[data-roll="${stat}"]')?.click()`);
-      await delay(70);
-    }
-    await evalJs(`document.getElementById('obNext')?.click()`);
-    await delay(200);
-    await evalJs(`(() => { const el = document.getElementById('cName'); if (el) el.value = 'The Damp Stair'; })()`);
-    await evalJs(`document.getElementById('obNext')?.click()`);
-    await delay(200);
-    await evalJs(`document.getElementById('obNext')?.click()`);
-    for (let i = 0; i < 50; i++) {
-      if (await evalJs(`!!window.__cv?.S?.cult && !!document.getElementById('briefGo')`)) break;
-      await delay(120);
-    }
-    await evalJs(`document.getElementById('briefGo')?.click()`);
-    await delay(300);
-    for (let i = 0; i < 30; i++) {
-      if (await evalJs(`(window.__cv?.S?.members || []).length >= 1 && !document.getElementById('briefGo')`)) break;
-      await delay(120);
-    }
-
-    const before = await evalJs(`(() => {
-      const cv = window.__cv;
-      return {
-        held: (cv.S.cult?.seanceHeld || []).length,
-        heat: cv.S.cult?.bobbyHeat || 0,
-        unlocked: [...(cv.S.cult?.seanceUnlocked || [])],
-        weapons: [...(cv.S.cult?.weapons || [])],
-        occult: cv.S.cult?.leader?.stats?.occult || 0,
-        members: (cv.S.members || []).map(m => ({ id: m.id, allegiance: m.allegiance })),
-        bag: localStorage.getItem('cv:seanceOuijaBag'),
-      };
-    })()`);
-
-    await evalJs(`window.__cv.openTestRoom()`);
-    await delay(120);
-    const room = await evalJs(`(() => {
-      const screen = document.getElementById('testRoomScreen');
-      const seance = document.getElementById('testSeanceCard');
-      const siege = document.getElementById('testSiegeCard');
-      const box = seance?.getBoundingClientRect();
-      return {
-        open: screen?.classList.contains('on') && !screen.hidden,
-        title: document.querySelector('#testRoomBody h1')?.textContent || '',
-        seance: seance?.innerText || '',
-        siege: siege?.innerText || '',
-        launch: !!document.getElementById('testLaunchSeance'),
-        left: box?.left || 0,
-        top: box?.top || 0,
-        width: box?.width || 0,
-        height: box?.height || 0,
-      };
-    })()`);
-    assert.equal(room.open, true, 'Test Room should open from the Menu hook');
-    assert.match(room.title, /Test Room/);
-    assert.match(room.seance, /Dowsing Ouija/i);
-    assert.match(room.seance, /Stoodley Pike/i);
-    assert.match(room.seance, /Mabel Crabtree/i);
-    assert.match(room.seance, /Occult 8/i);
-    assert.match(room.siege, /Siege the Altar/i);
-    assert.equal(room.launch, true);
-
-    await evalJs(`document.getElementById('testLaunchSeance')?.click()`);
-    for (let i = 0; i < 40; i++) {
-      if (await evalJs(`!!document.getElementById('ouijaSitting')`)) break;
-      await delay(80);
-    }
-    const board = await evalJs(`(() => ({
-      board: !!document.getElementById('ouijaSitting'),
-      kicker: document.querySelector('.ouija-kicker')?.textContent || '',
-      sitter: document.querySelector('.ouija-sitter')?.textContent || '',
-      photo: document.querySelector('.ouija-photo')?.getAttribute('src') || '',
-      slots: document.querySelectorAll('.ouija-slot').length,
-      hint: document.querySelector('.ouija-hint')?.textContent || '',
-      glass: !!document.getElementById('ouijaGlass'),
-    }))()`);
-    assert.equal(board.board, true, 'Test Room should drop straight into the Dowsing Ouija Board');
-    assert.match(board.kicker, /Stoodley Pike/);
-    assert.match(board.kicker, /spirit's name/i);
-    assert.match(board.sitter, /Mabel Crabtree/);
-    assert.match(board.sitter, /Occult 8/);
-    assert.match(board.photo, /seance-ouija-parchment\.jpg/);
-    assert.match(board.hint, /name of the spirit/i);
-    assert.equal(board.glass, true);
-
-    const firstWord = await evalJs(`window.__cv.seanceOuijaDebug?.()?.session?.()?.word || ''`);
-    assert.match(firstWord, /^[A-Z]{4,9}$/);
-    assert.equal(board.slots, firstWord.length);
-    await evalJs(`(() => { const dbg = window.__cv.seanceOuijaDebug?.(); const n = dbg?.session?.()?.word?.length || 0; for (let i = 0; i < n; i++) dbg?.lockCurrent(); })()`);
-    for (let i = 0; i < 70; i++) {
-      if (await evalJs(`!!document.getElementById('spiritChase')`)) break;
-      await delay(80);
-    }
-    const chaseOpen = await evalJs(`(() => ({
-      chase: !!document.getElementById('spiritChase'),
-      plate: document.querySelector('#spiritChase .chase-plate-src')?.getAttribute('src') || document.getElementById('lostContactFrame')?.getAttribute('src') || '',
-      objective: document.getElementById('chaseObjective')?.textContent || '',
-      frame: document.getElementById('lostContactFrame')?.getAttribute('src') || '',
-    }))()`);
-    assert.equal(chaseOpen.chase, true, 'a held practice sitting should open the Spirit Chase');
-    assert.match(chaseOpen.plate, /assets\/spirits\//);
-    assert.match(chaseOpen.frame, /games\/lost-contact\/index\.html/);
-    assert.match(chaseOpen.frame, /cutout=/);
-    assert.match(chaseOpen.frame, /face=/);
-    assert.match(chaseOpen.objective, /Catch /);
-    await evalJs(`window.__cv.spiritChaseDebug?.()?.catch?.()`);
-    for (let i = 0; i < 80; i++) {
-      if (await evalJs(`!!document.getElementById('chaseEndGo')`)) break;
-      await delay(80);
-    }
-    await evalJs(`document.getElementById('chaseEndGo')?.click()`);
-    for (let i = 0; i < 70; i++) {
-      if (await evalJs(`!!document.getElementById('ouijaPracticeActs')`)) break;
-      await delay(80);
-    }
-    const settled = await evalJs(`(() => ({
-      acts: !!document.getElementById('ouijaPracticeActs'),
-      again: document.getElementById('ouijaRunAgain')?.textContent || '',
-      neu: document.getElementById('ouijaNewWord')?.textContent || '',
-      back: document.getElementById('ouijaBackTestRoom')?.textContent || '',
-      slip: document.getElementById('seanceSlip')?.innerText || '',
-      held: (window.__cv.S.cult?.seanceHeld || []).length,
-      heat: window.__cv.S.cult?.bobbyHeat || 0,
-    }))()`);
-    assert.equal(settled.acts, true, 'a finished practice sitting should offer replay controls');
-    assert.match(settled.again, /Run Again/i);
-    assert.match(settled.neu, /New Spirit/i);
-    assert.match(settled.back, /Back to Test Room/i);
-    assert.match(settled.slip, /book stays shut|Practice|GOODBYE|Heat and Allegiance stay|caught/i);
-    assert.equal(settled.held, before.held);
-    assert.equal(settled.heat, before.heat);
-
-    await evalJs(`document.getElementById('ouijaRunAgain')?.click()`);
-    for (let i = 0; i < 40; i++) {
-      if (await evalJs(`!!document.getElementById('ouijaSitting') && !document.getElementById('ouijaPracticeActs')`)) break;
-      await delay(80);
-    }
-    const replay = await evalJs(`(() => ({
-      board: !!document.getElementById('ouijaSitting'),
-      word: window.__cv.seanceOuijaDebug?.()?.session?.()?.word || '',
-      acts: !!document.getElementById('ouijaPracticeActs'),
-    }))()`);
-    assert.equal(replay.board, true, 'Run Again should reopen the board');
-    assert.equal(replay.acts, false);
-    assert.equal(replay.word, firstWord, 'Run Again should keep the same word');
-
-    await evalJs(`window.__cv.seanceOuijaDebug?.()?.timeout?.()`);
-    for (let i = 0; i < 70; i++) {
-      if (await evalJs(`!!document.getElementById('ouijaNewWord')`)) break;
-      await delay(80);
-    }
-    await evalJs(`document.getElementById('ouijaNewWord')?.click()`);
-    for (let i = 0; i < 40; i++) {
-      if (await evalJs(`!!document.getElementById('ouijaSitting') && !document.getElementById('ouijaPracticeActs')`)) break;
-      await delay(80);
-    }
-    const next = await evalJs(`window.__cv.seanceOuijaDebug?.()?.session?.()?.word || ''`);
-    assert.match(next, /^[A-Z]{4,9}$/);
-    assert.notEqual(next, firstWord, 'New Spirit should draw a different practice name');
-
-    await evalJs(`document.getElementById('modalX')?.click()`);
-    await delay(150);
-    const back = await evalJs(`(() => {
-      const screen = document.getElementById('testRoomScreen');
-      const seance = document.getElementById('testSeanceCard');
-      const box = seance?.getBoundingClientRect();
-      return {
-        open: screen?.classList.contains('on') && !screen.hidden,
-        board: !!document.getElementById('ouijaSitting'),
-        left: box?.left || 0,
-        top: box?.top || 0,
-        width: box?.width || 0,
-        height: box?.height || 0,
-        held: (window.__cv.S.cult?.seanceHeld || []).length,
-        heat: window.__cv.S.cult?.bobbyHeat || 0,
-        unlocked: [...(window.__cv.S.cult?.seanceUnlocked || [])],
-        weapons: [...(window.__cv.S.cult?.weapons || [])],
-        occult: window.__cv.S.cult?.leader?.stats?.occult || 0,
-        members: (window.__cv.S.members || []).map(m => ({ id: m.id, allegiance: m.allegiance })),
-        bag: localStorage.getItem('cv:seanceOuijaBag'),
-      };
-    })()`);
-    assert.equal(back.open, true, 'closing a practice sitting should return to the Test Room');
-    assert.equal(back.board, false);
-    assert.ok(Math.abs(back.left - room.left) < 1 && Math.abs(back.top - room.top) < 1, 'Test Room layout should not shift after a sitting');
-    assert.ok(Math.abs(back.width - room.width) < 1 && Math.abs(back.height - room.height) < 1);
-    assert.equal(back.held, before.held);
-    assert.equal(back.heat, before.heat);
-    assert.deepEqual(back.unlocked, before.unlocked);
-    assert.deepEqual(back.weapons, before.weapons);
-    assert.equal(back.occult, before.occult);
-    assert.deepEqual(back.members, before.members);
-    assert.equal(back.bag, before.bag);
-  } finally {
-    stop();
-  }
-});
-
-await t('ouija: spelled names map to real spirits and draws skip owned plates where possible', () => {
-  const names = spiritOuijaNames();
-  assert.equal(names.length, SPIRITS.length);
-  assert.equal(new Set(names).size, names.length);
-  for (const spirit of SPIRITS) {
-    const word = ouijaNameOf(spirit);
-    assert.match(word, /^[A-Z]{4,9}$/);
-    assert.ok(OUIJA_WORDS.includes(word), word);
-    assert.equal(spiritByOuijaName(word)?.id, spirit.id);
-    assert.equal(chaseQuarryFromWord(word)?.id, spirit.id);
-  }
-  const young = { uid: 'draw', foundSpirits: [] };
-  for (let i = 0; i < 40; i++) {
-    const drawn = drawSeanceSpirit(young, [], { random: () => (i + 0.3) / 40, occult: 4 });
-    assert.ok(drawn?.id);
-    assert.notEqual(drawn.rarity, 'mythic');
-  }
-  const owned = { uid: 'draw', foundSpirits: SPIRITS.filter(s => s.rarity === 'epic').map(s => s.id) };
-  const next = drawSeanceSpirit(owned, [], { random: () => 0.2, occult: 4 });
-  assert.ok(next);
-  assert.notEqual(next.rarity, 'epic');
-  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /\.polaroid\.tier-epic/);
-  assert.match(html, /\.spirit-chase/);
-});
-
 await t('ouija: new spirit records stay inside tier totals and caps', () => {
   const fresh = SPIRITS.filter(s => ['epic', 'legendary', 'mythic'].includes(s.rarity) && s.photo.startsWith('assets/spirits/') && !['mally-dunne', 'calder-watcher', 'surveyor-hirst', 'mrs-kettle', 'saddleworth-bound', 'wessenden-overflow', 'pell-vestry'].includes(s.id));
   assert.equal(fresh.length, 24);
@@ -10841,23 +10094,15 @@ await t('ouija: new spirit records stay inside tier totals and caps', () => {
     assert.equal(member.rarity, s.rarity);
     assert.equal(member.spirit, true);
   }
-  assert.ok(chaseDifficulty('mythic').herSpeed > chaseDifficulty('legendary').herSpeed);
-  assert.ok(chaseDifficulty('legendary').limit < chaseDifficulty('epic').limit);
-  assert.ok(chaseDifficulty('mythic').maze > chaseDifficulty('epic').maze);
 });
 
 await t('spirits: every new Ouija spirit has a silent looping clip mapped', async () => {
   const { clipFor } = await import('../js/animated.js');
   const fresh = SPIRITS.filter(s => !['mally-dunne', 'calder-watcher', 'surveyor-hirst', 'mrs-kettle', 'saddleworth-bound', 'wessenden-overflow', 'pell-vestry'].includes(s.id));
   assert.equal(fresh.length, 24);
-  const chaseHost = fs.readFileSync(new URL('../js/lost-contact-host.js', import.meta.url), 'utf8');
-  const lost = fs.readFileSync(new URL('../games/lost-contact/game.js', import.meta.url), 'utf8');
-  const lostRender = fs.readFileSync(new URL('../games/lost-contact/render.js', import.meta.url), 'utf8');
-  assert.match(chaseHost, /games\/lost-contact\/index\.html/);
-  assert.match(chaseHost, /face: spiritFaceCrop/);
-  assert.match(lost, /lost-contact-result/);
-  assert.match(lostRender, /uSpiritScare/);
-  assert.match(chaseHost, /chase-caught[\s\S]{0,80}data-living/);
+  for (const spirit of SPIRITS) {
+    assert.ok(fs.existsSync(new URL('../assets/spirits/cutout/' + spirit.id + '.webp', import.meta.url)), spirit.id + ' cutout');
+  }
   for (const spirit of fresh) {
     const clip = `assets/animated/${spirit.id}.mp4`;
     assert.equal(clipFor(spirit.photo), clip, spirit.id);
@@ -10869,62 +10114,72 @@ await t('spirits: every new Ouija spirit has a silent looping clip mapped', asyn
   }
 });
 
-await t('lost contact: a loss ends after the smoke-out with no face scare', () => {
-  const lost = fs.readFileSync(new URL('../games/lost-contact/game.js', import.meta.url), 'utf8');
-  const ending = lost.slice(lost.indexOf('function ending(dt)'), lost.indexOf('function showEnd'));
-  const loseAt = ending.indexOf('if (lost)');
-  const catchAt = ending.indexOf('const catchScare');
-  assert.ok(loseAt >= 0 && catchAt > loseAt, 'lose path returns before the catch scare');
-  const loseBlock = ending.slice(loseAt, catchAt);
-  assert.match(loseBlock, /G\.fade/);
-  assert.match(loseBlock, /G\.gone/);
-  assert.match(loseBlock, /\$\('hud'\)\.hidden = true/);
-  assert.match(loseBlock, /report\('lost'\)/);
-  assert.match(loseBlock, /showEnd\(true\)/);
-  assert.doesNotMatch(loseBlock, /G\.scare/);
-  assert.doesNotMatch(loseBlock, /Sound\.scare/);
-  assert.doesNotMatch(loseBlock, /Sound\.jolt/);
-  assert.match(ending.slice(catchAt), /Sound\.jolt\(\)/);
-  assert.match(ending.slice(catchAt), /Sound\.scare\(\)/);
-  assert.match(ending.slice(catchAt), /G\.scare = 1/);
-  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-108/);
+
+await t('save: old seance and chase fields load without wiping owned spirits', async () => {
+  const stripped = stripRetiredSeanceState({
+    uid: 'old-seance',
+    seanceUnlocked: ['seance-stoodley'],
+    seanceHeld: [{ siteId: 'seance-stoodley', ok: true }],
+    seanceSchema: 1,
+    seancePending: { siteId: 'seance-stoodley' },
+    pendingSitting: { word: 'NELL' },
+    spiritChase: { spiritId: 'nell' },
+    chasePending: true,
+    foundSpirits: ['nell', 'mally-dunne'],
+  });
+  assert.equal(stripped.changed, true);
+  assert.equal(stripped.cult.seanceUnlocked, undefined);
+  assert.equal(stripped.cult.seanceHeld, undefined);
+  assert.equal(stripped.cult.spiritChase, undefined);
+  assert.deepEqual(stripped.cult.foundSpirits, ['nell', 'mally-dunne']);
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'old-seance', { name: 'Old Sitting', leaderId: 'colin-ackroyd', hq: 'halifax-calderdale' }, now);
+  const spirit = makeSpiritMember(SPIRITS.find(s => s.id === 'nell'), { uid: 'old-seance', hallId: 'old-seance', day: 1, now, slot: 'reserve', allegiance: 8 });
+  await db.doc('members/' + spirit.id).set(spirit);
+  await db.doc('cults/old-seance').update({
+    foundSpirits: ['nell'],
+    seanceUnlocked: ['seance-stoodley', 'not-a-site'],
+    seanceHeld: 'broken',
+    seanceSchema: 1,
+    pendingSitting: { word: 'NELL', memberId: 'leader' },
+    spiritChase: { spiritId: 'nell', caught: false },
+    chaseCooldown: 99,
+  });
+  const mig = await G.migrateHallSave(db, 'old-seance', now, geo.anchors);
+  assert.ok(mig.ok);
+  const saved = await G.getCult(db, 'old-seance');
+  assert.equal(saved.seanceUnlocked, undefined);
+  assert.equal(saved.seanceHeld, undefined);
+  assert.equal(saved.pendingSitting, undefined);
+  assert.equal(saved.spiritChase, undefined);
+  assert.equal(saved.chaseCooldown, undefined);
+  assert.ok((saved.foundSpirits || []).includes('nell'));
+  const members = await G.membersOf(db, 'old-seance');
+  assert.ok(members.some(m => m.spiritId === 'nell' && m.spirit));
+  const again = await G.migrateHallSave(db, 'old-seance', now, geo.anchors);
+  assert.ok(again.ok);
 });
 
-await t('chase: catching the quarry grants the spirit member', async () => {
-  const db = createMemoryDB({ clock });
-  await G.createCult(db, 'chase-u1', { name: 'Chase Hall', leaderId: 'colin-ackroyd', hq: 'halifax-calderdale' }, now);
-  const miss = settleChaseCatch({ spirit: SPIRITS.find(s => s.id === 'nell'), caught: false });
-  assert.equal(miss.grant, false);
-  assert.equal(miss.consolation, true);
-  const caught = await G.catchSeanceSpirit(db, 'chase-u1', 'nell', now, { siteId: 'seance-stoodley', word: 'NELL' });
-  assert.equal(caught.ok, true);
-  assert.equal(caught.grant, true);
-  assert.equal(caught.member.spirit, true);
-  assert.equal(caught.member.spiritId, 'nell');
-  assert.equal(caught.member.rarity, 'epic');
-  assert.equal(caught.member.portraitPath, 'assets/spirits/nell.jpg');
-  const members = await G.membersOf(db, 'chase-u1');
-  assert.ok(members.some(m => m.spiritId === 'nell'));
-  const cult = await G.getCult(db, 'chase-u1');
-  assert.ok((cult.foundSpirits || []).includes('nell'));
-  const again = await G.catchSeanceSpirit(db, 'chase-u1', 'nell', now + 1000, { word: 'NELL' });
-  assert.equal(again.grant, false);
-  const flee = fs.readFileSync(new URL('../assets/audio/spirit-flee.mp3', import.meta.url));
-  const chase = fs.readFileSync(new URL('../assets/audio/spirit-chase.mp3', import.meta.url));
-  assert.ok(flee.length > 1000);
-  assert.ok(chase.length > 100000);
+await t('ui: Test Room keeps Siege the Altar and drops the seance launcher', () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /js\/lost-contact-host\.js/);
-  assert.match(sw, /games\/lost-contact\/game\.js/);
-  assert.match(sw, /assets\/spirits\/nell\.jpg/);
-  assert.match(sw, /cultivation-phone-108/);
-  for (const spirit of SPIRITS) {
-    assert.ok(Array.isArray(spirit.faceCrop) && spirit.faceCrop.length === 4, spirit.id + ' faceCrop');
-    assert.ok(spirit.faceCrop.every(n => n >= 0 && n <= 1), spirit.id + ' faceCrop range');
-    const cut = new URL('../assets/spirits/cutout/' + spirit.id + '.webp', import.meta.url);
-    assert.ok(fs.existsSync(cut), spirit.id + ' cutout');
-  }
+  const map = fs.readFileSync(new URL('../js/map.js', import.meta.url), 'utf8');
+  assert.match(app, /id="menuTestRoom"/);
+  assert.match(app, /id="testLaunchSiege"/);
+  assert.doesNotMatch(app, /testLaunchSeance|openTestSeance|Hold Seance|openSeanceSite|New Spirit/);
+  assert.doesNotMatch(app, /Dowsing Ouija|Lost Contact|spiritChase/);
+  assert.doesNotMatch(html, /Hold Seance|seance-modal|ouija-sitting|spirit-chase/);
+  assert.doesNotMatch(map, /drawSeanceSites|onSeance/);
+  assert.doesNotMatch(sw, /js\/seance|lost-contact|spirit-chase|test-room/);
+  assert.match(sw, /cultivation-phone-109/);
+  assert.match(app, /veggykray\.github\.io/);
+  assert.match(app, /window !== window\.top/);
+  assert.match(fs.readFileSync(new URL('../js/spirits.js', import.meta.url), 'utf8'), /makeSpiritMember/);
+  assert.ok(fs.existsSync(new URL('../assets/spirits/nell.jpg', import.meta.url)));
+  assert.ok(fs.existsSync(new URL('../assets/animated/nell.mp4', import.meta.url)));
+  assert.equal(fs.existsSync(new URL('../js/seance.js', import.meta.url)), false);
+  assert.equal(fs.existsSync(new URL('../games/lost-contact/index.html', import.meta.url)), false);
 });
 
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

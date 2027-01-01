@@ -215,7 +215,7 @@ export const SYNERGIES = [
 ];
 
 export const DOCTRINES = [
-  { id: 'knowledge', name: 'Doctrine of the Margin Note', text: 'Research yields +1 Mystery. Landmark seances and Occult pitches gain +2.' },
+  { id: 'knowledge', name: 'Doctrine of the Margin Note', text: 'Research yields +1 Mystery. Occult pitches gain +2.' },
   { id: 'unity', name: 'Doctrine of the Shared Cup', text: 'Rites steady 1 extra Doubt and settle one wavering soul.' },
   { id: 'secrecy', name: 'Doctrine of the Shut Gate', text: 'Chaos rises 1 less from every daily action. Bobby and Councillor Heat climbs 35% slower.' },
   { id: 'craft', name: 'Doctrine of the Good Shed', text: 'Gathering yields +£25 Cash.' },

@@ -32,11 +32,6 @@ import { TOWN_ZONES, zoneById, zoneIdForAnchor, zoneBounds, unlockedZonesOf, loc
 import { campaignChapters, campaignBoss, isCampaignSave, EXPULSION_NOTICE, LISTER_MILL_DIRECTORATE, CAMPAIGN_START_ZONE, currentCampaignChapter, campaignPapersHTML, expulsionAddress } from './campaign.js';
 import { heatOf, heatBand, heatMeterHTML, inspectionDue, inspectorById, HEAT_BRIBE_COST } from './heat.js';
 import { activeTombolaEvents, venueById } from './tombola.js';
-import { SEANCE_SITES, seanceSiteById, seanceSiteForAnchor, seanceUnlocked, seanceMechanicalSummary, seanceFollowerTipHTML, seanceRitualTipHTML, seanceSittingOccult } from './seance.js';
-import { ouijaSittingHTML, startSeanceOuija, stopSeanceOuija, seanceOuijaDebug } from './seance-ouija-ui.js';
-import { TEST_ROOM_SITTERS, testRoomSeanceSetup, nextPracticeOuijaWord, practiceSeanceResult, practiceSpiritForWord } from './test-room.js';
-import { startSpiritChase, stopSpiritChase, spiritChaseDebug, spiritChaseLive } from './lost-contact-host.js';
-import { spiritByOuijaName } from './spirits.js';
 import { landmarkTier, landmarkLabel, landmarkPerk, heldLandmarkEffects, claimDcBonus } from './landmarks.js';
 import { DEPARTMENTS, careerTitle, careerRankIndex, careerXpOf, qualifyPromotion, priestsOf, recommendDepartment, departmentUnlocked, departmentById } from './orders.js';
 import { FAITHS, FAITH_GROUPS, faithById, faithEffects, faithSigilSVG, faithSignature, unalignedLabel } from './faiths.js';
@@ -81,7 +76,6 @@ export const S = {
   travel: null, travelRaf: 0, fastTravel: false, turf: {}, rivalMeta: null, mapHomeFocused: false, walkTarget: null,
   lastResult: null, adminState: { sett: '' }, deptPicker: null,
   filtersOpen: false, keyOpen: false, statsOpen: false, dispatchOpen: false, dispatchIndex: 0, dispatchDismissed: new Set(),
-  seanceSitters: [], seanceSite: null,
   enteredHall: false, menuOpen: false, settingsOpen: false, menuNote: '', campaign: ls.get('campaign', false),
   hallSubpage: 'hub',
 };
@@ -112,11 +106,9 @@ export function modal(html, { keepScroll = false, wide = false } = {}) {
   el.scrollTop = y;
   if (keepScroll) requestAnimationFrame(() => { el.scrollTop = y; });
 }
-export function closeModal() { S.deptPicker = null; S.testSeance = false; hideSeanceTip(); stopSeanceOuija(); stopSpiritChase(); $('modal').classList.remove('on', 'is-ouija'); $('modal').querySelector('.inner')?.classList.remove('wide'); $('modalBody').innerHTML = ''; if (!S.testRoomOpen && !S.menuOpen && !S.settingsOpen) { document.body.dataset.sceneLock = ''; applyTabScene(); } }
+export function closeModal() { S.deptPicker = null; $('modal').classList.remove('on'); $('modal').querySelector('.inner')?.classList.remove('wide'); $('modalBody').innerHTML = ''; if (!S.testRoomOpen && !S.menuOpen && !S.settingsOpen) { document.body.dataset.sceneLock = ''; applyTabScene(); } }
 $('sheetBack').onclick = closeSheet; $('sheetX').onclick = closeSheet; $('modalX').onclick = () => {
-  const fromTestSeance = !!S.testSeance;
   closeModal();
-  if (fromTestSeance) { openTestRoom(); return; }
   if (!S.cult && S.cultsLoaded && S.mode !== 'loading') { if (freshStart || S.enteredHall) onboarding(); else openMenu(); }
 };
 addEventListener('keydown', e => {
@@ -126,10 +118,8 @@ addEventListener('keydown', e => {
     if (S.testRoomOpen) { closeTestRoom(); return; }
     if (S.menuOpen && (S.cult || S.enteredHall || freshStart)) { closeMenu(); return; }
     if (S.statsOpen) { S.statsOpen = false; renderResources(); return; }
-    if ($('modal').classList.contains('on') && (S.cult || S.testSeance)) {
-      const fromTestSeance = !!S.testSeance;
+    if ($('modal').classList.contains('on') && S.cult) {
       closeModal();
-      if (fromTestSeance) openTestRoom();
       return;
     }
     else closeSheet();
@@ -725,14 +715,6 @@ function playableTombola() {
   const open = openZoneIds();
   return activeTombolaEvents(now(), { openZones: open }).filter(ev => spotClearOfFog(ev));
 }
-function playableSeanceSites() {
-  const hidden = hiddenSpotsRevealed(S.cult, S.members);
-  return SEANCE_SITES.filter(site => {
-    if (site.anchorId && String(site.anchorId).startsWith('h-') && !hidden) return false;
-    if (S.cult && !openZoneIds().includes(site.zoneId) && site.zoneId !== 'bradford') return openZoneIds().includes(site.zoneId);
-    return !S.cult || spotClearOfFog(site);
-  }).map(site => ({ ...site, unlocked: seanceUnlocked(S.cult, site.id) }));
-}
 function reducedMotion() {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
@@ -831,12 +813,6 @@ function tombolaPolaroidHTML() {
     <figcaption>Back room · flat bitter, bent tickets</figcaption>
   </figure>`;
 }
-function seancePolaroidHTML() {
-  return `<figure class="seance-polaroid">
-    ${livingSceneMediaHTML('assets/scenes/seance-ruin.jpg', 'assets/scenes/seance-ruin.mp4', 'A ruined landmark sitting, candles on wet stone')}
-    <figcaption>The sitting · wet stone, no roof</figcaption>
-  </figure>`;
-}
 function jobPolaroidHTML(job) {
   if (!job?.image) return '';
   return `<figure class="job-polaroid">
@@ -908,135 +884,13 @@ function openTombolaEvent(ev) {
     if (btn) { btn.disabled = false; btn.textContent = 'BUY ANOTHER TICKET'; }
   });
 }
-function seanceSitterCard(m) {
-  const plate = m.id === 'leader'
-    ? portraitHTML(leaderPortraitMember(S.cult?.leader) || { name: m.name, rarity: S.cult?.leader?.rarity || 'rare' }, { zoom: false, eager: true, living: true })
-    : portraitHTML(m, { zoom: false, eager: true, living: true });
-  return `<button type="button" class="seance-card" data-seance-member="${esc(m.id)}" data-seance-tip="follower" aria-describedby="seanceTip">
-    <span class="seance-card-plate">${plate}</span>
-    <span class="seance-card-copy">
-      <b>${esc(m.name)}</b>
-      <span class="tiny">Occult ${m.stats?.occult || 0}</span>
-      <span class="seance-run">RUN SEANCE</span>
-    </span>
-  </button>`;
-}
-function seanceResultHTML(result) {
-  if (!result?.ok) {
-    return `<div class="seance-slip is-botch" id="seanceSlip"><div class="prize-stamp">SEANCE STALLED</div><p class="prize-summary">${esc(result?.msg || 'The sitting did not start.')}</p></div>`;
-  }
-  const ok = !!result.success;
-  const partial = !!result.partial;
-  const summary = seanceMechanicalSummary(result);
-  const stamp = ok ? 'THE DARK ANSWERED' : (partial ? 'GOODBYE' : 'SEANCE BOTCHED');
-  const wordLine = result.word
-    ? `<p class="seance-roll">The glass ${ok ? 'spelled the name' : 'was after'} ${esc(result.word)}${result.found != null ? ` · ${esc(String(result.found))} letters through` : ''}</p>`
-    : '';
-  return `<div class="seance-slip${ok ? '' : ' is-botch'}" id="seanceSlip">
-    <div class="prize-stamp">${stamp}</div>
-    ${wordLine}
-    <h3 class="prize-name">${esc(result.member?.name || 'The sitting')}</h3>
-    <p class="prize-summary">${esc(summary)}</p>
-    <p class="prize-flavour">${esc(result.omen || result.reward?.line || result.msg || '')}</p>
-  </div>`;
-}
-async function openSeanceSite(site) {
-  const row = seanceSiteById(site?.id) || site;
-  if (!row) return;
-  if (S.cult) {
-    await G.uncoverSeanceSite(S.db, S.uid, row.id);
-    S.cult = await G.getCult(S.db, S.uid);
-  }
-  const unlocked = seanceUnlocked(S.cult, row.id);
-  const pool = [{ id: 'leader', name: S.cult?.leader?.name || 'Leader', rarity: S.cult?.leader?.rarity || 'rare', role: 'Cult Leader', stats: effectiveLeaderStats(S.cult, living()) }, ...living()];
-  S.seanceSitters = pool;
-  S.seanceSite = row;
-  modal(`<div class="seance-modal" id="seanceModal">
-    ${seancePolaroidHTML()}
-    <p class="tiny mute">Landmark seance · ${esc(row.town)}</p>
-    <h2>${esc(row.name)}</h2>
-    <p class="small">${esc(row.note)}</p>
-    <div class="seance-ritual" tabindex="0" data-seance-ritual="${esc(row.id)}" data-seance-tip="ritual" aria-describedby="seanceTip">
-      <b>The sitting</b>
-      <span class="tiny">Dowsing Ouija · spell the spirit's name · Occult keeps the candle</span>
-    </div>
-    ${unlocked ? `<p>Hold Seance is open. Pick a follower to sit the Dowsing Ouija Board.</p>
-      <div class="seance-sitters">${pool.map(seanceSitterCard).join('')}</div>`
-      : '<p class="banner">Uncover this landmark on the sheet before a seance can be held.</p>'}
-    <div id="seanceResult"></div>
-  </div>`, { wide: true });
-  const runSitting = async memberId => {
-    const root = $('seanceModal');
-    if (!root || root.dataset.busy === '1') return;
-    if (!memberId) { toast('Pick a follower to sit the seance.'); return; }
-    hideSeanceTip();
-    const member = (S.seanceSitters || []).find(m => m.id === memberId);
-    if (!member) { toast('Pick a follower to sit the seance.'); return; }
-    root.dataset.busy = '1';
-    const occult = seanceSittingOccult(S.cult, member);
-    $('modal')?.classList.add('is-ouija');
-    root.classList.add('is-ouija');
-    root.innerHTML = ouijaSittingHTML({ siteName: row.name, sitterName: member.name, occult });
-    const settle = sitting => G.holdLandmarkSeance(S.db, S.uid, row.id, memberId, now(), sitting);
-    startSeanceOuija({
-      occult,
-      siteName: row.name,
-      sitterName: member.name,
-      cult: S.cult,
-      members: living(),
-      onSettle: settle,
-      onChase: chase => beginSpiritChase({
-        spirit: chase.spirit || spiritByOuijaName(chase.word),
-        practice: false,
-        onCaught: async spirit => {
-          const caught = await G.catchSeanceSpirit(S.db, S.uid, spirit.id, now(), { siteId: row.id, memberId, word: chase.word });
-          S.cult = await G.getCult(S.db, S.uid);
-          await refreshHallMembers();
-          renderHeader();
-          toast(caught.ok ? `CAUGHT: ${caught.msg}` : caught.msg);
-          if (caught.ok) playStampThwack();
-        },
-        onEscaped: async () => {
-          const r = await settle({ outcome: 'held', word: chase.word, found: chase.found, omen: chase.omen, chaseEscaped: true });
-          const out = document.createElement('div');
-          out.id = 'seanceResult';
-          out.innerHTML = seanceResultHTML(r);
-          $('ouijaSitting')?.append(out);
-          toast(r.ok ? `ESCAPED: ${seanceMechanicalSummary(r)}` : r.msg);
-          if (r.ok) playStampThwack();
-          S.cult = await G.getCult(S.db, S.uid);
-          await refreshHallMembers();
-          renderHeader();
-        },
-      }),
-      onResult: async r => {
-        await new Promise(resolve => setTimeout(resolve, r?.success || r?.partial ? 420 : 980));
-        const out = document.createElement('div');
-        out.id = 'seanceResult';
-        out.innerHTML = seanceResultHTML(r);
-        $('ouijaSitting')?.append(out);
-        toast(r.ok ? `${r.success ? 'THE DARK ANSWERED' : (r.partial ? 'GOODBYE' : 'SEANCE BOTCHED')}: ${seanceMechanicalSummary(r)}` : r.msg);
-        if (r.ok) playStampThwack();
-        S.cult = await G.getCult(S.db, S.uid);
-        await refreshHallMembers();
-        renderHeader();
-      },
-    });
-  };
-  $('seanceModal')?.querySelectorAll('[data-seance-member]').forEach(btn => {
-    btn.addEventListener('click', e => {
-      e.preventDefault();
-      runSitting(btn.getAttribute('data-seance-member'));
-    });
-  });
-}
 function mapState() {
   const hq = {};
   for (const c of Object.values(S.cults)) { const s = sett(c.hq); if (!s || (S.cult?.blocked || []).includes(c.uid)) continue; (hq[s.id] ||= { E: s.E, N: s.N, n: 0, ids: [], mine: false, color: c.color }); hq[s.id].n++; hq[s.id].ids.push(c.uid); if (c.uid === S.uid) { hq[s.id].mine = true; hq[s.id].color = c.color || '#d3a254'; } else if (!hq[s.id].mine && c.color) hq[s.id].color = c.color; }
   const odd = new Set(currentHappenings().map(h => h.anchorId));
   const open = new Set(openZoneIds());
   const zones = TOWN_ZONES.map(z => ({ ...z, sealed: S.cult ? !open.has(z.id) : false, bounds: zoneBounds(allAnchors(), z.id), lock: S.cult ? lockReason(S.cult, z.id, { heldAnchors: heldMineAnchors() }) : '' }));
-  return { anchors: visibleAnchors().map(a => { const hold = holdOf(a.id); const row = odd.has(a.id) ? { ...a, happening: true } : { ...a }; if (hold) row.hold = hold; return row; }), hiddenAnchors: hiddenSpotsRevealed(S.cult, S.members) ? HIDDEN_SPOTS.filter(a => spotClearOfFog(a)) : [], garages: playableGarages().filter(g => !g.fogged), tombola: playableTombola(), seanceSites: playableSeanceSites(), hqs: Object.entries(hq).map(([id, h]) => ({ ...h, id })), pos: S.pos, travel: S.travel, focus: S.focus, walkTarget: S.walkTarget, zones, fog: cultFog(), fogOn: !!S.cult };
+  return { anchors: visibleAnchors().map(a => { const hold = holdOf(a.id); const row = odd.has(a.id) ? { ...a, happening: true } : { ...a }; if (hold) row.hold = hold; return row; }), hiddenAnchors: hiddenSpotsRevealed(S.cult, S.members) ? HIDDEN_SPOTS.filter(a => spotClearOfFog(a)) : [], garages: playableGarages().filter(g => !g.fogged), tombola: playableTombola(), hqs: Object.entries(hq).map(([id, h]) => ({ ...h, id })), pos: S.pos, travel: S.travel, focus: S.focus, walkTarget: S.walkTarget, zones, fog: cultFog(), fogOn: !!S.cult };
 }
 function hqFallback() {
   const hq = sett(S.cult?.hq);
@@ -1428,74 +1282,6 @@ function bindContestTips() {
   });
   document.addEventListener('scroll', hideContestTip, true);
 }
-function seanceTipTarget(el) {
-  return el?.closest?.('[data-seance-member], [data-seance-ritual]');
-}
-function ensureSeanceTip() {
-  let tip = $('seanceTip');
-  if (tip) return tip;
-  tip = document.createElement('div');
-  tip.id = 'seanceTip';
-  tip.className = 'seance-tip';
-  tip.setAttribute('role', 'tooltip');
-  tip.hidden = true;
-  document.body.appendChild(tip);
-  return tip;
-}
-function hideSeanceTip() {
-  const tip = $('seanceTip');
-  if (tip) tip.hidden = true;
-}
-function seanceTipHTMLFor(btn) {
-  if (!btn) return '';
-  if (btn.matches?.('[data-seance-ritual]')) {
-    const site = seanceSiteById(btn.getAttribute('data-seance-ritual')) || S.seanceSite;
-    return seanceRitualTipHTML(site, S.cult);
-  }
-  const id = btn.getAttribute('data-seance-member');
-  const member = (S.seanceSitters || []).find(m => m.id === id)
-    || (id === 'leader' ? { id: 'leader', name: S.cult?.leader?.name || 'Leader', rarity: S.cult?.leader?.rarity || 'rare', role: 'Cult Leader', stats: effectiveLeaderStats(S.cult, living()) } : living().find(m => m.id === id));
-  return member ? seanceFollowerTipHTML(member, S.cult) : '';
-}
-function showSeanceTip(btn) {
-  const html = seanceTipHTMLFor(btn);
-  if (!html) { hideSeanceTip(); return; }
-  const tip = ensureSeanceTip();
-  tip.innerHTML = html;
-  tip.hidden = false;
-  const box = btn.getBoundingClientRect();
-  const width = Math.min(300, window.innerWidth - 16);
-  tip.style.width = `${width}px`;
-  const height = tip.offsetHeight || 120;
-  let left = Math.min(window.innerWidth - width - 8, Math.max(8, box.left));
-  let top = box.top - height - 10;
-  if (top < 8) top = Math.min(window.innerHeight - height - 8, box.bottom + 10);
-  if (top < 8) top = 8;
-  tip.style.left = `${left}px`;
-  tip.style.top = `${top}px`;
-}
-function bindSeanceTips() {
-  document.addEventListener('pointerover', e => {
-    const btn = seanceTipTarget(e.target);
-    if (btn) showSeanceTip(btn);
-  });
-  document.addEventListener('pointerout', e => {
-    const btn = seanceTipTarget(e.target);
-    if (btn && !btn.contains(e.relatedTarget)) hideSeanceTip();
-  });
-  document.addEventListener('focusin', e => {
-    const btn = seanceTipTarget(e.target);
-    if (btn) showSeanceTip(btn);
-  });
-  document.addEventListener('focusout', e => {
-    if (seanceTipTarget(e.target)) hideSeanceTip();
-  });
-  document.addEventListener('pointerdown', e => {
-    const btn = seanceTipTarget(e.target);
-    if (btn && e.pointerType !== 'mouse') showSeanceTip(btn);
-  });
-  document.addEventListener('scroll', hideSeanceTip, true);
-}
 function rivalHoldCard(rival) {
   const leader = rival?.leader || {};
   const leaderName = leader.name || 'their leader';
@@ -1546,7 +1332,6 @@ function anchorSheet(a) {
     ${st.gate?.mythicLocked ? `<div class="banner mythic-lock">${esc(st.gate.hint || P.MYTHIC_HINT)}</div>` : ''}
     ${!locked && a.moorland ? `<p class="small moor-haul">${esc(MOOR_HAUL_NOTE)}</p>` : ''}
     ${!locked && a.hiddenSpot ? `<p class="small hidden-haul">${esc(HIDDEN_HAUL_NOTE)}</p>` : ''}
-    ${seanceSiteForAnchor(a.id) ? `<p class="small seance-line">${seanceUnlocked(S.cult, seanceSiteForAnchor(a.id).id) ? 'Hold Seance is open at this landmark.' : 'A seance site. Uncover it, then Hold Seance.'} <button type="button" id="holdSeanceBtn" data-seance-ritual="${esc(seanceSiteForAnchor(a.id).id)}" data-seance-tip="ritual" aria-describedby="seanceTip">Hold Seance</button></p>` : ''}
     ${st.ready ? `<p class="small">Left alone for ${st.weeks.toFixed(1)} weeks. ${st.nextTier ? `Rarity will rise to <b>${st.nextTier.name}</b> in ${fmtDur(st.nextIn)} if nobody visits.` : 'This is the highest rarity this spot can reach.'}</p>` : `<p class="small">${prev?.lastClaimBy ? `Last looked at by ${esc(prev.lastClaimBy === S.uid ? 'your cult' : cultName(prev.lastClaimBy))}.` : ''} Every cult sees the same wait.</p>`}
     ${words ? `<p class="small pace-words-line">Approaches: <b>${words.left} / ${words.budget}</b> today</p>` : ''}
     ${hours && !locked ? `<p class="small journey-cost">This journey: <b>${esc(label)}</b>${hours ? ` · ${formatTravelHours(hours.left)} left today` : ''}</p>` : ''}
@@ -1558,15 +1343,6 @@ function anchorSheet(a) {
   if ($('walkBtn')) $('walkBtn').onclick = () => ($('walkBtn').disabled ? null : startTravel(a, () => anchorSheet(a)));
   if ($('fortBtn')) $('fortBtn').onclick = () => garrison(a);
   if ($('scoutHere') && rival) $('scoutHere').onclick = () => openScout(rival.uid);
-  if ($('holdSeanceBtn')) $('holdSeanceBtn').onclick = async () => {
-    const site = seanceSiteForAnchor(a.id);
-    if (!site) return;
-    if (!(await ensureStanding(a))) { anchorSheet(a); return; }
-    await G.uncoverSeanceSite(S.db, S.uid, site.id);
-    S.cult = await G.getCult(S.db, S.uid);
-    closeSheet();
-    openSeanceSite(site);
-  };
   if ($('discBtn')) $('discBtn').onclick = async e => {
     const btn = e.currentTarget;
     const room = S.cult ? canAdmit(S.cult, living()) : { ok: true };
@@ -3354,8 +3130,6 @@ function menuHTML() {
     </div>`;
 }
 function testRoomHTML() {
-  const setup = testRoomSeanceSetup();
-  const site = setup.site;
   return `${sceneBanner('moor', 'The back room, taped shut')}
     <h1>Test Room</h1>
     <p class="desk-lead">Practice tables. Nothing here writes to the book, and there is no daily, approach, or cooldown lock.</p>
@@ -3364,12 +3138,6 @@ function testRoomHTML() {
         <h2>Siege the Altar</h2>
         <p>A practice 4×4 table on the pub pool cloth. Nothing is taken.</p>
         <div class="row"><button type="button" class="primary" id="testLaunchSiege">Play Siege the Altar</button></div>
-      </article>
-      <article class="test-card" id="testSeanceCard">
-        <h2>Seance · Dowsing Ouija</h2>
-        <p>Sit the board at ${esc(site?.name || 'Stoodley Pike')}, ${esc(site?.town || 'Todmorden')} and spell the spirit's name. Sample sitters are already chalked in.</p>
-        <ul class="test-sitters small">${TEST_ROOM_SITTERS.map(s => `<li>${esc(s.name)} · Occult ${s.stats.occult}</li>`).join('')}</ul>
-        <div class="row"><button type="button" class="primary" id="testLaunchSeance">Sit the Dowsing Ouija</button></div>
       </article>
     </div>
     <div class="desk-actions">
@@ -3453,7 +3221,7 @@ function paintTestRoom() {
 }
 function openTestRoom() {
   closeSheet();
-  if ($('modal')?.classList.contains('on') && !S.testSeance) closeModal();
+  if ($('modal')?.classList.contains('on')) closeModal();
   S.testRoomOpen = true;
   S.menuOpen = false;
   S.settingsOpen = false;
@@ -3462,75 +3230,6 @@ function openTestRoom() {
   setScene('moor', { lock: true });
   paintTestRoom();
   deskOpen('testRoomScreen', true);
-}
-function practiceSeanceActsHTML() {
-  return `<div class="ouija-practice-acts" id="ouijaPracticeActs">
-    <button type="button" class="primary" id="ouijaRunAgain">Run Again</button>
-    <button type="button" id="ouijaNewWord">New Spirit</button>
-    <button type="button" id="ouijaBackTestRoom">Back to Test Room</button>
-  </div>`;
-}
-function bindPracticeSeanceActs() {
-  $('ouijaRunAgain')?.addEventListener('click', () => openTestSeance({ reuseWord: true }));
-  $('ouijaNewWord')?.addEventListener('click', () => openTestSeance({ reuseWord: false }));
-  $('ouijaBackTestRoom')?.addEventListener('click', () => { closeModal(); openTestRoom(); });
-}
-function openTestSeance({ reuseWord = false } = {}) {
-  const setup = testRoomSeanceSetup();
-  const site = setup.site;
-  const member = setup.sitter;
-  if (!site || !member) { toast('The practice sitting is not chalked in.'); return; }
-  S.testSeance = true;
-  S.testRoomOpen = true;
-  deskOpen('testRoomScreen', true);
-  const occult = setup.occult;
-  if (!reuseWord || !S.testSeanceWord) S.testSeanceWord = nextPracticeOuijaWord({ cult: S.cult || {}, members: S.members || [] });
-  modal(ouijaSittingHTML({ siteName: site.name, sitterName: member.name, occult }));
-  $('modal')?.classList.add('is-ouija');
-  const showPractice = async r => {
-    await new Promise(resolve => setTimeout(resolve, r?.success || r?.partial ? 420 : 980));
-    const out = document.createElement('div');
-    out.id = 'seanceResult';
-    out.innerHTML = `${seanceResultHTML(r)}${practiceSeanceActsHTML()}`;
-    $('ouijaSitting')?.append(out);
-    bindPracticeSeanceActs();
-    toast(r.ok ? `${r.success ? 'THE DARK ANSWERED' : (r.partial ? 'GOODBYE' : 'SEANCE BOTCHED')}: ${seanceMechanicalSummary(r)}` : r.msg);
-    if (r.ok) playStampThwack();
-  };
-  startSeanceOuija({
-    occult,
-    siteName: site.name,
-    sitterName: member.name,
-    word: S.testSeanceWord,
-    spirit: practiceSpiritForWord(S.testSeanceWord),
-    cult: S.cult,
-    members: S.members,
-    onSettle: async sitting => practiceSeanceResult({ site, member, sitting }),
-    onChase: chase => beginSpiritChase({
-      spirit: chase.spirit || practiceSpiritForWord(chase.word),
-      practice: true,
-      onCaught: async () => {
-        const r = practiceSeanceResult({ site, member, sitting: { outcome: 'held', word: chase.word, found: chase.found, omen: chase.omen, chaseCaught: true } });
-        await showPractice(r);
-      },
-      onEscaped: async () => {
-        const r = practiceSeanceResult({ site, member, sitting: { outcome: 'held', word: chase.word, found: chase.found, omen: chase.omen, chaseEscaped: true } });
-        await showPractice(r);
-      },
-    }),
-    onResult: showPractice,
-  });
-}
-
-function beginSpiritChase({ spirit, onCaught, onEscaped } = {}) {
-  stopSeanceOuija();
-  startSpiritChase({
-    spirit,
-    onDone: async ({ caught }) => {
-      if (caught) await onCaught?.(spirit);
-      else await onEscaped?.(spirit);
-    },
-  });
 }
 function openMenu() {
   closeSheet();
@@ -3578,6 +3277,7 @@ async function importHallSave(raw) {
     if (c?.day == null) continue;
     await S.db.doc(`chron/${S.uid}-${c.day}`).set({ ...c, uid: S.uid });
   }
+  try { await G.migrateHallSave(S.db, S.uid, now(), knownAnchorRecords()); } catch (e) { console.warn(e); }
   toast('The book is back on the table.');
   S.enteredHall = true;
   closeSettings();
@@ -3626,7 +3326,6 @@ function bindFrontDesk() {
   $('testRoomBody')?.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'testLaunchSiege') { openAltar(); return; }
-    if (b.id === 'testLaunchSeance') { openTestSeance({ reuseWord: false }); return; }
     if (b.id === 'testRoomMenu') { closeTestRoom(); openMenu(); return; }
     if (b.id === 'testRoomBack') { closeTestRoom(); if (S.cult) enterHall(); else openMenu(); return; }
   });
@@ -4012,7 +3711,7 @@ async function syncRivalsSafe() {
   preloadBackdrops();
   setScene('moor');
   refreshSettlementList();
-  map = new MapView($('mapc'), S.geo, { state: mapState, startView: mapStartView, onAnchor: goToAnchor, onGarage: goToGarage, onTombola: openTombolaEvent, onSeance: openSeanceSite, onHq: goToHq, onZone: zoneSheet, onEmpty: walkToPoint });
+  map = new MapView($('mapc'), S.geo, { state: mapState, startView: mapStartView, onAnchor: goToAnchor, onGarage: goToGarage, onTombola: openTombolaEvent, onHq: goToHq, onZone: zoneSheet, onEmpty: walkToPoint });
   renderChips(); renderLegend();
   $('hSub').textContent = 'Loading other cults…';
   await connect();
@@ -4022,17 +3721,18 @@ async function syncRivalsSafe() {
   try { if (S.uid) await G.ensureFogSave(S.db, S.uid, knownAnchorRecords()); } catch (e) { console.warn(e); }
   subscribe();
   syncRivalsSafe();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  const framed = typeof window !== 'undefined' && window !== window.top;
+  const onPages = typeof location !== 'undefined' && location.hostname === 'veggykray.github.io';
+  if ('serviceWorker' in navigator && onPages && !framed) navigator.serviceWorker.register('sw.js').catch(() => {});
   bindAltar({ S, toast, now, liveAnchors: liveAnchorRecords });
   bindContestTips();
-  bindSeanceTips();
   initMusic();
   syncMusicToggles();
   initTheme();
   syncThemeToggles();
   bindFrontDesk();
   startValleyClock();
-  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, walkToPoint, walkSheet, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, openWhist: openAltar, openAltar, ensurePartyPos, renderYard, renderCult, renderHall, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings, openTestRoom, closeTestRoom, openTestSeance, openTombolaEvent, openSeanceSite, openHeatInspectionModal, expulsionNoticeHTML, openChapterBriefing, maybeShowHeatInspection, seanceOuijaDebug, spiritChaseDebug, spiritChaseLive };
+  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, walkToPoint, walkSheet, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, openWhist: openAltar, openAltar, ensurePartyPos, renderYard, renderCult, renderHall, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings, openTestRoom, closeTestRoom, openTombolaEvent, openHeatInspectionModal, expulsionNoticeHTML, openChapterBriefing, maybeShowHeatInspection };
   go(location.hash.slice(1) || 'map');
   if (freshStart) { S.enteredHall = true; if (!S.cult && S.cultsLoaded) onboarding(); }
   else openMenu();

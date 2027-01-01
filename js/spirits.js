@@ -1,5 +1,5 @@
-// Spirits found with the Ouija board. Very special cult members: rare, named,
-// and useful. A spirit takes a place in the hall.
+// Named hall spirits. Very special cult members: rare, named, and useful.
+// A spirit takes a place in the hall. The Yard Ouija board can still sit once a day.
 import { rng } from './engine.js';
 import { ownsWeapon, effectiveLeaderStats } from './weapons.js';
 import { isLiving } from './halls.js';
@@ -525,20 +525,7 @@ export const STARTER_SPIRIT = {
 };
 
 
-export const SPIRIT_DRAW_WEIGHT = Object.freeze({ rare: 8, epic: 10, legendary: 4, mythic: 1 });
-
-export function ouijaNameOf(spirit) {
-  return String(spirit?.ouijaName || '').toUpperCase();
-}
-
-export function spiritByOuijaName(word) {
-  const want = String(word || '').toUpperCase();
-  return SPIRITS.find(s => ouijaNameOf(s) === want) || null;
-}
-
-export function spiritOuijaNames() {
-  return SPIRITS.map(ouijaNameOf).filter(Boolean);
-}
+const SPIRIT_DRAW_WEIGHT = Object.freeze({ rare: 8, epic: 10, legendary: 4, mythic: 1 });
 
 function weightedPick(pool, random = Math.random) {
   if (!pool.length) return null;
@@ -550,17 +537,6 @@ function weightedPick(pool, random = Math.random) {
     if (roll <= 0) return pool[i];
   }
   return pool[pool.length - 1];
-}
-
-export function chaseSpiritPool(cult, members = [], opts = {}) {
-  const unfound = remainingSpirits(cult, members, opts);
-  if (unfound.length) return unfound;
-  const ready = mythicSpiritsReady(cult, members, opts.occult);
-  return SPIRITS.filter(s => s.rarity !== 'mythic' || ready);
-}
-
-export function drawSeanceSpirit(cult, members = [], { random = Math.random, occult } = {}) {
-  return weightedPick(chaseSpiritPool(cult, members, { occult }), random);
 }
 
 export const spiritById = id => SPIRITS.find(s => s.id === id) || (id === STARTER_SPIRIT.id ? STARTER_SPIRIT : null);
@@ -730,13 +706,3 @@ export function sitOuijaPlan(cult, members, day, { occult = 0, hallFull = false 
   };
 }
 
-export function spiritCutoutPath(spirit) {
-  if (spirit?.cutout) return spirit.cutout;
-  return spirit?.id ? `assets/spirits/cutout/${spirit.id}.webp` : '';
-}
-
-export function spiritFaceCrop(spirit) {
-  const crop = spirit?.faceCrop;
-  if (Array.isArray(crop) && crop.length === 4) return crop.map(Number);
-  return [0.35, 0.12, 0.30, 0.28];
-}
