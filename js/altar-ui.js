@@ -1,7 +1,7 @@
 // Siege the Altar — pub baize table. Nothing here writes to the book.
 import { STAT_KEYS, STAT_LABELS } from './config.js';
 import { portraitHTML } from './portraits.js';
-import { clipFor } from './animated.js';
+import { clipFor, resolveClipSrc } from './animated.js';
 import { movingPolaroidsOn, isSfxMuted } from './prefs.js';
 import { playDiceRollMp3, unlockAudio, getDiceRollAudio } from './sfx.js';
 import {
@@ -984,12 +984,16 @@ function clipAllowedOn(scope) {
   return true;
 }
 
-function playPolaroidClip(scope) {
+async function playPolaroidClip(scope) {
   if (!scope || !clipAllowedOn(scope)) return;
   const windowEl = scope.querySelector('.al-window');
   const img = windowEl?.querySelector('img');
   const clip = clipFor(img?.getAttribute('src') || '');
   if (!windowEl || !img || !clip) return;
+  if (windowEl.querySelector('video.al-clip')) return;
+  let src;
+  try { src = await resolveClipSrc(clip); } catch { return; }
+  if (!src || !scope.isConnected || !clipAllowedOn(scope)) return;
   if (windowEl.querySelector('video.al-clip')) return;
   const vid = document.createElement('video');
   vid.className = 'al-clip';
@@ -1005,7 +1009,7 @@ function playPolaroidClip(scope) {
   vid.setAttribute('aria-hidden', 'true');
   vid.onplaying = () => { vid.classList.add('on'); };
   vid.onerror = () => { stopPolaroidClip(scope); };
-  vid.src = clip;
+  vid.src = src;
   img.after(vid);
   vid.play().catch(() => {});
 }

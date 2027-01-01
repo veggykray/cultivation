@@ -7,7 +7,7 @@ import { createMemoryDB } from './memdb.js';
 import { MapView } from './map.js';
 import { sigilSVG, tierIconSVG, SIGILS, SIGIL_LIBRARY, EMBLEM_PALETTE, cultEmblem, emblemColors, sigilName } from './art.js';
 import { portraitHTML, loadManifest } from './portraits.js';
-import { clipFor, watchLivingPlates, restLivingPlates } from './animated.js';
+import { clipFor, resolveClipSrc, watchLivingPlates, restLivingPlates } from './animated.js';
 import { renderAdmin, adminClick, adminChange } from './admin.js';
 import { TURF_INTENTS, RIVAL_CULTS, groupScore, hostilityLabel, leanStat, rosterPower, FORTIFY_RULES } from './rivals.js';
 import { bindAltar, openAltar, openParishBoard } from './altar-ui.js';
@@ -233,21 +233,27 @@ function openLightbox({ src, caption = '', meta = '', alt = '' } = {}) {
 }
 // The still stays up until the clip is really playing, so a missing file or a
 // phone that refuses autoplay just leaves the photograph.
+let clipPlay = 0;
 function stopClip() {
+  clipPlay++;
   const vid = $('lightboxVid'); if (!vid) return;
   vid.onplaying = null;
   vid.hidden = true;
   $('lightboxImg').hidden = false;
   if (vid.hasAttribute('src')) { vid.pause(); vid.removeAttribute('src'); vid.load(); }
 }
-function playClip(clip) {
+async function playClip(clip) {
   stopClip();
+  const token = ++clipPlay;
   const vid = $('lightboxVid');
   if (!vid || !clip || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   if (!movingPolaroidsOn()) return;
+  let src;
+  try { src = await resolveClipSrc(clip); } catch { return; }
+  if (token !== clipPlay || !src) return;
   vid.onplaying = () => { vid.hidden = false; $('lightboxImg').hidden = true; };
   vid.muted = true;
-  vid.src = clip;
+  vid.src = src;
   vid.play().catch(() => {});
 }
 function closeLightbox() {

@@ -1,7 +1,7 @@
 // Retrigger GitHub Pages after a transient artifact-metadata race.
 // Tiny app shell. Relative URLs so the same worker serves
 // https://veggykray.github.io/cultivation/ and a local /.
-const CACHE = 'cultivation-phone-109';
+const CACHE = 'cultivation-phone-110';
 const CORE = [
   './',
   './index.html',
@@ -294,6 +294,8 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
   if (req.destination === 'audio' || url.pathname.endsWith('.mp3')) return;
   if (req.destination === 'video' || url.pathname.endsWith('.mp4')) return;
+  if (url.pathname.includes('/animated-pack/') || url.pathname.endsWith('.bin')) return;
+  if (req.headers.has('range')) return;
   const image = req.destination === 'image' || url.pathname.endsWith('.webp') || url.pathname.endsWith('.png') || url.pathname.endsWith('.jpg') || url.pathname.endsWith('.jpeg');
   if (image) {
     event.respondWith(caches.open(CACHE).then(async cache => {
