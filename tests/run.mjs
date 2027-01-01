@@ -53,6 +53,10 @@ import { occupancy, livingCap, canAdmit, bedsFor } from '../js/halls.js';
 import { PROPERTIES, buyProperty, sellProperty, migrateCultProperties, propertyBonuses, propertyLivingCap, setActiveProperty, cooledHeat } from '../js/properties.js';
 import { TOWN_ZONES, zoneIdForAnchor, zoneIdForHq, neighbourOrder, evaluateTownUnlocks, milestoneForZoneIndex, zoneBounds, startingTownZones, campaignBossZone } from '../js/towns.js';
 import { campaignChapters, campaignBoss, LISTER_MILL_DIRECTORATE, EXPULSION_NOTICE, CAMPAIGN_START_ZONE, expulsionAddress } from '../js/campaign.js';
+import {
+  OPENING_PANELS, OPENING_SEEN_KEY, openingScriptText, readOpeningSeen, writeOpeningSeen,
+  shouldAutoPlayOpening, openingFitsBudget,
+} from '../js/opening.js';
 import { heatOf, applyHeatGain, coolHeatDays, resolveInspection, inspectionDue, HEAT_THRESHOLD, HEAT_INSPECTORS } from '../js/heat.js';
 import { activeTombolaEvents, resolveTombolaDraw, ticketPrice, PUB_VENUES, TOMBOLA_TICKET_MIN, TOMBOLA_TICKET_MAX, cloakroomTicketNumber, tombolaMechanicalSummary } from '../js/tombola.js';
 import { STARTER_SPIRIT } from '../js/spirits.js';
@@ -331,6 +335,17 @@ async function beefHall(db, uid) {
     leader: { ...cult.leader, stats: { devotion: 30, charm: 30, menace: 30, occult: 30 } },
   });
   for (const m of await G.membersOf(db, uid)) await db.doc('members/' + m.id).update({ stats: { devotion: 30, charm: 30, menace: 30, occult: 30 }, perks: [] });
+}
+async function skipOpeningUi(evalJs) {
+  for (let i = 0; i < 20; i++) {
+    if (await evalJs(`!!document.getElementById('openingSkip') && document.getElementById('openingScene')?.classList.contains('on')`)) break;
+    if (await evalJs(`!!document.querySelector('.leader-grid') || !!document.getElementById('obNext')`)) return;
+    await delay(80);
+  }
+  if (await evalJs(`document.getElementById('openingScene')?.classList.contains('on')`)) {
+    await evalJs(`document.getElementById('openingSkip')?.click()`);
+    await delay(160);
+  }
 }
 async function finishOnboardingUi(evalJs) {
   await evalJs(`document.getElementById('obNext')?.click()`);
@@ -1647,7 +1662,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /Trump Career/);
   assert.match(html, /\.wh-rival/);
   assert.match(html, /\.wh-trump-box/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
   assert.match(sw, /js\/whist\.js/);
   assert.match(sw, /js\/whist-ui\.js/);
 });
@@ -1660,7 +1675,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
@@ -1678,7 +1693,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2236,7 +2251,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2340,7 +2355,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.wh-corner/);
   assert.match(html, /parish-board\.jpg/);
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   assert.match(sw, /assets\/textures\/whist-pool-cloth\.jpg/);
@@ -2405,7 +2420,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2563,7 +2578,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2584,7 +2599,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openWhist[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2902,7 +2917,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3590,7 +3605,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -4272,7 +4287,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
     assert.ok(fs.existsSync(file), w.photo);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4559,7 +4574,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4825,7 +4840,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -5067,7 +5082,7 @@ await t('ui: Hall hub opens taped section cards and keeps the current sub-page a
   assert.match(app, /Rites & Actions/);
   assert.match(html, /\.hall-hub-card/);
   assert.match(html, /\.hall-stamp/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall hub');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -5240,7 +5255,7 @@ await t('emblem: twenty-eight occult sigils render, and old colour-only saves ke
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -5443,7 +5458,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -6056,7 +6071,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6613,7 +6628,7 @@ await t('turf polaroids: Hebden Bridge, Todmorden, Heptonstall and all 10 zones 
   assert.match(app, /loading="\$\{lazy \? 'lazy' : 'eager'\}"/);
   assert.match(app, /decoding="async"/);
   assert.match(sw, /js\/turf-art\.js/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
   assert.doesNotMatch(sw, /assets\/turf\//);
 });
 await t('turf polaroids: Halifax landmarks resolve to dedicated files, not Piece Hall', async () => {
@@ -7317,7 +7332,7 @@ await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatter
     assert.match(sw, new RegExp(asset.replace(/\./g, '\\.')));
   }
   assert.match(sw, /js\/theme\.js/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
 });
 
 await t('fog: a new hall starts with a small clear patch and a zoomed-in home view', () => {
@@ -7350,7 +7365,7 @@ await t('fog: a new hall starts with a small clear patch and a zoomed-in home vi
   assert.match(html, /\.scout-fog-card/);
   assert.match(html, /masking-tape/);
   assert.match(sw, /js\/fog\.js/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
 });
 await t('fog: walking a route lifts the mist and opens the next ring of spots', () => {
   const home = TOWN_CENTRES.halifax;
@@ -7463,7 +7478,7 @@ await t('ui: newer Yard, department, turf, and pill slips keep the taped stick-o
   assert.match(html, /html\[data-theme="uv"\] \.dept-card/);
   assert.match(html, /html\[data-theme="uv"\] \.town-chip/);
   assert.match(html, /uv-spatter-1\.png/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
 });
 
 await t('gear: hall tags stay short, and long survey effects never become the Polaroid badge', () => {
@@ -7676,7 +7691,7 @@ await t('itch animated packs: index maps clips, Range slices play, and missing i
   assert.match(build, /animated-pack/);
   assert.match(build, /index\.json/);
   assert.match(sw, /animated-pack/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
   resetClipResolution();
 });
 
@@ -7741,7 +7756,7 @@ await t('settings: music volume, sound effects, and moving Polaroids persist in 
   assert.match(music, /cv:musicVolume/);
   assert.match(music, /setVolume/);
   assert.match(sw, /js\/prefs\.js/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
 });
 
 await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Settings holds the wireless and UV Dark', async () => {
@@ -7767,7 +7782,7 @@ await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Set
   assert.match(app, /id="setSfx"/);
   assert.match(app, /id="setPolaroids"/);
   assert.match(app, /freshStart/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
 
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to open the Menu and Settings');
@@ -9140,7 +9155,7 @@ await t('altar: launch wiring, pool-cloth UI, cache bump, and whist rules stay o
   assert.doesNotMatch(ui, /al-chin">[\s\S]*al-move/);
   assert.match(app, /Play Siege the Altar/);
   assert.match(app, /openAltar/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
   assert.match(sw, /assets\/ui\/altar-board-4x4\.jpg/);
   assert.match(sw, /assets\/ui\/altar-score-tray-4x1\.jpg/);
   assert.match(sw, /assets\/ui\/altar-card-back\.jpg/);
@@ -9441,7 +9456,7 @@ await t('tombola: ticket draw and prize resolution', () => {
   assert.match(html, /\.prize-stamp/);
   assert.match(html, /\.cloak-ticket/);
   assert.match(sw, /assets\/bowling-club-tombola\.jpg/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
   assert.ok(fs.existsSync(new URL('../assets/bowling-club-tombola.jpg', import.meta.url)));
   assert.match(map, /TICKET/);
 });
@@ -9540,6 +9555,7 @@ await t('onboarding: eight leaders, custom rename and style, then a named Notice
       await delay(150);
     }
     await evalJs(`document.getElementById('menuCampaign')?.click()`);
+    await skipOpeningUi(evalJs);
     for (let i = 0; i < 30; i++) {
       if (await evalJs(`!!document.querySelector('.leader-grid')`)) break;
       await delay(120);
@@ -9635,6 +9651,7 @@ await t('campaign: Chapter 1 starts with walkable town POIs and click-to-walk on
       await delay(150);
     }
     await evalJs(`document.getElementById('menuCampaign')?.click()`);
+    await skipOpeningUi(evalJs);
     for (let i = 0; i < 30; i++) {
       if (await evalJs(`!!document.querySelector('[data-leader="arthur-sutcliffe"]')`)) break;
       await delay(120);
@@ -9837,6 +9854,7 @@ await t('ui: Enter opens a spot already underfoot, and landmarks no longer offer
       await delay(150);
     }
     await evalJs(`document.getElementById('menuCampaign')?.click()`);
+    await skipOpeningUi(evalJs);
     for (let i = 0; i < 30; i++) {
       if (await evalJs(`!!document.querySelector('[data-leader="arthur-sutcliffe"]')`)) break;
       await delay(120);
@@ -10124,7 +10142,7 @@ await t('clock: live local time maps onto the valley year 1974 in en-GB 24-hour 
   assert.equal(formatValleyClockShort(morning), '1 Jan · 09:05');
   assert.doesNotMatch(formatValleyClock(stamp), /2026|PM|AM|pm|am/);
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
   assert.match(sw, /js\/valley-clock\.js/);
 });
 await t('ui: Daily Ready stays on the HUD beside the live 1970s clock', () => {
@@ -10248,7 +10266,7 @@ await t('ui: Test Room keeps Siege the Altar and drops the seance launcher', () 
   assert.doesNotMatch(html, /Hold Seance|seance-modal|ouija-sitting|spirit-chase/);
   assert.doesNotMatch(map, /drawSeanceSites|onSeance/);
   assert.doesNotMatch(sw, /js\/seance|lost-contact|spirit-chase|test-room/);
-  assert.match(sw, /cultivation-phone-110/);
+  assert.match(sw, /cultivation-phone-111/);
   assert.match(app, /veggykray\.github\.io/);
   assert.match(app, /window !== window\.top/);
   assert.match(fs.readFileSync(new URL('../js/spirits.js', import.meta.url), 'utf8'), /makeSpiritMember/);
@@ -10256,6 +10274,229 @@ await t('ui: Test Room keeps Siege the Altar and drops the seance launcher', () 
   assert.ok(fs.existsSync(new URL('../assets/animated/nell.mp4', import.meta.url)));
   assert.equal(fs.existsSync(new URL('../js/seance.js', import.meta.url)), false);
   assert.equal(fs.existsSync(new URL('../games/lost-contact/index.html', import.meta.url)), false);
+});
+
+await t('opening: script uses the real campaign names and stays within six short plates', () => {
+  assert.equal(OPENING_PANELS.length >= 5 && OPENING_PANELS.length <= 7, true);
+  assert.equal(openingFitsBudget(), true);
+  const script = openingScriptText();
+  assert.match(script, /Lister Mill Directorate/);
+  assert.match(script, /Cellar Damp/);
+  assert.match(script, /Todmorden/);
+  assert.match(script, /Bradford/);
+  assert.match(script, /Recruit followers, claim turf, and grow the hall/);
+  assert.equal(STARTER_SPIRIT.name, 'The Cellar Damp');
+  for (const panel of OPENING_PANELS) {
+    assert.ok(panel.photo && panel.clip && panel.text, panel.id);
+    assert.ok(fs.existsSync(new URL('../' + panel.photo, import.meta.url)), panel.photo);
+    assert.ok(fs.existsSync(new URL('../' + panel.clip, import.meta.url)), panel.clip);
+    assert.ok(panel.text.split(/(?<=\.)\s+/).filter(Boolean).length <= 2, panel.id + ' caption should stay to two sentences');
+  }
+  const store = {
+    data: {},
+    getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; },
+    setItem(k, v) { this.data[k] = String(v); },
+  };
+  assert.equal(readOpeningSeen(store), false);
+  writeOpeningSeen(true, store);
+  assert.equal(store.data[OPENING_SEEN_KEY], 'true');
+  assert.equal(readOpeningSeen(store), true);
+  assert.equal(shouldAutoPlayOpening({ campaign: true }), true);
+  assert.equal(shouldAutoPlayOpening({ campaign: true, cult: { name: 'Saved' } }), false);
+  assert.equal(shouldAutoPlayOpening({ campaign: true, seen: true }), false);
+  assert.equal(shouldAutoPlayOpening({ campaign: false }), false);
+  assert.equal(shouldAutoPlayOpening({ replay: true, cult: { name: 'Saved' }, seen: true }), true);
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(app, /Watch the opening/);
+  assert.match(app, /beginCampaignStart/);
+  assert.match(app, /unlockMusic/);
+  assert.match(html, /id="openingScene"/);
+  assert.match(html, /id="openingSkip"/);
+  assert.match(html, /Tap to continue/);
+  assert.match(html, /playsinline/);
+  assert.match(sw, /js\/opening\.js/);
+  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /assets\/portraits\/epic\/epic-027\.webp/);
+  assert.doesNotMatch(sw, /assets\/turf\//);
+});
+
+await t('opening: shows on a new campaign, skips cleanly, and stays off when a save is loaded', async () => {
+  const chrome = chromeBinary();
+  assert.ok(chrome, 'headless Chrome is required to verify the opening scene');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const httpPort = await freePort();
+  const debugPort = await freePort();
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-opening-'));
+  const server = spawn('python3', ['-m', 'http.server', String(httpPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
+  const browser = spawn(chrome, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=' + debugPort, '--user-data-dir=' + userData, 'about:blank',
+  ], { stdio: 'ignore' });
+  const stop = () => {
+    try { browser.kill('SIGKILL'); } catch {}
+    try { server.kill('SIGKILL'); } catch {}
+    try { fs.rmSync(userData, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    await waitForHttp(`http://127.0.0.1:${httpPort}/index.html`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    const pageUrl = `http://127.0.0.1:${httpPort}/index.html`;
+    const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' }).then(r => r.json());
+    const ws = new WebSocket(created.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+    const send = cdpClient(ws);
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    const evalJs = async expression => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text || 'Chrome evaluation failed');
+      return result.result.value;
+    };
+    for (let i = 0; i < 50; i++) {
+      if (await evalJs(`!!document.getElementById('menuCampaign')`)) break;
+      await delay(150);
+    }
+    const menu = await evalJs(`(() => ({
+      watch: document.getElementById('menuWatchOpening')?.textContent || '',
+      opening: document.getElementById('openingScene')?.classList.contains('on') || false,
+    }))()`);
+    assert.match(menu.watch, /Watch the opening/);
+    assert.equal(menu.opening, false, 'the opening should wait until a new campaign starts');
+
+    await evalJs(`document.getElementById('menuCampaign')?.click()`);
+    for (let i = 0; i < 30; i++) {
+      if (await evalJs(`document.getElementById('openingScene')?.classList.contains('on')`)) break;
+      await delay(80);
+    }
+    const first = await evalJs(`(() => {
+      const scene = document.getElementById('openingScene');
+      const box = scene?.getBoundingClientRect();
+      const skip = document.getElementById('openingSkip')?.getBoundingClientRect();
+      return {
+        on: scene?.classList.contains('on') && !scene.hidden,
+        skip: document.getElementById('openingSkip')?.textContent || '',
+        hint: document.getElementById('openingHint')?.textContent || '',
+        photo: document.getElementById('openingStill')?.getAttribute('src') || '',
+        clip: document.getElementById('openingClip')?.getAttribute('src') || document.getElementById('openingClip')?.src || '',
+        muted: document.getElementById('openingClip')?.muted === true,
+        loop: document.getElementById('openingClip')?.loop === true,
+        overflow: document.documentElement.scrollHeight > window.innerHeight + 2 || document.documentElement.scrollWidth > window.innerWidth + 2,
+        height: box?.height || 0,
+        skipVisible: !!(skip && skip.width > 20 && skip.height > 20),
+        cult: !!window.__cv?.S?.cult,
+      };
+    })()`);
+    assert.equal(first.on, true, 'a new campaign should open the opening scene');
+    assert.equal(first.skip, 'Skip');
+    assert.match(first.hint, /Tap to continue/);
+    assert.match(first.photo, /mill-cellar\.jpg/);
+    assert.equal(first.muted, true);
+    assert.equal(first.loop, true);
+    assert.equal(first.overflow, false, 'opening should fit a phone screen without scrolling');
+    assert.equal(first.skipVisible, true);
+    assert.equal(first.cult, false);
+
+    const beforeTap = await evalJs(`(() => {
+      const polaroid = document.querySelector('#openingScene .opening-polaroid')?.getBoundingClientRect();
+      const slip = document.querySelector('#openingScene .opening-slip')?.getBoundingClientRect();
+      const skip = document.getElementById('openingSkip')?.getBoundingClientRect();
+      return { py: polaroid?.top || 0, sy: slip?.top || 0, sh: slip?.height || 0, ky: skip?.top || 0 };
+    })()`);
+    await evalJs(`document.getElementById('openingScene')?.click()`);
+    await delay(80);
+    const afterTap = await evalJs(`(() => {
+      const polaroid = document.querySelector('#openingScene .opening-polaroid')?.getBoundingClientRect();
+      const slip = document.querySelector('#openingScene .opening-slip')?.getBoundingClientRect();
+      const skip = document.getElementById('openingSkip')?.getBoundingClientRect();
+      return {
+        py: polaroid?.top || 0,
+        sy: slip?.top || 0,
+        sh: slip?.height || 0,
+        ky: skip?.top || 0,
+        caption: document.getElementById('openingCaption')?.textContent || '',
+        stillOn: document.getElementById('openingScene')?.classList.contains('on') || false,
+      };
+    })()`);
+    assert.equal(afterTap.stillOn, true);
+    assert.ok(afterTap.caption.length > 8, 'first tap should finish the typed caption');
+    assert.ok(Math.abs(afterTap.py - beforeTap.py) < 1.5, 'tapping should not shift the Polaroid');
+    assert.ok(Math.abs(afterTap.sy - beforeTap.sy) < 1.5, 'tapping should not shift the caption slip');
+    assert.ok(Math.abs(afterTap.sh - beforeTap.sh) < 1.5, 'tapping should not resize the caption slip');
+    assert.ok(Math.abs(afterTap.ky - beforeTap.ky) < 1.5, 'tapping should not shift Skip');
+
+    await evalJs(`document.getElementById('openingSkip')?.click()`);
+    await delay(180);
+    const skipped = await evalJs(`(() => ({
+      opening: document.getElementById('openingScene')?.classList.contains('on') || false,
+      leaders: !!document.querySelector('.leader-grid'),
+      seen: localStorage.getItem('cv:openingSeen'),
+    }))()`);
+    assert.equal(skipped.opening, false, 'Skip should close the opening');
+    assert.equal(skipped.leaders, true, 'Skip should continue into campaign founding');
+    assert.equal(skipped.seen, 'true');
+
+    await evalJs(`document.querySelector('[data-leader="arthur-sutcliffe"]')?.click()`);
+    await delay(120);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(180);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(180);
+    for (const stat of ['devotion', 'charm', 'menace', 'occult', 'cash']) {
+      await evalJs(`document.querySelector('[data-roll="${stat}"]')?.click()`);
+      await delay(60);
+    }
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(180);
+    await evalJs(`(() => { const el = document.getElementById('cName'); if (el) el.value = 'The Damp Stair'; })()`);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    await delay(180);
+    await evalJs(`document.getElementById('obNext')?.click()`);
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(`!!window.__cv?.S?.cult`)) break;
+      await delay(120);
+    }
+    assert.equal(await evalJs(`!!window.__cv?.S?.cult`), true, 'campaign hall should found after the opening');
+    const cultName = await evalJs(`window.__cv.S.cult.name`);
+    assert.equal(cultName, 'The Damp Stair');
+
+    await send('Page.reload', { ignoreCache: true });
+    for (let i = 0; i < 50; i++) {
+      if (await evalJs(`!!document.getElementById('menuContinue')`)) break;
+      await delay(150);
+    }
+    const loaded = await evalJs(`(() => ({
+      continueBtn: !!document.getElementById('menuContinue'),
+      opening: document.getElementById('openingScene')?.classList.contains('on') || false,
+      cult: window.__cv?.S?.cult?.name || '',
+    }))()`);
+    assert.equal(loaded.continueBtn, true, 'a saved hall should offer Continue');
+    assert.equal(loaded.opening, false, 'loading a save must not force the opening');
+    assert.equal(loaded.cult, 'The Damp Stair');
+    await evalJs(`document.getElementById('menuContinue')?.click()`);
+    await delay(200);
+    assert.equal(await evalJs(`document.getElementById('openingScene')?.classList.contains('on') || false`), false);
+    assert.equal(await evalJs(`window.__cv?.S?.cult?.name`), 'The Damp Stair');
+
+    await evalJs(`window.__cv.openSettings()`);
+    await delay(120);
+    assert.equal(await evalJs(`document.getElementById('setWatchOpening')?.textContent || ''`), 'Watch the opening');
+    await evalJs(`document.getElementById('setWatchOpening')?.click()`);
+    for (let i = 0; i < 20; i++) {
+      if (await evalJs(`document.getElementById('openingScene')?.classList.contains('on')`)) break;
+      await delay(80);
+    }
+    assert.equal(await evalJs(`document.getElementById('openingScene')?.classList.contains('on')`), true, 'Watch the opening should replay the scene');
+    await evalJs(`document.getElementById('openingSkip')?.click()`);
+    await delay(160);
+    assert.equal(await evalJs(`document.getElementById('openingScene')?.classList.contains('on') || false`), false);
+    assert.equal(await evalJs(`window.__cv?.S?.cult?.name`), 'The Damp Stair');
+    ws.close();
+  } finally {
+    stop();
+  }
 });
 
 console.log(results.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

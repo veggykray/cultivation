@@ -2696,6 +2696,49 @@ html[data-theme="uv"] .al-play-kicker,body.uv-dark .al-play-kicker,html[data-the
   .al-reveal-stage{grid-template-columns:1fr;justify-items:center}
   .al-flip{width:min(240px,70vw);height:auto;aspect-ratio:3/4}
 }
+/* Opening scene: taped Polaroids on the filthy desk, one screen, no jump. */
+#openingScene{position:fixed;inset:0;z-index:70;display:none;overflow:hidden;background-color:#14100c;background-image:linear-gradient(#14100ccc,#14100cee),var(--desk-photo);background-repeat:no-repeat;background-size:cover;color:#f3ead4;touch-action:manipulation}
+#openingScene.on{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(10px + var(--safe-t)) calc(12px + var(--safe-r)) calc(10px + var(--safe-b)) calc(12px + var(--safe-l))}
+#openingScene .opening-skip{position:absolute;top:calc(10px + var(--safe-t));right:calc(10px + var(--safe-r));z-index:3;min-height:44px;padding:8px 14px;transform:rotate(6deg);background-color:#e8d7a8;background-image:var(--grain),linear-gradient(180deg,#f0e2b8,#d8c48a);color:#1a120c;border:0;box-shadow:2px 3px 0 rgba(0,0,0,.45);font-family:"Special Elite","Courier New",monospace;font-size:14px;letter-spacing:.04em;text-transform:none;overflow:visible}
+#openingScene .opening-skip:before{content:"";position:absolute;top:-8px;left:18%;width:42px;height:12px;background:var(--tape);transform:rotate(-12deg);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+#openingScene .opening-stage{width:min(100%,520px);display:flex;flex-direction:column;align-items:center;gap:10px;min-height:0}
+#openingScene .opening-polaroid{position:relative;width:min(100%,420px);margin:8px 0 0;padding:10px 10px 34px;background:#efe6cf;box-shadow:3px 6px 16px rgba(0,0,0,.55);transform:rotate(-1.4deg)}
+#openingScene .opening-polaroid:before,#openingScene .opening-polaroid:after{content:"";position:absolute;width:58px;height:16px;background:var(--tape);box-shadow:0 1px 2px rgba(0,0,0,.25);z-index:2;
+  background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.12) 0 1px,transparent 1px 4px)}
+#openingScene .opening-polaroid:before{top:-9px;left:16%;transform:rotate(-8deg)}
+#openingScene .opening-polaroid:after{top:-8px;right:14%;transform:rotate(7deg)}
+#openingScene .opening-frame{position:relative;overflow:hidden;width:100%;height:clamp(168px,38vh,280px);background:#1a1612}
+#openingScene .opening-frame img,#openingScene .opening-frame video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%;filter:sepia(.16) contrast(1.08) saturate(.88);transform-origin:center center}
+#openingScene .opening-frame img{animation:openingPush 9s ease-in-out infinite alternate, openingFlicker 4.8s steps(2,end) infinite}
+#openingScene .opening-frame video{opacity:0;animation:openingPush 9s ease-in-out infinite alternate}
+#openingScene .opening-frame video.on{opacity:1}
+#openingScene .opening-polaroid figcaption{position:absolute;left:10px;right:10px;bottom:7px;font-family:"Caveat",cursive;font-size:18px;line-height:1.1;text-align:center;color:#1f1b16}
+#openingScene .opening-slip{position:relative;width:min(100%,460px);height:9.6em;padding:12px 14px 10px;background-color:#e4d3a8;background-image:var(--paper-tint-inner),var(--paper-2);background-size:cover;color:#1a120c;box-shadow:2px 4px 10px rgba(0,0,0,.4);transform:rotate(.5deg);overflow:hidden}
+#openingScene .opening-slip:before{content:"";position:absolute;top:-8px;left:50%;width:54px;height:14px;margin-left:-27px;background:var(--tape);transform:rotate(-4deg)}
+#openingScene .opening-kicker{margin:0 0 4px;font-family:"Special Elite",monospace;font-size:12px;letter-spacing:.04em}
+#openingScene .opening-caption{margin:0;height:6.2em;overflow:hidden;font-family:"Courier Prime","Courier New",monospace;font-size:15px;line-height:1.4;font-weight:700}
+#openingScene .opening-hint{margin:8px 0 0;min-height:1.2em;font-family:"Special Elite",monospace;font-size:13px;opacity:.72}
+#openingScene .opening-flash{position:absolute;inset:0;background:#fff8e8;opacity:0;pointer-events:none;z-index:4}
+#openingScene .opening-flash.pop{animation:openingFlash .14s ease-out}
+@keyframes openingPush{from{transform:scale(1)}to{transform:scale(1.07)}}
+@keyframes openingFlicker{0%,92%,100%{opacity:1}93%{opacity:.82}96%{opacity:.94}}
+@keyframes openingFlash{0%{opacity:.92}100%{opacity:0}}
+@media (max-width:560px){
+  #openingScene .opening-frame{height:clamp(148px,34vh,220px)}
+  #openingScene .opening-caption{font-size:14px}
+  #openingScene .opening-polaroid{width:min(100%,340px);padding:8px 8px 30px}
+}
+@media (min-width:900px){
+  #openingScene .opening-stage{width:min(100%,640px)}
+  #openingScene .opening-polaroid{width:min(100%,480px)}
+  #openingScene .opening-frame{height:clamp(220px,42vh,320px)}
+}
+@media (prefers-reduced-motion:reduce){
+  #openingScene .opening-frame img,#openingScene .opening-frame video{animation:none}
+  #openingScene .opening-flash.pop{animation:none}
+}
+html[data-theme="uv"] #openingScene{background-color:#0b0a12;background-image:linear-gradient(#0b0a12cc,#0b0a12ee),var(--desk-photo)}
+html[data-theme="uv"] #openingScene .opening-slip{background-color:#1a1824;color:#e7e4f4;background-image:var(--uv-spatter-1),var(--paper-tint),var(--paper-1)}
 </style>
 <div class="sheet-back" id="sheetBack"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="grab"></div><button class="x" id="sheetX" aria-label="Close">×</button><div id="sheetBody"></div></div>
@@ -2704,6 +2747,24 @@ html[data-theme="uv"] .al-play-kicker,body.uv-dark .al-play-kicker,html[data-the
 <div class="front-desk" id="menuScreen" hidden role="dialog" aria-modal="true" aria-label="Menu"><div class="front-desk-inner" id="menuBody"></div></div>
 <div class="front-desk" id="settingsScreen" hidden role="dialog" aria-modal="true" aria-label="Settings"><div class="front-desk-inner" id="settingsBody"></div></div>
 <div class="front-desk" id="testRoomScreen" hidden role="dialog" aria-modal="true" aria-label="Test Room"><div class="front-desk-inner" id="testRoomBody"></div></div>
+<div id="openingScene" hidden role="dialog" aria-modal="true" aria-label="Opening scene">
+  <button type="button" class="opening-skip" id="openingSkip">Skip</button>
+  <div class="opening-stage">
+    <figure class="opening-polaroid">
+      <div class="opening-frame">
+        <img id="openingStill" alt="" decoding="async">
+        <video id="openingClip" muted loop playsinline preload="auto" aria-hidden="true"></video>
+      </div>
+      <figcaption id="openingPlateCap"></figcaption>
+    </figure>
+    <div class="opening-slip">
+      <p class="opening-kicker" id="openingKicker">Parish papers · the opening</p>
+      <p class="opening-caption" id="openingCaption" aria-live="polite"></p>
+      <p class="opening-hint" id="openingHint">Tap to continue</p>
+    </div>
+  </div>
+  <div class="opening-flash" id="openingFlash" aria-hidden="true"></div>
+</div>
 <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Photograph">
   <button type="button" class="lightbox-x" id="lightboxX" aria-label="Close photograph">×</button>
   <figure class="lightbox-card">
