@@ -45,7 +45,11 @@ import {
   hiddenRarity, isHiddenSpot, surveyHiddenProgress, hiddenDispatchItems,
 } from './hidden.js';
 import { wantsFreshStart, stripFreshParam, wipeLocalSave, wipeIndexedSave } from './save.js';
-import { initMusic, musicToggleHTML, syncMusicToggles, setMusicVolume, getMusicVolume, isMusicMuted } from './music.js';
+import { initMusic, musicToggleHTML, syncMusicToggles, setMusicVolume, getMusicVolume, isMusicMuted, unlockMusic, setMusicScene } from './music.js';
+import {
+  OPENING_PANELS, OPENING_TYPE_MS, OPENING_FLASH_MS,
+  readOpeningSeen, writeOpeningSeen, shouldAutoPlayOpening,
+} from './opening.js';
 import { initTheme, themeToggleHTML, syncThemeToggles, uvDarkOn, setUvDark } from './theme.js';
 import { playStampThwack } from './sfx.js';
 import { isSfxMuted, setSfxMuted, movingPolaroidsOn, setMovingPolaroids, multiplayerReady, multiplayerNotice } from './prefs.js';
@@ -77,6 +81,7 @@ export const S = {
   lastResult: null, adminState: { sett: '' }, deptPicker: null,
   filtersOpen: false, keyOpen: false, statsOpen: false, dispatchOpen: false, dispatchIndex: 0, dispatchDismissed: new Set(),
   enteredHall: false, menuOpen: false, settingsOpen: false, menuNote: '', campaign: ls.get('campaign', false),
+  openingOpen: false,
   hallSubpage: 'hub',
 };
 export const now = () => Date.now() + S.clockDays * E.DAY;
@@ -114,6 +119,7 @@ $('sheetBack').onclick = closeSheet; $('sheetX').onclick = closeSheet; $('modalX
 addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if ($('lightbox')?.classList.contains('on')) { closeLightbox(); return; }
+    if (S.openingOpen) { finishOpening({ skipped: true }); return; }
     if (S.settingsOpen) { closeSettings(); return; }
     if (S.testRoomOpen) { closeTestRoom(); return; }
     if (S.menuOpen && (S.cult || S.enteredHall || freshStart)) { closeMenu(); return; }
@@ -3131,6 +3137,7 @@ function menuHTML() {
     </div>
     <div class="desk-actions">
       <button type="button" id="menuSettings">Settings</button>
+      <button type="button" id="menuWatchOpening">Watch the opening</button>
       <button type="button" id="menuTestRoom">Test Room</button>
       ${hall || S.enteredHall ? '<button type="button" id="menuBack">Back to the hall</button>' : ''}
     </div>`;
@@ -3180,6 +3187,11 @@ function settingsPageHTML() {
         <h2>Polaroids</h2>
         <p class="small mute">Some plates move when you look closer. Switch that off if the valley should stay still.</p>
         <button type="button" class="set-toggle" id="setPolaroids" aria-pressed="${polaroids ? 'true' : 'false'}">${polaroids ? 'Moving Polaroids on' : 'Moving Polaroids off'}</button>
+      </article>
+      <article class="set-card">
+        <h2>The opening</h2>
+        <p class="small mute">The parish papers, told in six taped plates. Watch them again if you missed the first sitting.</p>
+        <button type="button" id="setWatchOpening">Watch the opening</button>
       </article>
       <article class="set-card">
         <h2>Save and hall</h2>
@@ -3323,10 +3335,11 @@ function bindFrontDesk() {
       }
       closeMenu();
       S.enteredHall = true;
-      onboarding();
+      beginCampaignStart();
       return;
     }
     if (b.id === 'menuSettings') { openSettings(); return; }
+    if (b.id === 'menuWatchOpening') { playOpening({ replay: true }); return; }
     if (b.id === 'menuTestRoom') { openTestRoom(); return; }
   });
   $('testRoomBody')?.addEventListener('click', e => {
@@ -3355,6 +3368,7 @@ function bindFrontDesk() {
       return;
     }
     if (b.id === 'importMe') { await importHallSave($('importSaveText')?.value || ''); return; }
+    if (b.id === 'setWatchOpening') { playOpening({ replay: true }); return; }
     if (b.id === 'settingsMenu') { closeSettings(); openMenu(); return; }
     if (b.id === 'settingsTestRoom') { openTestRoom(); return; }
     if (b.id === 'settingsClose') { closeSettings(); if (!S.enteredHall && !S.cult && !freshStart) openMenu(); return; }
@@ -3371,6 +3385,196 @@ function bindFrontDesk() {
     e.target.setAttribute('aria-valuenow', String(pct));
   });
 }
+
+// ---------- opening scene ----------
+const openingPlay = {
+  index: 0,
+  typed: '',
+  typing: false,
+  timer: 0,
+  replay: false,
+  after: null,
+  clipToken: 0,
+  returnTo: '',
+};
+function openingRoot() { return $('openingScene'); }
+function openingReducedMotion() {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+function stopOpeningType() {
+  if (openingPlay.timer) { clearTimeout(openingPlay.timer); openingPlay.timer = 0; }
+  openingPlay.typing = false;
+}
+function paintOpeningCaption(text) {
+  const el = $('openingCaption');
+  if (el) el.textContent = text;
+}
+function typeOpeningCaption(full) {
+  stopOpeningType();
+  const text = String(full || '');
+  if (openingReducedMotion() || !text) {
+    openingPlay.typed = text;
+    paintOpeningCaption(text);
+    return;
+  }
+  openingPlay.typed = '';
+  openingPlay.typing = true;
+  paintOpeningCaption('');
+  const step = () => {
+    if (!S.openingOpen) return;
+    openingPlay.typed = text.slice(0, openingPlay.typed.length + 1);
+    paintOpeningCaption(openingPlay.typed);
+    if (openingPlay.typed.length < text.length) {
+      openingPlay.timer = setTimeout(step, OPENING_TYPE_MS);
+    } else {
+      openingPlay.typing = false;
+      openingPlay.timer = 0;
+    }
+  };
+  openingPlay.timer = setTimeout(step, OPENING_TYPE_MS);
+}
+function flashOpening() {
+  const flash = $('openingFlash');
+  if (!flash || openingReducedMotion()) return;
+  flash.classList.remove('pop');
+  void flash.offsetWidth;
+  flash.classList.add('pop');
+}
+async function playOpeningClip(panel) {
+  const token = ++openingPlay.clipToken;
+  const still = $('openingStill');
+  const vid = $('openingClip');
+  if (still) {
+    still.src = panel.photo;
+    still.alt = panel.caption || '';
+  }
+  if ($('openingPlateCap')) $('openingPlateCap').textContent = panel.caption || '';
+  if (!vid) return;
+  vid.classList.remove('on');
+  vid.pause();
+  vid.removeAttribute('src');
+  vid.load();
+  if (!panel.clip || openingReducedMotion()) return;
+  let src = panel.clip;
+  if (panel.clip.startsWith('assets/animated/')) {
+    try { src = await resolveClipSrc(panel.clip); } catch { src = panel.clip; }
+  }
+  if (token !== openingPlay.clipToken || !S.openingOpen || !src) return;
+  vid.onplaying = () => { if (token === openingPlay.clipToken) vid.classList.add('on'); };
+  vid.muted = true;
+  vid.loop = true;
+  vid.playsInline = true;
+  vid.setAttribute('playsinline', '');
+  vid.setAttribute('muted', '');
+  vid.src = src;
+  vid.play().catch(() => {});
+}
+function showOpeningPanel(index, { flash = false } = {}) {
+  const panel = OPENING_PANELS[index];
+  if (!panel) return;
+  openingPlay.index = index;
+  if ($('openingKicker')) $('openingKicker').textContent = `Parish papers · plate ${index + 1} of ${OPENING_PANELS.length}`;
+  if (flash) flashOpening();
+  playOpeningClip(panel);
+  typeOpeningCaption(panel.text);
+}
+function closeOpeningMedia() {
+  stopOpeningType();
+  openingPlay.clipToken++;
+  const vid = $('openingClip');
+  if (vid) {
+    vid.onplaying = null;
+    vid.classList.remove('on');
+    vid.pause();
+    vid.removeAttribute('src');
+    vid.load();
+  }
+}
+function finishOpening({ skipped = false } = {}) {
+  if (!S.openingOpen) return;
+  const replay = openingPlay.replay;
+  const after = openingPlay.after;
+  const returnTo = openingPlay.returnTo;
+  closeOpeningMedia();
+  S.openingOpen = false;
+  const root = openingRoot();
+  if (root) { root.classList.remove('on'); root.hidden = true; }
+  writeOpeningSeen(true);
+  openingPlay.after = null;
+  openingPlay.replay = false;
+  openingPlay.returnTo = '';
+  if (typeof after === 'function') after({ skipped, replay });
+  else if (replay) {
+    if (returnTo === 'settings') openSettings();
+    else openMenu();
+  }
+}
+function advanceOpening() {
+  if (!S.openingOpen) return;
+  const panel = OPENING_PANELS[openingPlay.index];
+  if (openingPlay.typing && panel) {
+    stopOpeningType();
+    openingPlay.typed = panel.text;
+    paintOpeningCaption(panel.text);
+    return;
+  }
+  if (openingPlay.index >= OPENING_PANELS.length - 1) {
+    finishOpening({ skipped: false });
+    return;
+  }
+  showOpeningPanel(openingPlay.index + 1, { flash: true });
+}
+function playOpening({ replay = false, after = null } = {}) {
+  const root = openingRoot();
+  if (!root) { if (typeof after === 'function') after({ skipped: true, replay }); return; }
+  closeSheet();
+  if ($('modal')?.classList.contains('on')) closeModal();
+  openingPlay.returnTo = S.settingsOpen ? 'settings' : (S.menuOpen ? 'menu' : '');
+  closeMenu();
+  closeSettings();
+  closeTestRoom();
+  S.openingOpen = true;
+  openingPlay.replay = !!replay;
+  openingPlay.after = after;
+  setScene('mill', { lock: true });
+  root.hidden = false;
+  root.classList.add('on');
+  try { unlockMusic(); setMusicScene('main'); } catch {}
+  showOpeningPanel(0, { flash: false });
+  $('openingSkip')?.focus();
+}
+function beginCampaignStart() {
+  if (shouldAutoPlayOpening({ cult: S.cult, campaign: true, seen: readOpeningSeen() })) {
+    playOpening({
+      replay: false,
+      after: () => onboarding(),
+    });
+    return;
+  }
+  onboarding();
+}
+function bindOpening() {
+  const root = openingRoot();
+  if (!root || root.dataset.bound === '1') return;
+  root.dataset.bound = '1';
+  root.addEventListener('click', e => {
+    if (e.target.closest('#openingSkip')) {
+      e.preventDefault();
+      finishOpening({ skipped: true });
+      return;
+    }
+    advanceOpening();
+  });
+  addEventListener('keydown', e => {
+    if (!S.openingOpen) return;
+    if (e.key === ' ' || e.key === 'Enter') {
+      if (e.target?.closest?.('#openingSkip')) return;
+      e.preventDefault();
+      advanceOpening();
+    }
+  });
+}
+bindOpening();
 
 // ---------- onboarding ----------
 function foundingRolls(st) {
@@ -3738,7 +3942,7 @@ async function syncRivalsSafe() {
   syncThemeToggles();
   bindFrontDesk();
   startValleyClock();
-  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, walkToPoint, walkSheet, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, openWhist: openAltar, openAltar, ensurePartyPos, renderYard, renderCult, renderHall, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings, openTestRoom, closeTestRoom, openTombolaEvent, openHeatInspectionModal, expulsionNoticeHTML, openChapterBriefing, maybeShowHeatInspection };
+  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, walkToPoint, walkSheet, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, openWhist: openAltar, openAltar, ensurePartyPos, renderYard, renderCult, renderHall, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings, openTestRoom, closeTestRoom, openTombolaEvent, openHeatInspectionModal, expulsionNoticeHTML, openChapterBriefing, maybeShowHeatInspection, playOpening, finishOpening, advanceOpening, beginCampaignStart };
   go(location.hash.slice(1) || 'map');
   if (freshStart) { S.enteredHall = true; if (!S.cult && S.cultsLoaded) onboarding(); }
   else openMenu();

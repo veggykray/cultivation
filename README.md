@@ -48,6 +48,7 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/faiths.js` | Thirty playable faiths, with fictional paths and bounded effects |
 | `js/landmarks.js` | Parish Spot, Stronghold, and Seat of Power tiers for all 200 real spots |
 | `js/campaign.js` | Campaign chapters, Lister Mill expulsion, with Bradford as the last boss town |
+| `js/opening.js` | Opening scene for a new campaign: six taped plates, typed captions, skip and replay |
 | `js/heat.js` | Bobby and Parish Councillor Heat, inspections, and the four 1970s Polaroid clips |
 | `js/tombola.js` | Pub Tombola map events, cloakroom tickets, ticket prices, and prize slips |
 | `assets/animated/` | Silent looping Polaroid clips, including hall spirits at `assets/animated/<id>.mp4` |
