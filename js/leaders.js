@@ -11,7 +11,7 @@ export const FOUNDING_LEADER_IDS = [
 ];
 
 export const LEADER_STYLES = [
-  { id: 'moorland-occultist', name: 'Moorland occultist', play: 'Hears odd spots sooner. Landmark seances and Occult pitches gain +2. Mythics still have to be earned, but Rank 2 is enough.' },
+  { id: 'moorland-occultist', name: 'Moorland occultist', play: 'Hears odd spots sooner. Occult pitches gain +2. Mythics still have to be earned, but Rank 2 is enough.' },
   { id: 'chapel-preacher', name: 'Chapel preacher', play: 'Window notices cost less, and new followers start more settled.' },
   { id: 'market-hustler', name: 'Market hustler', play: 'Gathering trips bring an extra £15, if the boot will take it.' },
   { id: 'mugshot-heavy', name: 'Mugshot heavy', play: 'Recruits by Menace. Starts with Notoriety. The nick already have the plate.' },

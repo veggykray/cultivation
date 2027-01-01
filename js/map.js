@@ -582,7 +582,6 @@ export class MapView {
     if (hit?.hq) { this.h.onHq?.(hit.hq); return; }
     if (hit?.garage) { this.h.onGarage?.(hit.garage); return; }
     if (hit?.tombola) { this.h.onTombola?.(hit.tombola); return; }
-    if (hit?.seance) { this.h.onSeance?.(hit.seance); return; }
     if (hit?.zone) { this.h.onZone?.(hit.zone); return; }
     if (hit) this.h.onAnchor(hit.a); else this.h.onEmpty?.(this.toWorld(e.offsetX, e.offsetY));
   }
@@ -1229,7 +1228,6 @@ export class MapView {
     }
     this.drawGarages(st, seen);
     this.drawTombola(st, seen);
-    this.drawSeanceSites(st, seen);
     if (st.travel?.from && st.travel?.to) {
       const [x0, y0] = this.toScreen(st.pos?.E ?? st.travel.from.E, st.pos?.N ?? st.travel.from.N);
       const [x1, y1] = this.toScreen(st.travel.to.E, st.travel.to.N);
@@ -1344,23 +1342,6 @@ export class MapView {
         g.restore();
       }
       this.markers.push({ x, y, tombola: ev });
-    }
-  }
-  drawSeanceSites(st, seen) {
-    const g = this.g;
-    for (const site of st.seanceSites || []) {
-      if (!seen(site.E, site.N)) continue;
-      const [x, y] = this.toScreen(site.E, site.N);
-      if (x < -20 || y < 56 || x > this.w + 20 || y > this.h2 - 48) continue;
-      g.save();
-      g.beginPath(); g.arc(x, y, 13, 0, 7);
-      g.strokeStyle = site.unlocked ? '#6a3a78' : mapTone('#6a5438', '#9aadd4');
-      g.lineWidth = site.unlocked ? 2.2 : 1.3;
-      g.setLineDash(site.unlocked ? [] : [3, 3]);
-      g.stroke();
-      g.setLineDash([]);
-      g.restore();
-      this.markers.push({ x, y, seance: site });
     }
   }
   shortBuildingName(a) {

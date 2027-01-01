@@ -1,7 +1,7 @@
 // Retrigger GitHub Pages after a transient artifact-metadata race.
 // Tiny app shell. Relative URLs so the same worker serves
 // https://veggykray.github.io/cultivation/ and a local /.
-const CACHE = 'cultivation-phone-108';
+const CACHE = 'cultivation-phone-109';
 const CORE = [
   './',
   './index.html',
@@ -40,18 +40,6 @@ const CORE = [
   './js/campaign.js',
   './js/heat.js',
   './js/tombola.js',
-  './js/seance.js',
-  './js/seance-ouija.js',
-  './js/seance-ouija-props.js',
-  './js/seance-ouija-ui.js',
-  './js/spirit-chase.js',
-  './js/lost-contact-host.js',
-  './games/lost-contact/index.html',
-  './games/lost-contact/art.js',
-  './games/lost-contact/game.js',
-  './games/lost-contact/render.js',
-  './games/lost-contact/sound.js',
-  './js/test-room.js',
   './js/landmarks.js',
   './js/orders.js',
   './js/faiths.js',
@@ -239,8 +227,6 @@ const CORE = [
   './assets/scenes/mill-cellar.jpg',
   './assets/scenes/backwards-clock.jpg',
   './assets/scenes/boundary-stones.jpg',
-  './assets/scenes/seance-ruin.jpg',
-  './assets/seance-ouija-parchment.jpg',
   './assets/backdrops/yorkshire-alley.jpg',
   './assets/backdrops/yorkshire-graveyard.jpg',
   './assets/backdrops/yorkshire-woods.jpg',
