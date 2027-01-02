@@ -37,7 +37,7 @@ import {
   classifySurveySymbol, closeZoomAlpha, isCloseZoom, AMBIENT_LANDMARKS, CLOSE_SCALE, surveyLabel,
   buildingTypeLabel, buildingSubtitle, spotBackdrop, spotSceneKey, SPOT_BACKDROPS,
 } from '../js/cartography.js';
-import { resolveAnchorId, planAnchorMigration, migrateSavedAnchors, migrateSavedCash, stripRetiredSeanceState } from '../js/migrate.js';
+import { resolveAnchorId, planAnchorMigration, migrateSavedAnchors, migrateSavedCash, migrateSavedBossCultName, stripRetiredSeanceState } from '../js/migrate.js';
 import { VEHICLES, BASE_VEHICLES, GARAGE_VEHICLES, buyVehicle, sellVehicle, formatCash, migrateCultCash, vehicleBonuses, resaleValue, vehicleById, visibleVehicles, fleetSummary } from '../js/vehicles.js';
 import { TOWN_GARAGES, garageById, discoverGarage, migrateCultGarages, garageDiscovered, vehicleGarageLocked, garageNote } from '../js/garages.js';
 import { WEAPONS, buyWeapon, sellWeapon, consumeWeapon, migrateCultWeapons, weaponBonuses, gearContestBonus, gearDefenceBonus, speakerWithGear, weaponHeat, gearSummary, gearHallTag, shownNotoriety, footHoursFactor, effectiveLeaderStats, ALTAR_BURN_GEAR_ID, ALTAR_BURN_GEAR_NAME } from '../js/weapons.js';
@@ -52,7 +52,7 @@ import { CULT_LEADERS, FOUNDING_LEADERS, LEADER_STYLES, leaderById, leaderPlay }
 import { occupancy, livingCap, canAdmit, bedsFor } from '../js/halls.js';
 import { PROPERTIES, buyProperty, sellProperty, migrateCultProperties, propertyBonuses, propertyLivingCap, setActiveProperty, cooledHeat } from '../js/properties.js';
 import { TOWN_ZONES, zoneIdForAnchor, zoneIdForHq, neighbourOrder, evaluateTownUnlocks, milestoneForZoneIndex, zoneBounds, startingTownZones, campaignBossZone } from '../js/towns.js';
-import { campaignChapters, campaignBoss, LISTER_MILL_DIRECTORATE, EXPULSION_NOTICE, CAMPAIGN_START_ZONE, expulsionAddress } from '../js/campaign.js';
+import { campaignChapters, campaignBoss, BLACK_LOOM, OLD_BRADFORD_BOSS_CULT, EXPULSION_NOTICE, CAMPAIGN_START_ZONE, expulsionAddress, rewriteBradfordBossName } from '../js/campaign.js';
 import {
   OPENING_PANELS, OPENING_SEEN_KEY, openingScriptText, readOpeningSeen, writeOpeningSeen,
   shouldAutoPlayOpening, openingFitsBudget,
@@ -1662,7 +1662,7 @@ await t('parish: setup UI shows rival leader plates and live hand totals', () =>
   assert.match(parish, /Trump Career/);
   assert.match(html, /\.wh-rival/);
   assert.match(html, /\.wh-trump-box/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
   assert.match(sw, /js\/whist\.js/);
   assert.match(sw, /js\/whist-ui\.js/);
 });
@@ -1675,7 +1675,7 @@ await t('ui: follower pickers keep the modal scroll when a card is tapped', () =
   assert.match(app, /keepScroll: drawn/);
   assert.match(app, /keepScroll: !!p\.drawn/);
   assert.match(app, /of \$\{seatCap\} selected/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
 });
 await t('parish: setup redraws keep the shell scroll, and the coin toss uses silver heads and tails', () => {
   const parish = fs.readFileSync(new URL('../js/whist-ui.js', import.meta.url), 'utf8');
@@ -1693,7 +1693,7 @@ await t('parish: setup redraws keep the shell scroll, and the coin toss uses sil
   assert.ok(tails.length > 1000);
   assert.match(sw, /assets\/ui\/coin-heads\.png/);
   assert.match(sw, /assets\/ui\/coin-tails\.png/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
 });
 await t('cartography: close zoom reveals parish symbols; overview stays clean', () => {
   assert.equal(isCloseZoom(0.02), false);
@@ -2109,8 +2109,10 @@ await t('campaign: Bradford is the broadened boss town with pre-1940 landmarks',
   assert.equal(campaignBoss().id, 'bradford');
   assert.equal(campaignChapters().at(-1).boss, true);
   assert.equal(campaignChapters().length, 10);
-  assert.equal(LISTER_MILL_DIRECTORATE, 'The Lister Mill Directorate');
-  assert.equal(campaignChapters().at(-1).rival, LISTER_MILL_DIRECTORATE);
+  assert.equal(BLACK_LOOM, 'The Black Loom');
+  assert.equal(campaignChapters().at(-1).rival, BLACK_LOOM);
+  assert.match(campaignChapters().at(-1).briefing, /Black Loom/);
+  assert.doesNotMatch(campaignChapters().at(-1).briefing, /Directorate/);
   assert.match(EXPULSION_NOTICE.body, /Lister's Mill/);
   assert.match(EXPULSION_NOTICE.body, /west of Halifax/);
   assert.ok(!startingTownZones().some(z => z.id === 'bradford'));
@@ -2251,7 +2253,7 @@ await t('ui: spot sheet drops the road nag, shows a rival Polaroid card, and emp
   assert.match(app, /function openMySpots/);
   assert.match(app, /if \(!text\) return/);
   assert.match(sw, /js\/save\.js/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
 });
 await t('members: starting followers take distinct Parish Board edge shapes', () => {
   const shapes = CONFIG.parish.starterShapes;
@@ -2355,7 +2357,7 @@ await t('parish: match screen uses a wooden Polaroid board, matching hands, and 
   assert.match(html, /\.wh-corner/);
   assert.match(html, /parish-board\.jpg/);
   assert.match(html, /\.pb-sq\[data-cell="0"\]/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
   assert.match(sw, /assets\/ui\/parish-board\.jpg/);
   assert.match(sw, /assets\/ui\/blood-splat\.png/);
   assert.match(sw, /assets\/textures\/whist-pool-cloth\.jpg/);
@@ -2420,7 +2422,7 @@ await t('parish: board slots sit in the wooden wells and edge stats use plain En
   assert.match(html, /\.pb-edge-key/);
   assert.match(html, /\.pb-n-tip/);
   assert.match(html, /\.pb-n\{[^}]*pointer-events:auto/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
 });
 await t('parish tricks: a follower-bound Smudged Print only works when that follower is laid', () => {
   const hands = pbHands(
@@ -2578,7 +2580,7 @@ await t('music: soundtrack files exist, tracks switch with the Parish Board, and
   assert.match(music, /loop = true/);
   assert.match(music, /visibilitychange/);
   assert.match(music, /pointerdown/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
   assert.match(sw, /js\/music\.js/);
   assert.doesNotMatch(sw, /main-theme\.mp3/);
   assert.doesNotMatch(sw, /parish-minigame\.mp3/);
@@ -2599,7 +2601,7 @@ await t('music: Parish Board setup and coin toss stay on the hall theme until th
   assert.match(parish, /syncBoardMusic\(\);/);
   assert.match(music, /export function sceneForParishPhase/);
   assert.doesNotMatch(parish, /openWhist[\s\S]{0,800}setMusicScene\('parish'\)/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
 });
 await t('music: track switches fade in slowly from silence, wait for playback, and survive mid-fade reversals', async () => {
   const store = {
@@ -2917,7 +2919,7 @@ await t('ui: the Something\'s off notice has a Find control that pans, zooms and
   assert.match(map, /if \(st\.focus\)/);
   assert.match(dispatch, /export function dispatchJumpAnchorId/);
   assert.match(sw, /\.\/js\/dispatch\.js/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
 });
 await t('ui: Find on the map notice jumps to the current happening and stays distinct on a phone-width screen', async () => {
   const chrome = chromeBinary();
@@ -3605,7 +3607,7 @@ await t('ui: away digest parentheticals wrap cleanly on the While you were away 
   assert.match(app, /digest-fx/);
   assert.match(app, /&nbsp;/);
   assert.match(app, /\(\$\{fx\}\)\.<\/span>/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
 });
 await t('cash: formatCash prints authentic 1970s pounds', () => {
   assert.equal(formatCash(45), '£45');
@@ -4287,7 +4289,7 @@ await t('boot: all 6 weapons and Polaroid paths sit in ascending price order', (
     assert.ok(fs.existsSync(file), w.photo);
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
   assert.match(sw, /js\/weapons\.js/);
   for (const w of WEAPONS) assert.match(sw, new RegExp(w.photo.replaceAll('.', '\\.')));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -4574,7 +4576,7 @@ await t('bases: all 8 properties and Polaroid paths are in the book', () => {
   const prices = PROPERTIES.map(p => p.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
   assert.match(sw, /js\/properties\.js/);
   for (const p of PROPERTIES) assert.match(sw, new RegExp(p.photo.replaceAll('.', '\\.')));
 });
@@ -4840,7 +4842,7 @@ await t('ui: Hall leads with Polaroids of base, motors and gear, and departments
   assert.match(html, /object-fit:cover/);
   assert.doesNotMatch(app, /The hall meets at/);
   assert.doesNotMatch(app, /hallCapHTML[\s\S]{0,400}Capacity follows the best owned base, from 6/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall Polaroid board');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -5082,7 +5084,7 @@ await t('ui: Hall hub opens taped section cards and keeps the current sub-page a
   assert.match(app, /Rites & Actions/);
   assert.match(html, /\.hall-hub-card/);
   assert.match(html, /\.hall-stamp/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to verify the Hall hub');
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -5255,7 +5257,7 @@ await t('emblem: twenty-eight occult sigils render, and old colour-only saves ke
   assert.match(app, /cultEmblem\(/);
   assert.match(html, /\.cult-emblem/);
   assert.match(html, /\.emblem-swatch/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
 });
 await t('ui: founding emblem pickers offer black and white, swap, and persist onto the Hall badge', async () => {
   const chrome = chromeBinary();
@@ -5458,7 +5460,7 @@ await t('ui: woodcut stat icons, weathered Hall stickers, and the RECRUITED stam
     assert.match(sw, new RegExp('assets/icons/' + name + '\\.png'));
     assert.match(app, new RegExp('assets/icons/' + name + '\\.png'));
   }
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
   assert.match(sw, /js\/sfx\.js/);
   assert.match(app, /statIconHTML/);
   assert.match(app, /recruited-stamp/);
@@ -6071,7 +6073,7 @@ await t('pace: notoriety bands, bribes, raids, lay low, and the roof fund', asyn
   const notes = (await db.collection('chron').get()).docs.flatMap(d => d.data().entries.map(e => e.text));
   assert.ok(notes.some(t => /Quiet cheque to the vicar's roof appeal/.test(t)));
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
   assert.match(sw, /js\/pace\.js/);
   void follower;
 });
@@ -6628,7 +6630,7 @@ await t('turf polaroids: Hebden Bridge, Todmorden, Heptonstall and all 10 zones 
   assert.match(app, /loading="\$\{lazy \? 'lazy' : 'eager'\}"/);
   assert.match(app, /decoding="async"/);
   assert.match(sw, /js\/turf-art\.js/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
   assert.doesNotMatch(sw, /assets\/turf\//);
 });
 await t('turf polaroids: Halifax landmarks resolve to dedicated files, not Piece Hall', async () => {
@@ -7332,7 +7334,7 @@ await t('ui: UV Dark toggle persists, swaps stained paper for blacklight spatter
     assert.match(sw, new RegExp(asset.replace(/\./g, '\\.')));
   }
   assert.match(sw, /js\/theme\.js/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
 });
 
 await t('fog: a new hall starts with a small clear patch and a zoomed-in home view', () => {
@@ -7365,7 +7367,7 @@ await t('fog: a new hall starts with a small clear patch and a zoomed-in home vi
   assert.match(html, /\.scout-fog-card/);
   assert.match(html, /masking-tape/);
   assert.match(sw, /js\/fog\.js/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
 });
 await t('fog: walking a route lifts the mist and opens the next ring of spots', () => {
   const home = TOWN_CENTRES.halifax;
@@ -7478,7 +7480,7 @@ await t('ui: newer Yard, department, turf, and pill slips keep the taped stick-o
   assert.match(html, /html\[data-theme="uv"\] \.dept-card/);
   assert.match(html, /html\[data-theme="uv"\] \.town-chip/);
   assert.match(html, /uv-spatter-1\.png/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
 });
 
 await t('gear: hall tags stay short, and long survey effects never become the Polaroid badge', () => {
@@ -7691,7 +7693,7 @@ await t('itch animated packs: index maps clips, Range slices play, and missing i
   assert.match(build, /animated-pack/);
   assert.match(build, /index\.json/);
   assert.match(sw, /animated-pack/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
   resetClipResolution();
 });
 
@@ -7756,7 +7758,7 @@ await t('settings: music volume, sound effects, and moving Polaroids persist in 
   assert.match(music, /cv:musicVolume/);
   assert.match(music, /setVolume/);
   assert.match(sw, /js\/prefs\.js/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
 });
 
 await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Settings holds the wireless and UV Dark', async () => {
@@ -7773,7 +7775,7 @@ await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Set
   assert.doesNotMatch(html, /id="uvBtn"/);
   assert.doesNotMatch(html, /id="musicBtn"/);
   assert.match(app, /Open the papers/);
-  assert.match(app, /Bradford, where \$\{LISTER_MILL_DIRECTORATE\}/);
+  assert.match(app, /Bradford, where \$\{BLACK_LOOM\}/);
   assert.match(app, /not wired for other players|multiplayerNotice/);
   assert.match(app, /id="menuContinue"/);
   assert.match(app, /id="menuVsAi"/);
@@ -7782,7 +7784,7 @@ await t('ui: Menu opens on launch with Vs AI, Multiplayer, and Campaign, and Set
   assert.match(app, /id="setSfx"/);
   assert.match(app, /id="setPolaroids"/);
   assert.match(app, /freshStart/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
 
   const chrome = chromeBinary();
   assert.ok(chrome, 'headless Chrome is required to open the Menu and Settings');
@@ -9155,7 +9157,7 @@ await t('altar: launch wiring, pool-cloth UI, cache bump, and whist rules stay o
   assert.doesNotMatch(ui, /al-chin">[\s\S]*al-move/);
   assert.match(app, /Play Siege the Altar/);
   assert.match(app, /openAltar/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
   assert.match(sw, /assets\/ui\/altar-board-4x4\.jpg/);
   assert.match(sw, /assets\/ui\/altar-score-tray-4x1\.jpg/);
   assert.match(sw, /assets\/ui\/altar-card-back\.jpg/);
@@ -9392,7 +9394,7 @@ await t('altar: tapping a hand card opens inspect and tapping it again returns i
   }
 });
 
-await t('campaign: starts with 1 spirit + 1 loyal follower and the Lister Mill expulsion across 10 chapters ending in Bradford', async () => {
+await t('campaign: starts with 1 spirit + 1 loyal follower and the Black Loom expulsion across 10 chapters ending in Bradford', async () => {
   const db = createMemoryDB({ clock });
   const made = await G.createCult(db, 'camp1', {
     name: 'The Damp Stair', leaderId: 'arthur-sutcliffe', hq: 'todmorden-calderdale', startingZone: CAMPAIGN_START_ZONE, campaign: true,
@@ -9412,7 +9414,7 @@ await t('campaign: starts with 1 spirit + 1 loyal follower and the Lister Mill e
   assert.equal(campaignChapters().length, 10);
   assert.equal(campaignChapters()[0].id, 'todmorden');
   assert.equal(campaignChapters().at(-1).id, 'bradford');
-  assert.equal(campaignBoss().rival, LISTER_MILL_DIRECTORATE);
+  assert.equal(campaignBoss().rival, BLACK_LOOM);
   for (const ch of campaignChapters()) {
     assert.ok(ch.title && ch.briefing && ch.rival, ch.id);
     assert.ok(ch.briefing.length < 220, ch.id + ' briefing should stay short');
@@ -9456,7 +9458,7 @@ await t('tombola: ticket draw and prize resolution', () => {
   assert.match(html, /\.prize-stamp/);
   assert.match(html, /\.cloak-ticket/);
   assert.match(sw, /assets\/bowling-club-tombola\.jpg/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
   assert.ok(fs.existsSync(new URL('../assets/bowling-club-tombola.jpg', import.meta.url)));
   assert.match(map, /TICKET/);
 });
@@ -9510,7 +9512,7 @@ await t('onboarding: eight leaders, custom rename and style, then a named Notice
   assert.equal(made.cult.leaderStyle, 'parish-treasurer');
   assert.equal(leaderPlay(made.cult).startCash, 20);
   assert.match(expulsionAddress('Nellie Sutcliffe'), /Nellie Sutcliffe, you are hereby notified/);
-  assert.match(expulsionAddress('Nellie Sutcliffe'), /Lister Mill Directorate/);
+  assert.match(expulsionAddress('Nellie Sutcliffe'), /The Black Loom/);
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(app, /FOUNDING_LEADERS\.map/);
   assert.match(app, /leaderRename/);
@@ -10142,7 +10144,7 @@ await t('clock: live local time maps onto the valley year 1974 in en-GB 24-hour 
   assert.equal(formatValleyClockShort(morning), '1 Jan · 09:05');
   assert.doesNotMatch(formatValleyClock(stamp), /2026|PM|AM|pm|am/);
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
   assert.match(sw, /js\/valley-clock\.js/);
 });
 await t('ui: Daily Ready stays on the HUD beside the live 1970s clock', () => {
@@ -10254,6 +10256,43 @@ await t('save: old seance and chase fields load without wiping owned spirits', a
   assert.ok(again.ok);
 });
 
+await t('save: old Bradford boss cult name migrates to The Black Loom on load', async () => {
+  assert.equal(OLD_BRADFORD_BOSS_CULT, 'The Lister Mill Directorate');
+  assert.equal(rewriteBradfordBossName('expelled from The Lister Mill Directorate'), 'expelled from The Black Loom');
+  assert.equal(rewriteBradfordBossName('the Lister Mill Directorate still keeps the mill'), 'the Black Loom still keeps the mill');
+  const db = createMemoryDB({ clock });
+  await G.createCult(db, 'old-loom', {
+    name: 'The Damp Stair', leaderId: 'arthur-sutcliffe', hq: 'todmorden-calderdale', startingZone: CAMPAIGN_START_ZONE, campaign: true,
+  }, now);
+  await db.doc('cults/old-loom').update({
+    bio: 'Struck off by The Lister Mill Directorate.',
+    recent: [{ t: now, text: 'The Lister Mill Directorate kept the mill.' }],
+  });
+  const members = await G.membersOf(db, 'old-loom');
+  await db.doc('members/' + members[0].id).update({
+    history: [{ owner: 'old-loom', at: now, how: 'walked out of The Lister Mill Directorate' }],
+  });
+  await db.doc('chron/old-loom-1').set({
+    uid: 'old-loom', day: 1,
+    entries: [{ t: now, text: 'Notice from The Lister Mill Directorate.', kind: 'note' }],
+  });
+  const mig = await migrateSavedBossCultName(db);
+  assert.equal(mig.ok, true);
+  assert.ok(mig.migrated >= 3);
+  const cult = await G.getCult(db, 'old-loom');
+  assert.equal(cult.bio, 'Struck off by The Black Loom.');
+  assert.equal(cult.recent[0].text, 'The Black Loom kept the mill.');
+  assert.equal(cult.name, 'The Damp Stair');
+  const savedMembers = await G.membersOf(db, 'old-loom');
+  assert.equal(savedMembers[0].history[0].how, 'walked out of The Black Loom');
+  const chron = await db.doc('chron/old-loom-1').get();
+  assert.equal(chron.data().entries[0].text, 'Notice from The Black Loom.');
+  const again = await migrateSavedBossCultName(db);
+  assert.equal(again.migrated, 0);
+  const loaded = await G.getCult(db, 'old-loom');
+  assert.equal(loaded.name, 'The Damp Stair');
+});
+
 await t('ui: Test Room keeps Siege the Altar and drops the seance launcher', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -10266,7 +10305,7 @@ await t('ui: Test Room keeps Siege the Altar and drops the seance launcher', () 
   assert.doesNotMatch(html, /Hold Seance|seance-modal|ouija-sitting|spirit-chase/);
   assert.doesNotMatch(map, /drawSeanceSites|onSeance/);
   assert.doesNotMatch(sw, /js\/seance|lost-contact|spirit-chase|test-room/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
   assert.match(app, /veggykray\.github\.io/);
   assert.match(app, /window !== window\.top/);
   assert.match(fs.readFileSync(new URL('../js/spirits.js', import.meta.url), 'utf8'), /makeSpiritMember/);
@@ -10276,21 +10315,29 @@ await t('ui: Test Room keeps Siege the Altar and drops the seance launcher', () 
   assert.equal(fs.existsSync(new URL('../games/lost-contact/index.html', import.meta.url)), false);
 });
 
-await t('opening: script uses the real campaign names and stays within six short plates', () => {
-  assert.equal(OPENING_PANELS.length >= 5 && OPENING_PANELS.length <= 7, true);
+await t('opening: script uses the real campaign names and stays within seven short plates', () => {
+  assert.equal(OPENING_PANELS.length, 7);
   assert.equal(openingFitsBudget(), true);
   const script = openingScriptText();
-  assert.match(script, /Lister Mill Directorate/);
-  assert.match(script, /Cellar Damp/);
+  assert.equal(OPENING_PANELS[0].text, 'Bradford, 1974. For eleven years you sat at the back of The Black Loom, pouring the tea and minding the candles.');
+  assert.equal(OPENING_PANELS[1].text, 'One wet Thursday the Grand Warden held a seance in the mill cellar. The glass moved. It spelled out your name, not his.');
+  assert.equal(OPENING_PANELS[2].text, 'Whatever was down there had chosen you. The Loom didn\'t take it well, and by morning your name was struck off in red ink.');
+  assert.equal(OPENING_PANELS[3].text, 'You left with a carrier bag, one follower daft enough to come with you, and something cold that followed you up the cellar steps.');
+  assert.equal(OPENING_PANELS[4].text, 'West of Halifax lies the Calder Valley, with its mill towns, chapels and moor. Todmorden comes first.');
+  assert.equal(OPENING_PANELS[5].text, 'Back in Bradford, someone is still lighting a candle with your name on it.');
+  assert.equal(OPENING_PANELS[6].text, 'Start small. Recruit followers, claim turf and grow the hall.');
+  assert.match(script, /The Black Loom/);
+  assert.match(script, /Grand Warden/);
   assert.match(script, /Todmorden/);
   assert.match(script, /Bradford/);
-  assert.match(script, /Recruit followers, claim turf, and grow the hall/);
+  assert.doesNotMatch(script, /Cellar Damp/);
+  assert.doesNotMatch(script, /Lister Mill Directorate/);
   assert.equal(STARTER_SPIRIT.name, 'The Cellar Damp');
   for (const panel of OPENING_PANELS) {
     assert.ok(panel.photo && panel.clip && panel.text, panel.id);
     assert.ok(fs.existsSync(new URL('../' + panel.photo, import.meta.url)), panel.photo);
     assert.ok(fs.existsSync(new URL('../' + panel.clip, import.meta.url)), panel.clip);
-    assert.ok(panel.text.split(/(?<=\.)\s+/).filter(Boolean).length <= 2, panel.id + ' caption should stay to two sentences');
+    assert.ok(panel.text.split(/(?<=\.)\s+/).filter(Boolean).length <= 3, panel.id + ' caption should stay short');
   }
   const store = {
     data: {},
@@ -10317,7 +10364,7 @@ await t('opening: script uses the real campaign names and stays within six short
   assert.match(html, /Tap to continue/);
   assert.match(html, /playsinline/);
   assert.match(sw, /js\/opening\.js/);
-  assert.match(sw, /cultivation-phone-111/);
+  assert.match(sw, /cultivation-phone-112/);
   assert.match(sw, /assets\/portraits\/epic\/epic-027\.webp/);
   assert.doesNotMatch(sw, /assets\/turf\//);
 });

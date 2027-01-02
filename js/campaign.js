@@ -6,7 +6,43 @@ import { TOWN_ZONES, campaignBossZone } from './towns.js';
 export const CAMPAIGN_MODE_KEY = 'campaign';
 
 // Rename this string if the Bradford boss cult needs a new name.
-export const LISTER_MILL_DIRECTORATE = 'The Lister Mill Directorate';
+export const BLACK_LOOM = 'The Black Loom';
+// Old books may still hold the previous Bradford boss cult name.
+export const OLD_BRADFORD_BOSS_CULT = 'The Lister Mill Directorate';
+
+export function rewriteBradfordBossName(text) {
+  if (typeof text !== 'string' || !text.includes('Lister Mill Directorate')) return text;
+  return text
+    .replaceAll('The Lister Mill Directorate', BLACK_LOOM)
+    .replaceAll('Lister Mill Directorate', 'Black Loom');
+}
+
+export function migrateBradfordBossName(value) {
+  if (typeof value === 'string') {
+    const next = rewriteBradfordBossName(value);
+    return { value: next, changed: next !== value };
+  }
+  if (Array.isArray(value)) {
+    let changed = false;
+    const next = value.map(item => {
+      const mig = migrateBradfordBossName(item);
+      if (mig.changed) changed = true;
+      return mig.value;
+    });
+    return { value: changed ? next : value, changed };
+  }
+  if (value && typeof value === 'object') {
+    let changed = false;
+    const next = {};
+    for (const [key, item] of Object.entries(value)) {
+      const mig = migrateBradfordBossName(item);
+      next[key] = mig.value;
+      if (mig.changed) changed = true;
+    }
+    return { value: changed ? next : value, changed };
+  }
+  return { value, changed: false };
+}
 
 export const CAMPAIGN_START_ZONE = 'todmorden';
 
@@ -23,7 +59,7 @@ export const EXPULSION_NOTICE = {
 
 export function expulsionAddress(leaderName) {
   const who = String(leaderName || 'You').trim() || 'You';
-  return `${who}, you are hereby notified that you have been struck off the register and expelled from ${LISTER_MILL_DIRECTORATE}.`;
+  return `${who}, you are hereby notified that you have been struck off the register and expelled from ${BLACK_LOOM}.`;
 }
 
 const CHAPTERS = [
@@ -94,8 +130,8 @@ const CHAPTERS = [
     id: 'bradford',
     chapter: 10,
     title: 'The Mill That Would Not Sleep',
-    rival: LISTER_MILL_DIRECTORATE,
-    briefing: 'Bradford. Lister\'s Mill, the cellar, and the Directorate that struck your name off in red ink.',
+    rival: BLACK_LOOM,
+    briefing: 'Bradford. Lister\'s Mill, the cellar, and the Black Loom that struck your name off in red ink.',
     boss: true,
   },
 ];
@@ -125,7 +161,7 @@ export function campaignBoss() {
     chapter: last.chapter,
     boss: true,
     title: last.title,
-    rival: LISTER_MILL_DIRECTORATE,
+    rival: BLACK_LOOM,
     blurb: last.briefing,
   };
 }

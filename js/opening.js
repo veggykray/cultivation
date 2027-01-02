@@ -1,7 +1,6 @@
-// Opening scene for a new campaign. Six taped Polaroids, typed captions,
+// Opening scene for a new campaign. Seven taped Polaroids, typed captions,
 // and the hall theme. Existing saves never see it unless they ask.
-import { LISTER_MILL_DIRECTORATE } from './campaign.js';
-import { STARTER_SPIRIT } from './spirits.js';
+import { BLACK_LOOM } from './campaign.js';
 
 export const OPENING_SEEN_KEY = 'cv:openingSeen';
 export const OPENING_TYPE_MS = 22;
@@ -9,47 +8,55 @@ export const OPENING_FLASH_MS = 140;
 
 export const OPENING_PANELS = [
   {
-    id: 'mill',
+    id: 'bradford',
     photo: 'assets/scenes/mill-cellar.jpg',
     clip: 'assets/scenes/mill-cellar.mp4',
-    stillClip: 'assets/animated/epic-027.mp4',
-    caption: 'Beneath Lister\'s Mill, midnight',
-    text: `Bradford, about 1974. You kept a place in ${LISTER_MILL_DIRECTORATE}, a big established cult with a long register and a damp cellar.`,
+    caption: 'Bradford, 1974',
+    text: `Bradford, 1974. For eleven years you sat at the back of ${BLACK_LOOM}, pouring the tea and minding the candles.`,
+  },
+  {
+    id: 'seance',
+    photo: 'assets/campaign-expulsion-cellar.jpg',
+    clip: 'assets/scenes/expulsion-cellar.mp4',
+    caption: 'The mill cellar, one wet Thursday',
+    text: 'One wet Thursday the Grand Warden held a seance in the mill cellar. The glass moved. It spelled out your name, not his.',
   },
   {
     id: 'struck',
-    photo: 'assets/campaign-expulsion-cellar.jpg',
-    clip: 'assets/scenes/expulsion-cellar.mp4',
+    photo: 'assets/scenes/mill-cellar.jpg',
+    clip: 'assets/scenes/mill-cellar.mp4',
+    stillClip: 'assets/animated/epic-027.mp4',
     caption: 'The register, struck off',
-    text: 'At midnight the thing in the dark spoke to you, not the Grand Warden. They struck your name off in red ink and put you west of Halifax.',
+    text: 'Whatever was down there had chosen you. The Loom didn\'t take it well, and by morning your name was struck off in red ink.',
   },
   {
-    id: 'walked',
-    photo: STARTER_SPIRIT.photo,
-    clip: 'assets/animated/epic-027.mp4',
-    caption: STARTER_SPIRIT.name,
-    text: `You left with almost nothing. ${STARTER_SPIRIT.name} walked out of the mill with you, and one loyal follower who would not stay behind.`,
+    id: 'left',
+    photo: 'assets/portraits/rare/rare-005.webp',
+    clip: 'assets/animated/rare-005.mp4',
+    caption: 'Up the cellar steps',
+    text: 'You left with a carrier bag, one follower daft enough to come with you, and something cold that followed you up the cellar steps.',
   },
   {
     id: 'valley',
     photo: 'assets/turf/stoodley-pike.jpg',
     clip: 'assets/scenes/boundary-stones.mp4',
     caption: 'Stoodley Pike, Todmorden',
-    text: 'The Calder Valley towns lie ahead. Todmorden is first, then the rest of the valley, each one a place to win over.',
+    text: 'West of Halifax lies the Calder Valley, with its mill towns, chapels and moor. Todmorden comes first.',
   },
   {
-    id: 'bradford',
-    photo: 'assets/turf/listers-mill-manningham.jpg',
-    clip: 'assets/scenes/mill-cellar.mp4',
-    caption: 'Lister\'s Mill, Manningham',
-    text: `${LISTER_MILL_DIRECTORATE} is still in Bradford. They will be the last thing you face.`,
+    id: 'candle',
+    photo: 'assets/portraits/rare/rare-032.webp',
+    clip: 'assets/animated/rare-032.mp4',
+    objectPosition: '82% 46%',
+    caption: 'A candle, still lit',
+    text: 'Back in Bradford, someone is still lighting a candle with your name on it.',
   },
   {
     id: 'start',
     photo: 'assets/portraits/uncommon/uncommon-001.webp',
     clip: 'assets/animated/uncommon-001.mp4',
     caption: 'West of Halifax, still damp',
-    text: 'Start small. Recruit followers, claim turf, and grow the hall.',
+    text: 'Start small. Recruit followers, claim turf and grow the hall.',
   },
 ];
 
