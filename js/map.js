@@ -1184,7 +1184,6 @@ export class MapView {
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.drawImage(this._layer, 0, 0, this.w, this.h2);
     g.lineWidth = 1.2;
-    this.drawOpenZones(st.zones || []);
     this.drawBossTown(st.zones || []);
     g.textAlign = 'center'; g.textBaseline = 'middle'; const placed = [];
     this.markers = []; this.anim = !!st.travel;
@@ -1641,17 +1640,6 @@ export class MapView {
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText('BOSS', 0, stampY);
     g.restore();
-  }
-  drawOpenZones(zones) {
-    const g = this.g;
-    for (const z of zones) {
-      if (!z.bounds || z.sealed) continue;
-      const [x0, y0] = this.toScreen(z.bounds.minE, z.bounds.maxN);
-      const [x1, y1] = this.toScreen(z.bounds.maxE, z.bounds.minN);
-      g.save();
-      g.strokeStyle = mapTone('#6a543855','#8aa4d855'); g.lineWidth = 1; g.setLineDash([3, 5]); g.strokeRect(x0, y0, x1 - x0, y1 - y0); g.setLineDash([]);
-      g.restore();
-    }
   }
   drawSealedFog(zones) {
     if (!zones.some(z => z.sealed && z.bounds)) return;
