@@ -49,6 +49,8 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/landmarks.js` | Parish Spot, Stronghold, and Seat of Power tiers for all 200 real spots |
 | `js/campaign.js` | Campaign chapters, Lister Mill expulsion, and The Black Loom as the Bradford boss cult |
 | `js/opening.js` | Opening scene for a new campaign: seven taped plates, typed captions, skip and replay |
+| `js/hints-data.js` | Hint copy for first visits and stuck nudges |
+| `js/hints.js` | Hint overlay, seen list, Settings toggle, and rate-limited nudges |
 | `js/heat.js` | Bobby and Parish Councillor Heat, inspections, and the four 1970s Polaroid clips |
 | `js/tombola.js` | Pub Tombola map events, cloakroom tickets, ticket prices, and prize slips |
 | `assets/animated/` | Silent looping Polaroid clips, including hall spirits at `assets/animated/<id>.mp4` |
