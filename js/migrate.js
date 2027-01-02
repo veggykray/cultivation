@@ -6,6 +6,7 @@ import { migrateCultCash } from './vehicles.js';
 import { migrateCultWeapons } from './weapons.js';
 import { migrateCultProperties } from './properties.js';
 import { oldHallLivingCap } from './halls.js';
+import { migrateBradfordBossName } from './campaign.js';
 
 // Landmark Seance and Lost Contact chase fields left on old books. Ignored on
 // load so a hall with leftover sittings, unlocks, or chase state still opens.
@@ -184,4 +185,26 @@ export async function migrateSavedCash(db) {
     n++;
   }
   return { ok: true, migrated: n };
+}
+
+async function rewriteCollectionBossNames(db, name) {
+  const q = await db.collection(name).get();
+  let n = 0;
+  for (const doc of q.docs) {
+    const mig = migrateBradfordBossName(doc.data());
+    if (!mig.changed) continue;
+    await db.doc(name + '/' + doc.id).set(mig.value);
+    n++;
+  }
+  return n;
+}
+
+// Old books may still name the Bradford boss cult. Rewrite that string on load
+// so existing saves keep opening under The Black Loom.
+export async function migrateSavedBossCultName(db) {
+  if (!db) return { ok: false };
+  const cults = await rewriteCollectionBossNames(db, 'cults');
+  const members = await rewriteCollectionBossNames(db, 'members');
+  const chron = await rewriteCollectionBossNames(db, 'chron');
+  return { ok: true, migrated: cults + members + chron };
 }

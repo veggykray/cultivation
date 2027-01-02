@@ -14,7 +14,7 @@ import { bindAltar, openAltar, openParishBoard } from './altar-ui.js';
 import { siegeBonusLine, SIEGE_MIN_FOLLOWERS, SIEGE_WEAK_MSG, siegeEligible } from './altar.js';
 import { parishTrickFor } from './parish.js';
 import { buildingSubtitle, buildingTypeLabel, spotPlace, spotSceneKey } from './cartography.js';
-import { migrateSavedAnchors, migrateSavedCash } from './migrate.js';
+import { migrateSavedAnchors, migrateSavedCash, migrateSavedBossCultName } from './migrate.js';
 import { fleetSummary, formatCash, ownedVehicleIds, ownsVehicle, resaleValue, vehicleById, visibleVehicles } from './vehicles.js';
 import { TOWN_GARAGES, garageById, garageDiscovered, garageForVehicle, garageNote, garageSummary } from './garages.js';
 import { WEAPONS, GEAR_KINDS, effectiveLeaderStats, gearContestBonus, gearHallTag, gearSummary, heaviestWeapon, ownedWeaponIds, ownsWeapon, shownNotoriety, weaponById } from './weapons.js';
@@ -29,7 +29,7 @@ import { occupancy, nextHallTier, isAwayOnJob, canAdmit } from './halls.js';
 import { PROPERTIES, activeProperty, ownedPropertyIds, ownsProperty, propertyById, propertySummary } from './properties.js';
 import * as P from './pace.js';
 import { TOWN_ZONES, zoneById, zoneIdForAnchor, zoneBounds, unlockedZonesOf, lockReason, startingZoneOf, startingTownZones } from './towns.js';
-import { campaignChapters, campaignBoss, isCampaignSave, EXPULSION_NOTICE, LISTER_MILL_DIRECTORATE, CAMPAIGN_START_ZONE, currentCampaignChapter, campaignPapersHTML, expulsionAddress } from './campaign.js';
+import { campaignChapters, campaignBoss, isCampaignSave, EXPULSION_NOTICE, BLACK_LOOM, CAMPAIGN_START_ZONE, currentCampaignChapter, campaignPapersHTML, expulsionAddress } from './campaign.js';
 import { heatOf, heatBand, heatMeterHTML, inspectionDue, inspectorById, HEAT_BRIBE_COST } from './heat.js';
 import { activeTombolaEvents, venueById } from './tombola.js';
 import { landmarkTier, landmarkLabel, landmarkPerk, heldLandmarkEffects, claimDcBonus } from './landmarks.js';
@@ -753,7 +753,7 @@ function expulsionNoticeHTML(leaderName) {
     <p class="expulsion-address">${esc(expulsionAddress(who))}</p>
     <p class="expulsion-body">${esc(n.body)}</p>
     <p class="small">${esc(n.crew)}</p>
-    <p class="tiny mute">Chapter 1 opens west of Halifax. The Bradford boss cult is ${esc(LISTER_MILL_DIRECTORATE)}.</p>
+    <p class="tiny mute">Chapter 1 opens west of Halifax. The Bradford boss cult is ${esc(BLACK_LOOM)}.</p>
   </article>`;
 }
 function openChapterBriefing() {
@@ -2188,7 +2188,7 @@ function townBoardHTML() {
   return `<section class="town-board" aria-label="Town turf">
     <h2>Turf &amp; Strongholds</h2>
     <p class="small mute">A town is held when you keep most of its spots and its Seat of Power. Mill towns bring Cash. Moorland towns bring Occult. Losing a spot can lose the town.</p>
-    ${S.campaign || isCampaignSave(S.cult) ? `<div class="box campaign-papers-box" style="margin:8px 0"><b>Campaign papers</b>${campaignPapersHTML(S.cult, esc)}<p class="tiny mute">The last chapter is ${esc(campaignBoss().name)}. The Bradford boss cult is ${esc(LISTER_MILL_DIRECTORATE)}.</p></div>` : ''}
+    ${S.campaign || isCampaignSave(S.cult) ? `<div class="box campaign-papers-box" style="margin:8px 0"><b>Campaign papers</b>${campaignPapersHTML(S.cult, esc)}<p class="tiny mute">The last chapter is ${esc(campaignBoss().name)}. The Bradford boss cult is ${esc(BLACK_LOOM)}.</p></div>` : ''}
     <div class="town-grid">${rows.map(r => {
       const photo = turfPhotoForZone(r.id);
       return `<div class="town-chip${r.heldTown ? ' is-held' : ''}" data-town="${esc(r.id)}">${turfPolaroidHTML(photo, { lazy: true, caption: photo?.landmark })}<b>${esc(r.name)}${TOWN_ZONES.find(z => z.id === r.id)?.boss ? ' · BOSS' : ''}</b><span class="tiny">${esc(townStatusLine(r))}</span>${photo?.caption ? `<span class="tiny mute turf-caption">${esc(photo.caption)}</span>` : ''}</div>`;
@@ -3131,7 +3131,7 @@ function menuHTML() {
       </article>
       <article class="mode-card" id="modeCampaign">
         <h2>Campaign</h2>
-        <p>The parish papers are out of the filing cabinet. Ten chapters, east from the Calder Valley to Bradford, where ${LISTER_MILL_DIRECTORATE} still keeps the mill.</p>
+        <p>The parish papers are out of the filing cabinet. Ten chapters, east from the Calder Valley to Bradford, where ${BLACK_LOOM} still keeps the mill.</p>
         <div class="row"><button type="button" class="primary" id="menuCampaign">${S.cult && isCampaignSave(S.cult) ? 'Continue the papers' : 'Open the papers'}</button></div>
       </article>
     </div>
@@ -3190,7 +3190,7 @@ function settingsPageHTML() {
       </article>
       <article class="set-card">
         <h2>The opening</h2>
-        <p class="small mute">The parish papers, told in six taped plates. Watch them again if you missed the first sitting.</p>
+        <p class="small mute">The parish papers, told in seven taped plates. Watch them again if you missed the first sitting.</p>
         <button type="button" id="setWatchOpening">Watch the opening</button>
       </article>
       <article class="set-card">
@@ -3447,6 +3447,7 @@ async function playOpeningClip(panel) {
   if (still) {
     still.src = panel.photo;
     still.alt = panel.caption || '';
+    still.style.objectPosition = panel.objectPosition || '';
   }
   if ($('openingPlateCap')) $('openingPlateCap').textContent = panel.caption || '';
   if (!vid) return;
@@ -3466,6 +3467,7 @@ async function playOpeningClip(panel) {
   vid.playsInline = true;
   vid.setAttribute('playsinline', '');
   vid.setAttribute('muted', '');
+  vid.style.objectPosition = panel.objectPosition || '';
   vid.src = src;
   vid.play().catch(() => {});
 }
@@ -3927,6 +3929,7 @@ async function syncRivalsSafe() {
   await connect();
   try { await migrateSavedAnchors(S.db, knownAnchorRecords(), S.uid); } catch (e) { console.warn(e); }
   try { await migrateSavedCash(S.db); } catch (e) { console.warn(e); }
+  try { await migrateSavedBossCultName(S.db); } catch (e) { console.warn(e); }
   try { if (S.uid) await G.migrateHallSave(S.db, S.uid, now(), knownAnchorRecords()); } catch (e) { console.warn(e); }
   try { if (S.uid) await G.ensureFogSave(S.db, S.uid, knownAnchorRecords()); } catch (e) { console.warn(e); }
   subscribe();

@@ -47,8 +47,8 @@ A deadpan 1970s West Yorkshire folk-horror game, played on a hand-drawn map of C
 | `js/orders.js` | Departments, career ranks, promotions, and office appointments |
 | `js/faiths.js` | Thirty playable faiths, with fictional paths and bounded effects |
 | `js/landmarks.js` | Parish Spot, Stronghold, and Seat of Power tiers for all 200 real spots |
-| `js/campaign.js` | Campaign chapters, Lister Mill expulsion, with Bradford as the last boss town |
-| `js/opening.js` | Opening scene for a new campaign: six taped plates, typed captions, skip and replay |
+| `js/campaign.js` | Campaign chapters, Lister Mill expulsion, and The Black Loom as the Bradford boss cult |
+| `js/opening.js` | Opening scene for a new campaign: seven taped plates, typed captions, skip and replay |
 | `js/heat.js` | Bobby and Parish Councillor Heat, inspections, and the four 1970s Polaroid clips |
 | `js/tombola.js` | Pub Tombola map events, cloakroom tickets, ticket prices, and prize slips |
 | `assets/animated/` | Silent looping Polaroid clips, including hall spirits at `assets/animated/<id>.mp4` |
@@ -100,7 +100,7 @@ Followers keep their occupation, stats, rarity, plate and backstory. They can be
 
 The 200 real spots are Parish Spots, Strongholds, or Seats of Power. Ten further real pre-1940 places stay off the map, the nearby list, town counts and rival claims until a follower in Parish Survey reaches Master of the Map. Once marked, they appear like other spots, with stranger company and a heavier haul, still under the earned-Mythic and vehicle-access rules. Seats of Power use a double-ringed crowned mark on the map. At founding you choose a starting town: Halifax, Huddersfield, Hebden Bridge & Heptonstall, Todmorden, Brighouse & Rastrick, Sowerby Bridge & Elland, Holmfirth & the Holme Valley, Kirkburton & Denby Dale, or Mirfield & Dewsbury. Other towns stay sealed until milestones open them. Bradford is the last chapter and the campaign boss town, marked with a brass-red BOSS stamp on the sheet. A town is held when you control most of its spots and its Seat of Power. Held mill towns bring Cash; held moorland towns bring Occult. Rivals push harder as you grow and can take a town back. Existing saves keep their home town, and any town where they already hold a spot.
 
-The Menu opens on launch: Vs AI, Multiplayer, and Campaign. Campaign opens on a stained Notice of Expulsion from Lister's Mill, then ten chapters east from the Calder Valley to Bradford. A campaign hall starts with one cellar spirit and one loyal follower. Returning halls get a one-tap Continue. Settings holds Daylight / UV Dark, the wireless, sound effects, moving Polaroids, and the save book. **Test Room** on the Menu and Settings pages opens a practice table for Siege the Altar. `?fresh=1` still wipes the save and starts founding at once.
+The Menu opens on launch: Vs AI, Multiplayer, and Campaign. Campaign opens on a stained Notice of Expulsion from The Black Loom at Lister's Mill, then ten chapters east from the Calder Valley to Bradford. A campaign hall starts with one cellar spirit and one loyal follower. Returning halls get a one-tap Continue. Settings holds Daylight / UV Dark, the wireless, sound effects, moving Polaroids, and the save book. **Test Room** on the Menu and Settings pages opens a practice table for Siege the Altar. `?fresh=1` still wipes the save and starts founding at once.
 
 A development fixture, **Prepare a test Priest**, is on the Settings and Admin screens so the First Convocation can be tried at once.
 
