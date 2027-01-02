@@ -62,6 +62,9 @@ import {
   START_ZOOM, TOWN_SIGHT_M, townExtras,
 } from './fog.js';
 import { formatValleyClock, formatValleyClockShort } from './valley-clock.js';
+import {
+  createHintUi, readHintsOn, writeHintsOn, resetHintsSeen,
+} from './hints.js';
 
 const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -99,8 +102,9 @@ export function sheet(html, { keepScroll = false } = {}) {
   $('sheetBack').classList.add('on');
   el.scrollTop = y;
   if (keepScroll) requestAnimationFrame(() => { el.scrollTop = y; });
+  hintUi.maybeShow();
 }
-export function closeSheet() { $('sheet').classList.remove('on'); $('sheetBack').classList.remove('on'); S.focus = null; map && (map.dirty = true); if (!$('modal')?.classList.contains('on')) { document.body.dataset.sceneLock = ''; applyTabScene(); } }
+export function closeSheet() { $('sheet').classList.remove('on'); $('sheetBack').classList.remove('on'); S.focus = null; map && (map.dirty = true); if (!$('modal')?.classList.contains('on')) { document.body.dataset.sceneLock = ''; applyTabScene(); } hintUi.maybeShow(); }
 export function modal(html, { keepScroll = false, wide = false } = {}) {
   const el = $('modal');
   const y = keepScroll && el.classList.contains('on') ? el.scrollTop : 0;
@@ -110,8 +114,9 @@ export function modal(html, { keepScroll = false, wide = false } = {}) {
   el.classList.add('on');
   el.scrollTop = y;
   if (keepScroll) requestAnimationFrame(() => { el.scrollTop = y; });
+  hintUi.maybeShow();
 }
-export function closeModal() { S.deptPicker = null; $('modal').classList.remove('on'); $('modal').querySelector('.inner')?.classList.remove('wide'); $('modalBody').innerHTML = ''; if (!S.testRoomOpen && !S.menuOpen && !S.settingsOpen) { document.body.dataset.sceneLock = ''; applyTabScene(); } }
+export function closeModal() { S.deptPicker = null; $('modal').classList.remove('on'); $('modal').querySelector('.inner')?.classList.remove('wide'); $('modalBody').innerHTML = ''; if (!S.testRoomOpen && !S.menuOpen && !S.settingsOpen) { document.body.dataset.sceneLock = ''; applyTabScene(); } hintUi.maybeShow(); }
 $('sheetBack').onclick = closeSheet; $('sheetX').onclick = closeSheet; $('modalX').onclick = () => {
   closeModal();
   if (!S.cult && S.cultsLoaded && S.mode !== 'loading') { if (freshStart || S.enteredHall) onboarding(); else openMenu(); }
@@ -768,6 +773,7 @@ function openChapterBriefing() {
     <button type="button" class="primary" id="briefGo">Open the sheet</button>
   </div>`);
   $('briefGo')?.addEventListener('click', () => { closeModal(); go('map'); });
+  hintUi.maybeShow();
 }
 function heatPolaroidHTML(inspector) {
   const who = inspector || inspectorById('bobby-sergeant');
@@ -3189,6 +3195,12 @@ function settingsPageHTML() {
         <button type="button" class="set-toggle" id="setPolaroids" aria-pressed="${polaroids ? 'true' : 'false'}">${polaroids ? 'Moving Polaroids on' : 'Moving Polaroids off'}</button>
       </article>
       <article class="set-card">
+        <h2>Hints</h2>
+        <p class="small mute">Taped notes for a first sitting. They stay off the page, so nothing jumps when one appears.</p>
+        <button type="button" class="set-toggle" id="setHints" aria-pressed="${readHintsOn() ? 'true' : 'false'}">${readHintsOn() ? 'Hints on' : 'Hints off'}</button>
+        <button type="button" id="setHintsAgain" style="margin-top:8px;width:100%">Show hints again</button>
+      </article>
+      <article class="set-card">
         <h2>The opening</h2>
         <p class="small mute">The parish papers, told in seven taped plates. Watch them again if you missed the first sitting.</p>
         <button type="button" id="setWatchOpening">Watch the opening</button>
@@ -3219,6 +3231,7 @@ function paintMenu() {
   const body = $('menuBody'); if (!body) return;
   body.innerHTML = menuHTML();
   bindSceneFades(body);
+  hintUi.maybeShow();
 }
 function paintSettings() {
   const body = $('settingsBody'); if (!body) return;
@@ -3360,6 +3373,21 @@ function bindFrontDesk() {
       if (!movingPolaroidsOn()) restLivingPlates();
       else watchLivingPlates();
       paintSettings();
+      return;
+    }
+    if (b.id === 'setHints') {
+      writeHintsOn(!readHintsOn());
+      paintSettings();
+      hintUi.maybeShow();
+      return;
+    }
+    if (b.id === 'setHintsAgain') {
+      resetHintsSeen();
+      writeHintsOn(true);
+      hintUi.resetSession();
+      paintSettings();
+      toast('The notes are back on the desk.');
+      hintUi.maybeShow();
       return;
     }
     if (b.id === 'exportMe') {
@@ -3510,6 +3538,7 @@ function finishOpening({ skipped = false } = {}) {
     if (returnTo === 'settings') openSettings();
     else openMenu();
   }
+  hintUi.maybeShow();
 }
 function advanceOpening() {
   if (!S.openingOpen) return;
@@ -3538,6 +3567,7 @@ function playOpening({ replay = false, after = null } = {}) {
   S.openingOpen = true;
   openingPlay.replay = !!replay;
   openingPlay.after = after;
+  hintUi.hide();
   setScene('mill', { lock: true });
   root.hidden = false;
   root.classList.add('on');
@@ -3701,6 +3731,7 @@ function onboarding() {
     const nextLabel = st.step === stepIds.length - 1 ? 'Create the cult' : stepId === 'intro' || stepId === 'notice' ? 'Come in' : 'Next';
     modal(`<div style="max-width:${maxW};margin:0 auto">${stepId === 'intro' ? sceneBanner('moor', 'Come in out of the rain') : ''}${byId[stepId]}<div class="row" style="margin-top:16px">${st.step ? '<button id="obBack">Back</button>' : ''}<span class="grow"></span><button class="primary" id="obNext">${nextLabel}</button></div><p class="tiny mute">Step ${st.step + 1} of ${stepIds.length}</p></div>`, { keepScroll, wide });
     $('modalX').hidden = true;
+    hintUi.maybeShow();
     const grab = () => { st.name = $('cName')?.value ?? st.name; st.bio = $('cBio')?.value ?? st.bio; st.lore = $('cLore')?.value ?? st.lore; const z = document.querySelector('[name=zone]:checked'); if (z) { st.startingZone = z.value; st.hq = zoneById(z.value).hq; } const d = document.querySelector('[name=doc]:checked'); if (d) st.doctrine = d.value; const renamed = $('leaderRename')?.value; if (renamed != null) st.leaderName = renamed.trim() || foundingLeaderName(leader); const styleBtn = document.querySelector('[data-leader-style][aria-pressed="true"]'); if (styleBtn) st.leaderStyle = styleBtn.dataset.leaderStyle; };
     $('modalBody').onclick = async e => {
       const pick = e.target.closest('[data-leader]');
@@ -3855,6 +3886,7 @@ export function renderAll() {
     if (S.menuOpen) paintMenu();
     bindSceneFades($('main'));
     const n = S.chTo.filter(c => c.status === 'pending').length; const rb = document.querySelector('[data-tab=rivals]'); rb.lastChild.textContent = n ? `Rivals (${n})` : 'Rivals';
+    hintUi.maybeShow();
   });
 }
 $('adminBody').addEventListener('click', e => adminClick(e));
@@ -3878,6 +3910,54 @@ async function tick() {
     await G.sweepExpired(S.db, S.uid, now());
   } catch (e) { console.warn(e); }
 }
+
+function turfCountSafe() {
+  try { return turfCount(S.uid) || S.cult?.anchorsHeld || 0; } catch { return S.cult?.anchorsHeld || 0; }
+}
+function readHintContext() {
+  const modalOn = !!$('modal')?.classList.contains('on');
+  const sheetOn = !!$('sheet')?.classList.contains('on');
+  const words = S.cult ? wordsNow() : { left: 0, budget: 0 };
+  const hours = S.cult ? travelNow() : { left: 0, budget: 0 };
+  const livingNow = living();
+  const unlocked = S.cult?.unlockedZones || [];
+  return {
+    opening: !!(S.openingOpen || $('openingScene')?.classList.contains('on')),
+    minigame: !!$('parish')?.classList.contains('on'),
+    menu: !!S.menuOpen,
+    settings: !!S.settingsOpen,
+    testRoom: !!S.testRoomOpen,
+    lightbox: !!$('lightbox')?.classList.contains('on'),
+    founding: !!(modalOn && $('obNext') && !S.cult),
+    hasLeaderGrid: !!document.querySelector('.leader-grid'),
+    hasFoundStats: !!document.querySelector('.found-stats'),
+    hasZonePick: !!document.querySelector('[name=zone]'),
+    briefing: !!$('briefGo'),
+    tab: S.tab,
+    hallPage: S.hallSubpage || 'hub',
+    modal: modalOn,
+    sheet: sheetOn,
+    pitch: !!(modalOn && document.querySelector('.pitch.talk, .talk-choices')),
+    walkBtn: !!$('walkBtn'),
+    discBtn: !!$('discBtn'),
+    paceWords: !!document.querySelector('#paceSticker .pace-words'),
+    scoutFog: !!$('scoutFogBtn') && !$('scoutFogBtn').hidden,
+    dailyHud: !!document.querySelector('#resBar [data-res="errand"]'),
+    dailyReady: !!(S.cult && S.cult.lastActionDay !== today()),
+    cult: !!S.cult,
+    campaign: !!(S.campaign || S.cult?.campaign),
+    living: livingNow.length,
+    spots: S.cult ? turfCountSafe() : 0,
+    wordsLeft: words.left,
+    wordsBudget: words.budget,
+    travelLeft: hours.left,
+    travelBudget: hours.budget,
+    cash: S.cult?.attrs?.resources ?? 0,
+    cashLowAt: 25,
+    unlockedCount: Array.isArray(unlocked) ? unlocked.length : 0,
+  };
+}
+const hintUi = createHintUi({ getContext: readHintContext });
 
 // ---------- boot ----------
 async function loadGeo() {
@@ -3945,7 +4025,10 @@ async function syncRivalsSafe() {
   syncThemeToggles();
   bindFrontDesk();
   startValleyClock();
-  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, walkToPoint, walkSheet, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, openWhist: openAltar, openAltar, ensurePartyPos, renderYard, renderCult, renderHall, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings, openTestRoom, closeTestRoom, openTombolaEvent, openHeatInspectionModal, expulsionNoticeHTML, openChapterBriefing, maybeShowHeatInspection, playOpening, finishOpening, advanceOpening, beginCampaignStart };
+  hintUi.bind();
+  hintUi.maybeShow();
+  setInterval(() => hintUi.maybeShow(), 8000);
+  window.__cv = { S, map, anchorSheet, goToAnchor, goToGarage, garageSheet, openGarageCard, startTravel, finishTravel, travelTo, walkToPoint, walkSheet, playableAnchors, playableGarages, currentHappenings, openContest, openParishBoard, openWhist: openAltar, openAltar, ensurePartyPos, renderYard, renderCult, renderHall, openDepartmentPicker, playStampThwack, scoutFogSheet, cultFog, maybeDiscoverNearbyGarages, openMenu, openSettings, closeMenu, closeSettings, openTestRoom, closeTestRoom, openTombolaEvent, openHeatInspectionModal, expulsionNoticeHTML, openChapterBriefing, maybeShowHeatInspection, playOpening, finishOpening, advanceOpening, beginCampaignStart, hintUi, readHintContext };
   go(location.hash.slice(1) || 'map');
   if (freshStart) { S.enteredHall = true; if (!S.cult && S.cultsLoaded) onboarding(); }
   else openMenu();
